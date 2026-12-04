@@ -1,0 +1,124 @@
+/* Tibia Observer UI (site tool + extension pages). Builds on styles.css tokens and classes. */
+
+.obs-popup {
+  width: 420px;
+  box-sizing: border-box;
+  padding: 12px;
+}
+.obs-popup .card-pad {
+  padding: 16px;
+}
+.obs-popup-head {
+  padding: 2px 4px;
+}
+.obs-extension {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 24px 16px 96px;
+}
+
+.input.obs-token {
+  flex: 0 0 auto;
+  width: 10ch;
+  font-family: var(--mono);
+  letter-spacing: 0.15em;
+  text-transform: lowercase;
+}
+.obs-big {
+  font-size: 18px;
+  font-weight: 650;
+}
+
+.obs-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+.obs-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-top: 1px solid var(--border);
+}
+.obs-row:first-child {
+  border-top: 0;
+}
+.obs-flags {
+  justify-content: flex-end;
+}
+.obs-popup .obs-row {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+.obs-popup .obs-flags {
+  justify-content: flex-start;
+}
+
+.obs-section > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 14px 18px;
+  cursor: pointer;
+  list-style: none;
+}
+.obs-section > summary::-webkit-details-marker {
+  display: none;
+}
+.obs-section > summary::after {
+  content: '▸';
+  color: var(--muted);
+  transition: transform 0.15s;
+}
+.obs-section[open] > summary::after {
+  transform: rotate(90deg);
+}
+.obs-section-body {
+  padding: 0 18px 18px;
+}
+
+.obs-rule {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  padding: 14px;
+}
+.obs-rule.invalid {
+  border-color: color-mix(in srgb, var(--danger) 55%, var(--border));
+}
+.obs-problem {
+  color: var(--danger);
+}
+.obs-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 12px;
+}
+.chip.obs-dim:not([aria-pressed='true']) {
+  opacity: 0.5;
+}
+
+.obs-savebar {
+  position: sticky;
+  bottom: 12px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+.obs-savebar.dirty {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+}
+
+.obs-update a:not(.btn) {
+  color: var(--accent);
+}

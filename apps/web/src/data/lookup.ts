@@ -34,6 +34,9 @@ type RawSnapshot = {
   q?: string
   m?: string
   o?: string
+  /** Bestiary / bosstiary steps, one char per index (`.` none). */
+  bs?: string
+  xs?: string
   u?: Metric[]
 }
 
@@ -50,6 +53,8 @@ export type BazaarMatch = {
   quest: string[]
   mount: string[]
   outfit: Record<string, number>
+  /** Steps per bestiary / bosstiary key, when the auction recorded them. */
+  steps: { bestiary: Record<string, number>; bosstiary: Record<string, number> }
   unknown: Metric[]
 }
 
@@ -77,6 +82,13 @@ export async function findInBazaar(catalog: Catalog, name: string): Promise<Baza
   ;(s.o ?? '').split('').forEach((ch, i) => {
     if (ch !== '.' && catalog.outfit[i]) outfit[catalog.outfit[i]!.key] = Number(ch) & 3
   })
+  const steps = (str: string | undefined, entries: { key: string }[]) => {
+    const out: Record<string, number> = {}
+    ;(str ?? '').split('').forEach((ch, i) => {
+      if (ch !== '.' && entries[i]) out[entries[i]!.key] = Number(ch)
+    })
+    return out
+  }
   return {
     name: s.n,
     world: s.w,
@@ -90,6 +102,7 @@ export async function findInBazaar(catalog: Catalog, name: string): Promise<Baza
     quest: decodeBits(s.q, catalog.quest),
     mount: decodeBits(s.m, catalog.mount),
     outfit,
+    steps: { bestiary: steps(s.bs, catalog.bestiary), bosstiary: steps(s.xs, catalog.bosstiary) },
     unknown: s.u ?? [],
   }
 }

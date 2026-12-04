@@ -5,7 +5,12 @@
 import { useDeferredValue, useEffect, useState } from 'react'
 import {
   holderPct,
+  isCreatureMetric,
   METRIC_SINGULAR,
+  STEP_LABEL,
+  STEP_MAX,
+  type BestiaryEntry,
+  type CreatureMetric,
   type AchievementEntry,
   type AnyEntry,
   type Catalog,
@@ -18,7 +23,7 @@ import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderS
 import { outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
-import { Dialog, Sprite, TierBadge } from './ui'
+import { Dialog, Sprite, StepBar, TierBadge } from './ui'
 
 const WIKI = 'https://tibia.fandom.com/wiki/'
 
@@ -72,6 +77,7 @@ export function EntryDetailsDialog({
   entry,
   onClose,
   owned,
+  ownedStep,
 }: {
   catalog: Catalog
   metric: Metric
@@ -79,6 +85,8 @@ export function EntryDetailsDialog({
   onClose: () => void
   /** Whether the character being viewed has it (undefined: no character). */
   owned?: boolean
+  /** Bestiary / bosstiary: the character's step (-1 or undefined: unknown). */
+  ownedStep?: number
 }) {
   if (!entry) return null
 
@@ -91,6 +99,9 @@ export function EntryDetailsDialog({
   const ach = metric === 'achievement' ? (entry as AchievementEntry) : null
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
   const odds = oneIn(pct)
+  const creature = isCreatureMetric(metric) ? metric : null
+  const steps = creature ? (entry as BestiaryEntry).steps : undefined
+  const stepTotal = steps?.reduce((a, b) => a + b, 0) ?? 0
 
   return (
     <Dialog
@@ -112,8 +123,12 @@ export function EntryDetailsDialog({
           </div>
           <p className="muted small" style={{ marginTop: 4 }}>
             {holders == null
-              ? 'No character in the bazaar sample has it.'
+              ? creature
+                ? `No character in the bazaar sample has it ${creature === 'bosstiary' ? 'at Mastery' : 'completed'}.`
+                : 'No character in the bazaar sample has it.'
               : `${holders.toLocaleString()} ${holders === 1 ? 'character' : 'characters'}${
+                  creature ? (creature === 'bosstiary' ? ' at Mastery' : ' completed') : ''
+                }${
                   outfit && outfit.addonRule !== 'none'
                     ? ` with ${outfit.addonRule === 'one' ? 'an addon' : 'both addons'}`
                     : ''
@@ -126,14 +141,27 @@ export function EntryDetailsDialog({
               {outfit.addonRule === 'one' ? ' (only one can be had)' : ` · Both: ${outfit.addons[2].toLocaleString()}`}
             </p>
           )}
+          {creature && owned && (
+            <div style={{ marginTop: 8 }}>
+              {ownedStep != null && ownedStep >= 0 ? (
+                <StepBar metric={creature} step={ownedStep} />
+              ) : (
+                <span className="step-unknown">This character: step unknown</span>
+              )}
+            </div>
+          )}
           <div className="details-actions">
-            {owned && <span className="details-owned-tag">✓ This character has it</span>}
+            {owned && !creature && <span className="details-owned-tag">✓ This character has it</span>}
             <a className="btn btn-sm" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
               Open on TibiaWiki ↗
             </a>
           </div>
         </div>
       </div>
+
+      {creature && steps && stepTotal > 0 && (
+        <StepReach metric={creature} steps={steps} population={catalog.population[creature]} />
+      )}
 
       {ach && (ach.description || ach.spoiler || ach.points != null) && (
         <div className="details-text">
@@ -288,5 +316,31 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
         </>
       )}
     </section>
+  )
+}
+
+/** How far bazaar characters got with a creature: for each step, the share that reached it. */
+function StepReach({ metric, steps, population }: { metric: CreatureMetric; steps: number[]; population: number }) {
+  const rows = Array.from({ length: STEP_MAX[metric] }, (_, i) => i + 1).map((s) => {
+    const n = steps.slice(s).reduce((a, b) => a + b, 0)
+    return { s, n, pct: population ? (100 * n) / population : 0 }
+  })
+  const top = Math.max(...rows.map((r) => r.pct), 0.0001)
+  return (
+    <div className="step-reach">
+      <h4 className="small">Progress among {population.toLocaleString()} bazaar characters</h4>
+      {rows.map(({ s, n, pct }) => (
+        <div key={s} className={`step-reach-row${s === STEP_MAX[metric] ? ' done' : ''}`}>
+          <StepBar metric={metric} step={s} showLabel={false} />
+          <span className="lbl">{STEP_LABEL[metric][s]}</span>
+          <span className="bar">
+            <span style={{ width: `${(100 * pct) / top}%` }} />
+          </span>
+          <span className="num small">
+            {formatPct(pct)} <span className="muted">· {n.toLocaleString()}</span>
+          </span>
+        </div>
+      ))}
+    </div>
   )
 }

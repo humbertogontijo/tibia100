@@ -1,0 +1,18 @@
+{
+  "name": "@tibia-true-face/server-save",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/watch.ts"
+  },
+  "scripts": {
+    "watch": "bun run src/cli.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "typescript": "^6.0.3"
+  }
+}

@@ -16,6 +16,8 @@ import bosstiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bosstiary.t
 import mountsWiki from '../../../scrapers/tibia-wiki/generated/v1/mounts.ts'
 import outfitsWiki from '../../../scrapers/tibia-wiki/generated/v1/outfits.ts'
 import questsWiki from '../../../scrapers/tibia-wiki/generated/v1/quests.ts'
+import titlesWiki from '../../../scrapers/tibia-wiki/generated/v1/titles.ts'
+import { ACHIEVEMENT_WEIGHT, bossPointsAt, charmPointsFor } from '../../shared/src/completion.ts'
 import { CREATURE_IMAGES_PATH } from './creature_images.ts'
 import { creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
@@ -53,6 +55,19 @@ export function wikiText(raw: string | null | undefined): string | undefined {
   return text || undefined
 }
 
+/** Places a wiki `location` links to, in order: "[[Tiquanda]] around …, [[Banuta#Deeper|Deeper Banuta]]" →
+ * ["Tiquanda", "Banuta"]. Groups creatures that share a hunting area. */
+export function wikiPlaces(raw: string | null | undefined, max = 4): string[] | undefined {
+  if (!raw) return undefined
+  const out: string[] = []
+  for (const m of raw.matchAll(/\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]/g)) {
+    const place = m[1]!.trim()
+    if (place && !/^(File|Category|Image):/i.test(place) && !out.includes(place)) out.push(place)
+    if (out.length >= max) break
+  }
+  return out.length ? out : undefined
+}
+
 const titleCaseQuest = (key: string) =>
   key
     .split('__')
@@ -88,6 +103,23 @@ export type SiteCatalog = {
   population: Record<Metric, number>
   /** Count of owned entries at percentiles 0..100 among bazaar characters, per metric. */
   distribution: Record<Metric, number[]>
+  /** Achievement points (sum over earned achievements) at percentiles 0..100. */
+  pointsDistribution: number[]
+  /**
+   * Completion points without titles and Echo Wardens (the bazaar doesn't show them): charm points
+   * of completed bestiary entries + boss points + achievement points × 10, at percentiles 0..100,
+   * over auctions that recorded bestiary and bosstiary steps. `n`: how many auctions.
+   */
+  scoreDistribution: { n: number; q: number[] }
+  /** Character titles (not tracked by the bazaar). Count ×100 in the completion score. */
+  title: {
+    key: string
+    name: string
+    female?: string
+    permanent: boolean
+    description?: string
+    notes?: string
+  }[]
   worlds: string[]
   achievement: (Base & {
     grade: number | null
@@ -98,8 +130,20 @@ export type SiteCatalog = {
     spoiler?: string
   })[]
   /** `img`: static.tibia.com image path (relative to /images/), see `creature_images.ts`. */
-  bestiary: (Base & { class: string | null; difficulty: string | null; img?: string })[]
-  bosstiary: (Base & { class: string | null; img?: string })[]
+  /** Bestiary and bosstiary count a creature only once its progress is complete (see
+   * `STEP_MAX`); `holders` and `population` come from auctions that recorded each creature's
+   * step. `steps[s]`: characters at exactly step `s` (bestiary 0-4, 4 = completed; bosstiary 0-3:
+   * killed, Prowess, Expertise, Mastery). */
+  /** `rare`: TibiaWiki "Very Rare" occurrence (double charm points, 5 kills). `loc`: places it lives. */
+  bestiary: (Base & {
+    class: string | null
+    difficulty: string | null
+    rare?: true
+    loc?: string[]
+    img?: string
+    steps: number[]
+  })[]
+  bosstiary: (Base & { class: string | null; loc?: string[]; img?: string; steps: number[] })[]
   /** `ach`: achievements that prove the quest line is finished (any one of them). */
   quest: (Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] })[]
   outfit: (Base & {
@@ -138,6 +182,10 @@ export type BazaarSnapshot = {
   m?: string
   /** One char per outfit index: `.` not owned, `0`–`3` addons. Trailing `.` trimmed. */
   o?: string
+  /** Bestiary / bosstiary steps, one char per index like `o` (`.` none, else the step). Only for
+   * auctions that recorded steps; `b` / `x` still list the creatures with any progress. */
+  bs?: string
+  xs?: string
   /** Metrics this snapshot could not capture. */
   u?: Metric[]
 }
@@ -192,7 +240,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       name: a.name,
       holders: 0,
       grade: a.grade ?? null,
-      points: a.points ?? null,
+      points: ACHIEVEMENT_POINT_FIXES[a.name] ?? a.points ?? null,
       secret: Boolean(a.secret),
       category: a.category ?? 'misc',
       description: wikiText(a.description),
@@ -202,20 +250,37 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     ? JSON.parse(readFileSync(CREATURE_IMAGES_PATH, 'utf8'))
     : {}
   const img = (key: string) => (creatureImages[key] ? { img: creatureImages[key] } : {})
+  const placesOf = (raw: string | null | undefined) => {
+    const loc = wikiPlaces(raw)
+    return loc ? { loc } : {}
+  }
+  const title: SiteCatalog['title'] = titlesWiki.map((t) => ({
+    key: t.slug,
+    name: t.name,
+    ...(t.female ? { female: t.female } : {}),
+    permanent: t.permanent,
+    ...(t.description ? { description: t.description } : {}),
+    ...(t.notes ? { notes: t.notes } : {}),
+  }))
   const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => ({
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
     class: b.bestiaryClass ?? null,
     difficulty: b.bestiaryLevel ?? null,
+    ...(b.occurrence === 'Very Rare' ? { rare: true as const } : {}),
+    ...placesOf(b.location),
     ...img(creatureKey(b.name)),
+    steps: new Array(STEP_MAX.bestiary + 1).fill(0),
   }))
   const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => ({
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
     class: b.bosstiaryClass ?? null,
+    ...placesOf(b.location),
     ...img(creatureKey(b.name)),
+    steps: new Array(STEP_MAX.bosstiary + 1).fill(0),
   }))
   // Store (purchasable) outfits and mounts aren't tracked: anyone can buy them, so their rarity
   // says nothing about the character.
@@ -350,6 +415,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     Metric,
     number[]
   >
+  const pointCounts: number[] = []
+  const scoreCounts: number[] = []
   const worlds = new Set<string>()
   let minEnd: string | null = null
   let maxEnd: string | null = null
@@ -424,11 +491,52 @@ export function buildSiteData(options: { outDir?: string } = {}) {
 
     const lists: [Metric, Base[], Set<number>][] = [
       ['achievement', achievement, sets.achievement],
-      ['bestiary', bestiary, sets.bestiary],
-      ['bosstiary', bosstiary, sets.bosstiary],
       ['quest', quest, sets.quest],
       ['mount', mount, sets.mount],
     ]
+    // Bestiary / bosstiary: only auctions that recorded each creature's step count, and a creature
+    // counts once complete. Index → step, or null when the auction has no steps.
+    const steps = { bestiary: null as Map<number, number> | null, bosstiary: null as Map<number, number> | null }
+    for (const [metric, list, idx] of [
+      ['bestiary', bestiary, bestiaryIdx],
+      ['bosstiary', bosstiary, bosstiaryIdx],
+    ] as const) {
+      const recorded = f.details?.[metric]
+      if (unknown.has(metric) || !recorded) continue
+      const byIndex = new Map<number, number>()
+      for (const [key, [step]] of Object.entries(recorded)) {
+        const i = idx.get(creatureKey(key))
+        if (i == null || !Number.isInteger(step)) continue
+        byIndex.set(i, Math.max(0, Math.min(STEP_MAX[metric], step)))
+      }
+      steps[metric] = byIndex
+      population[metric] += 1
+      let complete = 0
+      for (const [i, step] of byIndex) {
+        const e = list[i]!
+        e.steps[step]! += 1
+        if (step === STEP_MAX[metric]) {
+          complete++
+          e.holders! += 1
+          remember(metric, i)
+        }
+      }
+      counts[metric].push(complete)
+    }
+    if (!unknown.has('achievement')) {
+      let pts = 0
+      for (const i of sets.achievement) pts += achievement[i]!.points ?? 0
+      pointCounts.push(pts)
+      if (steps.bestiary && steps.bosstiary) {
+        let score = pts * ACHIEVEMENT_WEIGHT
+        for (const [i, step] of steps.bestiary) {
+          const e = bestiary[i]!
+          if (step === STEP_MAX.bestiary) score += charmPointsFor(e.difficulty, e.rare)
+        }
+        for (const [i, step] of steps.bosstiary) score += bossPointsAt(bosstiary[i]!.class, step)
+        scoreCounts.push(score)
+      }
+    }
     for (const [metric, list, set] of lists) {
       if (unknown.has(metric)) continue
       population[metric] += 1
@@ -470,6 +578,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       a: encodeBits(sets.achievement, achievement.length),
       b: encodeBits(sets.bestiary, bestiary.length),
       x: encodeBits(sets.bosstiary, bosstiary.length),
+      bs: stepString(steps.bestiary, bestiary.length),
+      xs: stepString(steps.bosstiary, bosstiary.length),
       q: encodeBits(sets.quest, quest.length),
       m: encodeBits(sets.mount, mount.length),
       o: o || undefined,
@@ -506,6 +616,9 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       Metric,
       number[]
     >,
+    pointsDistribution: quantiles(pointCounts),
+    scoreDistribution: { n: scoreCounts.length, q: quantiles(scoreCounts) },
+    title,
     worlds: [...worlds].sort(),
     achievement,
     bestiary,
@@ -699,6 +812,27 @@ const QUEST_PROOFS: [achievement: string, questLine: string][] = [
   ['The Rootwalker', 'Podzilla'],
   ['Enlightened, Indeed', 'Make Believe'],
 ]
+
+/**
+ * Achievement points TibiaWiki has wrong. Checked against tibia.com: with these, the sum of an
+ * auction's achievements matches the "Achievement Points" its page shows on all 1,401 auctions
+ * that kept it (without them, 143 came out 1 to 4 short).
+ * - Six Steps Ahead: 2, not 1 (124 auctions).
+ * - Workhorse: 5, not 3 (38 auctions).
+ * - Radiant Nimbus: 2, not 1 (1 auction).
+ */
+const ACHIEVEMENT_POINT_FIXES: Record<string, number> = { 'Six Steps Ahead': 2, Workhorse: 5, 'Radiant Nimbus': 2 }
+
+/** One char per index (`.` none, else the step), trailing `.` trimmed; undefined without steps. */
+function stepString(steps: Map<number, number> | null, n: number): string | undefined {
+  if (!steps) return undefined
+  let s = ''
+  for (let i = 0; i < n; i++) s += steps.has(i) ? String(steps.get(i)) : '.'
+  return s.replace(/\.+$/, '') || undefined
+}
+
+/** The step that completes a creature: bestiary "completed" (4), bosstiary Mastery (3). */
+const STEP_MAX = { bestiary: 4, bosstiary: 3 } as const
 
 /** Outfits every character starts with (the bazaar lists them on every auction). */
 const DEFAULT_OUTFIT_TYPES = new Set(['Basic', 'Premium'])

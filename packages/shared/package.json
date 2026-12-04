@@ -13,7 +13,8 @@
     "./snowflake": "./src/snowflake.ts",
     "./snowflakeCodec": "./src/snowflakeCodec.ts",
     "./tibia": "./src/tibia.ts",
-    "./wikiMarkup": "./src/wikiMarkup.ts"
+    "./wikiMarkup": "./src/wikiMarkup.ts",
+    "./completion": "./src/completion.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

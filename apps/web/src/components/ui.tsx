@@ -9,6 +9,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { STEP_LABEL, STEP_MAX, type CreatureMetric } from '../data/catalog'
 import { formatPct, tierOf, TIER_LABEL, type Tier } from '../lib/rarity'
 import { IconCheck, IconX } from './icons'
 
@@ -40,6 +41,58 @@ export function RarityCell({ pct, count }: { pct: number | null; count?: number 
         </span>
       )}
     </div>
+  )
+}
+
+/**
+ * Bestiary / bosstiary progress as Tibia draws it: a segmented bar, one segment per step after the
+ * first kill (bestiary: 3 stages + completed; bosstiary: Prowess, Expertise, Mastery), filled up to
+ * the character's step and green once complete. With `onChange`, each segment sets that step
+ * (clicking the last filled one steps back). Clicks don't reach the row.
+ */
+export function StepBar({
+  metric,
+  step,
+  onChange,
+  showLabel = true,
+}: {
+  metric: CreatureMetric
+  /** undefined: not started, or unknown when `unknown`. */
+  step: number | undefined
+  onChange?: (step: number) => void
+  showLabel?: boolean
+}) {
+  const max = STEP_MAX[metric]
+  const done = step === max
+  const label = step == null ? null : STEP_LABEL[metric][step]
+  const segs = Array.from({ length: max }, (_, i) => i + 1)
+  return (
+    <span
+      className={`step-bar${done ? ' done' : ''}${onChange ? ' editable' : ''}`}
+      onClick={onChange ? (e) => e.stopPropagation() : undefined}
+      role={onChange ? 'group' : 'img'}
+      aria-label={onChange ? 'Progress' : `Progress: ${label ?? 'none'}`}
+    >
+      <span className="segs">
+        {segs.map((s) => {
+          const on = step != null && step >= s
+          return onChange ? (
+            <button
+              key={s}
+              type="button"
+              className={`seg-step${on ? ' on' : ''}`}
+              aria-pressed={on}
+              aria-label={STEP_LABEL[metric][s]}
+              title={STEP_LABEL[metric][s]}
+              onClick={() => onChange(step === s ? s - 1 : s)}
+            />
+          ) : (
+            <span key={s} className={`seg-step${on ? ' on' : ''}`} title={STEP_LABEL[metric][s]} />
+          )
+        })}
+      </span>
+      {showLabel && label && <span className="step-label">{label}</span>}
+    </span>
   )
 }
 

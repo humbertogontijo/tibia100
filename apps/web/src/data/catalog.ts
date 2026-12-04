@@ -48,8 +48,39 @@ export type AchievementEntry = Base & {
   spoiler?: string
 }
 /** `img`: static.tibia.com image path relative to /images/ (when TibiaData lists one). */
-export type BestiaryEntry = Base & { class: string | null; difficulty: string | null; img?: string }
-export type BosstiaryEntry = Base & { class: string | null; img?: string }
+/** `steps[s]`: bazaar characters at exactly step `s` (see `STEP_MAX`). `holders` / rarity count
+ * completed ones only, among auctions that recorded steps. Older data files lack `steps`. */
+/** `rare`: "Very Rare" creature (double charm points, 5 kills). `loc`: places it lives (wiki links). */
+export type BestiaryEntry = Base & {
+  class: string | null
+  difficulty: string | null
+  rare?: true
+  loc?: string[]
+  img?: string
+  steps?: number[]
+}
+export type BosstiaryEntry = Base & { class: string | null; loc?: string[]; img?: string; steps?: number[] }
+
+/** A character title (the bazaar doesn't record them, so no holder counts). */
+export type TitleEntry = {
+  key: string
+  name: string
+  female?: string
+  /** Permanent once earned; the others (highest level on world, …) can be lost. */
+  permanent: boolean
+  description?: string
+  notes?: string
+}
+
+/** Bestiary and bosstiary track a step per creature; the last one completes it. */
+export type CreatureMetric = 'bestiary' | 'bosstiary'
+export const isCreatureMetric = (m: Metric): m is CreatureMetric => m === 'bestiary' || m === 'bosstiary'
+export const STEP_MAX: Record<CreatureMetric, number> = { bestiary: 4, bosstiary: 3 }
+/** Step names, as tibia.com's bazaar shows the step number (bestiary 0-4, bosstiary 0-3). */
+export const STEP_LABEL: Record<CreatureMetric, string[]> = {
+  bestiary: ['Started', 'Stage 1', 'Stage 2', 'Stage 3', 'Completed'],
+  bosstiary: ['Killed', 'Prowess', 'Expertise', 'Mastery'],
+}
 /** `ach`: achievements that prove the quest line finished (any one of them). */
 export type QuestEntry = Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] }
 export type OutfitEntry = Base & {
@@ -86,10 +117,17 @@ export type SiteCatalog = {
   auctions: { total: number; chunk: number; chunks: number }
   population: Record<Metric, number>
   distribution: Record<Metric, number[]>
+  /** Achievement points at percentiles 0..100 (older data files lack it). */
+  pointsDistribution?: number[]
+  /** Completion points without titles and Echo Wardens, at percentiles 0..100 (see `completion.ts`). */
+  scoreDistribution?: { n: number; q: number[] }
   worlds: string[]
+  title?: TitleEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
 export type Catalog = SiteCatalog & {
+  title: TitleEntry[]
+  titleIndex: Map<string, TitleEntry>
   index: { [M in Metric]: Map<string, EntryOf[M]> }
   /** Lowercase-alphanumeric name → key, for matching pasted names. */
   byName: { [M in Metric]: Map<string, string> }
@@ -113,7 +151,8 @@ export function loadCatalog(): Promise<Catalog> {
       ;(index as Record<Metric, Map<string, AnyEntry>>)[m] = new Map(entries.map((e) => [e.key, e]))
       byName[m] = new Map(entries.map((e) => [normalizeLookup(e.name), e.key]))
     }
-    return { ...raw, index, byName }
+    const title = raw.title ?? []
+    return { ...raw, title, titleIndex: new Map(title.map((t) => [t.key, t])), index, byName }
   })()
   pending.catch(() => {
     pending = null
@@ -126,6 +165,13 @@ export function holderPct(catalog: Catalog, metric: Metric, entry: Base): number
   if (entry.holders == null) return null
   const pop = catalog.population[metric]
   return pop > 0 ? (100 * entry.holders) / pop : null
+}
+
+/** Percent of bazaar characters with fewer achievement points than `points`. */
+export function pointsPercentile(catalog: Catalog, points: number): number | null {
+  const q = catalog.pointsDistribution
+  if (!q?.length) return null
+  return Math.round((100 * q.filter((v) => v < points).length) / q.length)
 }
 
 /** Percent of bazaar characters that own fewer entries than `count` in this metric. */

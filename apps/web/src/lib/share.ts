@@ -20,6 +20,12 @@ type Payload = {
   q: string[]
   m: string[]
   o: Record<string, number>
+  /** Bestiary / bosstiary steps (added later; older links lack them). */
+  bs?: Record<string, number>
+  xs?: Record<string, number>
+  /** Titles and Echo Wardens (added later). */
+  t?: string[]
+  e?: string[]
 }
 
 function toB64Url(bytes: Uint8Array): string {
@@ -47,6 +53,10 @@ export function shareLink(c: Character): string {
     q: [...c.quest].sort(),
     m: [...c.mount].sort(),
     o: c.outfit,
+    bs: c.steps?.bestiary,
+    xs: c.steps?.bosstiary,
+    t: c.title?.length ? [...c.title].sort() : undefined,
+    e: c.echo?.length ? [...c.echo].sort() : undefined,
   }
   const packed = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 })
   return `${appUrl('s')}#${toB64Url(packed)}`
@@ -69,6 +79,9 @@ export function decodeShare(fragment: string): Character | null {
       quest: p.q ?? [],
       mount: p.m ?? [],
       outfit: p.o ?? {},
+      steps: { bestiary: p.bs ?? {}, bosstiary: p.xs ?? {} },
+      title: p.t ?? [],
+      echo: p.e ?? [],
     })
   } catch {
     return null

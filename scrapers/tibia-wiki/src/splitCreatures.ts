@@ -48,6 +48,7 @@ export function splitExpandedCreatures(creaturesRaw: unknown): {
         name: displayName,
         bestiaryClass,
         bestiaryLevel: strField(raw, 'bestiarylevel'),
+        occurrence: strField(raw, 'occurrence'),
         creatureclass,
         location,
       })

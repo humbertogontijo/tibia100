@@ -83,8 +83,10 @@ export function ExplorePage() {
             {TIER_MAX_PCT.uncommon}% · <TierBadge tier="common" /> the rest.
           </li>
           <li>
-            Bestiary means the creature is on the character's bestiary list (killed at least once). Bosstiary means the boss
-            was defeated at least once.
+            Bestiary and bosstiary count a creature once it's complete: a completed bestiary entry, or a boss at Mastery.
+            Those come from the auctions that recorded each creature's progress (the newer ones; older auctions are being
+            read again), so these two categories use a smaller sample for now. Each creature's details show how many
+            characters reached each step.
           </li>
           <li>
             Some auctions were captured without bestiary, outfit or mount data. Those are left out of that category's

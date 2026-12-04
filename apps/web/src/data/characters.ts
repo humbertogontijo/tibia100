@@ -3,7 +3,7 @@
  * category is a list of canonical catalog keys (see the data pipeline's `canon.ts`).
  */
 import { useSyncExternalStore } from 'react'
-import type { Catalog, Metric } from './catalog'
+import { isCreatureMetric, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
 
 export type Sex = 'male' | 'female'
 
@@ -27,6 +27,15 @@ export type Character = {
   mount: string[]
   /** Outfit key → addons bitmask (0 = base only, 1 = first, 2 = second, 3 = both). */
   outfit: Record<string, number>
+  /** Title keys (see `Catalog.title`). Older records lack it. */
+  title?: string[]
+  /** Bestiary keys whose Echo Warden the character has defeated (one-time charm point bonus). */
+  echo?: string[]
+  /**
+   * Bestiary / bosstiary key → step (see `STEP_MAX`), for keys in those lists. A key without a
+   * step (older records, auctions that didn't record steps) has progress at an unknown step.
+   */
+  steps?: Partial<Record<CreatureMetric, Record<string, number>>>
   /**
    * When each owned key was added (epoch ms), per metric. Maintained by `saveCharacter`; keys
    * from before this existed have no stamp (see `addedAt` for the fallback).
@@ -179,6 +188,8 @@ export function newCharacter(init: Partial<Character> & { name: string }): Chara
     quest: [],
     mount: [],
     outfit: {},
+    title: [],
+    echo: [],
     createdAt: now,
     updatedAt: now,
     ...init,
@@ -187,7 +198,39 @@ export function newCharacter(init: Partial<Character> & { name: string }): Chara
 
 /** How many tracked entries the character has (keys the catalog no longer lists, such as store
  * outfits/mounts saved before they were dropped, aren't counted). */
+/** Achievement points: the sum over the character's achievements (as tibia.com counts them). */
+export function achievementPoints(c: Character, catalog: Catalog): number {
+  let n = 0
+  for (const k of c.achievement) n += catalog.index.achievement.get(k)?.points ?? 0
+  return n
+}
+
+/** A bestiary / bosstiary key's step, or undefined when unknown. */
+export function stepOf(c: Character, metric: CreatureMetric, key: string): number | undefined {
+  return c.steps?.[metric]?.[key]
+}
+
+/** Whether the character has the entry complete: outfits with their addons aside, bestiary /
+ * bosstiary at the last step; anything else just has to be there. */
+export function hasComplete(c: Character, metric: Metric, key: string): boolean {
+  if (isCreatureMetric(metric)) return c[metric].includes(key) && stepOf(c, metric, key) === STEP_MAX[metric]
+  return metric === 'outfit' ? key in c.outfit : c[metric].includes(key)
+}
+
+/** Set (or with null, remove) a bestiary / bosstiary entry at a step. */
+export function setStep(c: Character, metric: CreatureMetric, key: string, step: number | null): Character {
+  const steps = { ...c.steps?.[metric] }
+  if (step == null) delete steps[key]
+  else steps[key] = Math.max(0, Math.min(STEP_MAX[metric], step))
+  return { ...c, [metric]: toggleKey(c[metric], key, step != null), steps: { ...c.steps, [metric]: steps } }
+}
+
+/** Counted the way the bazaar statistics count (bestiary / bosstiary: completed only). */
 export function ownedCount(c: Character, metric: Metric, catalog?: Catalog): number {
+  if (isCreatureMetric(metric)) {
+    return c[metric].filter((k) => stepOf(c, metric, k) === STEP_MAX[metric] && (!catalog || catalog.index[metric].has(k)))
+      .length
+  }
   const keys = metric === 'outfit' ? Object.keys(c.outfit) : c[metric]
   if (!catalog) return keys.length
   const index = catalog.index[metric]
@@ -204,7 +247,7 @@ export function toggleKey(list: string[], key: string, on?: boolean): string[] {
 // ---- backup -------------------------------------------------------------------------------
 
 export function exportBackup(): string {
-  return JSON.stringify({ app: 'tibia-true-face', version: 2, characters: read() }, null, 2)
+  return JSON.stringify({ app: 'tibia100', version: 2, characters: read() }, null, 2)
 }
 
 /** Accepts a v2 backup, a bare array, or legacy v1 records. Merges by id. */
@@ -226,6 +269,20 @@ export function importBackup(text: string): number {
 function strList(v: unknown): string[] {
   if (!Array.isArray(v)) return []
   return [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== ''))]
+}
+
+function coerceSteps(v: unknown): Character['steps'] {
+  const out: NonNullable<Character['steps']> = {}
+  if (!v || typeof v !== 'object') return out
+  for (const m of ['bestiary', 'bosstiary'] as const) {
+    const raw = (v as Record<string, unknown>)[m]
+    if (!raw || typeof raw !== 'object') continue
+    const map: Record<string, number> = {}
+    for (const [k, s] of Object.entries(raw as Record<string, unknown>))
+      if (typeof s === 'number' && Number.isInteger(s)) map[k] = Math.max(0, Math.min(STEP_MAX[m], s))
+    out[m] = map
+  }
+  return out
 }
 
 function coerceList(v: unknown): Character[] {
@@ -265,6 +322,9 @@ function coerce(v: unknown): Character | null {
     quest: strList(o.quest ?? o.questKeys),
     mount: strList(o.mount ?? o.mountIds),
     outfit,
+    title: strList(o.title),
+    echo: strList(o.echo),
+    steps: coerceSteps(o.steps),
     ...(o.added && typeof o.added === 'object' ? { added: o.added as Character['added'] } : {}),
     createdAt: typeof o.createdAt === 'string' ? o.createdAt : now,
     updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : now,

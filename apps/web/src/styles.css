@@ -947,6 +947,31 @@ main {
 .char-head .meta .dot {
   color: var(--border-strong);
 }
+.char-points {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  margin-top: 10px;
+  padding: 5px 12px 5px 10px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.char-points svg {
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.char-points b {
+  color: var(--text);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+.char-points b.pct {
+  color: var(--ok);
+}
 .char-head-actions {
   margin-left: auto;
   display: flex;
@@ -1368,6 +1393,107 @@ main {
   border-color: var(--accent);
   background: var(--accent-soft);
   color: var(--accent);
+}
+.row-steps {
+  margin-top: 7px;
+}
+.step-bar {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  vertical-align: middle;
+}
+.step-bar .segs {
+  display: inline-flex;
+  gap: 3px;
+}
+.step-bar .seg-step {
+  width: 28px;
+  height: 8px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  padding: 0;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+.step-bar .seg-step.on {
+  border-color: transparent;
+}
+.step-bar .seg-step.on {
+  background: var(--accent);
+}
+.step-bar.done .seg-step.on {
+  background: var(--ok);
+}
+.step-bar.editable .seg-step {
+  height: 14px;
+  width: 34px;
+  cursor: pointer;
+  transition: transform 0.1s, background 0.15s;
+}
+.step-bar.editable .seg-step:hover {
+  transform: scaleY(1.2);
+  background: color-mix(in srgb, var(--accent) 55%, var(--surface));
+}
+.step-bar.editable .seg-step.on:hover {
+  background: var(--accent);
+}
+.step-bar .step-label {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--accent);
+}
+.step-bar.done .step-label {
+  color: var(--ok);
+}
+.step-reach {
+  display: grid;
+  gap: 8px;
+  margin-top: 16px;
+  padding: 14px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.step-reach h4 {
+  color: var(--text-2);
+  font-weight: 650;
+}
+.step-reach-row {
+  display: grid;
+  grid-template-columns: auto 80px 1fr auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+}
+.step-reach-row .lbl {
+  font-weight: 600;
+}
+.step-reach-row .bar {
+  height: 6px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  overflow: hidden;
+}
+.step-reach-row .bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: var(--accent);
+}
+.step-reach-row.done .bar span {
+  background: var(--ok);
+}
+@media (max-width: 520px) {
+  .step-reach-row {
+    grid-template-columns: auto 1fr auto;
+  }
+  .step-reach-row .bar {
+    display: none;
+  }
+}
+.step-unknown {
+  font-size: 12.5px;
+  color: var(--muted);
+  font-style: italic;
 }
 .pip:disabled {
   opacity: 0.4;
@@ -2222,6 +2348,12 @@ a > svg,
   align-items: center;
   flex-wrap: wrap;
 }
+.filters-show {
+  display: flex;
+  gap: 8px 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
 .filters-bar {
   display: flex;
   gap: 8px 12px;
@@ -2247,18 +2379,32 @@ a > svg,
   margin-left: auto;
 }
 @media (max-width: 600px) {
-  .filters-bar .seg {
+  .filters-show .seg {
     width: 100%;
   }
-  .filters-bar .seg button {
+  .filters-show .seg button {
     flex: 1;
+  }
+  .filters-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
   }
   .filter-select {
-    flex: 1 1 45%;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    min-width: 0;
+    font-size: 12px;
   }
   .filter-select .select {
-    flex: 1;
+    width: 100%;
     min-width: 0;
+  }
+  .filters-bar > .btn,
+  .filters-bar > .filters-count {
+    grid-column: 1 / -1;
+    justify-self: start;
   }
   .filters-count {
     margin-left: 0;

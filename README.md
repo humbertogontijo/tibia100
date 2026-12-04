@@ -12,6 +12,9 @@ No database, no accounts: characters live in the visitor's browser.
 | [`packages/bazaar-data`](packages/bazaar-data) | Scrapes finished Char Bazaar auctions → facts → site data |
 | [`data/facts`](data/facts) | One JSON line per finished auction (committed, append-only) |
 | [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes) |
+| [`apps/extension`](apps/extension) | Browser extension ([WXT](https://wxt.dev)): Tibia Observer (rules, desktop alerts) and tibia.com imports for the site. `bun run --cwd apps/extension dev` opens a browser with it (bridge also on localhost); `build` → load `.output/chrome-mv3` unpacked. Release: bump `version` in its package.json, tag `extension-v<version>` |
+| [`packages/tibia-observer`](packages/tibia-observer) | Observer API client, extension↔site message protocol, notification diffing |
+| [`scrapers/server-save`](scrapers/server-save) | Watches the daily server save on TibiaData and commits per-world boot times to `data/server-save/<date>.json` |
 
 ## How it fits together
 

@@ -26,6 +26,8 @@ export type BestiaryCatalogEntry = {
   name: string
   bestiaryClass: string | null
   bestiaryLevel: string | null
+  /** TibiaWiki `occurrence` ("Very Rare" doubles the charm points); null for ordinary creatures. */
+  occurrence?: string | null
   creatureclass: string | null
   location: string | null
 }

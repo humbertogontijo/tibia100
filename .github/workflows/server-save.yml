@@ -1,0 +1,52 @@
+name: Server save watch
+
+# Server save is 10:00 Europe/Berlin: 09:00Z in winter, 08:00Z in summer. Both crons fire; the
+# script exits unless SS is <= 75 min ahead, so exactly one of them watches each day. Starting
+# ~30 min early absorbs GitHub's cron delays.
+on:
+  schedule:
+    - cron: '30 7 * * *'
+    - cron: '30 8 * * *'
+  workflow_dispatch:
+    inputs:
+      force:
+        description: Ignore the run window (still waits for today's SS)
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: server-save
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - name: Watch server save
+        run: bun run --cwd scrapers/server-save src/cli.ts ${{ inputs.force && '--force' || '' }}
+      - name: Commit boot times
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/server-save || true
+          if git diff --staged --quiet; then
+            echo "No server-save changes"
+            exit 0
+          fi
+          date=$(bun -e 'console.log(JSON.parse(await Bun.file("data/server-save/latest.json").text()).date)')
+          git commit -m "chore: server save boot times ${date}"
+          for i in 1 2 3; do
+            git pull --rebase && git push && exit 0
+            sleep 5
+          done
+          exit 1

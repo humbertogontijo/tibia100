@@ -1,0 +1,162 @@
+/**
+ * Turn Observer's `/Account/allNotifications` into desktop notifications.
+ *
+ * Observer only returns what is currently active, with no "sent at", so every item gets a stable
+ * key and the extension shows the ones it has not seen before.
+ */
+import type { AllNotifications } from './types'
+
+export const DESKTOP_CATEGORIES = [
+  'raid',
+  'miniWorldChange',
+  'bazaar',
+  'offlineTraining',
+  'house',
+  'event',
+  'forum',
+  'news',
+] as const
+export type DesktopCategory = (typeof DESKTOP_CATEGORIES)[number]
+
+export const DESKTOP_CATEGORY_LABEL: Record<DesktopCategory, string> = {
+  raid: 'Raids',
+  miniWorldChange: 'Mini world changes',
+  bazaar: 'Char Bazaar',
+  offlineTraining: 'Offline training',
+  house: 'Houses',
+  event: 'Events',
+  forum: 'Forum',
+  news: 'News',
+}
+
+export type DesktopItem = {
+  key: string
+  category: DesktopCategory
+  title: string
+  message: string
+  url?: string
+}
+
+const TIBIA = 'https://www.tibia.com'
+const arr = <T>(v: T[] | null | undefined): T[] => (Array.isArray(v) ? v : [])
+const titleCase = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase())
+
+function trainingLeft(seconds: number): string {
+  const h = Math.floor(seconds / 3600)
+  const m = Math.round((seconds % 3600) / 60)
+  return h ? `${h}h ${m}m` : `${m}m`
+}
+
+/** Every active notification as a desktop item. `now` decides whether an announced raid has started. */
+export function desktopItems(all: Partial<AllNotifications> | null | undefined, now = Date.now()): DesktopItem[] {
+  if (!all) return []
+  const out: DesktopItem[] = []
+
+  for (const r of arr(all.raidAnnouncements)) {
+    const where = [r.areaName, r.subareaName].filter(Boolean).join(' · ')
+    const started = Date.parse(r.startDate) <= now
+    out.push({
+      key: `raid:${r.raidId}:${r.subareaName || r.areaName}:${started ? 'started' : 'announced'}`,
+      category: 'raid',
+      title: `${started ? 'Raid started' : 'Raid announced'} on ${r.worldName}`,
+      message: where || 'Raid',
+    })
+  }
+  for (const m of arr(all.miniWorldChanges)) {
+    out.push({
+      key: `mwc:${m.notificationId}`,
+      category: 'miniWorldChange',
+      title: `${m.title} · ${m.world}`,
+      message: m.body || 'Mini world change active',
+    })
+  }
+  for (const b of arr(all.characterBazaarNotification)) {
+    out.push({
+      key: `bazaar:${b.auctionId}`,
+      category: 'bazaar',
+      title: `Auction: level ${b.characterLevel} ${titleCase(String(b.characterVocation))}`,
+      message: `Minimum bid ${b.minimumBid.toLocaleString('en-US')} TC${b.skillName ? ` · ${b.skillName} ${b.skillLevel ?? ''}` : ''}`,
+      url: `${TIBIA}/charactertrade/?subtopic=currentcharactertrades&page=details&auctionid=${b.auctionId}`,
+    })
+  }
+  const misc = all.miscNotifications
+  for (const t of arr(misc?.offlineTrainingData)) {
+    out.push({
+      key: `training:${t.notificationId}`,
+      category: 'offlineTraining',
+      title: t.poolIsGrowing ? 'Offline training pool filling' : 'Offline training running out',
+      message: `${titleCase(String(t.vocation))}: ${trainingLeft(t.timeLeftSeconds)} ${t.poolIsGrowing ? 'stored' : 'left'}`,
+    })
+  }
+  for (const h of arr(misc?.houseOwnerChangedData)) {
+    out.push({
+      key: `houseOwner:${h.houseId}:${h.newOwnerCharacterName}`,
+      category: 'house',
+      title: `${h.isGuildhall ? 'Guildhall' : 'House'} has a new owner`,
+      message: `${h.houseName} (${h.town}) → ${h.newOwnerCharacterName}`,
+    })
+  }
+  for (const h of arr(misc?.houseAuctionData)) {
+    out.push({
+      key: `houseAuction:${h.notificationId ?? h.houseId}`,
+      category: 'house',
+      title: 'House auctioned',
+      message: [h.houseName, h.town].filter(Boolean).join(' · ') || 'A house you follow is up for auction',
+    })
+  }
+  for (const e of arr(all.events)) {
+    out.push({
+      key: `event:${e.eventCategory}:${e.eventTitle}:${e.eventSubtitle}`,
+      category: 'event',
+      title: e.eventTitle || titleCase(String(e.eventCategory)),
+      message: e.eventSubtitle || '',
+    })
+  }
+  for (const f of arr(all.forumActions)) {
+    out.push({
+      key: `forum:${f.linkUrl}:${f.dateUtc}`,
+      category: 'forum',
+      title: `${f.forumTitle}: ${f.threadTitle}`,
+      message: `New post by ${f.posterCharacterName}`,
+      url: f.linkUrl || undefined,
+    })
+  }
+  for (const n of arr(all.news?.newsTickerNotifications)) {
+    out.push({
+      key: `ticker:${n.newsTickerItemId}`,
+      category: 'news',
+      title: 'News ticker',
+      message: n.content.replace(/<[^>]+>/g, '').slice(0, 200),
+      url: `${TIBIA}/news/?subtopic=latestnews`,
+    })
+  }
+  for (const n of arr(all.news?.newsNotifications)) {
+    out.push({
+      key: `news:${n.newsId}`,
+      category: 'news',
+      title: 'New article on tibia.com',
+      message: 'Open to read it',
+      url: `${TIBIA}/news/?subtopic=newsarchive&id=${n.newsId}`,
+    })
+  }
+  return out
+}
+
+/** Keys remembered between polls; older ones are dropped. */
+export const SEEN_LIMIT = 1000
+
+/**
+ * Items to show now, and the seen list to store. On the first poll (`seen === null`) nothing is
+ * shown: whatever is active already becomes the baseline.
+ */
+export function pickNew(
+  items: DesktopItem[],
+  seen: string[] | null,
+  enabled: Record<DesktopCategory, boolean>,
+): { show: DesktopItem[]; seen: string[] } {
+  const known = new Set(seen ?? [])
+  const fresh = items.filter((i) => !known.has(i.key))
+  const show = seen === null ? [] : fresh.filter((i) => enabled[i.category])
+  const next = [...(seen ?? []), ...fresh.map((i) => i.key)]
+  return { show, seen: next.slice(-SEEN_LIMIT) }
+}

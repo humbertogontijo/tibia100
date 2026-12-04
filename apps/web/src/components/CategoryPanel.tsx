@@ -6,7 +6,10 @@
 import { useDeferredValue, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   holderPct,
+  isCreatureMetric,
   METRIC_LABEL,
+  STEP_LABEL,
+  STEP_MAX,
   METRIC_SINGULAR,
   type AchievementEntry,
   type AnyEntry,
@@ -24,7 +27,7 @@ import { formatPct, tierOf, TIERS, TIER_LABEL, type Tier } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { EntryDetailsDialog } from './EntryDetails'
 import { IconSearch } from './icons'
-import { CheckButton, RarityCell, Segmented, Sprite, TierBadge } from './ui'
+import { CheckButton, RarityCell, Segmented, Sprite, StepBar, TierBadge } from './ui'
 
 type Ownership = 'all' | 'owned' | 'missing'
 type Sort = 'rarest' | 'common' | 'name' | 'recent'
@@ -77,7 +80,15 @@ const FACET_LABEL: Record<Metric, string> = {
 
 /** `pct`: the entry's rarity (outfits: complete, i.e. with their addons). `complete`: owned and, for
  * outfits, with every addon it can have. */
-type Row = { entry: AnyEntry; pct: number | null; owned: boolean; complete: boolean; addons?: number }
+type Row = {
+  entry: AnyEntry
+  pct: number | null
+  owned: boolean
+  complete: boolean
+  addons?: number
+  /** Bestiary / bosstiary: the character's step (undefined: unknown or not owned). */
+  step?: number
+}
 
 export function CategoryPanel({
   catalog,
@@ -86,6 +97,7 @@ export function CategoryPanel({
   editable = false,
   onToggle,
   onOutfit,
+  onStep,
   actions,
   explore = false,
 }: {
@@ -95,6 +107,7 @@ export function CategoryPanel({
   editable?: boolean
   onToggle?: (key: string, on: boolean) => void
   onOutfit?: (key: string, addons: number | null) => void
+  onStep?: (key: string, step: number | null) => void
   actions?: ReactNode
   explore?: boolean
 }) {
@@ -104,6 +117,8 @@ export function CategoryPanel({
   const [sort, setSort] = useState<Sort>('rarest')
   const [facet, setFacet] = useState<string | null>(null)
   const [tier, setTier] = useState<Tier | null>(null)
+  /** Bestiary / bosstiary: '' any, 'none' not started, 'unknown', or a step number. */
+  const [stepFilter, setStepFilter] = useState('')
   const [limit, setLimit] = useState(PAGE)
   const [opened, setOpened] = useState<AnyEntry | null>(null)
   // Clicking an entry always opens its details; in edit mode the checkbox marks it.
@@ -112,6 +127,10 @@ export function CategoryPanel({
   const owned = useMemo(() => {
     if (!character) return new Map<string, number>()
     if (metric === 'outfit') return new Map(Object.entries(character.outfit))
+    if (isCreatureMetric(metric)) {
+      const steps = character.steps?.[metric] ?? {}
+      return new Map(character[metric].map((k) => [k, steps[k] ?? -1]))
+    }
     return new Map(character[metric].map((k) => [k, 0]))
   }, [character, metric])
 
@@ -122,6 +141,10 @@ export function CategoryPanel({
         const addons = owned.get(entry.key)
         const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
         const pct = outfit ? outfitFullPct(catalog, outfit) : holderPct(catalog, metric, entry)
+        if (isCreatureMetric(metric)) {
+          const step = has && addons! >= 0 ? addons : undefined
+          return { entry, pct, owned: has, complete: step === STEP_MAX[metric], step }
+        }
         const complete = has && (!outfit || outfitComplete(outfit, addons))
         return { entry, pct, owned: has, complete, addons }
       }),
@@ -148,6 +171,7 @@ export function CategoryPanel({
       if (ownership === 'missing' && r.complete) return false
       if (facet && facetOf(metric, r.entry) !== facet) return false
       if (tier && tierOf(r.pct) !== tier) return false
+      if (stepFilter && stepKey(r) !== stepFilter) return false
       if (q) {
         const hay =
           metric === 'achievement'
@@ -169,10 +193,16 @@ export function CategoryPanel({
     else if (sort === 'rarest') list.sort(byRarity)
     else list.sort((a, b) => -byRarity(a, b))
     return list
-  }, [rows, deferredQuery, ownership, facet, tier, sort, metric, character])
+  }, [rows, deferredQuery, ownership, facet, tier, stepFilter, sort, metric, character])
 
   const shown = visible.slice(0, limit)
-  const filtered = Boolean(query.trim()) || ownership !== 'all' || tier != null || facet != null
+  const filtered = Boolean(query.trim()) || ownership !== 'all' || tier != null || facet != null || stepFilter !== ''
+  const creatureMetric = isCreatureMetric(metric) ? metric : null
+  const stepCounts = useMemo(() => {
+    const out = new Map<string, number>()
+    for (const r of rows) out.set(stepKey(r), (out.get(stepKey(r)) ?? 0) + 1)
+    return out
+  }, [rows])
   const tierCounts = useMemo(() => {
     const out: Partial<Record<Tier, number>> = {}
     for (const r of rows) {
@@ -181,6 +211,11 @@ export function CategoryPanel({
     }
     return out
   }, [rows])
+  const countLabel = (
+    <span className="filters-count muted small num">
+      {visible.length.toLocaleString()} {visible.length === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}
+    </span>
+  )
   const grid = metric === 'outfit' || metric === 'mount'
   const sex: Sex = character?.sex ?? 'male'
 
@@ -204,8 +239,8 @@ export function CategoryPanel({
           </label>
           {actions}
         </div>
-        <div className="filters-bar">
-          {character && (
+        {character && (
+          <div className="filters-show">
             <Segmented
               label="Show"
               value={ownership}
@@ -234,7 +269,10 @@ export function CategoryPanel({
                 },
               ]}
             />
-          )}
+            {countLabel}
+          </div>
+        )}
+        <div className="filters-bar">
           <label className="filter-select">
             <span>Rarity</span>
             <select
@@ -253,6 +291,30 @@ export function CategoryPanel({
               ))}
             </select>
           </label>
+          {creatureMetric && character && (
+            <label className="filter-select">
+              <span>Step</span>
+              <select
+                className="select"
+                value={stepFilter}
+                onChange={(e) => {
+                  setStepFilter(e.target.value)
+                  setLimit(PAGE)
+                }}
+              >
+                <option value="">Any</option>
+                {[...STEP_LABEL[creatureMetric].keys()].reverse().map((st) => (
+                  <option key={st} value={String(st)} disabled={!stepCounts.get(String(st))}>
+                    {STEP_LABEL[creatureMetric][st]} ({stepCounts.get(String(st)) ?? 0})
+                  </option>
+                ))}
+                {stepCounts.get('unknown') ? (
+                  <option value="unknown">Step unknown ({stepCounts.get('unknown')})</option>
+                ) : null}
+                <option value="none">Not started ({stepCounts.get('none') ?? 0})</option>
+              </select>
+            </label>
+          )}
           {facets.length > 1 && (
             <label className="filter-select">
               <span>{FACET_LABEL[metric]}</span>
@@ -291,15 +353,14 @@ export function CategoryPanel({
                 setOwnership('all')
                 setTier(null)
                 setFacet(null)
+                setStepFilter('')
                 setLimit(PAGE)
               }}
             >
               Clear filters
             </button>
           )}
-          <span className="filters-count muted small num">
-            {visible.length.toLocaleString()} {visible.length === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}
-          </span>
+          {!character && countLabel}
         </div>
       </div>
 
@@ -356,6 +417,7 @@ export function CategoryPanel({
               showOwned={Boolean(character)}
               editable={editable}
               onToggle={() => onToggle?.(r.entry.key, !r.owned)}
+              onStep={(step) => onStep?.(r.entry.key, step)}
               onOpen={onOpen}
               showCount
             />
@@ -380,6 +442,7 @@ export function CategoryPanel({
         entry={opened}
         onClose={() => setOpened(null)}
         owned={opened && character ? owned.has(opened.key) : undefined}
+        ownedStep={opened && character && isCreatureMetric(metric) ? owned.get(opened.key) : undefined}
       />
     </div>
   )
@@ -392,6 +455,7 @@ function EntryRow({
   showOwned,
   editable,
   onToggle,
+  onStep,
   onOpen,
   showCount,
   added,
@@ -405,10 +469,12 @@ function EntryRow({
   showOwned: boolean
   editable: boolean
   onToggle: () => void
+  onStep?: (step: number | null) => void
   onOpen?: (entry: AnyEntry) => void
   showCount?: boolean
 }) {
   const { entry, pct, owned } = row
+  const creature = isCreatureMetric(metric) ? metric : null
   const tier = tierOf(pct)
   const sub = subtitle(metric, entry)
   const activate = onOpen ? () => onOpen(entry) : null
@@ -461,10 +527,29 @@ function EntryRow({
             {showOwned && rank != null && owned && <b style={{ color: 'var(--ok)' }}>{sub ? ' · ' : ''}You have this</b>}
           </div>
         )}
+        {creature && showOwned && (owned || editable) && (
+          <div className="row-steps">
+            {owned && row.step == null && !editable ? (
+              <span className="step-unknown">Step unknown</span>
+            ) : (
+              <StepBar
+                metric={creature}
+                step={owned ? row.step : undefined}
+                onChange={editable && onStep ? (s) => onStep(s) : undefined}
+              />
+            )}
+          </div>
+        )}
       </div>
       <RarityCell pct={pct} count={showCount ? entry.holders : undefined} />
     </div>
   )
+}
+
+/** A row's step for the Step filter: 'none' (not started), 'unknown', or the step number. */
+function stepKey(r: Row): string {
+  if (!r.owned) return 'none'
+  return r.step == null ? 'unknown' : String(r.step)
 }
 
 function subtitle(metric: Metric, e: AnyEntry): string | null {

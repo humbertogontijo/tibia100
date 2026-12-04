@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { METRIC_LABEL, METRICS, type Catalog, type Metric } from '../data/catalog'
-import { ownedCount, toggleKey, withAchievementUnlocks, type Character, type ListMetric } from '../data/characters'
+import { isCreatureMetric, STEP_MAX, METRIC_LABEL, pointsPercentile, METRICS, type Catalog, type CreatureMetric, type Metric } from '../data/catalog'
+import { achievementPoints, ownedCount, setStep, stepOf, toggleKey, withAchievementUnlocks, type Character, type ListMetric } from '../data/characters'
 import { rarestOwned } from '../lib/insights'
 import { Avatar, characterMeta, MetricTabs, RareTile } from './CharacterBits'
 import { CategoryPanel } from './CategoryPanel'
@@ -52,6 +52,8 @@ export function CharacterView({
   }, [changes])
 
   const rarest = useMemo(() => rarestOwned(catalog, character, 10), [catalog, character])
+  const points = useMemo(() => achievementPoints(character, catalog), [catalog, character])
+  const pointsPct = points ? pointsPercentile(catalog, points) : null
   const empty = METRICS.filter((m) => ownedCount(saved, m, catalog) === 0)
 
   const startEditing = () => setDraft((d) => d ?? saved)
@@ -80,7 +82,13 @@ export function CharacterView({
   }
 
   function toggle(metric: ListMetric, key: string, on: boolean) {
-    commit({ ...character, [metric]: toggleKey(character[metric], key, on) })
+    // Ticking a creature means it's completed; the step pips lower it.
+    if (isCreatureMetric(metric)) commit(setStep(character, metric, key, on ? STEP_MAX[metric] : null))
+    else commit({ ...character, [metric]: toggleKey(character[metric], key, on) })
+  }
+
+  function changeStep(metric: CreatureMetric, key: string, step: number | null) {
+    commit(setStep(character, metric, key, step))
   }
 
   function setOutfit(key: string, addons: number | null) {
@@ -104,7 +112,10 @@ export function CharacterView({
     }
     const before = new Set(character[metric])
     const merged = [...before, ...keys.filter((k) => !before.has(k))]
-    const next = { ...character, [metric]: merged }
+    let next: Character = { ...character, [metric]: merged }
+    // Picked creatures count as completed (unless already there at some step).
+    if (isCreatureMetric(metric))
+      for (const k of keys) if (!before.has(k)) next = setStep(next, metric, k, STEP_MAX[metric])
     const message = `Added ${merged.length - before.size} ${METRIC_LABEL[metric].toLowerCase()}`
     if (metric === 'achievement') commitAchievements(next, message)
     else commit(next, message)
@@ -136,6 +147,19 @@ export function CharacterView({
               </span>
             )}
           </div>
+          {points > 0 && (
+            <div className="char-points">
+              <IconTrophy />
+              <span>
+                <b>{points.toLocaleString()}</b> achievement points
+              </span>
+              {pointsPct != null && (
+                <span className="muted">
+                  · more than <b className="pct">{pointsPct}%</b> of characters
+                </span>
+              )}
+            </div>
+          )}
         </div>
         <div className="char-head-actions">
           {editable &&
@@ -230,6 +254,7 @@ export function CharacterView({
         editable={editing}
         onToggle={(key, on) => tab !== 'outfit' && toggle(tab, key, on)}
         onOutfit={setOutfit}
+        onStep={(key, step) => isCreatureMetric(tab) && changeStep(tab, key, step)}
         actions={tabActions}
       />
 
@@ -333,6 +358,7 @@ function countChanges(a: Character, b: Character): number {
     const y = new Set(b[m])
     for (const k of x) if (!y.has(k)) n++
     for (const k of y) if (!x.has(k)) n++
+    if (isCreatureMetric(m)) for (const k of x) if (y.has(k) && stepOf(a, m, k) !== stepOf(b, m, k)) n++
   }
   return n
 }

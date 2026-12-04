@@ -1,0 +1,132 @@
+import { describe, expect, it } from 'bun:test'
+import { observerCall, observerUrl, normalizeAppToken, ObserverHttpError, parseExploredAreas } from './client'
+import { DESKTOP_CATEGORIES, desktopItems, pickNew, type DesktopCategory } from './notifications'
+import { normalizeUserSettings, ruleNameProblem } from './rules'
+import { newerRelease } from './version'
+import type { AllNotifications } from './types'
+
+const allOn = Object.fromEntries(DESKTOP_CATEGORIES.map((c) => [c, true])) as Record<DesktopCategory, boolean>
+
+describe('observerUrl', () => {
+  it('fills path params and repeats array query params', () => {
+    expect(observerUrl('/House/HousesOfTowns/{world}', { world: 'Mont Real' }, { towns: ['Thais', 'Venore'] })).toBe(
+      'https://observer.tibia.com/api/v1.0/House/HousesOfTowns/Mont%20Real?towns=Thais&towns=Venore',
+    )
+  })
+})
+
+describe('observerCall', () => {
+  it('sends the bearer and parses JSON', async () => {
+    let seen: Request | null = null
+    const fetchImpl = (async (url: string, init: RequestInit) => {
+      seen = new Request(url, init)
+      return new Response('["Thais"]', { status: 200 })
+    }) as unknown as typeof fetch
+    const towns = await observerCall('houseTownsOfWorld', { bearerToken: 'abc', pathParams: { world: 'Bona' }, fetchImpl })
+    expect(towns).toEqual(['Thais'])
+    expect(seen!.headers.get('authorization')).toBe('Bearer abc')
+    expect(seen!.url).toBe('https://observer.tibia.com/api/v1.0/House/TownsOfWorld/Bona')
+  })
+
+  it('throws ObserverHttpError with the status', async () => {
+    const fetchImpl = (async () => new Response('nope', { status: 401 })) as unknown as typeof fetch
+    const err = await observerCall('worlds', { bearerToken: 'x', fetchImpl }).catch((e) => e)
+    expect(err).toBeInstanceOf(ObserverHttpError)
+    expect((err as ObserverHttpError).unauthorized).toBe(true)
+  })
+})
+
+describe('normalizeAppToken', () => {
+  it('lowercases and validates', () => {
+    expect(normalizeAppToken(' AB12C ')).toBe('ab12c')
+    expect(() => normalizeAppToken('abc')).toThrow()
+  })
+})
+
+describe('parseExploredAreas', () => {
+  it('accepts bare id lists', () => {
+    expect(parseExploredAreas([{ world: 'Bona', exploredAreas: [1, '2'] }])).toEqual([
+      { world: 'Bona', exploredAreas: [{ areaId: 1, name: '1' }, { areaId: 2, name: '2' }] },
+    ])
+  })
+})
+
+const sample: Partial<AllNotifications> = {
+  miniWorldChanges: [{ notificationId: 7, world: 'Bona', title: 'Fury Gates', body: 'Open in Thais', ruleIds: [] }],
+  raidAnnouncements: [
+    {
+      raidId: 3,
+      announcementDate: '2026-12-04T10:00:00Z',
+      startDate: '2026-12-04T10:05:00Z',
+      worldName: 'Bona',
+      areaName: 'Thais',
+      subareaName: '',
+      ruleIds: [],
+    },
+  ],
+  characterBazaarNotification: [
+    { characterVocation: 'elderDruid', characterLevel: 400, auctionId: 99, minimumBid: 12000, auctionEnd: '2026-12-06T10:00:00Z' },
+  ],
+}
+
+describe('desktopItems', () => {
+  it('keys raids by stage so the start notifies again', () => {
+    const before = desktopItems(sample, Date.parse('2026-12-04T10:01:00Z')).find((i) => i.category === 'raid')!
+    const after = desktopItems(sample, Date.parse('2026-12-04T10:06:00Z')).find((i) => i.category === 'raid')!
+    expect(before.key).not.toBe(after.key)
+    expect(after.title).toBe('Raid started on Bona')
+  })
+
+  it('links bazaar auctions', () => {
+    const b = desktopItems(sample).find((i) => i.category === 'bazaar')!
+    expect(b.url).toContain('auctionid=99')
+    expect(b.title).toBe('Auction: level 400 Elder Druid')
+  })
+})
+
+describe('pickNew', () => {
+  const items = desktopItems(sample, 0)
+
+  it('baselines on the first poll', () => {
+    const r = pickNew(items, null, allOn)
+    expect(r.show).toEqual([])
+    expect(r.seen).toHaveLength(items.length)
+  })
+
+  it('shows unseen items of enabled categories only', () => {
+    const r = pickNew(items, ['mwc:7'], { ...allOn, bazaar: false })
+    expect(r.show.map((i) => i.category)).toEqual(['raid'])
+    expect(r.seen).toContain('bazaar:99')
+  })
+})
+
+describe('rules', () => {
+  it('fills missing groups', () => {
+    const s = normalizeUserSettings({ miniWorldChangeNotificationRules: [] } as never)
+    expect(s.raidNotificationRules).toEqual([])
+    expect(s.newsNotificationRule.cipsoftNews).toBe('none')
+  })
+
+  it('validates rule names with the server pattern', () => {
+    const limits = { ruleNameValidationParameters: { maxLength: 10, validationRegex: "^['a-zA-Z0-9\\s-]*$" } } as never
+    expect(ruleNameProblem('Raids Bona', limits)).toBeNull()
+    expect(ruleNameProblem('Raids: Bona', limits)).not.toBeNull()
+    expect(ruleNameProblem('Much too long name', limits)).toBe('At most 10 characters.')
+  })
+})
+
+describe('newerRelease', () => {
+  const rel = (tag: string, extra: object = {}) => ({
+    tag_name: tag,
+    draft: false,
+    prerelease: false,
+    html_url: `https://x/${tag}`,
+    assets: [{ name: 'trueface-extension.zip', browser_download_url: `https://x/${tag}.zip` }],
+    ...extra,
+  })
+  it('picks the newest extension release above the current version', () => {
+    const list = [rel('extension-v0.2.0'), rel('extension-v0.10.0'), rel('extension-v0.11.0', { prerelease: true }), rel('v9.0.0')]
+    expect(newerRelease(list, '0.1.0')).toEqual({ version: '0.10.0', url: 'https://x/extension-v0.10.0', zipUrl: 'https://x/extension-v0.10.0.zip', xpiUrl: null })
+    expect(newerRelease(list, '0.10.0')).toBeNull()
+  })
+})

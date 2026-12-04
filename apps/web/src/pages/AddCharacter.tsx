@@ -102,6 +102,7 @@ export function AddCharacterPage() {
               quest: snap.quest,
               mount: snap.mount,
               outfit: snap.outfit,
+              steps: snap.steps,
             }
           : {}),
       }),

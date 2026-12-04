@@ -22,6 +22,7 @@ import {
 import { outfitFullPct } from '../lib/insights'
 import { formatPct, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
+import { pageSend, useExtension } from '../observer/bridge'
 import { IconAlert, IconCheck, IconExternal, IconMount, IconPaste, IconPlus, IconScroll, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
 import { Dialog, Sprite, TierBadge } from './ui'
 
@@ -53,11 +54,31 @@ export function AchievementImportDialog({
   const [result, setResult] = useState<AchievementPageResult | null>(null)
   const [error, setError] = useState<'plain' | 'empty' | null>(null)
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
+  const extension = useExtension()
+  const [fetching, setFetching] = useState(false)
+  const [fetchError, setFetchError] = useState<string | null>(null)
 
   function reset() {
     setResult(null)
     setError(null)
     setChosen(new Set())
+    setFetchError(null)
+  }
+
+  /** With the TrueFace extension: read the page with the visitor's own tibia.com login. */
+  function fetchFromTibia() {
+    setFetching(true)
+    setFetchError(null)
+    pageSend({ type: 'tibiaAchievementsPage', name: character.name })
+      .then(({ html }) => {
+        const parsed = parseAchievementPage(html, catalog)
+        if (!parsed.listed) throw new Error(`tibia.com did not list any achievements for ${character.name}.`)
+        setError(null)
+        setResult(parsed)
+        setChosen(new Set())
+      })
+      .catch((err: unknown) => setFetchError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setFetching(false))
   }
   const close = () => {
     reset()
@@ -174,34 +195,52 @@ export function AchievementImportDialog({
       }
     >
       {!result ? (
-        <ol className="howto">
-          <li>
-            <div>
-              <b>Open your character's page on Tibia.com</b>
-              <p>
-                Log in, go to <i>Account Management</i> and click <i>Edit</i> next to {character.name}. The page lists
-                every achievement under “Display Character Achievements”.
-              </p>
-              <a className="btn btn-sm" style={{ marginTop: 8 }} href={tibiaEditUrl(character.name)} target="_blank" rel="noreferrer">
-                Open Tibia.com <IconExternal />
-              </a>
+        <div className="stack gap-16">
+          {extension && (
+            <div className="banner banner-accent">
+              <IconCheck />
+              <div className="stack gap-8 grow">
+                <span>
+                  <b>TrueFace extension found.</b> Read {character.name}'s achievements straight from tibia.com, using your login
+                  in this browser.
+                </span>
+                <button type="button" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} disabled={fetching} onClick={fetchFromTibia}>
+                  {fetching ? 'Reading tibia.com…' : 'Import from tibia.com'}
+                </button>
+                {fetchError && <span className="small">{fetchError}</span>}
+              </div>
             </div>
-          </li>
-          <li>
-            <div>
-              <b>Copy the whole page</b>
-              <p>
-                Press <kbd>{MOD}</kbd> + <kbd>A</kbd> to select everything, then <kbd>{MOD}</kbd> + <kbd>C</kbd> to copy.
-              </p>
-            </div>
-          </li>
-          <li>
-            <div className="stack gap-8">
-              <b>Paste it here</b>
-              {pasteZone(false)}
-            </div>
-          </li>
-        </ol>
+          )}
+          {extension && <p className="muted small">Or copy the page yourself:</p>}
+          <ol className="howto">
+            <li>
+              <div>
+                <b>Open your character's page on Tibia.com</b>
+                <p>
+                  Log in, go to <i>Account Management</i> and click <i>Edit</i> next to {character.name}. The page lists
+                  every achievement under “Display Character Achievements”.
+                </p>
+                <a className="btn btn-sm" style={{ marginTop: 8 }} href={tibiaEditUrl(character.name)} target="_blank" rel="noreferrer">
+                  Open Tibia.com <IconExternal />
+                </a>
+              </div>
+            </li>
+            <li>
+              <div>
+                <b>Copy the whole page</b>
+                <p>
+                  Press <kbd>{MOD}</kbd> + <kbd>A</kbd> to select everything, then <kbd>{MOD}</kbd> + <kbd>C</kbd> to copy.
+                </p>
+              </div>
+            </li>
+            <li>
+              <div className="stack gap-8">
+                <b>Paste it here</b>
+                {pasteZone(false)}
+              </div>
+            </li>
+          </ol>
+        </div>
       ) : (
         <div className="import-result">
           {pasteZone(true)}

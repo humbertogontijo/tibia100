@@ -18,8 +18,12 @@ import {
 } from '../lib/creatureChecks'
 import { assetUrl } from '../lib/paths'
 import { creatureSprites } from '../lib/sprites'
+import { ObserverTool } from '../observer/ObserverTool'
 
-const TOOLS = [{ id: 'creature-checker', label: 'Creature checker' }] as const
+const TOOLS = [
+  { id: 'creature-checker', label: 'Creature checker' },
+  { id: 'observer', label: 'Observer' },
+] as const
 
 export function ToolsPage() {
   const { tool } = useParams()
@@ -40,6 +44,7 @@ export function ToolsPage() {
         ))}
       </div>
       {tool === 'creature-checker' && <CreatureChecker />}
+      {tool === 'observer' && <ObserverTool />}
     </div>
   )
 }

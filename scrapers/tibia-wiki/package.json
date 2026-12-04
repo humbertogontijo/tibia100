@@ -13,7 +13,8 @@
     "./generated/v1/outfits": "./generated/v1/outfits.ts",
     "./generated/v1/mounts": "./generated/v1/mounts.ts",
     "./generated/v1/items": "./generated/v1/items.ts",
-    "./generated/v1/quests": "./generated/v1/quests.ts"
+    "./generated/v1/quests": "./generated/v1/quests.ts",
+    "./generated/v1/titles": "./generated/v1/titles.ts"
   },
   "dependencies": {
     "@tibia-true-face/shared": "workspace:*"
