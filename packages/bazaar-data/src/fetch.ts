@@ -2,8 +2,7 @@ import { parseAuctionHeaderFromHtml } from './auction_header.ts'
 import { toCetDateString, toIsoUtc } from './datetime.ts'
 import { normalizeSex, normalizeVocation } from './canon.ts'
 import {
-  mountIdsFromHtml,
-  outfitKeysFromHtml,
+  applyPagedSections,
   PAGED_SECTION_TYPES,
   parseDetailsHtml,
   type PagedSection,
@@ -11,7 +10,7 @@ import {
 } from './details_html.ts'
 import type { TibiaHttp } from './http_client.ts'
 import type { AuctionFact } from './models.ts'
-import { utcIsoNow } from './models.ts'
+import { FACT_SCHEMA, utcIsoNow } from './models.ts'
 import { auctionDetailUrl, NEWEST_AUCTIONS_URL, PAST_TRADES_URL, TIBIA_SITE_ROOT } from './urls.ts'
 
 /** Highest auction id on the bazaar right now (current auctions sorted by start date, newest first). */
@@ -28,9 +27,13 @@ const PAGED_ENDPOINT = 'https://www.tibia.com/websiteservices/handle_charactertr
 export function headerAndDetailsToFact(
   header: NonNullable<ReturnType<typeof parseAuctionHeaderFromHtml>>,
   details: ParsedDetails,
+  /** Metrics whose lists may be partial (a later page failed to load). */
+  partial: string[] = [],
 ): AuctionFact | null {
   const end = header.auction_end
   if (!end) return null
+  const unknown = [...partial]
+  if (details.unknown_achievements.length) unknown.push('achievement')
   if (details.unknown_achievements.length) {
     console.log(
       `[parse] auction ${header.auction_id}: ${details.unknown_achievements.length} achievement(s) ` +
@@ -59,39 +62,58 @@ export function headerAndDetailsToFact(
     // An achievement the wiki catalog does not know yet would be silently dropped. Mark the
     // list unknown instead, so stats skip it and the next sync (with a fresher catalog,
     // `bun run wiki:build`) fetches the auction again.
-    ...(details.unknown_achievements.length ? { unknown_metrics: ['achievement'] } : {}),
+    // Partial lists are marked the same way, so they are fetched again rather than kept short.
+    ...(unknown.length ? { unknown_metrics: unknown } : {}),
+    schema: FACT_SCHEMA,
+    details: details.details,
     scraped_at: utcIsoNow(),
   }
 }
 
-/** Fetch pages 2..N of the outfit/mount sections and merge them into `details`. */
+/** Metrics fed by each paginated section, flagged unknown when its later pages fail to load. */
+const SECTION_METRIC: Record<PagedSection, string> = {
+  ItemSummary: 'item',
+  StoreItemSummary: 'item',
+  Mounts: 'mount',
+  StoreMounts: 'mount',
+  Outfits: 'outfit',
+  StoreOutfits: 'outfit',
+  Familiars: 'familiar',
+}
+
+/**
+ * Fetch pages 2..N of every paginated section into `details.paged`, then rebuild the lists.
+ * Returns the metrics whose lists stayed partial because a page failed.
+ */
 async function fetchPagedExtras(
   http: TibiaHttp,
   auctionId: number,
   details: ParsedDetails,
   referer: string,
-): Promise<void> {
-  const targets: [PagedSection, 'outfit_slugs' | 'mount_ids', (html: string) => string[]][] = [
-    ['Outfits', 'outfit_slugs', outfitKeysFromHtml],
-    ['StoreOutfits', 'outfit_slugs', outfitKeysFromHtml],
-    ['Mounts', 'mount_ids', mountIdsFromHtml],
-    ['StoreMounts', 'mount_ids', mountIdsFromHtml],
-  ]
-  for (const [section, field, extract] of targets) {
+): Promise<string[]> {
+  const partial = new Set<string>()
+  for (const section of Object.keys(PAGED_SECTION_TYPES) as PagedSection[]) {
     for (let page = 2; page <= details.pages[section]; page++) {
-      const json = await http.postFormJson<{ AjaxObjects?: { Data?: string }[] }>(
-        PAGED_ENDPOINT,
-        {
-          auctionid: String(auctionId),
-          currentpage: String(page),
-          type: String(PAGED_SECTION_TYPES[section]),
-        },
-        referer,
-      )
-      const html = json.AjaxObjects?.[0]?.Data ?? ''
-      details[field] = [...new Set([...details[field], ...extract(html)])].sort()
+      try {
+        const json = await http.postFormJson<{ AjaxObjects?: { Data?: string }[] }>(
+          PAGED_ENDPOINT,
+          {
+            auctionid: String(auctionId),
+            currentpage: String(page),
+            type: String(PAGED_SECTION_TYPES[section]),
+          },
+          referer,
+        )
+        details.paged[section].push(json.AjaxObjects?.[0]?.Data ?? '')
+      } catch (exc) {
+        console.log(`[scan] auction ${auctionId}: ${section} page ${page} failed: ${exc}`)
+        partial.add(SECTION_METRIC[section])
+        break
+      }
     }
   }
+  applyPagedSections(details)
+  return [...partial]
 }
 
 /**
@@ -117,12 +139,7 @@ export async function fetchAuctionById(http: TibiaHttp, auctionId: number): Prom
     return { kind: 'running', end: header.auction_end }
   }
   const details = parseDetailsHtml(html)
-  try {
-    await fetchPagedExtras(http, auctionId, details, url)
-  } catch (exc) {
-    // Page 1 of outfits/mounts is still useful; flag nothing as unknown for a partial list.
-    console.log(`[scan] paged extras failed auction_id=${auctionId}: ${exc}`)
-  }
-  const fact = headerAndDetailsToFact(header, details)
+  const partial = await fetchPagedExtras(http, auctionId, details, url)
+  const fact = headerAndDetailsToFact(header, details, partial)
   return fact ? { kind: 'fact', fact } : { kind: 'dead' }
 }

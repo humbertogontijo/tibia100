@@ -10,7 +10,7 @@ import type { AchievementCatalogEntry, PublicWikiCatalog } from './types'
 
 let cached: PublicWikiCatalog | undefined
 
-/** Lazily assembled catalog from parsed `generated/v1` slices (refresh via `bun run build:wiki-catalog`). */
+/** Lazily assembled catalog from parsed `generated/v1` slices (refresh via `bun run wiki:build`). */
 export function getPublicWikiCatalog(): PublicWikiCatalog {
   if (cached) return cached
   const achievementBySlug: Record<string, AchievementCatalogEntry> = {}
@@ -33,8 +33,3 @@ export function getPublicWikiCatalog(): PublicWikiCatalog {
   return cached
 }
 
-/** Same as {@link getPublicWikiCatalog} but omits the heavy `items` slice (client/API lazy load). */
-export function getPublicWikiCatalogLite(): PublicWikiCatalog {
-  const catalog = getPublicWikiCatalog()
-  return { ...catalog, items: [] }
-}

@@ -85,7 +85,7 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
   for (let id = newest; id >= state.epoch; id--) if (!isSettled(id)) todo++
   console.log(
     `[scan] ids ${state.epoch}..${newest} · have ${known.size} facts` +
-      (incomplete ? ` (+${incomplete} incomplete, re-fetching)` : '') +
+      (incomplete ? ` (+${incomplete} incomplete or older format, re-fetching)` : '') +
       ' · ' +
       `${todo.toLocaleString()} ids to ask · ceiling ${http.maxRate}/s`,
   )

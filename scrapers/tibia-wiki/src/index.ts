@@ -9,7 +9,7 @@ export type {
   PublicWikiCatalog,
   WikiCatalog,
 } from './types'
-export { getPublicWikiCatalog, getPublicWikiCatalogLite } from './publicCatalog'
+export { getPublicWikiCatalog } from './publicCatalog'
 export { achievementSlugForStorage, creatureSlugFromWiki } from './slug'
 export { splitExpandedCreatures } from './splitCreatures'
 export {

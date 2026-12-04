@@ -21,7 +21,65 @@ export type AuctionFact = {
    * Stats exclude the auction from that metric's population instead of counting it as "has none".
    */
   unknown_metrics?: string[]
+  /** Fact format version; facts below {@link FACT_SCHEMA} are fetched again by the sync. */
+  schema?: number
+  /** Everything else the auction page shows (from {@link FACT_SCHEMA} 2). */
+  details?: AuctionDetails
   scraped_at: string
+}
+
+/**
+ * 2: every auction page section is kept in `details`, and every page of the paged sections
+ * (items, store items, outfits, mounts, familiars) is fetched.
+ */
+export const FACT_SCHEMA = 2
+
+/**
+ * Item key: client object id, plus `:t<N>` for a tiered item (`"34097:t2"`).
+ * Labels from the page are kept as shown (creature, charm, weapon names …) except where noted.
+ */
+export type AuctionDetails = {
+  /** ISO time the auction started. */
+  auction_start: string | null
+  /** Outfit shown on the auction: `lookType:addons`. */
+  outfit_look: string | null
+  /** Items the seller featured on the auction (item keys). */
+  featured_items: string[]
+  /**
+   * The General block, keyed by snake_case label (`hit_points`, `gold`, `achievement_points`,
+   * `boss_points`, `creation_date` …). Whole numbers are numbers, yes/no are booleans, dates are
+   * ISO strings, and anything else (`"7/7"`, `"197/266"`) is the text as shown.
+   */
+  general: Record<string, number | boolean | string>
+  /** snake_case skill → `[level, percent to next level]`. */
+  skills: Record<string, [number, number]>
+  /** Item key → amount, over every page. */
+  items: Record<string, number>
+  store_items: Record<string, number>
+  /** The store subsets of the top-level `outfit_slugs` / `mount_ids`. */
+  store_outfit_slugs: string[]
+  store_mount_ids: string[]
+  /** Familiar (summon) ids. */
+  familiars: string[]
+  /** Blessing name → amount (0 kept). */
+  blessings: Record<string, number>
+  imbuements: string[]
+  /** Charm name → `[type, grade, cost in charm points]`. */
+  charms: Record<string, [string, number, number]>
+  map_areas: string[]
+  titles: string[]
+  /** Creature key (as `bestiary_slugs`) → `[step 0–4, kills, mastery 0/1]`. */
+  bestiary: Record<string, [number, number, number]>
+  /** Boss key (as `bosstiary_slugs`) → `[step, kills]`. */
+  bosstiary: Record<string, [number, number]>
+  /** Bounty Talisman block, same value rules as `general`. */
+  bounty_talisman: Record<string, number | boolean | string>
+  /** Revealed gems: `[gem, mod 1, mod 2, mod 3?]`. */
+  gems: string[][]
+  /** Fragment progress: `[grade, mod]` rows. */
+  fragments: { supreme: [string, string][]; basic: [string, string][] }
+  /** Weapon → `[level, max level, total progress, mastery 0/1]`. */
+  proficiencies: Record<string, [number, number, number, number]>
 }
 
 export function utcIsoNow(): string {
@@ -56,6 +114,10 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
     mount_ids: stringArray(row.mount_ids),
     ...(Array.isArray(row.unknown_metrics) && row.unknown_metrics.length
       ? { unknown_metrics: stringArray(row.unknown_metrics) }
+      : {}),
+    ...(row.schema != null ? { schema: Number(row.schema) } : {}),
+    ...(row.details && typeof row.details === 'object'
+      ? { details: row.details as AuctionDetails }
       : {}),
     scraped_at: String(row.scraped_at ?? utcIsoNow()),
   }

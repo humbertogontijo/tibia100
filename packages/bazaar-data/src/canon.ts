@@ -11,9 +11,7 @@
  * | mount       | client mount id                       | `"387"`                          |
  * | item        | client object id                      | `"3043"`                         |
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
-import { DATA_DIR } from './paths.ts'
+import achievementsWiki from '../../../scrapers/tibia-wiki/generated/v1/achievements.ts'
 
 export function creatureKey(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '')
@@ -37,24 +35,16 @@ export function achievementNameKey(name: string): string {
     .replace(/[^a-z0-9]/g, '')
 }
 
-type WikiAchievementLite = { achievementId: string | null; name: string; slug: string }
-
 let achievementIndex: Map<string, string> | null = null
 
-/** Achievement name/slug → client id, from the committed wiki catalog. */
+/** Achievement name/slug → client id, from the wiki catalog (`bun run wiki:build`). */
 export function achievementIdIndex(): Map<string, string> {
   if (achievementIndex) return achievementIndex
-  const path = join(DATA_DIR, 'wiki', 'catalog-lite.json')
   const index = new Map<string, string>()
-  if (existsSync(path)) {
-    const catalog = JSON.parse(readFileSync(path, 'utf8')) as {
-      achievements: WikiAchievementLite[]
-    }
-    for (const a of catalog.achievements) {
-      if (!a.achievementId) continue
-      index.set(achievementNameKey(a.name), a.achievementId)
-      index.set(achievementNameKey(a.slug.replace(/_/g, ' ')), a.achievementId)
-    }
+  for (const a of achievementsWiki) {
+    if (!a.achievementId) continue
+    index.set(achievementNameKey(a.name), a.achievementId)
+    index.set(achievementNameKey(a.slug.replace(/_/g, ' ')), a.achievementId)
   }
   achievementIndex = index
   return index

@@ -8,7 +8,7 @@ import {
 import { dirname } from 'node:path'
 import { gzipSync, gunzipSync } from 'node:zlib'
 import type { AuctionFact } from './models.ts'
-import { rowToAuctionFact, utcIsoNow } from './models.ts'
+import { FACT_SCHEMA, rowToAuctionFact, utcIsoNow } from './models.ts'
 import {
   FACTS_DIR,
   MANIFEST_PATH,
@@ -97,14 +97,17 @@ export function setToRanges(ids: Iterable<number>): IdRanges {
 }
 
 /**
- * Auction ids we already have complete facts for. Facts with `unknown_metrics` (written by the
- * old broken parser) are left out so the scan fetches them again and replaces them.
+ * Auction ids we already have complete facts for. Facts with `unknown_metrics`, or written in an
+ * older format than {@link FACT_SCHEMA}, are left out so the scan fetches them again and
+ * replaces them.
  */
 export function knownAuctionIds(): { complete: Set<number>; incomplete: number } {
   const complete = new Set<number>()
   let incomplete = 0
   for (const row of iterAllFactRows()) {
-    if (Array.isArray(row.unknown_metrics) && row.unknown_metrics.length) incomplete++
+    const partial = Array.isArray(row.unknown_metrics) && row.unknown_metrics.length > 0
+    const outdated = Number(row.schema ?? 1) < FACT_SCHEMA
+    if (partial || outdated) incomplete++
     else complete.add(Number(row.auction_id))
   }
   return { complete, incomplete }
@@ -129,6 +132,45 @@ function writeJsonlGz(path: string, facts: AuctionFact[]): void {
   writeFileSync(path, gzipSync(Buffer.from(body, 'utf8')))
 }
 
+const LIST_FIELDS = [
+  'achievement_ids',
+  'bestiary_slugs',
+  'bosstiary_slugs',
+  'quest_keys',
+  'item_keys',
+  'outfit_slugs',
+  'mount_ids',
+] as const
+
+/**
+ * A re-fetch must never lose data. tibia.com blanks some sections of older auctions (achievements
+ * show "No achievements." months after the auction, with 0 achievement points), so when the new
+ * snapshot has an empty list the earlier one had filled, keep the earlier list.
+ */
+export function keepEarlierLists(next: AuctionFact, prev: AuctionFact | undefined): AuctionFact {
+  if (!prev) return next
+  const out: AuctionFact = { ...next }
+  const kept: string[] = []
+  for (const field of LIST_FIELDS) {
+    if (next[field].length === 0 && prev[field].length > 0) {
+      out[field] = prev[field]
+      kept.push(field)
+    }
+  }
+  if (kept.includes('achievement_ids') && out.details) {
+    // The page's 0 points go with the blanked list; keep the earlier value, or drop it as unknown.
+    const general = { ...out.details.general }
+    const earlier = prev.details?.general.achievement_points
+    if (earlier !== undefined) general.achievement_points = earlier
+    else delete general.achievement_points
+    out.details = { ...out.details, general }
+  }
+  if (kept.length) {
+    console.log(`[facts] auction ${next.auction_id}: page now empty for ${kept.join(', ')}, kept earlier`)
+  }
+  return out
+}
+
 export function writeFacts(facts: Iterable<AuctionFact>): number {
   const byDay = new Map<string, AuctionFact[]>()
   for (const fact of facts) {
@@ -144,9 +186,10 @@ export function writeFacts(facts: Iterable<AuctionFact>): number {
     let merged = rows
     if (existsSync(path)) {
       const existing = readJsonlGz(path)
+      const before = new Map(existing.map((r) => [r.auction_id, r]))
       const newIds = new Set(rows.map((r) => r.auction_id))
       const kept = existing.filter((r) => !newIds.has(r.auction_id))
-      merged = [...kept, ...rows]
+      merged = [...kept, ...rows.map((r) => keepEarlierLists(r, before.get(r.auction_id)))]
     }
     writeJsonlGz(path, merged)
     written += rows.length

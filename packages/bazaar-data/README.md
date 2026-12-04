@@ -29,7 +29,15 @@ The sync asks tibia.com for every auction id from the newest one on the bazaar d
 | its "internal error" page (unused id, or an auction it no longer serves) | `state.dead` |
 | an auction still running | `state.running` with its end time; asked again after it ends |
 
-Facts the old parser left incomplete (`unknown_metrics`) are fetched again and replaced.
+A fact keeps everything the auction page shows, so nothing needs scraping again for new
+statistics: the flat lists the stats use (`achievement_ids`, `bestiary_slugs`, …) plus `details`
+(General block, skills, items and store items with amounts and tiers, bestiary/bosstiary step and
+kills, charms, blessings, imbuements, titles, gems, fragments, proficiencies, familiars …; see
+`AuctionDetails` in `src/models.ts`). Every page of the paginated sections is fetched.
+
+Facts that are incomplete (`unknown_metrics`: an achievement the wiki catalog doesn't know yet, or
+a later page that failed to load) or written in an older format (`schema` below `FACT_SCHEMA`) are
+fetched again and replaced.
 
 **Speed.** tibia.com is behind a Cloudflare per-IP rate limit of roughly 20 requests per 30 s
 (about 0.65/s), shared by page loads and the outfit/mount page requests. The sync paces itself at

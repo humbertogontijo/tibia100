@@ -43,6 +43,7 @@ bun run dev
 ## Data jobs
 
 ```bash
+bun run wiki:build       # refresh the TibiaWiki catalog (scrapers/tibia-wiki/generated/v1, the only copy)
 bun run bazaar:sync      # fetch finished auctions newest → epoch (Ctrl-C safe, resumes)
 bun run bazaar:repair    # one-off cleanup of facts from the old caption parser (idempotent)
 bun run site:data
