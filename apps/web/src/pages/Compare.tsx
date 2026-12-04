@@ -85,7 +85,7 @@ export function ComparePage() {
             </div>
             <div className="score">
               {METRICS.map((m) => (
-                <ScoreRow key={m} metric={m} a={a} b={b} active={metric === m} onClick={() => setMetric(m)} />
+                <ScoreRow key={m} catalog={catalog} metric={m} a={a} b={b} active={metric === m} onClick={() => setMetric(m)} />
               ))}
             </div>
           </div>
@@ -131,20 +131,22 @@ function Picker({
 }
 
 function ScoreRow({
+  catalog,
   metric,
   a,
   b,
   active,
   onClick,
 }: {
+  catalog: Catalog
   metric: Metric
   a: Character
   b: Character
   active: boolean
   onClick: () => void
 }) {
-  const na = ownedCount(a, metric)
-  const nb = ownedCount(b, metric)
+  const na = ownedCount(a, metric, catalog)
+  const nb = ownedCount(b, metric, catalog)
   const max = Math.max(na, nb, 1)
   return (
     <div className="score-row" role="button" tabIndex={0} aria-current={active} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
@@ -247,7 +249,7 @@ function Column({ title, items, hiddenOnMobile }: { title: string; items: Item[]
               <div key={entry.key} className={`entry readonly tier-${t}`}>
                 <div className="title" style={{ minWidth: 0 }}>
                   <span className="nm">{entry.name}</span>
-                  {t !== 'common' && t !== 'unknown' && <TierBadge tier={t} />}
+                  {t !== 'common' && <TierBadge tier={t} />}
                 </div>
                 <RarityCell pct={pct} />
               </div>

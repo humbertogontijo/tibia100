@@ -23,13 +23,13 @@ export function RarityCell({ pct, count }: { pct: number | null; count?: number 
   const t = tierOf(pct)
   return (
     <div className={`right tier-${t}`}>
-      <span className="pct small" title={pct == null ? 'Not tracked by the bazaar data' : `${pct.toFixed(3)}% of characters`}>
+      <span className="pct small" title={pct == null ? 'No character in the bazaar sample has it' : `${pct.toFixed(3)}% of characters`}>
         {count != null && (
           <span className="count-chars">
             {count.toLocaleString()} {count === 1 ? 'char' : 'chars'} ·{' '}
           </span>
         )}
-        {pct == null ? 'No data' : formatPct(pct)}
+        {pct == null ? 'None seen' : formatPct(pct)}
       </span>
       <div className="meter" aria-hidden>
         <span style={{ width: `${pct == null ? 0 : Math.max(2, Math.min(100, pct))}%` }} />
@@ -40,6 +40,27 @@ export function RarityCell({ pct, count }: { pct: number | null; count?: number 
         </span>
       )}
     </div>
+  )
+}
+
+/** The explicit "I have this" control on rows and cards. Clicks don't reach the row. */
+export function CheckButton({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={on}
+      aria-label={label}
+      title={on ? 'You have this — click to unmark' : 'Mark as yours'}
+      className={on ? 'check check-btn on' : 'check check-btn'}
+      onClick={(e) => {
+        e.stopPropagation()
+        onToggle()
+      }}
+      onKeyDown={(e) => e.stopPropagation()}
+    >
+      <IconCheck />
+    </button>
   )
 }
 
@@ -108,6 +129,10 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  // The native "close" event also fires (asynchronously) when we close it ourselves; only report
+  // closes the browser made while we still wanted it open, or it would undo a newer state.
+  const openRef = useRef(open)
+  openRef.current = open
   useEffect(() => {
     const d = ref.current
     if (!d) return
@@ -120,7 +145,9 @@ export function Dialog({
       className="dialog"
       style={wide ? { width: 'min(760px, calc(100vw - 24px))' } : undefined}
       aria-labelledby={titleId}
-      onClose={onClose}
+      onClose={() => {
+        if (openRef.current) onClose()
+      }}
       onCancel={(e) => {
         e.preventDefault()
         onClose()

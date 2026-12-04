@@ -3,7 +3,7 @@
  * category is a list of canonical catalog keys (see the data pipeline's `canon.ts`).
  */
 import { useSyncExternalStore } from 'react'
-import type { Metric } from './catalog'
+import type { Catalog, Metric } from './catalog'
 
 export type Sex = 'male' | 'female'
 
@@ -27,6 +27,11 @@ export type Character = {
   mount: string[]
   /** Outfit key → addons bitmask (0 = base only, 1 = first, 2 = second, 3 = both). */
   outfit: Record<string, number>
+  /**
+   * When each owned key was added (epoch ms), per metric. Maintained by `saveCharacter`; keys
+   * from before this existed have no stamp (see `addedAt` for the fallback).
+   */
+  added?: Partial<Record<Metric, Record<string, number>>>
   createdAt: string
   updatedAt: string
 }
@@ -110,10 +115,42 @@ export function getCharacter(id: string): Character | undefined {
   return read().find((c) => c.id === id)
 }
 
+const METRIC_KEYS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount']
+const ownedKeys = (c: Character, m: Metric): string[] => (m === 'outfit' ? Object.keys(c.outfit) : c[m])
+
+/**
+ * Stamp keys that became owned since `prev` (or all of them for a new record) and drop stamps of
+ * keys no longer owned. A new Char Bazaar character's keys are stamped with the auction date.
+ */
+function stampAdded(prev: Character | undefined, next: Character): Character['added'] {
+  const now = Date.now()
+  const base =
+    !prev && next.source.kind === 'bazaar' ? Date.parse(`${next.source.auctionDate}T12:00:00Z`) || now : now
+  const out: NonNullable<Character['added']> = {}
+  for (const m of METRIC_KEYS) {
+    const had = prev ? new Set(ownedKeys(prev, m)) : null
+    const old = next.added?.[m] ?? {}
+    const stamps: Record<string, number> = {}
+    for (const k of ownedKeys(next, m)) {
+      if (old[k] != null) stamps[k] = old[k]
+      else if (!had || !had.has(k)) stamps[k] = base
+    }
+    if (Object.keys(stamps).length) out[m] = stamps
+  }
+  return out
+}
+
+/** When a key was added to a character: its stamp, else the import/creation date. */
+export function addedAt(c: Character, metric: Metric, key: string): number {
+  const stamp = c.added?.[metric]?.[key]
+  if (stamp != null) return stamp
+  return Date.parse(c.source.kind === 'bazaar' ? `${c.source.auctionDate}T12:00:00Z` : c.createdAt) || 0
+}
+
 export function saveCharacter(c: Character): Character {
-  const next = { ...c, updatedAt: new Date().toISOString() }
   const all = read()
   const i = all.findIndex((x) => x.id === c.id)
+  const next = { ...c, added: stampAdded(i >= 0 ? all[i] : undefined, c), updatedAt: new Date().toISOString() }
   write(i >= 0 ? all.map((x, j) => (j === i ? next : x)) : [...all, next])
   return next
 }
@@ -148,8 +185,13 @@ export function newCharacter(init: Partial<Character> & { name: string }): Chara
   }
 }
 
-export function ownedCount(c: Character, metric: Metric): number {
-  return metric === 'outfit' ? Object.keys(c.outfit).length : c[metric].length
+/** How many tracked entries the character has (keys the catalog no longer lists, such as store
+ * outfits/mounts saved before they were dropped, aren't counted). */
+export function ownedCount(c: Character, metric: Metric, catalog?: Catalog): number {
+  const keys = metric === 'outfit' ? Object.keys(c.outfit) : c[metric]
+  if (!catalog) return keys.length
+  const index = catalog.index[metric]
+  return keys.filter((k) => index.has(k)).length
 }
 
 export function toggleKey(list: string[], key: string, on?: boolean): string[] {
@@ -223,7 +265,54 @@ function coerce(v: unknown): Character | null {
     quest: strList(o.quest ?? o.questKeys),
     mount: strList(o.mount ?? o.mountIds),
     outfit,
+    ...(o.added && typeof o.added === 'object' ? { added: o.added as Character['added'] } : {}),
     createdAt: typeof o.createdAt === 'string' ? o.createdAt : now,
     updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : now,
   }
+}
+
+/**
+ * Add the outfits and mounts the character's achievements prove (e.g. "Alpha Rider" → Alpha
+ * Demonosaur, "Demonbane" → Demon Hunter with both addons; sex-specific ones like Ritualist use the
+ * character's sex), plus the outfits every character starts with. Only adds: never removes
+ * anything or lowers addons.
+ */
+export function withAchievementUnlocks(
+  catalog: Catalog,
+  c: Character,
+): {
+  next: Character
+  mounts: number
+  outfits: number
+  /** Mount keys added. */
+  addedMounts: string[]
+  /** Outfits added or given more addons (`from` undefined: newly added). */
+  addedOutfits: { key: string; from: number | undefined; to: number }[]
+} {
+  const have = new Set(c.achievement)
+  const mount = new Set(c.mount)
+  const addedMounts: string[] = []
+  for (const m of catalog.mount)
+    if (m.ach && have.has(m.ach) && !mount.has(m.key)) {
+      mount.add(m.key)
+      addedMounts.push(m.key)
+    }
+  const outfit = { ...c.outfit }
+  const addedOutfits: { key: string; from: number | undefined; to: number }[] = []
+  for (const o of catalog.outfit) {
+    let proven = o.default ? 0 : null
+    for (const u of o.unlocks ?? [])
+      if (have.has(u.ach) && (!u.sex || u.sex === c.sex)) proven = (proven ?? 0) | u.addons
+    if (proven == null) continue
+    const before = outfit[o.key]
+    const after = (before ?? 0) | proven
+    if (before !== after) {
+      outfit[o.key] = after
+      addedOutfits.push({ key: o.key, from: before, to: after })
+    }
+  }
+  const mounts = addedMounts.length
+  const outfits = addedOutfits.length
+  const next = mounts || outfits ? { ...c, mount: [...mount], outfit } : c
+  return { next, mounts, outfits, addedMounts, addedOutfits }
 }

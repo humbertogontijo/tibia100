@@ -62,6 +62,15 @@ export function parseAchievementPage(html: string, catalog: Catalog): Achievemen
   }
 }
 
+/**
+ * Plain text copied from the achievements list on tibia.com. It can't be imported as a list of
+ * names: it also lists every non-secret achievement the character has NOT earned (those are only
+ * greyed out, which plain text loses).
+ */
+export function isTibiaAchievementPageText(text: string): boolean {
+  return /Tibia (Secret )?Achievement|Display Character Achievements|secret achievements!/i.test(text)
+}
+
 /** Pick the most useful representation from a paste event. */
 export function htmlFromClipboard(data: DataTransfer): string {
   const html = data.getData('text/html')

@@ -36,9 +36,14 @@ Character data entry in the app:
 
 ```bash
 bun install
-bun run site:data   # writes apps/web/public/data (git-ignored)
 bun run dev
 ```
+
+`apps/web/public/data` (git-ignored) is built by `bun run site:data`. The dev server and
+`vite build` rebuild it on their own when anything it comes from changed (`data/`, the wiki
+catalog or `packages/bazaar-data/src`), and the dev server keeps watching those while it runs, so
+a `bazaar:sync` in another terminal shows up after a reload it triggers itself. `SITE_DATA=skip`
+turns this off; CI builds the data explicitly.
 
 ## Data jobs
 

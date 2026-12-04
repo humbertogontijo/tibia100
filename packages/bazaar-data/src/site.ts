@@ -8,7 +8,7 @@
  * catalog it was built with; both carry the same `version`.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import achievementsWiki from '../../../scrapers/tibia-wiki/generated/v1/achievements.ts'
 import bestiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bestiary.ts'
@@ -107,8 +107,18 @@ export type SiteCatalog = {
     type: string | null
     /** Holders with addon 1, addon 2, both. */
     addons: [number, number, number]
+    /** Achievements that prove this outfit and which addons (bits: 1, 2); `sex`: only for that sex. */
+    unlocks?: OutfitUnlock[]
+    /** Every character has it (Basic/Premium outfits, without addons). */
+    default?: true
+    /** What "complete" means: `none` the outfit has no addons, `one` only one of the two can be had;
+     * otherwise both addons. */
+    addonRule?: 'none' | 'one'
   })[]
-  mount: (Base & { ids: string[]; store: boolean })[]
+  /** `ach`: achievement key that proves this mount. */
+  /** `ach`: achievement key that proves this mount. `achOneOf`: an achievement proving at least one
+   * of the mounts sharing it (the character picks which). */
+  mount: (Base & { ids: string[]; ach?: string; achOneOf?: string })[]
 }
 
 /** Compact snapshot of one auctioned character (see `encodeBits`). */
@@ -173,6 +183,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   const outDir = options.outDir ?? join(REPO_ROOT, 'apps', 'web', 'public', 'data')
 
   // ---- catalog skeleton from the wiki -------------------------------------------------------
+  const { outfitUnlock, mountUnlock } = achievementUnlocks()
   const achievement: SiteCatalog['achievement'] = achievementsWiki
     .filter((a) => a.achievementId)
     .map((a) => ({
@@ -205,25 +216,31 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     class: b.bosstiaryClass ?? null,
     ...img(creatureKey(b.name)),
   }))
+  // Store (purchasable) outfits and mounts aren't tracked: anyone can buy them, so their rarity
+  // says nothing about the character.
+  // (Bought with something earned in game, like Lion of War's Tibiadrome points, still counts.)
   const outfit: SiteCatalog['outfit'] = outfitsWiki
-    .filter((o) => o.male_id || o.female_id)
+    .filter((o) => (o.male_id || o.female_id) && (o.bought !== true || o.store === false))
     .map((o) => ({
       key: questKey(o.name),
       name: o.name,
       holders: 0,
-      male: o.male_id ? Number(o.male_id) : null,
-      female: o.female_id ? Number(o.female_id) : null,
+      male: OUTFIT_LOOK_FIXES[o.name]?.male ?? (o.male_id ? Number(o.male_id) : null),
+      female: OUTFIT_LOOK_FIXES[o.name]?.female ?? (o.female_id ? Number(o.female_id) : null),
       type: o.primarytype ?? null,
       addons: [0, 0, 0],
+      ...outfitUnlock(o.name, o.achievement, o.primarytype),
+      ...(o.has_addons === false ? { addonRule: 'none' as const } : ONE_ADDON_ONLY.has(o.name) ? { addonRule: 'one' as const } : {}),
     }))
   const mount: SiteCatalog['mount'] = mountsWiki
-    .filter((m) => m.mount_client_ids?.length || m.mount_id)
+    .filter((m) => (m.mount_client_ids?.length || m.mount_id || MOUNT_ID_FIXES[m.name]) && m.bought !== true)
     .map((m) => ({
-      key: String(m.mount_id ?? m.mount_client_ids[0]),
+      key: String(m.mount_id ?? m.mount_client_ids[0] ?? MOUNT_ID_FIXES[m.name]![0]),
       name: m.name,
       holders: 0,
-      ids: [...new Set([...(m.mount_client_ids ?? []), ...(m.mount_id ? [m.mount_id] : [])])],
-      store: Boolean(m.bought),
+      // Corrected ids first: the sprite uses ids[0]. The key stays the wiki id (saved characters use it).
+      ids: [...new Set([...(MOUNT_ID_FIXES[m.name] ?? []), ...(m.mount_client_ids ?? []), ...(m.mount_id ? [m.mount_id] : [])])],
+      ...mountUnlock(m.achievement),
     }))
 
   const byKey = <T extends Base>(list: T[]) => {
@@ -307,6 +324,16 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   mountIdx.clear()
   mount.forEach((m, i) => m.ids.forEach((id) => mountIdx.set(id, i)))
 
+  // Ids auctions use that match no wiki entry (tracked or store): new items, or the wiki has the id
+  // wrong. Reported in the build output; see MOUNT_ID_FIXES / OUTFIT_LOOK_FIXES.
+  const knownLooks = new Set<number>(KNOWN_STORE_LOOKS)
+  for (const o of outfitsWiki) for (const id of [o.male_id, o.female_id]) if (id) knownLooks.add(Number(id))
+  for (const f of Object.values(OUTFIT_LOOK_FIXES)) knownLooks.add(f.male).add(f.female)
+  const knownMounts = new Set<string>([...KNOWN_STORE_MOUNTS, ...Object.values(MOUNT_ID_FIXES).flat()])
+  for (const m of mountsWiki) for (const id of [m.mount_id, ...(m.mount_client_ids ?? [])]) if (id) knownMounts.add(String(id))
+  const unmatchedLooks = new Map<number, number>()
+  const unmatchedMounts = new Map<string, number>()
+
   // ---- holder counts, distributions, snapshots ----------------------------------------------
   const population = Object.fromEntries(METRICS.map((m) => [m, 0])) as Record<Metric, number>
   const counts = Object.fromEntries(METRICS.map((m) => [m, [] as number[]])) as Record<
@@ -366,8 +393,10 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       mount: indicesOf(f.mount_ids, mountIdx),
     }
     const outfitAddons = new Map<number, number>()
+    for (const id of f.mount_ids) if (!knownMounts.has(id)) unmatchedMounts.set(id, (unmatchedMounts.get(id) ?? 0) + 1)
     for (const slug of f.outfit_slugs) {
       const [look, addons] = slug.split(':').map(Number)
+      if (!knownLooks.has(look!)) unmatchedLooks.set(look!, (unmatchedLooks.get(look!) ?? 0) + 1)
       const i = outfitByLook.get(look!)
       if (i == null) continue
       outfitAddons.set(i, (outfitAddons.get(i) ?? 0) | (addons! & 3))
@@ -467,10 +496,13 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   }
 
   // ---- write --------------------------------------------------------------------------------
+  // Everything goes to a private staging folder first and is swapped in at the end, so a build
+  // running at the same time (the dev server rebuilds on its own) or a page loading mid-build never
+  // sees a half-written bundle.
   mkdirSync(outDir, { recursive: true })
-  writeFileSync(join(outDir, 'catalog.json'), JSON.stringify(catalog))
-  const shardDir = join(outDir, 'bazaar')
-  if (existsSync(shardDir)) rmSync(shardDir, { recursive: true })
+  const stage = join(outDir, `.build-${process.pid}-${Date.now()}`)
+  mkdirSync(stage)
+  const shardDir = join(stage, 'bazaar')
   mkdirSync(shardDir, { recursive: true })
   const shards = new Map<string, Record<string, BazaarSnapshot>>()
   for (const [nameKey, snap] of latestByName) {
@@ -480,8 +512,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     shards.set(shard, bucket)
   }
   // "Who had it" lists (see `HolderFile`), fetched when an entry is opened.
-  const holdersDir = join(outDir, 'holders')
-  if (existsSync(holdersDir)) rmSync(holdersDir, { recursive: true })
+  const holdersDir = join(stage, 'holders')
   mkdirSync(join(holdersDir, 'auctions'), { recursive: true })
   for (let c = 0; c * AUCTION_CHUNK < total; c++) {
     writeFileSync(
@@ -518,6 +549,17 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     shardBytes += body.length
     writeFileSync(join(shardDir, `${id}.json`), body)
   }
+  writeFileSync(join(stage, 'catalog.json'), JSON.stringify(catalog))
+
+  // Swap in: folders first, the catalog (which names the version the shards carry) last.
+  for (const dir of ['bazaar', 'holders']) {
+    const live = join(outDir, dir)
+    const old = join(stage, `${dir}.old`)
+    if (existsSync(live)) renameSync(live, old)
+    renameSync(join(stage, dir), live)
+  }
+  renameSync(join(stage, 'catalog.json'), join(outDir, 'catalog.json'))
+  rmSync(stage, { recursive: true, force: true })
 
   return {
     outDir,
@@ -534,6 +576,112 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       mount: mount.length,
     },
     catalogKB: Math.round(JSON.stringify(catalog).length / 1024),
+    /** Ids seen on auctions → how many, for ids no wiki entry has (check them on an auction page). */
+    unmatched: {
+      outfitLooks: Object.fromEntries([...unmatchedLooks].sort((a, b) => b[1] - a[1]).slice(0, 15)),
+      mountIds: Object.fromEntries([...unmatchedMounts].sort((a, b) => b[1] - a[1]).slice(0, 15)),
+    },
     shardsMB: Math.round(shardBytes / 1024 / 1024),
   }
+}
+
+/**
+ * Outfits and mounts whose wiki page names an achievement that proves you have them, so importing
+ * achievements can fill those in. Mounts are left out when the achievement doesn't pin one down
+ * ("a blue, green or red barrel"); sex-specific outfit achievements come from EXTRA_OUTFIT_UNLOCKS.
+ */
+export type OutfitUnlock = { ach: string; addons: number; sex?: 'male' | 'female' }
+
+/**
+ * Outfit/achievement pairs the wiki's outfit pages don't express (checked against the bazaar:
+ * sellers with Yalahari of Wisdom have Yalaharian addon 1, Power addon 2; Ritualist sellers have
+ * the full Summoner on male characters and the full Mage on female ones, Alumni the reverse).
+ */
+const EXTRA_OUTFIT_UNLOCKS: Record<string, { ach: string; addons: number; sex?: 'male' | 'female' }[]> = {
+  Yalaharian: [
+    { ach: 'Yalahari of Wisdom', addons: 1 },
+    { ach: 'Yalahari of Power', addons: 2 },
+  ],
+  Mage: [
+    { ach: 'Alumni', addons: 3, sex: 'male' },
+    { ach: 'Ritualist', addons: 3, sex: 'female' },
+  ],
+  Summoner: [
+    { ach: 'Ritualist', addons: 3, sex: 'male' },
+    { ach: 'Alumni', addons: 3, sex: 'female' },
+  ],
+}
+/**
+ * Ids the wiki has wrong or lacks, checked against tibia.com's bazaar (the item's name on an auction
+ * page, its image, and which ids auctions actually use; the wiki ids never appear):
+ * - Reliable Ram: mount 1934 on ~20k auctions (the wiki's 1936 has no image).
+ * - Landsailer: mount 1938 (the wiki has no id).
+ * - Dragon Slayer: looks 1688/1689 (the wiki's 1288/1289; same sprite).
+ * - Lion of War: looks 1652/1653 (the wiki's 1206/1207).
+ */
+const MOUNT_ID_FIXES: Record<string, string[]> = { 'Reliable Ram': ['1934'], Landsailer: ['1938'] }
+const OUTFIT_LOOK_FIXES: Record<string, { male: number; female: number }> = {
+  'Dragon Slayer': { male: 1688, female: 1689 },
+  'Lion of War': { male: 1652, female: 1653 },
+}
+/**
+ * Store items auctions use under ids the wiki doesn't list (named on tibia.com auction pages). Not
+ * tracked either way; listed so `unmatched` in the build output only shows ids nobody has looked at.
+ */
+const KNOWN_STORE_LOOKS = new Set([1640, 1641, 1642, 1643]) // Veteran Paladin, Void Master
+const KNOWN_STORE_MOUNTS = new Set(['1645', '1946']) // Cerberus Champion, Night Hound
+
+/** Outfits where only one of the two addons can be had (the bazaar: thousands of sellers with each
+ * Yalaharian addon, none with both). */
+const ONE_ADDON_ONLY = new Set(['Yalaharian'])
+/** Outfits every character starts with (the bazaar lists them on every auction). */
+const DEFAULT_OUTFIT_TYPES = new Set(['Basic', 'Premium'])
+
+function achievementUnlocks() {
+  const byName = new Map(achievementsWiki.filter((a) => a.achievementId).map((a) => [a.name.toLowerCase(), a]))
+  const find = (name: string | null | undefined) =>
+    name ? byName.get(name.toLowerCase().replace(/\s*\(achievement\)$/, '')) : undefined
+  const mountsPer = new Map<string, number>()
+  for (const m of mountsWiki) if (m.achievement) mountsPer.set(m.achievement, (mountsPer.get(m.achievement) ?? 0) + 1)
+
+  const fromWiki = (achievement: string | null | undefined): OutfitUnlock | null => {
+    const a = find(achievement)
+    if (!a) return null
+    const spoiler = a.spoiler ?? ''
+    if (/\bmale\b/i.test(spoiler)) return null // sex-specific: see EXTRA_OUTFIT_UNLOCKS
+    const addons = /second (\[\[[^\]]*\]\] )?addon/i.test(spoiler)
+      ? 2
+      : /first (\[\[[^\]]*\]\] )?addon/i.test(spoiler)
+        ? 1
+        : /both (of its )?addons|\bfull\b|\bcomplete \[\[|complet(e|ing) the \[\[[^\]]*Outfits?\]\]/i.test(spoiler)
+          ? 3
+          : 0
+    return { ach: String(a.achievementId), addons }
+  }
+  const outfitUnlock = (
+    name: string,
+    achievement: string | null | undefined,
+    type: string | null | undefined,
+  ): { unlocks?: OutfitUnlock[]; default?: true } => {
+    const unlocks: OutfitUnlock[] = []
+    const wiki = fromWiki(achievement)
+    if (wiki) unlocks.push(wiki)
+    for (const x of EXTRA_OUTFIT_UNLOCKS[name] ?? []) {
+      const a = find(x.ach)
+      if (!a) throw new Error(`EXTRA_OUTFIT_UNLOCKS: no achievement named ${x.ach}`)
+      if (!unlocks.some((u) => u.ach === String(a.achievementId) && u.sex === x.sex))
+        unlocks.push({ ach: String(a.achievementId), addons: x.addons, ...(x.sex ? { sex: x.sex } : {}) })
+    }
+    return {
+      ...(unlocks.length ? { unlocks } : {}),
+      ...(type && DEFAULT_OUTFIT_TYPES.has(type) ? { default: true as const } : {}),
+    }
+  }
+  const mountUnlock = (name: string | null | undefined): { ach?: string; achOneOf?: string } => {
+    const a = find(name)
+    if (!a) return {}
+    if ((mountsPer.get(name!) ?? 0) > 1 && /\bor\b/i.test(a.spoiler ?? '')) return { achOneOf: String(a.achievementId) }
+    return { ach: String(a.achievementId) }
+  }
+  return { outfitUnlock, mountUnlock }
 }

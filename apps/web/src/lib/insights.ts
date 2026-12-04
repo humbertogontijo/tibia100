@@ -3,12 +3,36 @@ import type { Character } from '../data/characters'
 
 export type Owned = { metric: Metric; entry: AnyEntry; pct: number | null; addons?: number }
 
-/** Outfit rarity: with both addons, the rarer "full addons" population applies. */
+/** Whether the addons make the outfit complete: both addons, the one Yalaharian allows, or none
+ * for outfits that have no addons. */
+export function outfitComplete(o: OutfitEntry, addons: number | undefined): boolean {
+  if (addons == null) return false
+  if (o.addonRule === 'none') return true
+  if (o.addonRule === 'one') return addons !== 0
+  return addons === 3
+}
+
+/** How many characters have the outfit complete (see `outfitComplete`). */
+export function outfitCompleteHolders(o: OutfitEntry): number | null {
+  if (o.holders == null) return null
+  if (o.addonRule === 'none') return o.holders
+  if (o.addonRule === 'one') return o.addons[0] + o.addons[1] - o.addons[2]
+  return o.addons[2]
+}
+
+/** Share of characters with the outfit complete: how outfits are ranked. */
+export function outfitFullPct(catalog: Catalog, o: OutfitEntry): number | null {
+  const n = outfitCompleteHolders(o)
+  const pop = catalog.population.outfit
+  return n == null || !pop ? null : (100 * n) / pop
+}
+
+/** Rarity of what a character has: the addons it holds (complete, one addon, or the plain outfit). */
 export function outfitPct(catalog: Catalog, o: OutfitEntry, addons: number | undefined): number | null {
-  if (addons === 3 && o.holders != null) {
-    const pop = catalog.population.outfit
-    return pop ? (100 * o.addons[2]) / pop : null
-  }
+  if (addons == null) return outfitFullPct(catalog, o)
+  if (outfitComplete(o, addons)) return outfitFullPct(catalog, o)
+  const pop = catalog.population.outfit
+  if (addons && o.holders != null && pop) return (100 * o.addons[addons === 1 ? 0 : 1]) / pop
   return holderPct(catalog, 'outfit', o)
 }
 
@@ -29,17 +53,17 @@ export function ownedEntries(catalog: Catalog, c: Character, metric: Metric): Ow
   })
 }
 
+/** Rarest first. No data (nobody in the bazaar sample has it) counts as the rarest of all. */
 export function byRarity<T extends { pct: number | null; entry: { name: string } }>(a: T, b: T): number {
   if (a.pct == null && b.pct == null) return a.entry.name.localeCompare(b.entry.name)
-  if (a.pct == null) return 1
-  if (b.pct == null) return -1
+  if (a.pct == null) return -1
+  if (b.pct == null) return 1
   return a.pct - b.pct || a.entry.name.localeCompare(b.entry.name)
 }
 
-/** The character's rarest things across every category (entries with known, non-zero rarity). */
+/** The character's rarest things across every category (no data counts as rarest). */
 export function rarestOwned(catalog: Catalog, c: Character, limit: number): Owned[] {
   return METRICS.flatMap((m) => ownedEntries(catalog, c, m))
-    .filter((o) => o.pct != null)
     .sort(byRarity)
     .slice(0, limit)
 }

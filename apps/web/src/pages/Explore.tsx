@@ -1,7 +1,8 @@
 import { useSearchParams } from 'react-router-dom'
 import { CategoryPanel } from '../components/CategoryPanel'
+import { MetricTabs } from '../components/CharacterBits'
 import { TierBadge } from '../components/ui'
-import { METRIC_LABEL, METRICS, type Metric } from '../data/catalog'
+import { METRICS, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCharacters } from '../data/characters'
 import { TIER_MAX_PCT } from '../lib/rarity'
@@ -52,33 +53,20 @@ export function ExplorePage() {
         )}
       </div>
 
-      <div className="kpis">
-        <div className="card kpi">
-          <div className="v">{catalog.characters.toLocaleString()}</div>
-          <div className="l">characters sold</div>
-        </div>
-        <div className="card kpi">
-          <div className="v">{catalog.worlds.length}</div>
-          <div className="l">worlds</div>
-        </div>
-        <div className="card kpi">
-          <div className="v">{METRICS.reduce((n, m) => n + catalog[m].length, 0).toLocaleString()}</div>
-          <div className="l">things tracked</div>
-        </div>
-        <div className="card kpi">
-          <div className="v">{fmt(catalog.generatedAt.slice(0, 10))}</div>
-          <div className="l">last updated</div>
-        </div>
-      </div>
+      <p className="meta-line">
+        <span>
+          <b>{catalog.characters.toLocaleString()}</b> characters sold
+        </span>
+        <span>
+          <b>{catalog.worlds.length}</b> worlds
+        </span>
+        <span>
+          <b>{METRICS.reduce((n, m) => n + catalog[m].length, 0).toLocaleString()}</b> things tracked
+        </span>
+        <span>Updated {fmt(catalog.generatedAt.slice(0, 10))}</span>
+      </p>
 
-      <div className="tabs" role="tablist" aria-label="Categories">
-        {METRICS.map((m) => (
-          <button key={m} type="button" role="tab" aria-selected={metric === m} onClick={() => set('cat', m)}>
-            {METRIC_LABEL[m]}
-            <span className="count">{catalog[m].length}</span>
-          </button>
-        ))}
-      </div>
+      <MetricTabs catalog={catalog} selected={metric} onSelect={(m) => set('cat', m)} character={character} />
 
       <CategoryPanel key={`${metric}:${charId}`} catalog={catalog} metric={metric} character={character} explore />
 
@@ -90,7 +78,7 @@ export function ExplorePage() {
             when they were sold.
           </li>
           <li>
-            Tiers: <TierBadge tier="legendary" /> under {TIER_MAX_PCT.legendary}% · <TierBadge tier="epic" /> under{' '}
+            Tiers: <TierBadge tier="mythic" /> nobody in the sample has it (yet) · <TierBadge tier="legendary" /> under {TIER_MAX_PCT.legendary}% · <TierBadge tier="epic" /> under{' '}
             {TIER_MAX_PCT.epic}% · <TierBadge tier="rare" /> under {TIER_MAX_PCT.rare}% · <TierBadge tier="uncommon" /> under{' '}
             {TIER_MAX_PCT.uncommon}% · <TierBadge tier="common" /> the rest.
           </li>
@@ -103,8 +91,8 @@ export function ExplorePage() {
             percentages instead of being counted as “has none”.
           </li>
           <li>
-            Store outfits and mounts weren't recorded in older auctions, so they show <TierBadge tier="unknown" /> until enough
-            new data arrives.
+            Outfits are ranked by having them complete: with both addons (or the one addon Yalaharian allows; outfits
+            without addons by the outfit itself). Store outfits and mounts aren't tracked: anyone can buy them.
           </li>
           <li>Bazaar characters skew towards higher levels, so “rare” means rare among characters people pay for.</li>
         </ul>

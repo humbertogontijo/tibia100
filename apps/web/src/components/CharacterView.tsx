@@ -1,12 +1,12 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { countPercentile, METRIC_LABEL, METRICS, type Catalog, type Metric } from '../data/catalog'
-import { ownedCount, toggleKey, type Character, type ListMetric } from '../data/characters'
+import { METRIC_LABEL, METRICS, type Catalog, type Metric } from '../data/catalog'
+import { ownedCount, toggleKey, withAchievementUnlocks, type Character, type ListMetric } from '../data/characters'
 import { rarestOwned } from '../lib/insights'
-import { Avatar, characterMeta, RareTile } from './CharacterBits'
+import { Avatar, characterMeta, MetricTabs, RareTile } from './CharacterBits'
 import { CategoryPanel } from './CategoryPanel'
-import { IconPaste, IconShirt, IconSkull, IconTrophy } from './icons'
-import { AchievementImportDialog, PasteListDialog } from './ImportDialogs'
+import { IconCheck, IconEdit, IconPlus, IconShirt, IconSkull, IconTrophy } from './icons'
+import { AchievementImportDialog, AddItemsDialog } from './ImportDialogs'
 import { useToast } from './ui'
 
 /**
@@ -15,7 +15,7 @@ import { useToast } from './ui'
  */
 export function CharacterView({
   catalog,
-  character,
+  character: saved,
   editable,
   onChange,
   headerActions,
@@ -36,16 +36,46 @@ export function CharacterView({
     setParams(p, { replace: true })
   }
   const toast = useToast()
-  const [dialog, setDialog] = useState<'achievements' | 'paste' | null>(null)
+  const [dialog, setDialog] = useState<'achievements' | 'add' | null>(null)
+  // Edits go to a draft that only reaches the saved character on Apply.
+  const [draft, setDraft] = useState<Character | null>(null)
+  const editing = draft != null
+  const character = draft ?? saved
+  const changes = useMemo(() => (draft ? countChanges(saved, draft) : 0), [saved, draft])
+
+  useEffect(() => setDraft(null), [saved.id])
+  useEffect(() => {
+    if (!changes) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [changes])
 
   const rarest = useMemo(() => rarestOwned(catalog, character, 10), [catalog, character])
-  const empty = METRICS.filter((m) => ownedCount(character, m) === 0)
+  const empty = METRICS.filter((m) => ownedCount(saved, m, catalog) === 0)
+
+  const startEditing = () => setDraft((d) => d ?? saved)
+  function apply() {
+    if (draft && changes && onChange) {
+      onChange(draft)
+      toast(`Saved ${changes} ${changes === 1 ? 'change' : 'changes'}`, { label: 'Undo', run: () => onChange(saved) })
+    }
+    setDraft(null)
+  }
 
   function commit(next: Character, message?: string) {
-    if (!onChange) return
-    const prev = character
-    onChange(next)
-    if (message) toast(message, { label: 'Undo', run: () => onChange(prev) })
+    setDraft(next)
+    if (message) toast(message)
+  }
+
+  /** Achievements were added: also add the outfits and mounts they prove. */
+  function commitAchievements(next: Character, message: string) {
+    const u = withAchievementUnlocks(catalog, next)
+    const extra = [
+      u.outfits ? `${u.outfits} ${u.outfits === 1 ? 'outfit' : 'outfits'}` : null,
+      u.mounts ? `${u.mounts} ${u.mounts === 1 ? 'mount' : 'mounts'}` : null,
+    ].filter(Boolean)
+    commit(u.next, extra.length ? `${message}, plus ${extra.join(' and ')} they unlock` : message)
   }
 
   function toggle(metric: ListMetric, key: string, on: boolean) {
@@ -73,20 +103,16 @@ export function CharacterView({
     }
     const before = new Set(character[metric])
     const merged = [...before, ...keys.filter((k) => !before.has(k))]
-    commit({ ...character, [metric]: merged }, `Added ${merged.length - before.size} ${METRIC_LABEL[metric].toLowerCase()}`)
+    const next = { ...character, [metric]: merged }
+    const message = `Added ${merged.length - before.size} ${METRIC_LABEL[metric].toLowerCase()}`
+    if (metric === 'achievement') commitAchievements(next, message)
+    else commit(next, message)
   }
 
-  const tabActions = editable ? (
-    <>
-      {tab === 'achievement' && (
-        <button type="button" className="btn btn-primary" onClick={() => setDialog('achievements')}>
-          <IconTrophy /> Import from Tibia.com
-        </button>
-      )}
-      <button type="button" className="btn" onClick={() => setDialog('paste')}>
-        <IconPaste /> Paste a list
-      </button>
-    </>
+  const tabActions = editing ? (
+    <button type="button" className="btn" onClick={() => setDialog('add')}>
+      <IconPlus /> Add {METRIC_LABEL[tab].toLowerCase()}
+    </button>
   ) : null
 
   return (
@@ -110,34 +136,20 @@ export function CharacterView({
             )}
           </div>
         </div>
-        <div className="char-head-actions">{headerActions}</div>
+        <div className="char-head-actions">
+          {editable &&
+            (editing ? (
+              <span className="editing-tag">
+                <IconEdit /> Editing
+              </span>
+            ) : (
+              <button type="button" className="btn btn-primary" onClick={startEditing}>
+                <IconEdit /> Edit
+              </button>
+            ))}
+          {headerActions}
+        </div>
       </header>
-
-      <div className="overview">
-        {METRICS.map((m) => {
-          const n = ownedCount(character, m)
-          const p = n ? countPercentile(catalog, m, n) : null
-          return (
-            <button key={m} type="button" className="stat-card" aria-current={tab === m} onClick={() => setTab(m)}>
-              <span className="label">{METRIC_LABEL[m]}</span>
-              <span className="value">
-                {n} <small>/ {catalog[m].length}</small>
-              </span>
-              <span className="foot">
-                {p != null ? (
-                  <>
-                    More than <b>{p}%</b> of characters
-                  </>
-                ) : editable ? (
-                  'Not filled in yet'
-                ) : (
-                  'None recorded'
-                )}
-              </span>
-            </button>
-          )
-        })}
-      </div>
 
       {rarest.length > 0 && (
         <section className="stack gap-12" style={{ marginBottom: 28 }}>
@@ -150,7 +162,7 @@ export function CharacterView({
         </section>
       )}
 
-      {editable && empty.length > 0 && (
+      {editable && !editing && empty.length > 0 && (
         <section className="stack gap-12" style={{ marginBottom: 28 }}>
           <h2 className="section-title">Fill in the rest</h2>
           <div className="checklist-callout">
@@ -162,6 +174,7 @@ export function CharacterView({
                 action="Import"
                 onClick={() => {
                   setTab('achievement')
+                  startEditing()
                   setDialog('achievements')
                 }}
               />
@@ -172,16 +185,22 @@ export function CharacterView({
                 title="Tick the bosses you've defeated"
                 text="Sorted rarest first, so the ones that matter are at the top."
                 action="Open bosstiary"
-                onClick={() => setTab('bosstiary')}
+                onClick={() => {
+                  setTab('bosstiary')
+                  startEditing()
+                }}
               />
             )}
             {(empty.includes('outfit') || empty.includes('mount')) && (
               <Todo
                 icon={<IconShirt />}
                 title="Pick your outfits and mounts"
-                text="Click the sprites you own, then mark addons."
+                text="Tick the sprites you own, then mark addons."
                 action="Open outfits"
-                onClick={() => setTab(empty.includes('outfit') ? 'outfit' : 'mount')}
+                onClick={() => {
+                  setTab(empty.includes('outfit') ? 'outfit' : 'mount')
+                  startEditing()
+                }}
               />
             )}
             {empty.includes('bestiary') && (
@@ -190,32 +209,50 @@ export function CharacterView({
                 title="Mark rare bestiary entries"
                 text="No need to tick every rat. Rare creatures are listed first."
                 action="Open bestiary"
-                onClick={() => setTab('bestiary')}
+                onClick={() => {
+                  setTab('bestiary')
+                  startEditing()
+                }}
               />
             )}
           </div>
         </section>
       )}
 
-      <div className="tabs" role="tablist" aria-label="Categories">
-        {METRICS.map((m) => (
-          <button key={m} type="button" role="tab" aria-selected={tab === m} onClick={() => setTab(m)}>
-            {METRIC_LABEL[m]}
-            <span className="count">{ownedCount(character, m)}</span>
-          </button>
-        ))}
-      </div>
+      <MetricTabs catalog={catalog} selected={tab} onSelect={setTab} character={character} editable={editable} />
 
       <CategoryPanel
         key={tab}
         catalog={catalog}
         metric={tab}
         character={character}
-        editable={editable}
+        editable={editing}
         onToggle={(key, on) => tab !== 'outfit' && toggle(tab, key, on)}
         onOutfit={setOutfit}
         actions={tabActions}
       />
+
+      {editing && (
+        <div className="edit-bar" role="region" aria-label="Editing">
+          <span className="grow">
+            <b>Editing</b>
+            <span className="muted">
+              {' '}
+              · {changes ? `${changes} ${changes === 1 ? 'change' : 'changes'}` : 'no changes'}
+              <span className="edit-bar-detail">{changes ? ' not saved yet' : ' yet'}</span>
+            </span>
+          </span>
+          <button type="button" className="btn btn-ghost edit-bar-import" onClick={() => setDialog('achievements')}>
+            <IconTrophy /> <span>Import from Tibia.com</span>
+          </button>
+          <button type="button" className="btn btn-ghost" onClick={() => setDraft(null)}>
+            Cancel
+          </button>
+          <button type="button" className="btn btn-primary" onClick={apply}>
+            <IconCheck /> Apply
+          </button>
+        </div>
+      )}
 
       {editable && (
         <>
@@ -224,17 +261,31 @@ export function CharacterView({
             onClose={() => setDialog(null)}
             catalog={catalog}
             character={character}
-            onImport={(ids, mode) => {
-              const next = mode === 'replace' ? ids : [...new Set([...character.achievement, ...ids])]
-              commit({ ...character, achievement: next }, `Imported ${ids.length} achievements`)
+            onImport={(ids, mounts) => {
+              const before = new Set(character.achievement)
+              const added = ids.filter((id) => !before.has(id))
+              commitAchievements(
+                {
+                  ...character,
+                  achievement: [...character.achievement, ...added],
+                  mount: [...new Set([...character.mount, ...mounts])],
+                },
+                `Added ${added.length} ${added.length === 1 ? 'achievement' : 'achievements'}`,
+              )
             }}
           />
-          <PasteListDialog
-            open={dialog === 'paste'}
+          <AddItemsDialog
+            open={dialog === 'add'}
             onClose={() => setDialog(null)}
             catalog={catalog}
             metric={tab}
-            onImport={(keys) => addKeys(tab, keys)}
+            owned={new Set(tab === 'outfit' ? Object.keys(character.outfit) : character[tab])}
+            onAdd={(keys) => addKeys(tab, keys)}
+            character={character}
+            onTibiaPage={() => {
+              setTab('achievement')
+              setDialog('achievements')
+            }}
           />
         </>
       )}
@@ -267,4 +318,20 @@ function Todo({
       </button>
     </div>
   )
+}
+
+/** How many entries differ between the saved character and the draft (an addon change counts once). */
+function countChanges(a: Character, b: Character): number {
+  let n = 0
+  for (const m of METRICS) {
+    if (m === 'outfit') {
+      for (const k of new Set([...Object.keys(a.outfit), ...Object.keys(b.outfit)])) if (a.outfit[k] !== b.outfit[k]) n++
+      continue
+    }
+    const x = new Set(a[m])
+    const y = new Set(b[m])
+    for (const k of x) if (!y.has(k)) n++
+    for (const k of y) if (!x.has(k)) n++
+  }
+  return n
 }

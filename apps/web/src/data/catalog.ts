@@ -56,8 +56,16 @@ export type OutfitEntry = Base & {
   female: number | null
   type: string | null
   addons: [number, number, number]
+  /** Achievements that prove this outfit and which addons (bits: 1, 2); `sex`: only for that sex. */
+  unlocks?: { ach: string; addons: number; sex?: 'male' | 'female' }[]
+  /** Every character has it (Basic/Premium outfits, without addons). */
+  default?: true
+  /** What "complete" means: `none` no addons exist, `one` only one of the two can be had; else both. */
+  addonRule?: 'none' | 'one'
 }
-export type MountEntry = Base & { ids: string[]; store: boolean }
+/** `ach`: achievement key that proves this mount. `achOneOf`: an achievement proving at least one of
+ * the mounts sharing it (the character picks which). */
+export type MountEntry = Base & { ids: string[]; ach?: string; achOneOf?: string }
 
 export type EntryOf = {
   achievement: AchievementEntry

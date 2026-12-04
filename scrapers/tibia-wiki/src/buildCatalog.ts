@@ -86,7 +86,10 @@ function parseOutfit(raw: Record<string, unknown>): OutfitCatalogEntry | null {
     premium:
       prem === 'yes' ? true : prem === 'no' ? false : prem != null ? Boolean(prem) : null,
     achievement: raw.achievement != null ? String(raw.achievement) : null,
-    bought: bought === 'yes' ? true : bought === 'no' ? false : null,
+    // Purchasable: in the Store (`store`) or for another currency (`bought`).
+    bought: bought === 'yes' || raw.store === 'yes' ? true : bought === 'no' ? false : null,
+    store: raw.store === 'yes' ? true : raw.store === 'no' ? false : null,
+    has_addons: raw.addons != null && String(raw.addons).trim() !== '' && !/unavailable/i.test(String(raw.addons)),
   }
 }
 

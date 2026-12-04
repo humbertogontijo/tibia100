@@ -108,6 +108,12 @@ export const IconShirt = () => (
     <path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0Z" />
   </Svg>
 )
+export const IconMount = () => (
+  <Svg>
+    <path d="M6 4v8a6 6 0 0 0 12 0V4" />
+    <path d="M6 7h2M6 11h2M16 7h2M16 11h2" />
+  </Svg>
+)
 export const IconSun = () => (
   <Svg>
     <circle cx="12" cy="12" r="4" />

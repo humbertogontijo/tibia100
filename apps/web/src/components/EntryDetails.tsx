@@ -15,6 +15,7 @@ import {
   type QuestEntry,
 } from '../data/catalog'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
+import { outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { Dialog, Sprite, TierBadge } from './ui'
@@ -70,15 +71,21 @@ export function EntryDetailsDialog({
   metric,
   entry,
   onClose,
+  owned,
 }: {
   catalog: Catalog
   metric: Metric
   entry: AnyEntry | null
   onClose: () => void
+  /** Whether the character being viewed has it (undefined: no character). */
+  owned?: boolean
 }) {
   if (!entry) return null
 
-  const pct = holderPct(catalog, metric, entry)
+  const outfitEntry = metric === 'outfit' ? (entry as OutfitEntry) : null
+  // Outfits are ranked by how many have them complete (with their addons).
+  const pct = outfitEntry ? outfitFullPct(catalog, outfitEntry) : holderPct(catalog, metric, entry)
+  const holders = outfitEntry ? outfitCompleteHolders(outfitEntry) : entry.holders
   const tier = tierOf(pct)
   const sprite = art(metric, entry)
   const ach = metric === 'achievement' ? (entry as AchievementEntry) : null
@@ -100,23 +107,31 @@ export function EntryDetailsDialog({
         )}
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="details-stats">
-            <span className={`details-pct tier-${tier}`}>{pct == null ? 'No data' : formatPct(pct)}</span>
+            <span className={`details-pct tier-${tier}`}>{pct == null ? 'None seen' : formatPct(pct)}</span>
             <TierBadge tier={tier} />
           </div>
           <p className="muted small" style={{ marginTop: 4 }}>
-            {entry.holders == null
-              ? 'Not tracked by the bazaar data.'
-              : `${entry.holders.toLocaleString()} ${entry.holders === 1 ? 'character' : 'characters'}${odds ? ` · ${odds}` : ''}`}
+            {holders == null
+              ? 'No character in the bazaar sample has it.'
+              : `${holders.toLocaleString()} ${holders === 1 ? 'character' : 'characters'}${
+                  outfit && outfit.addonRule !== 'none'
+                    ? ` with ${outfit.addonRule === 'one' ? 'an addon' : 'both addons'}`
+                    : ''
+                }${odds ? ` · ${odds}` : ''}`}
           </p>
-          {outfit && outfit.holders != null && (
+          {outfit && outfit.holders != null && outfit.addonRule !== 'none' && (
             <p className="muted small">
-              Addon 1: {outfit.addons[0].toLocaleString()} · Addon 2: {outfit.addons[1].toLocaleString()} · Full:{' '}
-              {outfit.addons[2].toLocaleString()}
+              Outfit: {outfit.holders.toLocaleString()} · Addon 1: {outfit.addons[0].toLocaleString()} · Addon 2:{' '}
+              {outfit.addons[1].toLocaleString()}
+              {outfit.addonRule === 'one' ? ' (only one can be had)' : ` · Both: ${outfit.addons[2].toLocaleString()}`}
             </p>
           )}
-          <a className="btn btn-sm details-wiki" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
-            Open on TibiaWiki ↗
-          </a>
+          <div className="details-actions">
+            {owned && <span className="details-owned-tag">✓ This character has it</span>}
+            <a className="btn btn-sm" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
+              Open on TibiaWiki ↗
+            </a>
+          </div>
         </div>
       </div>
 

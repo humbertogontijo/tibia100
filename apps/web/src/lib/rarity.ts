@@ -1,18 +1,19 @@
-export type Tier = 'legendary' | 'epic' | 'rare' | 'uncommon' | 'common' | 'unknown'
+/** `mythic`: nobody in the bazaar sample has it (no data, or 0%): rarer than legendary. */
+export type Tier = 'mythic' | 'legendary' | 'epic' | 'rare' | 'uncommon' | 'common'
 
-export const TIERS: Exclude<Tier, 'unknown'>[] = ['legendary', 'epic', 'rare', 'uncommon', 'common']
+export const TIERS: Tier[] = ['mythic', 'legendary', 'epic', 'rare', 'uncommon', 'common']
 
 export const TIER_LABEL: Record<Tier, string> = {
+  mythic: 'Mythic',
   legendary: 'Legendary',
   epic: 'Epic',
   rare: 'Rare',
   uncommon: 'Uncommon',
   common: 'Common',
-  unknown: 'No data',
 }
 
 /** Upper bound (exclusive, % of characters) for each tier. */
-export const TIER_MAX_PCT: Record<Exclude<Tier, 'unknown' | 'common'>, number> = {
+export const TIER_MAX_PCT: Record<Exclude<Tier, 'mythic' | 'common'>, number> = {
   legendary: 0.1,
   epic: 1,
   rare: 5,
@@ -20,7 +21,7 @@ export const TIER_MAX_PCT: Record<Exclude<Tier, 'unknown' | 'common'>, number> =
 }
 
 export function tierOf(pct: number | null): Tier {
-  if (pct == null || !Number.isFinite(pct)) return 'unknown'
+  if (pct == null || !Number.isFinite(pct) || pct === 0) return 'mythic'
   if (pct < TIER_MAX_PCT.legendary) return 'legendary'
   if (pct < TIER_MAX_PCT.epic) return 'epic'
   if (pct < TIER_MAX_PCT.rare) return 'rare'

@@ -47,6 +47,11 @@ export type OutfitCatalogEntry = {
   achievement: string | null
   /** Wiki `bought` field: store purchase (`yes`) vs not (`no`); `null` when absent/unknown. */
   bought: boolean | null
+  /** Wiki `store` field: sold in the Tibia Store (`false` when the wiki says no, e.g. Lion of War is
+   * bought with Tibiadrome points earned in game). */
+  store?: boolean | null
+  /** Whether the outfit has addons at all (the wiki `addons` field is missing or "unavailable" when not). */
+  has_addons?: boolean
 }
 
 export type MountCatalogEntry = {
