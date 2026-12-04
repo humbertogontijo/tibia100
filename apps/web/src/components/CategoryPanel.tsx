@@ -21,7 +21,7 @@ import {
 import type { Character, Sex } from '../data/characters'
 import { byRarity, outfitPct } from '../lib/insights'
 import { formatPct, tierOf, TIERS, TIER_LABEL, type Tier } from '../lib/rarity'
-import { creatureSprite, mountSprite, outfitSprite } from '../lib/sprites'
+import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { EntryDetailsDialog } from './EntryDetails'
 import { IconSearch } from './icons'
 import { Check, RarityCell, Segmented, Sprite, TierBadge } from './ui'
@@ -368,7 +368,9 @@ function EntryRow({
       <div style={{ minWidth: 0 }}>
         <div className="title">
           {(metric === 'bestiary' || metric === 'bosstiary') && (
-            <img className="thumb" src={creatureSprite(entry.name)} alt="" loading="lazy" onError={(e) => (e.currentTarget.style.visibility = 'hidden')} />
+            <span className="thumb">
+              <Sprite src={creatureSprites(entry)} alt={entry.name} />
+            </span>
           )}
           <span className="nm">{entry.name}</span>
           {metric === 'achievement' && (entry as AchievementEntry).grade != null && (

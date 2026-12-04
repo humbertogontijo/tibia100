@@ -47,8 +47,9 @@ export type AchievementEntry = Base & {
   description?: string
   spoiler?: string
 }
-export type BestiaryEntry = Base & { class: string | null; difficulty: string | null }
-export type BosstiaryEntry = Base & { class: string | null }
+/** `img`: static.tibia.com image path relative to /images/ (when TibiaData lists one). */
+export type BestiaryEntry = Base & { class: string | null; difficulty: string | null; img?: string }
+export type BosstiaryEntry = Base & { class: string | null; img?: string }
 export type QuestEntry = Base & { premium: boolean | null; level: string | null; wiki?: string }
 export type OutfitEntry = Base & {
   male: number | null

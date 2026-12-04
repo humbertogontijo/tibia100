@@ -16,7 +16,7 @@ import {
 } from '../data/catalog'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
-import { creatureSprite, mountSprite, outfitSprite } from '../lib/sprites'
+import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { Dialog, Sprite, TierBadge } from './ui'
 
 const WIKI = 'https://tibia.fandom.com/wiki/'
@@ -47,7 +47,7 @@ const fmtDate = (d: string) => {
   return Number.isNaN(t) ? d : dateFmt.format(t)
 }
 
-function art(metric: Metric, entry: AnyEntry): string | null {
+function art(metric: Metric, entry: AnyEntry): string | string[] | null {
   switch (metric) {
     case 'outfit': {
       const o = entry as OutfitEntry
@@ -59,7 +59,7 @@ function art(metric: Metric, entry: AnyEntry): string | null {
     }
     case 'bestiary':
     case 'bosstiary':
-      return creatureSprite(entry.name)
+      return creatureSprites(entry)
     default:
       return null
   }
@@ -91,11 +91,6 @@ export function EntryDetailsDialog({
       onClose={onClose}
       title={entry.name}
       subtitle={<span style={{ textTransform: 'capitalize' }}>{METRIC_SINGULAR[metric]}</span>}
-      footer={
-        <a className="btn btn-sm" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
-          Open on TibiaWiki ↗
-        </a>
-      }
     >
       <div className="details-head">
         {sprite && (
@@ -119,6 +114,9 @@ export function EntryDetailsDialog({
               {outfit.addons[2].toLocaleString()}
             </p>
           )}
+          <a className="btn btn-sm details-wiki" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
+            Open on TibiaWiki ↗
+          </a>
         </div>
       </div>
 

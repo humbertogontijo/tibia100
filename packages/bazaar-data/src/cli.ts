@@ -1,4 +1,5 @@
 #!/usr/bin/env bun
+import { updateCreatureImages } from './creature_images.ts'
 import { migrateParquet } from './migrate_parquet.ts'
 import { repairAllFacts } from './repair.ts'
 import { buildSiteData } from './site.ts'
@@ -14,6 +15,7 @@ Commands:
   rebuild-stats     Rebuild rarity stats from local facts only
   migrate-parquet   Convert auctions.parquet partitions to auctions.jsonl.gz
   repair            Clean facts written by the old caption parser (idempotent; --dry-run)
+  creature-images   Refresh data/wiki/creature-images.json from TibiaData v5
   build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR)
 
 Sync options:
@@ -54,6 +56,12 @@ async function main(argv: string[]): Promise<number> {
       flushEvery: readIntFlag(args, '--flush-every') ?? 25,
     })
     console.log(JSON.stringify(result, null, 2))
+    return 0
+  }
+
+  if (cmd === 'creature-images') {
+    const r = await updateCreatureImages()
+    console.log(JSON.stringify({ matched: r.matched, total: r.total, unmatched: r.unmatched }, null, 2))
     return 0
   }
 

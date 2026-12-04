@@ -53,20 +53,38 @@ export function Check({ on }: { on: boolean }) {
 
 // ---- sprites -----------------------------------------------------------------------------
 
-/** Remote pixel art with a monogram fallback (remote hosts can block hotlinking). */
-export function Sprite({ src, alt, className }: { src: string | null; alt: string; className?: string }) {
-  const [failed, setFailed] = useState(false)
+/**
+ * Remote pixel art. `src` may list fallbacks, tried in order; a monogram shows when all fail
+ * (remote hosts can block hotlinking).
+ */
+export function Sprite({ src, alt, className }: { src: string | string[] | null; alt: string; className?: string }) {
+  const sources = src == null ? [] : Array.isArray(src) ? src : [src]
+  const id = sources.join(' ')
+  const [attempt, setAttempt] = useState(0)
   useEffect(() => {
-    setFailed(false)
-  }, [src])
-  if (!src || failed) {
+    setAttempt(0)
+  }, [id])
+  const current = sources[attempt]
+  if (!current) {
     return (
       <span className="mono" aria-hidden>
         {alt.slice(0, 1).toUpperCase()}
       </span>
     )
   }
-  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+  return (
+    <img
+      key={current}
+      src={current}
+      alt={alt}
+      className={className}
+      loading="lazy"
+      decoding="async"
+      onError={() => {
+        setAttempt((a) => a + 1)
+      }}
+    />
+  )
 }
 
 // ---- dialog ------------------------------------------------------------------------------

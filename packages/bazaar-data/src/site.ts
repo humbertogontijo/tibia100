@@ -8,7 +8,7 @@
  * catalog it was built with; both carry the same `version`.
  */
 import { createHash } from 'node:crypto'
-import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import achievementsWiki from '../../../scrapers/tibia-wiki/generated/v1/achievements.ts'
 import bestiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bestiary.ts'
@@ -16,6 +16,7 @@ import bosstiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bosstiary.t
 import mountsWiki from '../../../scrapers/tibia-wiki/generated/v1/mounts.ts'
 import outfitsWiki from '../../../scrapers/tibia-wiki/generated/v1/outfits.ts'
 import questsWiki from '../../../scrapers/tibia-wiki/generated/v1/quests.ts'
+import { CREATURE_IMAGES_PATH } from './creature_images.ts'
 import { creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
@@ -96,8 +97,9 @@ export type SiteCatalog = {
     description?: string
     spoiler?: string
   })[]
-  bestiary: (Base & { class: string | null; difficulty: string | null })[]
-  bosstiary: (Base & { class: string | null })[]
+  /** `img`: static.tibia.com image path (relative to /images/), see `creature_images.ts`. */
+  bestiary: (Base & { class: string | null; difficulty: string | null; img?: string })[]
+  bosstiary: (Base & { class: string | null; img?: string })[]
   quest: (Base & { premium: boolean | null; level: string | null; wiki?: string })[]
   outfit: (Base & {
     male: number | null
@@ -184,18 +186,24 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       description: wikiText(a.description),
       spoiler: wikiText(a.spoiler),
     }))
+  const creatureImages: Record<string, string> = existsSync(CREATURE_IMAGES_PATH)
+    ? JSON.parse(readFileSync(CREATURE_IMAGES_PATH, 'utf8'))
+    : {}
+  const img = (key: string) => (creatureImages[key] ? { img: creatureImages[key] } : {})
   const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => ({
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
     class: b.bestiaryClass ?? null,
     difficulty: b.bestiaryLevel ?? null,
+    ...img(creatureKey(b.name)),
   }))
   const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => ({
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
     class: b.bosstiaryClass ?? null,
+    ...img(creatureKey(b.name)),
   }))
   const outfit: SiteCatalog['outfit'] = outfitsWiki
     .filter((o) => o.male_id || o.female_id)

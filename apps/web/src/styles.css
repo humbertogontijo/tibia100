@@ -1200,11 +1200,23 @@ main {
   text-transform: uppercase;
   letter-spacing: 0.05em;
 }
-.entry img.thumb {
+.entry .thumb {
+  display: grid;
+  place-items: center;
+  flex: none;
   width: 32px;
   height: 32px;
+}
+.entry .thumb img {
+  max-width: 32px;
+  max-height: 32px;
   object-fit: contain;
   image-rendering: pixelated;
+}
+.entry .thumb .mono {
+  font-size: 13px;
+  border-radius: 6px;
+  background: var(--surface-2);
 }
 .check {
   display: grid;
@@ -1984,6 +1996,9 @@ a > svg,
   color: var(--text-2);
 }
 .holder-list {
+  max-height: min(340px, 42vh);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -2046,4 +2061,7 @@ a > svg,
 .holder-pager-btns {
   display: flex;
   gap: 6px;
+}
+.details-wiki {
+  margin-top: 10px;
 }

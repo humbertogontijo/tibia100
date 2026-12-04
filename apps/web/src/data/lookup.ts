@@ -105,9 +105,11 @@ export type TibiaDataCharacter = {
 
 /** Public profile from TibiaData (api.tibiadata.com). Throws on network/API failure; null when the name doesn't exist. */
 export async function findOnTibia(name: string): Promise<TibiaDataCharacter | null> {
-  const res = await fetch(`https://api.tibiadata.com/v4/character/${encodeURIComponent(name.trim())}`, {
+  const res = await fetch(`https://api.tibiadata.com/v5/character/${encodeURIComponent(name.trim())}`, {
     signal: AbortSignal.timeout(8000),
   })
+  // v5 answers an unknown name with HTTP 404 + `information.status.error` 20001.
+  if (res.status === 404) return null
   if (!res.ok) throw new Error(`TibiaData HTTP ${res.status}`)
   const body = (await res.json()) as {
     character?: {
