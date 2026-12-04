@@ -1,25 +1,23 @@
 node_modules
 .env
 .env.local
-.next
 dist
 .turbo
 *.log
 .DS_Store
 
-# Generated Tibia / TibiaWiki assets for the web app (`generate:assets`, `core/web` `public/v1`)
-core/web/public/v1/
-# TibiaWiki: track `generated/v1/*.ts`; ignore other generated paths under the package
+# Wiki generated sources (track only v1 .ts)
 scrapers/tibia-wiki/generated/*
 !scrapers/tibia-wiki/generated/v1/
 scrapers/tibia-wiki/generated/v1/*
 !scrapers/tibia-wiki/generated/v1/*.ts
-# TibiaData: track `generated/v1/worlds.ts`
-scrapers/tibia-data/generated/*
-!scrapers/tibia-data/generated/v1/
-scrapers/tibia-data/generated/v1/*
-!scrapers/tibia-data/generated/v1/*.ts
 
-# Local MCP secrets
+# Baked into apps/web/public at Pages build / local copy
+apps/web/public/data/**
+!apps/web/public/data/.gitignore
+!apps/web/public/data/.gitkeep
+
+# Local secrets
 .cursor/mcp.json
 .mcp.json
+.env

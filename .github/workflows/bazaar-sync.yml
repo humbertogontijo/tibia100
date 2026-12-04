@@ -1,0 +1,39 @@
+name: Bazaar rarity sync
+
+on:
+  schedule:
+    - cron: '15 6 * * *'
+  workflow_dispatch:
+  push:
+    paths:
+      - 'packages/bazaar-data/**'
+      - '.github/workflows/bazaar-sync.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - run: bun install --frozen-lockfile
+      - name: Sync bazaar facts + rarity
+        env:
+          TIBIA_FETCH_PROXY: ${{ secrets.TIBIA_FETCH_PROXY }}
+        run: bun run --cwd packages/bazaar-data src/cli.ts sync --flush-every 50 --stop-after-known 75
+      - name: Commit data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/stats data/manifest.json data/state.json data/facts || true
+          if git diff --staged --quiet; then
+            echo "No data changes"
+          else
+            n=$(bun -e 'console.log(JSON.parse(await Bun.file("data/state.json").text()).population_n ?? 0)')
+            git commit -m "chore: update bazaar rarity stats (population=${n})"
+            git push
+          fi

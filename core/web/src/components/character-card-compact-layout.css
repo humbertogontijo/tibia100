@@ -1,6 +1,0 @@
-@reference "../app/globals.css";
-
-/* Compact card: outfit preview centered (top row when not transposed; left column when transposed). */
-.cc-compact-outfitShell {
-  @apply flex min-h-0 min-w-0 flex-col items-center justify-center self-center;
-}

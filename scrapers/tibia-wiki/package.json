@@ -20,6 +20,7 @@
   },
   "scripts": {
     "build-catalog": "bun run scripts/build-catalog.ts",
+    "export-static-json": "bun run scripts/export-static-json.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test src"
   },

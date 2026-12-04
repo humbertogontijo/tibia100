@@ -1,0 +1,21 @@
+{
+  "schema_version": 1,
+  "generated_at": "2026-12-04T15:06:12+00:00",
+  "population_n": 66860,
+  "min_auction_end_date": "2026-06-30",
+  "max_auction_end_date": "2026-12-04",
+  "stats": {
+    "rarity_parquet": "data/stats/rarity.parquet",
+    "rarity_json_gz": "data/stats/rarity.json.gz"
+  },
+  "metrics": [
+    "achievement",
+    "bestiary",
+    "bosstiary",
+    "quest",
+    "item",
+    "outfit",
+    "mount"
+  ],
+  "notes": "population_pct = 100 * holder_count / population_n. Each auction snapshot counts once. Optimized for rarity/compare, not bazaar search."
+}

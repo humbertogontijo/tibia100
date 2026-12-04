@@ -1,23 +1,24 @@
 {
-  "name": "web",
+  "name": "@tibia-true-face/web",
   "version": "0.1.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "TTF_NEXT_DEV=1 bun --env-file=../../.env run src/index.ts",
-    "start": "NODE_ENV=production TTF_NEXT_DEV=0 bun --env-file=../../.env run src/index.ts",
-    "build": "bun run --cwd ../../core/web build",
-    "lint": "bun run --cwd ../../core/web lint",
-    "typecheck": "bun run --cwd ../../core/web typecheck",
-    "generate": "bun run --cwd ../../core/web generate",
-    "test": "bun run --cwd ../../core/web test",
-    "messages:check": "bun run --cwd ../../core/web messages:check"
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview"
   },
   "dependencies": {
-    "@tibia-true-face/core-web-next": "workspace:*"
+    "fflate": "^0.8.2",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "react-router-dom": "^7.9.6"
   },
   "devDependencies": {
-    "@types/node": "^25",
-    "typescript": "6.0.3"
+    "@types/react": "^19.2.7",
+    "@types/react-dom": "^19.2.3",
+    "@vitejs/plugin-react": "^5.1.1",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.4"
   }
 }

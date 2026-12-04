@@ -1,0 +1,25 @@
+{
+  "name": "@tibia-true-face/bazaar-data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "sync": "bun run src/cli.ts sync",
+    "rebuild-stats": "bun run src/cli.ts rebuild-stats",
+    "migrate-parquet": "bun run src/cli.ts migrate-parquet",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "cheerio": "^1.1.2",
+    "domhandler": "^5.0.3",
+    "hyparquet": "^1.34.0",
+    "hyparquet-compressors": "^1.1.3"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^6.0.3"
+  }
+}
