@@ -68,12 +68,13 @@ export function CharacterView({
     if (message) toast(message)
   }
 
-  /** Achievements were added: also add the outfits and mounts they prove. */
+  /** Achievements were added: also add the outfits, mounts and quest lines they prove. */
   function commitAchievements(next: Character, message: string) {
     const u = withAchievementUnlocks(catalog, next)
     const extra = [
       u.outfits ? `${u.outfits} ${u.outfits === 1 ? 'outfit' : 'outfits'}` : null,
       u.mounts ? `${u.mounts} ${u.mounts === 1 ? 'mount' : 'mounts'}` : null,
+      u.quests ? `${u.quests} ${u.quests === 1 ? 'quest line' : 'quest lines'}` : null,
     ].filter(Boolean)
     commit(u.next, extra.length ? `${message}, plus ${extra.join(' and ')} they unlock` : message)
   }

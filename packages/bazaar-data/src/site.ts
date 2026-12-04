@@ -100,7 +100,8 @@ export type SiteCatalog = {
   /** `img`: static.tibia.com image path (relative to /images/), see `creature_images.ts`. */
   bestiary: (Base & { class: string | null; difficulty: string | null; img?: string })[]
   bosstiary: (Base & { class: string | null; img?: string })[]
-  quest: (Base & { premium: boolean | null; level: string | null; wiki?: string })[]
+  /** `ach`: achievements that prove the quest line is finished (any one of them). */
+  quest: (Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] })[]
   outfit: (Base & {
     male: number | null
     female: number | null
@@ -301,6 +302,15 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       }
     })
   const questIdx = byKey(quest)
+  // Static proofs, checked against the bazaar as we go (see QUEST_PROOFS).
+  const questProof = new Map<string, { quest: string; holders: number; finished: number }>()
+  for (const [achName, questName] of QUEST_PROOFS) {
+    const a = achievementsWiki.find((x) => x.name === achName)?.achievementId
+    const q = quest.find((x) => x.name === questName)
+    if (!a || !q) throw new Error(`QUEST_PROOFS: no achievement "${achName}" or quest line "${questName}"`)
+    questProof.set(String(a), { quest: q.key, holders: 0, finished: 0 })
+    ;(q.ach ??= []).push(String(a))
+  }
 
   for (const list of [achievement, bestiary, bosstiary, quest, outfit, mount] as Base[][]) {
     list.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
@@ -384,6 +394,16 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       f.world,
       f.auction_end_date,
     ]
+
+    if (!unknown.has('achievement') && !unknown.has('quest')) {
+      const finished = new Set(f.quest_keys)
+      for (const a of new Set(f.achievement_ids)) {
+        const c = questProof.get(a)
+        if (!c) continue
+        c.holders += 1
+        if (finished.has(c.quest)) c.finished += 1
+      }
+    }
 
     const sets = {
       achievement: indicesOf(f.achievement_ids, achievementIdx),
@@ -576,6 +596,13 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       mount: mount.length,
     },
     catalogKB: Math.round(JSON.stringify(catalog).length / 1024),
+    /** QUEST_PROOFS the bazaar contradicts (a holder of the achievement without the quest line):
+     * re-check those on the wiki. Empty when every proof holds. */
+    questProofExceptions: Object.fromEntries(
+      [...questProof]
+        .filter(([, c]) => c.finished < c.holders)
+        .map(([a, c]) => [a, `${c.holders - c.finished} of ${c.holders} holders lack ${c.quest}`]),
+    ),
     /** Ids seen on auctions → how many, for ids no wiki entry has (check them on an auction page). */
     unmatched: {
       outfitLooks: Object.fromEntries([...unmatchedLooks].sort((a, b) => b[1] - a[1]).slice(0, 15)),
@@ -634,6 +661,45 @@ const KNOWN_STORE_MOUNTS = new Set(['1645', '1946']) // Cerberus Champion, Night
 /** Outfits where only one of the two addons can be had (the bazaar: thousands of sellers with each
  * Yalaharian addon, none with both). */
 const ONE_ADDON_ONLY = new Set(['Yalaharian'])
+/** Outfits whose second addon can only be had once the first is (an achievement for the second
+ * proves both). Hand-checked on TibiaWiki; add to it only the same way:
+ * - Discoverer (Measuring Tibia Quest/Spoiler): outfit at 10 explored areas, addons at 15 and 20.
+ * - Insectoid (Insectoid Outfits Quest/Spoiler): outfit at 300 War Exp, addons at 500 and 1000;
+ *   War Exp isn't spent, and the remains hand out every part you qualify for. */
+const SECOND_ADDON_NEEDS_FIRST = new Set(['Discoverer', 'Insectoid'])
+/**
+ * Achievement → the quest line it proves finished. Every entry is a chain TibiaWiki states, and the
+ * bazaar has no exception (every seller with the achievement has the line finished). The chains:
+ * - the quest awards the achievement at its end (its reward lists it);
+ * - the achievement means a full outfit, and the wiki's outfit page says the outfit comes from
+ *   the quest (`outfit: see [[X Quest]]`): no outfit without the quest, no addons without the outfit;
+ * - the achievement means a mount the wiki says is tamed after completing the quest.
+ * Found by checking every such chain in the wiki (quests, outfits and mounts with `expand=true`)
+ * against the bazaar. Add to it only the same way.
+ * - Illuminator: the Illuminator Outfits Quest ("aka Between the Lines Quest") rewards the outfit
+ *   with both addons and this achievement. 3,234 of 3,234 sellers.
+ * - King's Council: The Order of the Stag Quest's reward lists it. 813 of 813.
+ * - You Got Horse Power (Phantasmal Jade): tamed "after completing the Soul War Quest". 1,823 of 1,823.
+ * - The Rule of Raccool: full Draccoon Herald, an outfit from the 20 Years a Cook Quest. 511 of 511.
+ * - The Rootwalker: full Rootwalker, an outfit from the Podzilla Quest. 13 of 13.
+ * - Enlightened, Indeed: full Illuminated Warrior, an outfit from the Make Believe Quest. 6 of 6.
+ * Left out:
+ * - Chains the bazaar contradicts, even by a few sellers: its quest lines are the quest log's
+ *   "completed" flag, which characters can lack after doing the content. Examples:
+ *   - Power of Words: 3 of 17,454 sellers without the line.
+ *   - A reliable Friend: 1 of 20,223.
+ *   - Unleash the Beast (full Revenant, from Soul War): 306 of 1,142.
+ * - Achievements a quest awards before its end. Soul Mender is for the Goshnar bosses before the last one.
+ */
+const QUEST_PROOFS: [achievement: string, questLine: string][] = [
+  ['Illuminator', 'Between the Lines'],
+  ["King's Council", 'The Order of the Stag'],
+  ['You Got Horse Power', 'Soul War'],
+  ['The Rule of Raccool', '20 Years a Cook'],
+  ['The Rootwalker', 'Podzilla'],
+  ['Enlightened, Indeed', 'Make Believe'],
+]
+
 /** Outfits every character starts with (the bazaar lists them on every auction). */
 const DEFAULT_OUTFIT_TYPES = new Set(['Basic', 'Premium'])
 
@@ -644,8 +710,20 @@ function achievementUnlocks() {
   const mountsPer = new Map<string, number>()
   for (const m of mountsWiki) if (m.achievement) mountsPer.set(m.achievement, (mountsPer.get(m.achievement) ?? 0) + 1)
 
-  const fromWiki = (achievement: string | null | undefined): OutfitUnlock | null => {
-    const a = find(achievement)
+  // Every achievement whose spoiler links an outfit page ("[[Discoverer Outfits]]"), by outfit name:
+  // an outfit's wiki entry names one achievement, but others can prove the plain outfit or an addon
+  // (Widely Travelled: the basic Discoverer outfit; Measuring the World: its second addon).
+  const linking = new Map<string, typeof achievementsWiki>()
+  for (const a of achievementsWiki) {
+    if (!a.achievementId) continue
+    for (const m of (a.spoiler ?? '').matchAll(/\[\[([^\]|]+?) Outfits?(?:\|[^\]]*)?\]\]/g)) {
+      const list = linking.get(m[1]!) ?? []
+      if (!list.includes(a)) list.push(a)
+      linking.set(m[1]!, list)
+    }
+  }
+
+  const fromWiki = (a: (typeof achievementsWiki)[number] | undefined): OutfitUnlock | null => {
     if (!a) return null
     const spoiler = a.spoiler ?? ''
     if (/\bmale\b/i.test(spoiler)) return null // sex-specific: see EXTRA_OUTFIT_UNLOCKS
@@ -664,8 +742,13 @@ function achievementUnlocks() {
     type: string | null | undefined,
   ): { unlocks?: OutfitUnlock[]; default?: true } => {
     const unlocks: OutfitUnlock[] = []
-    const wiki = fromWiki(achievement)
-    if (wiki) unlocks.push(wiki)
+    for (const a of [find(achievement), ...(linking.get(name) ?? [])]) {
+      const u = fromWiki(a)
+      if (!u || unlocks.some((x) => x.ach === u.ach)) continue
+      // The second addon can only be had with the first: proving it proves both.
+      if (u.addons === 2 && SECOND_ADDON_NEEDS_FIRST.has(name)) u.addons = 3
+      unlocks.push(u)
+    }
     for (const x of EXTRA_OUTFIT_UNLOCKS[name] ?? []) {
       const a = find(x.ach)
       if (!a) throw new Error(`EXTRA_OUTFIT_UNLOCKS: no achievement named ${x.ach}`)

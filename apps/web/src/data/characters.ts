@@ -272,7 +272,7 @@ function coerce(v: unknown): Character | null {
 }
 
 /**
- * Add the outfits and mounts the character's achievements prove (e.g. "Alpha Rider" → Alpha
+ * Add the outfits, mounts and finished quest lines the character's achievements prove (e.g. "Alpha Rider" → Alpha
  * Demonosaur, "Demonbane" → Demon Hunter with both addons; sex-specific ones like Ritualist use the
  * character's sex), plus the outfits every character starts with. Only adds: never removes
  * anything or lowers addons.
@@ -284,10 +284,13 @@ export function withAchievementUnlocks(
   next: Character
   mounts: number
   outfits: number
+  quests: number
   /** Mount keys added. */
   addedMounts: string[]
   /** Outfits added or given more addons (`from` undefined: newly added). */
   addedOutfits: { key: string; from: number | undefined; to: number }[]
+  /** Quest line keys added. */
+  addedQuests: string[]
 } {
   const have = new Set(c.achievement)
   const mount = new Set(c.mount)
@@ -311,8 +314,16 @@ export function withAchievementUnlocks(
       addedOutfits.push({ key: o.key, from: before, to: after })
     }
   }
+  const quest = new Set(c.quest)
+  const addedQuests: string[] = []
+  for (const q of catalog.quest)
+    if (!quest.has(q.key) && q.ach?.some((a) => have.has(a))) {
+      quest.add(q.key)
+      addedQuests.push(q.key)
+    }
   const mounts = addedMounts.length
   const outfits = addedOutfits.length
-  const next = mounts || outfits ? { ...c, mount: [...mount], outfit } : c
-  return { next, mounts, outfits, addedMounts, addedOutfits }
+  const quests = addedQuests.length
+  const next = mounts || outfits || quests ? { ...c, mount: [...mount], outfit, quest: [...quest] } : c
+  return { next, mounts, outfits, quests, addedMounts, addedOutfits, addedQuests }
 }

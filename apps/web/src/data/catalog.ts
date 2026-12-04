@@ -50,7 +50,8 @@ export type AchievementEntry = Base & {
 /** `img`: static.tibia.com image path relative to /images/ (when TibiaData lists one). */
 export type BestiaryEntry = Base & { class: string | null; difficulty: string | null; img?: string }
 export type BosstiaryEntry = Base & { class: string | null; img?: string }
-export type QuestEntry = Base & { premium: boolean | null; level: string | null; wiki?: string }
+/** `ach`: achievements that prove the quest line finished (any one of them). */
+export type QuestEntry = Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] }
 export type OutfitEntry = Base & {
   male: number | null
   female: number | null

@@ -22,7 +22,7 @@ import {
 import { outfitFullPct } from '../lib/insights'
 import { formatPct, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
-import { IconAlert, IconCheck, IconExternal, IconMount, IconPaste, IconPlus, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
+import { IconAlert, IconCheck, IconExternal, IconMount, IconPaste, IconPlus, IconScroll, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
 import { Dialog, Sprite, TierBadge } from './ui'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -99,6 +99,7 @@ export function AchievementImportDialog({
     fresh.length ? plural(fresh.length, 'achievement') : null,
     unlocks.outfits ? plural(unlocks.outfits, 'outfit') : null,
     mountCount ? plural(mountCount, 'mount') : null,
+    unlocks.quests ? plural(unlocks.quests, 'quest line') : null,
   ].filter(Boolean)
   const nothingNew = result != null && summary.length === 0
 
@@ -336,7 +337,7 @@ function ChipList({ items }: { items: Chip[] }) {
   )
 }
 
-/** The outfits and mounts an import adds (what the achievements prove, plus the starting outfits). */
+/** The outfits, mounts and quest lines an import adds (what the achievements prove, plus the starting outfits). */
 function UnlockSections({
   catalog,
   character,
@@ -365,6 +366,11 @@ function UnlockSections({
   const mounts: Chip[] = u.addedMounts.map((key) => {
     const m = catalog.index.mount.get(key)!
     return { key, name: m.name, pct: holderPct(catalog, 'mount', m), sprite: mountSprite(m.ids[0] ?? m.key) }
+  })
+  const quests: Chip[] = u.addedQuests.map((key) => {
+    const q = catalog.index.quest.get(key)!
+    const by = q.ach?.map((a) => catalog.index.achievement.get(a)?.name).filter(Boolean)
+    return { key, name: q.name, pct: holderPct(catalog, 'quest', q), detail: by?.length ? `via ${by.join(', ')}` : undefined }
   })
   const byRarity = (a: Chip, b: Chip) => (a.pct ?? -1) - (b.pct ?? -1)
   return (
@@ -422,6 +428,15 @@ function UnlockSections({
       >
         <ChipList items={mounts.sort(byRarity)} />
       </ImportSection>
+      <ImportSection
+        icon={<IconScroll />}
+        title="Quest lines"
+        added={quests.length}
+        note="Finished, as proven by the achievements"
+        empty="Nothing new: only a few achievements prove a quest line, and none of those is new here."
+      >
+        <ChipList items={quests.sort(byRarity)} />
+      </ImportSection>
     </>
   )
 }
@@ -461,7 +476,7 @@ function UnlockPreview({
     () => withAchievementUnlocks(catalog, { ...character, achievement: [...new Set(achievements)] }),
     [catalog, character, achievements],
   )
-  if (!u.outfits && !u.mounts) return null
+  if (!u.outfits && !u.mounts && !u.quests) return null
   return (
     <div className="import-result">
       <UnlockSections catalog={catalog} character={character} unlocks={u} />
