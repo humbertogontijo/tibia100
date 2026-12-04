@@ -1,0 +1,279 @@
+/**
+ * Details for one catalog entry: what it is, how rare it is, a TibiaWiki link and the most recent
+ * bazaar characters that had it (each linking to its finished auction on tibia.com).
+ */
+import { useDeferredValue, useEffect, useState } from 'react'
+import {
+  holderPct,
+  METRIC_SINGULAR,
+  type AchievementEntry,
+  type AnyEntry,
+  type Catalog,
+  type Metric,
+  type MountEntry,
+  type OutfitEntry,
+  type QuestEntry,
+} from '../data/catalog'
+import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
+import { formatPct, oneIn, tierOf } from '../lib/rarity'
+import { creatureSprite, mountSprite, outfitSprite } from '../lib/sprites'
+import { Dialog, Sprite, TierBadge } from './ui'
+
+const WIKI = 'https://tibia.fandom.com/wiki/'
+
+export function wikiUrl(metric: Metric, entry: AnyEntry): string {
+  const page = (title: string) => WIKI + encodeURIComponent(title.replace(/ /g, '_'))
+  switch (metric) {
+    case 'outfit':
+      return page(`${entry.name} Outfits`)
+    case 'quest': {
+      const q = entry as QuestEntry
+      return q.wiki
+        ? page(q.wiki)
+        : `${WIKI}Special:Search?query=${encodeURIComponent(entry.name)}`
+    }
+    default:
+      return page(entry.name)
+  }
+}
+
+export function auctionUrl(auctionId: number): string {
+  return `https://www.tibia.com/charactertrade/?subtopic=pastcharactertrades&page=details&auctionid=${auctionId}`
+}
+
+const dateFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
+const fmtDate = (d: string) => {
+  const t = Date.parse(`${d}T00:00:00Z`)
+  return Number.isNaN(t) ? d : dateFmt.format(t)
+}
+
+function art(metric: Metric, entry: AnyEntry): string | null {
+  switch (metric) {
+    case 'outfit': {
+      const o = entry as OutfitEntry
+      return outfitSprite(o.male ?? o.female, 3)
+    }
+    case 'mount': {
+      const m = entry as MountEntry
+      return mountSprite(m.ids[0] ?? m.key)
+    }
+    case 'bestiary':
+    case 'bosstiary':
+      return creatureSprite(entry.name)
+    default:
+      return null
+  }
+}
+
+export function EntryDetailsDialog({
+  catalog,
+  metric,
+  entry,
+  onClose,
+}: {
+  catalog: Catalog
+  metric: Metric
+  entry: AnyEntry | null
+  onClose: () => void
+}) {
+  if (!entry) return null
+
+  const pct = holderPct(catalog, metric, entry)
+  const tier = tierOf(pct)
+  const sprite = art(metric, entry)
+  const ach = metric === 'achievement' ? (entry as AchievementEntry) : null
+  const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
+  const odds = oneIn(pct)
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={entry.name}
+      subtitle={<span style={{ textTransform: 'capitalize' }}>{METRIC_SINGULAR[metric]}</span>}
+      footer={
+        <a className="btn btn-sm" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
+          Open on TibiaWiki ↗
+        </a>
+      }
+    >
+      <div className="details-head">
+        {sprite && (
+          <div className="details-art">
+            <Sprite src={sprite} alt={entry.name} />
+          </div>
+        )}
+        <div className="grow" style={{ minWidth: 0 }}>
+          <div className="details-stats">
+            <span className={`details-pct tier-${tier}`}>{pct == null ? 'No data' : formatPct(pct)}</span>
+            <TierBadge tier={tier} />
+          </div>
+          <p className="muted small" style={{ marginTop: 4 }}>
+            {entry.holders == null
+              ? 'Not tracked by the bazaar data.'
+              : `${entry.holders.toLocaleString()} ${entry.holders === 1 ? 'character' : 'characters'}${odds ? ` · ${odds}` : ''}`}
+          </p>
+          {outfit && outfit.holders != null && (
+            <p className="muted small">
+              Addon 1: {outfit.addons[0].toLocaleString()} · Addon 2: {outfit.addons[1].toLocaleString()} · Full:{' '}
+              {outfit.addons[2].toLocaleString()}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {ach && (ach.description || ach.spoiler || ach.points != null) && (
+        <div className="details-text">
+          {ach.description && <p>{ach.description}</p>}
+          <p className="muted small">
+            {[ach.points != null ? `${ach.points} points` : null, ach.grade != null ? `Grade ${ach.grade}` : null, ach.secret ? 'Secret' : null]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
+          {ach.spoiler && (
+            <details className="spoiler">
+              <summary>How to get it (spoiler)</summary>
+              <p>{ach.spoiler}</p>
+            </details>
+          )}
+        </div>
+      )}
+
+      {entry.holders != null && <HolderList key={`${metric}:${entry.key}`} catalog={catalog} metric={metric} entry={entry} />}
+    </Dialog>
+  )
+}
+
+const PAGE_SIZE = 20
+
+const fold = (s: string) =>
+  s
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9 ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim()
+
+function matches(row: AuctionRow, q: string): boolean {
+  return fold(row[1]).includes(q) || fold(row[4]).includes(q) || fold(row[3]).includes(q)
+}
+
+type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ok'; value: T }
+
+/** Every auction that had the entry: paginated, newest first, searchable by name/world/vocation. */
+function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metric; entry: AnyEntry }) {
+  const [set, setSet] = useState<Load<HolderSet>>({ status: 'loading' })
+  const [page, setPage] = useState(0)
+  const [query, setQuery] = useState('')
+  const q = fold(useDeferredValue(query))
+  const [rows, setRows] = useState<Load<{ rows: AuctionRow[]; total: number }>>({ status: 'loading' })
+
+  useEffect(() => {
+    let live = true
+    loadHolderSet(catalog, metric, entry.key).then(
+      (value) => live && setSet({ status: 'ok', value }),
+      () => live && setSet({ status: 'error' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [catalog, metric, entry.key])
+
+  useEffect(() => {
+    if (set.status !== 'ok') return
+    let live = true
+    setRows({ status: 'loading' })
+    const from = page * PAGE_SIZE
+    const work = q
+      ? allHolderRows(catalog, set.value).then((all) => {
+          const hits = all.filter((r) => matches(r, q))
+          return { rows: hits.slice(from, from + PAGE_SIZE), total: hits.length }
+        })
+      : holderPage(catalog, set.value, from, from + PAGE_SIZE).then((r) => ({ rows: r, total: set.value.n }))
+    work.then(
+      (value) => live && setRows({ status: 'ok', value }),
+      () => live && setRows({ status: 'error' }),
+    )
+    return () => {
+      live = false
+    }
+  }, [catalog, set, page, q])
+
+  const n = set.status === 'ok' ? set.value.n : (entry.holders ?? 0)
+  const total = rows.status === 'ok' ? rows.value.total : null
+  const pages = total != null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : 1
+
+  return (
+    <section>
+      <h3 className="details-h">
+        Characters sold with it <span className="muted">· {n.toLocaleString()}</span>
+      </h3>
+      {n > 5 && (
+        <input
+          className="input holder-search"
+          type="search"
+          placeholder="Find a character, world or vocation…"
+          aria-label="Find a character, world or vocation"
+          value={query}
+          onChange={(e) => {
+            setQuery(e.target.value)
+            setPage(0)
+          }}
+        />
+      )}
+      {set.status === 'error' || rows.status === 'error' ? (
+        <p className="muted small">Couldn’t load the list. Check your connection and try again.</p>
+      ) : rows.status === 'loading' ? (
+        <p className="muted small holder-status">{q ? `Searching ${n.toLocaleString()} auctions…` : 'Loading…'}</p>
+      ) : rows.value.total === 0 ? (
+        <p className="muted small holder-status">
+          {q ? (
+            <>
+              No sold character matching “{query.trim()}” had this. Only characters sold on the Char Bazaar since{' '}
+              {catalog.window.from ? fmtDate(catalog.window.from) : 'tracking began'} are included.
+            </>
+          ) : (
+            'No bazaar characters recorded with this.'
+          )}
+        </p>
+      ) : (
+        <>
+          <ul className="holder-list">
+            {rows.value.rows.map(([id, name, level, vocation, world, date]) => (
+              <li key={id}>
+                <a href={auctionUrl(id)} target="_blank" rel="noreferrer" className="holder-name">
+                  {name}
+                </a>
+                <span className="muted small">
+                  Level {level} {vocation} · {world}
+                </span>
+                <span className="muted small num holder-date">{fmtDate(date)}</span>
+              </li>
+            ))}
+          </ul>
+          <div className="holder-pager">
+            <span className="muted small num">
+              {(page * PAGE_SIZE + 1).toLocaleString()}–{Math.min(total!, (page + 1) * PAGE_SIZE).toLocaleString()} of{' '}
+              {total!.toLocaleString()}
+              {q ? ' matches' : ''}
+            </span>
+            {pages > 1 && (
+              <span className="holder-pager-btns">
+                <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                  Newer
+                </button>
+                <button type="button" className="btn btn-sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
+                  Older
+                </button>
+              </span>
+            )}
+          </div>
+          <p className="muted small" style={{ marginTop: 6 }}>
+            Newest auction first. Names open the finished auction on tibia.com.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}

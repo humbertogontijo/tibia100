@@ -19,16 +19,26 @@ export function TierBadge({ pct, tier }: { pct?: number | null; tier?: Tier }) {
   return <span className={`badge tier-${t}`}>{TIER_LABEL[t]}</span>
 }
 
-export function RarityCell({ pct }: { pct: number | null }) {
+export function RarityCell({ pct, count }: { pct: number | null; count?: number | null }) {
   const t = tierOf(pct)
   return (
     <div className={`right tier-${t}`}>
       <span className="pct small" title={pct == null ? 'Not tracked by the bazaar data' : `${pct.toFixed(3)}% of characters`}>
+        {count != null && (
+          <span className="count-chars">
+            {count.toLocaleString()} {count === 1 ? 'char' : 'chars'} ·{' '}
+          </span>
+        )}
         {pct == null ? 'No data' : formatPct(pct)}
       </span>
       <div className="meter" aria-hidden>
         <span style={{ width: `${pct == null ? 0 : Math.max(2, Math.min(100, pct))}%` }} />
       </div>
+      {count != null && (
+        <span className="count-below small" aria-hidden>
+          {count.toLocaleString()} {count === 1 ? 'char' : 'chars'}
+        </span>
+      )}
     </div>
   )
 }

@@ -3,7 +3,7 @@
  * sprite grid for outfits/mounts), with rarity on every row. Used by the character page
  * (editable), shared characters (read-only) and Explore (no character).
  */
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { useDeferredValue, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import {
   holderPct,
   METRIC_LABEL,
@@ -20,8 +20,9 @@ import {
 } from '../data/catalog'
 import type { Character, Sex } from '../data/characters'
 import { byRarity, outfitPct } from '../lib/insights'
-import { formatPct, oneIn, tierOf, TIERS, TIER_LABEL, type Tier } from '../lib/rarity'
+import { formatPct, tierOf, TIERS, TIER_LABEL, type Tier } from '../lib/rarity'
 import { creatureSprite, mountSprite, outfitSprite } from '../lib/sprites'
+import { EntryDetailsDialog } from './EntryDetails'
 import { IconSearch } from './icons'
 import { Check, RarityCell, Segmented, Sprite, TierBadge } from './ui'
 
@@ -95,6 +96,9 @@ export function CategoryPanel({
   const [facet, setFacet] = useState<string | null>(null)
   const [tier, setTier] = useState<Tier | null>(null)
   const [limit, setLimit] = useState(PAGE)
+  const [opened, setOpened] = useState<AnyEntry | null>(null)
+  // Read-only views (Explore, shared characters) open entry details; editable ones toggle.
+  const onOpen = editable ? undefined : (entry: AnyEntry) => setOpened(entry)
 
   const owned = useMemo(() => {
     if (!character) return new Map<string, number>()
@@ -263,9 +267,16 @@ export function CategoryPanel({
                 sex={sex}
                 editable={editable}
                 onChange={(addons) => onOutfit?.(r.entry.key, addons)}
+                onOpen={onOpen}
               />
             ) : (
-              <MountCard key={r.entry.key} row={r} editable={editable} onToggle={() => onToggle?.(r.entry.key, !r.owned)} />
+              <MountCard
+                key={r.entry.key}
+                row={r}
+                editable={editable}
+                onToggle={() => onToggle?.(r.entry.key, !r.owned)}
+                onOpen={onOpen}
+              />
             ),
           )}
         </div>
@@ -277,10 +288,11 @@ export function CategoryPanel({
               metric={metric}
               row={r}
               rank={explore && sort !== 'name' ? i + 1 : undefined}
-              catalog={catalog}
               showCheck={Boolean(character)}
               editable={editable}
               onToggle={() => onToggle?.(r.entry.key, !r.owned)}
+              onOpen={onOpen}
+              showCount={explore}
             />
           ))}
         </div>
@@ -295,7 +307,9 @@ export function CategoryPanel({
       <p className="muted small" style={{ marginTop: 10 }}>
         {visible.length.toLocaleString()} {visible.length === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}
         {editable && ' · Click any row to mark it as yours. Changes save automatically.'}
+        {onOpen && ' · Click any entry for details and characters that have it.'}
       </p>
+      <EntryDetailsDialog catalog={catalog} metric={metric} entry={opened} onClose={() => setOpened(null)} />
     </div>
   )
 }
@@ -304,41 +318,44 @@ function EntryRow({
   metric,
   row,
   rank,
-  catalog,
   showCheck,
   editable,
   onToggle,
+  onOpen,
+  showCount,
 }: {
   metric: Metric
   row: Row
   rank?: number
-  catalog: Catalog
   showCheck: boolean
   editable: boolean
   onToggle: () => void
+  onOpen?: (entry: AnyEntry) => void
+  showCount?: boolean
 }) {
   const { entry, pct, owned } = row
   const tier = tierOf(pct)
   const sub = subtitle(metric, entry)
-  const holders = entry.holders
-  const interactive = editable
+  const activate = editable ? onToggle : onOpen ? () => onOpen(entry) : null
+  const interactive = activate != null
   return (
     <div
       role="listitem"
       className={`entry tier-${tier}${owned ? ' owned' : ''}${interactive ? '' : ' readonly'}${rank ? ' explore-row' : ''}`}
-      onClick={interactive ? onToggle : undefined}
+      onClick={activate ?? undefined}
       onKeyDown={
-        interactive
+        activate
           ? (e) => {
               if (e.key === ' ' || e.key === 'Enter') {
                 e.preventDefault()
-                onToggle()
+                activate()
               }
             }
           : undefined
       }
       tabIndex={interactive ? 0 : undefined}
-      aria-checked={interactive ? owned : undefined}
+      aria-checked={editable ? owned : undefined}
+      aria-haspopup={!editable && interactive ? 'dialog' : undefined}
       title={metric === 'achievement' ? (entry as AchievementEntry).spoiler : undefined}
     >
       {rank != null ? (
@@ -362,21 +379,14 @@ function EntryRow({
           {metric === 'achievement' && (entry as AchievementEntry).secret && <span className="secret">Secret</span>}
           {tier !== 'common' && tier !== 'unknown' && <TierBadge tier={tier} />}
         </div>
-        {(sub || rank != null) && (
+        {(sub || (showCheck && rank != null && owned)) && (
           <div className="desc">
             {sub}
-            {rank != null && holders != null && (
-              <>
-                {sub ? ' · ' : ''}
-                {holders.toLocaleString()} of {catalog.population[metric].toLocaleString()} characters
-                {oneIn(pct) ? ` (${oneIn(pct)})` : ''}
-              </>
-            )}
-            {showCheck && rank != null && owned && <b style={{ color: 'var(--ok)' }}> · You have this</b>}
+            {showCheck && rank != null && owned && <b style={{ color: 'var(--ok)' }}>{sub ? ' · ' : ''}You have this</b>}
           </div>
         )}
       </div>
-      <RarityCell pct={pct} />
+      <RarityCell pct={pct} count={showCount ? entry.holders : undefined} />
     </div>
   )
 }
@@ -410,12 +420,14 @@ function OutfitCard({
   sex,
   editable,
   onChange,
+  onOpen,
 }: {
   catalog: Catalog
   row: Row
   sex: Sex
   editable: boolean
   onChange: (addons: number | null) => void
+  onOpen?: (entry: AnyEntry) => void
 }) {
   const o = row.entry as OutfitEntry
   const look = sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female)
@@ -425,21 +437,12 @@ function OutfitCard({
   const toggleAddon = (bit: number) => onChange(addons ^ bit)
   return (
     <div
-      className={`sprite-card tier-${tier}${row.owned ? ' owned' : ''}${editable ? '' : ' readonly'}`}
-      onClick={editable ? () => onChange(row.owned ? null : 0) : undefined}
-      role={editable ? 'checkbox' : undefined}
-      aria-checked={editable ? row.owned : undefined}
-      tabIndex={editable ? 0 : undefined}
-      onKeyDown={
-        editable
-          ? (e) => {
-              if (e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter')) {
-                e.preventDefault()
-                onChange(row.owned ? null : 0)
-              }
-            }
-          : undefined
-      }
+      {...cardProps(
+        `sprite-card tier-${tier}${row.owned ? ' owned' : ''}`,
+        editable,
+        row.owned,
+        editable ? () => onChange(row.owned ? null : 0) : onOpen ? () => onOpen(o) : null,
+      )}
     >
       {editable && <Check on={row.owned} />}
       {o.type === 'Special' && <span className="store-tag">Special</span>}
@@ -468,26 +471,47 @@ function OutfitCard({
   )
 }
 
-function MountCard({ row, editable, onToggle }: { row: Row; editable: boolean; onToggle: () => void }) {
+/** Click/keyboard props for a sprite card that either toggles ownership or opens details. */
+function cardProps(className: string, editable: boolean, owned: boolean, activate: (() => void) | null) {
+  return {
+    className: `${className}${activate ? '' : ' readonly'}`,
+    onClick: activate ?? undefined,
+    role: editable ? 'checkbox' : activate ? 'button' : undefined,
+    'aria-checked': editable ? owned : undefined,
+    'aria-haspopup': !editable && activate ? ('dialog' as const) : undefined,
+    tabIndex: activate ? 0 : undefined,
+    onKeyDown: activate
+      ? (e: KeyboardEvent) => {
+          if (e.target === e.currentTarget && (e.key === ' ' || e.key === 'Enter')) {
+            e.preventDefault()
+            activate()
+          }
+        }
+      : undefined,
+  }
+}
+
+function MountCard({
+  row,
+  editable,
+  onToggle,
+  onOpen,
+}: {
+  row: Row
+  editable: boolean
+  onToggle: () => void
+  onOpen?: (entry: AnyEntry) => void
+}) {
   const m = row.entry as MountEntry
   const tier = tierOf(row.pct)
   return (
     <div
-      className={`sprite-card tier-${tier}${row.owned ? ' owned' : ''}${editable ? '' : ' readonly'}`}
-      onClick={editable ? onToggle : undefined}
-      role={editable ? 'checkbox' : undefined}
-      aria-checked={editable ? row.owned : undefined}
-      tabIndex={editable ? 0 : undefined}
-      onKeyDown={
-        editable
-          ? (e) => {
-              if (e.key === ' ' || e.key === 'Enter') {
-                e.preventDefault()
-                onToggle()
-              }
-            }
-          : undefined
-      }
+      {...cardProps(
+        `sprite-card tier-${tier}${row.owned ? ' owned' : ''}`,
+        editable,
+        row.owned,
+        editable ? onToggle : onOpen ? () => onOpen(m) : null,
+      )}
     >
       {editable && <Check on={row.owned} />}
       {m.store && <span className="store-tag">Store</span>}

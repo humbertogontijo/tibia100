@@ -82,6 +82,8 @@ export type SiteCatalog = {
   generatedAt: string
   window: { from: string | null; to: string | null }
   characters: number
+  /** Auction table for "who had it" lists: `holders/auctions/0..chunks-1.json`. */
+  auctions: { total: number; chunk: number; chunks: number }
   population: Record<Metric, number>
   /** Count of owned entries at percentiles 0..100 among bazaar characters, per metric. */
   distribution: Record<Metric, number[]>
@@ -96,7 +98,7 @@ export type SiteCatalog = {
   })[]
   bestiary: (Base & { class: string | null; difficulty: string | null })[]
   bosstiary: (Base & { class: string | null })[]
-  quest: (Base & { premium: boolean | null; level: string | null })[]
+  quest: (Base & { premium: boolean | null; level: string | null; wiki?: string })[]
   outfit: (Base & {
     male: number | null
     female: number | null
@@ -125,6 +127,25 @@ export type BazaarSnapshot = {
   o?: string
   /** Metrics this snapshot could not capture. */
   u?: Metric[]
+}
+
+/**
+ * "Who had it" lists. Every auction is stored once in `holders/auctions/<chunk>.json` (newest
+ * first, `AUCTION_CHUNK` rows per file); each entry's `holders/<metric>/<key>.json` says which
+ * auctions had it, in the cheapest of three encodings:
+ *
+ * - `{ n, rows }` — the rows themselves (rare entries; one fetch, no table needed)
+ * - `{ n, d }`    — table indices as deltas (`d[0]` absolute, then gaps)
+ * - `{ n, b }`    — base64url bitset over table indices (common entries)
+ */
+export type AuctionRow = [auctionId: number, name: string, level: number, vocation: string, world: string, date: string]
+export type HolderFile = { n: number; rows?: AuctionRow[]; d?: number[]; b?: string }
+export const AUCTION_CHUNK = 2000
+const INLINE_MAX = 200
+
+/** Entry key → file-safe name (outfit/mount/quest keys are already safe; be defensive). */
+export function holderFileKey(key: string): string {
+  return key.replace(/[^A-Za-z0-9_-]/g, '_')
 }
 
 function encodeBits(indices: Iterable<number>, size: number): string | undefined {
@@ -220,9 +241,13 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   const facts: AuctionFact[] = []
   for (const row of iterAllFactRows()) facts.push(rowToAuctionFact(row))
   const seenAuctions = new Set<number>()
-  const uniqueFacts = facts.filter((f) =>
-    seenAuctions.has(f.auction_id) ? false : (seenAuctions.add(f.auction_id), true),
-  )
+  const uniqueFacts = facts
+    .filter((f) =>
+      seenAuctions.has(f.auction_id) ? false : (seenAuctions.add(f.auction_id), true),
+    )
+    .sort((a, b) =>
+      a.auction_end_date < b.auction_end_date ? -1 : a.auction_end_date > b.auction_end_date ? 1 : 0,
+    )
 
   const questCounts = new Map<string, number>()
   for (const f of uniqueFacts) {
@@ -247,6 +272,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
         holders: 0,
         premium: wiki?.premium ?? null,
         level: wiki?.lvl != null ? String(wiki.lvl) : null,
+        ...(wiki ? { wiki: wiki.name } : {}),
       }
     })
   const questIdx = byKey(quest)
@@ -284,6 +310,22 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   let maxEnd: string | null = null
   const latestByName = new Map<string, BazaarSnapshot>()
 
+  // Auction table, newest first: fact j (ascending by date) lands at row `total - 1 - j`.
+  const total = uniqueFacts.length
+  const auctionRows: AuctionRow[] = new Array(total)
+  const bitBytes = Math.ceil(total / 8)
+  const holderBits = Object.fromEntries(METRICS.map((m) => [m, new Map<number, Uint8Array>()])) as Record<
+    Metric,
+    Map<number, Uint8Array>
+  >
+  let row = total
+  const remember = (metric: Metric, i: number) => {
+    const map = holderBits[metric]
+    let bits = map.get(i)
+    if (!bits) map.set(i, (bits = new Uint8Array(bitBytes)))
+    bits[row >> 3]! |= 1 << (row & 7)
+  }
+
   const indicesOf = (keys: string[], map: Map<string, number>) => {
     const out = new Set<number>()
     for (const k of keys) {
@@ -298,6 +340,15 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     if (!minEnd || f.auction_end_date < minEnd) minEnd = f.auction_end_date
     if (!maxEnd || f.auction_end_date > maxEnd) maxEnd = f.auction_end_date
     const unknown = new Set(f.unknown_metrics ?? [])
+    row -= 1
+    auctionRows[row] = [
+      f.auction_id,
+      f.character_name,
+      f.level,
+      normalizeVocation(f.vocation),
+      f.world,
+      f.auction_end_date,
+    ]
 
     const sets = {
       achievement: indicesOf(f.achievement_ids, achievementIdx),
@@ -325,7 +376,10 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       if (unknown.has(metric)) continue
       population[metric] += 1
       counts[metric].push(set.size)
-      for (const i of set) list[i]!.holders! += 1
+      for (const i of set) {
+        list[i]!.holders! += 1
+        remember(metric, i)
+      }
     }
     if (!unknown.has('outfit')) {
       population.outfit += 1
@@ -333,6 +387,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       for (const [i, addons] of outfitAddons) {
         const o = outfit[i]!
         o.holders! += 1
+        remember('outfit', i)
         if (addons & 1) o.addons[0] += 1
         if (addons & 2) o.addons[1] += 1
         if (addons === 3) o.addons[2] += 1
@@ -372,12 +427,14 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     for (const e of list) if (e.holders === 0) e.holders = null
   }
 
+  // Busts browser caches of shards/holder files whenever entries *or* their holders change.
   const version = createHash('sha256')
     .update(
       JSON.stringify([achievement, bestiary, bosstiary, quest, outfit, mount].map((l) =>
-        (l as Base[]).map((e) => e.key),
+        (l as Base[]).map((e) => [e.key, e.holders]),
       )),
     )
+    .update(JSON.stringify([total, minEnd, maxEnd]))
     .digest('hex')
     .slice(0, 12)
 
@@ -386,6 +443,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     generatedAt: new Date().toISOString(),
     window: { from: minEnd, to: maxEnd },
     characters: uniqueFacts.length,
+    auctions: { total, chunk: AUCTION_CHUNK, chunks: Math.ceil(total / AUCTION_CHUNK) },
     population,
     distribution: Object.fromEntries(METRICS.map((m) => [m, quantiles(counts[m])])) as Record<
       Metric,
@@ -413,6 +471,38 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     bucket[nameKey] = snap
     shards.set(shard, bucket)
   }
+  // "Who had it" lists (see `HolderFile`), fetched when an entry is opened.
+  const holdersDir = join(outDir, 'holders')
+  if (existsSync(holdersDir)) rmSync(holdersDir, { recursive: true })
+  mkdirSync(join(holdersDir, 'auctions'), { recursive: true })
+  for (let c = 0; c * AUCTION_CHUNK < total; c++) {
+    writeFileSync(
+      join(holdersDir, 'auctions', `${c}.json`),
+      JSON.stringify(auctionRows.slice(c * AUCTION_CHUNK, (c + 1) * AUCTION_CHUNK)),
+    )
+  }
+  const lists = { achievement, bestiary, bosstiary, quest, outfit, mount } as Record<Metric, Base[]>
+  const bitsetChars = Math.ceil((bitBytes * 4) / 3)
+  for (const metric of METRICS) {
+    mkdirSync(join(holdersDir, metric), { recursive: true })
+    for (const [i, bits] of holderBits[metric]) {
+      const indices: number[] = []
+      for (let byte = 0; byte < bitBytes; byte++) {
+        const v = bits[byte]!
+        if (!v) continue
+        for (let bit = 0; bit < 8; bit++) if (v & (1 << bit)) indices.push(byte * 8 + bit)
+      }
+      const n = indices.length
+      let file: HolderFile
+      if (n <= INLINE_MAX) file = { n, rows: indices.map((r) => auctionRows[r]!) }
+      else {
+        const d = indices.map((r, k) => (k ? r - indices[k - 1]! : r))
+        file = JSON.stringify(d).length < bitsetChars ? { n, d } : { n, b: Buffer.from(bits).toString('base64url') }
+      }
+      writeFileSync(join(holdersDir, metric, `${holderFileKey(lists[metric][i]!.key)}.json`), JSON.stringify(file))
+    }
+  }
+
   let shardBytes = 0
   for (let i = 0; i < SHARD_COUNT; i++) {
     const id = i.toString(16).padStart(2, '0')

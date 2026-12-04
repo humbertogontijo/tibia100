@@ -49,7 +49,7 @@ export type AchievementEntry = Base & {
 }
 export type BestiaryEntry = Base & { class: string | null; difficulty: string | null }
 export type BosstiaryEntry = Base & { class: string | null }
-export type QuestEntry = Base & { premium: boolean | null; level: string | null }
+export type QuestEntry = Base & { premium: boolean | null; level: string | null; wiki?: string }
 export type OutfitEntry = Base & {
   male: number | null
   female: number | null
@@ -73,6 +73,7 @@ export type SiteCatalog = {
   generatedAt: string
   window: { from: string | null; to: string | null }
   characters: number
+  auctions: { total: number; chunk: number; chunks: number }
   population: Record<Metric, number>
   distribution: Record<Metric, number[]>
   worlds: string[]
