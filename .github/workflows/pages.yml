@@ -30,6 +30,8 @@ jobs:
           cp -f data/manifest.json apps/web/public/data/stats/manifest.json
           cp -f data/wiki/catalog-lite.json apps/web/public/data/wiki/
       - run: bun run --cwd apps/web build
+      - name: SPA fallback for deep links
+        run: cp apps/web/dist/index.html apps/web/dist/404.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist

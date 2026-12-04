@@ -3,7 +3,14 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate" />
     <title>Tibia True Face</title>
+    <script>
+      // GitHub Pages project sites need a trailing slash so absolute app URLs stay under /tibia-true-face/.
+      if (location.pathname === '/tibia-true-face') {
+        location.replace('/tibia-true-face/' + location.search + location.hash)
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

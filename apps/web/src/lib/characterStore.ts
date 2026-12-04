@@ -1,12 +1,15 @@
 import type { LocalCharacter } from './types'
 import { emptyCharacter } from './types'
 
+export type { LocalCharacter }
+
 export const CHARACTERS_STORAGE_KEY = 'ttf.characters.v1'
 
 type Listener = () => void
 
+const EMPTY: LocalCharacter[] = []
 const listeners = new Set<Listener>()
-let snapshot: LocalCharacter[] = []
+let snapshot: LocalCharacter[] = EMPTY
 let snapshotRaw: string | null = null
 
 function emit() {
@@ -19,15 +22,15 @@ function readRaw(): LocalCharacter[] {
     if (raw === snapshotRaw) return snapshot
     snapshotRaw = raw
     if (!raw) {
-      snapshot = []
+      snapshot = EMPTY
       return snapshot
     }
     const parsed = JSON.parse(raw) as unknown
-    snapshot = Array.isArray(parsed) ? parsed.filter(isLocalCharacter) : []
+    snapshot = Array.isArray(parsed) ? parsed.filter(isLocalCharacter) : EMPTY
     return snapshot
   } catch {
     snapshotRaw = null
-    snapshot = []
+    snapshot = EMPTY
     return snapshot
   }
 }
@@ -39,10 +42,12 @@ function isLocalCharacter(v: unknown): v is LocalCharacter {
 }
 
 function writeAll(chars: LocalCharacter[]) {
-  const raw = JSON.stringify(chars)
+  // Always publish a new array identity so subscribers re-render after in-place edits.
+  const next = chars.slice()
+  const raw = JSON.stringify(next)
   localStorage.setItem(CHARACTERS_STORAGE_KEY, raw)
   snapshotRaw = raw
-  snapshot = chars
+  snapshot = next.length === 0 ? EMPTY : next
   emit()
 }
 
@@ -60,7 +65,7 @@ export function getCharacter(id: string): LocalCharacter | undefined {
 }
 
 export function upsertCharacter(char: LocalCharacter): void {
-  const chars = readRaw()
+  const chars = readRaw().slice()
   const idx = chars.findIndex((c) => c.id === char.id)
   const next = { ...char, updatedAt: new Date().toISOString() }
   if (idx >= 0) chars[idx] = next
