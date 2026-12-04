@@ -1,188 +1,267 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useData } from '../context/DataContext'
-import { useCharacters } from '../hooks/useCharacters'
-import {
-  buildAchievementCompareRows,
-  buildBestiaryCompareRows,
-  buildBosstiaryCompareRows,
-  buildQuestCompareRows,
-  type AchievementCompareRow,
-  type HuntCompareRow,
-} from '../lib/compare'
-import {
-  bazaarRarityTableRowClass,
-  bazaarRarityTextClass,
-  formatPopulationPct,
-} from '../lib/bazaarRarityStyle'
+import { characterMeta } from '../components/CharacterBits'
+import { IconPlus, IconSwap } from '../components/icons'
+import { RarityCell, Segmented, TierBadge } from '../components/ui'
+import { holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
+import { useCatalogState } from '../data/CatalogProvider'
+import { ownedCount, useCharacters, type Character } from '../data/characters'
+import { byRarity, outfitPct, ownedSet } from '../lib/insights'
+import { tierOf } from '../lib/rarity'
+import { PageSkeleton } from './Character'
 
-type Tab = 'achievements' | 'bestiary' | 'bosstiary' | 'quests'
-
-const tabs: { id: Tab; label: string }[] = [
-  { id: 'achievements', label: 'Achievements' },
-  { id: 'bestiary', label: 'Bestiary' },
-  { id: 'bosstiary', label: 'Bosstiary' },
-  { id: 'quests', label: 'Quests' },
-]
+type Item = { entry: AnyEntry; pct: number | null }
+const COLUMN_LIMIT = 60
 
 export function ComparePage() {
-  const chars = useCharacters()
-  const { rarity, wiki } = useData()
+  const characters = useCharacters()
+  const { catalog } = useCatalogState()
   const [params, setParams] = useSearchParams()
-  const [tab, setTab] = useState<Tab>('achievements')
+  const [metric, setMetric] = useState<Metric>('achievement')
+  const [mobileCol, setMobileCol] = useState<'a' | 'both' | 'b'>('a')
 
-  const idA = params.get('a') ?? ''
-  const idB = params.get('b') ?? ''
+  const idA = params.get('a') ?? characters[0]?.id ?? ''
+  const idB = params.get('b') ?? characters.find((c) => c.id !== idA)?.id ?? ''
+  const a = characters.find((c) => c.id === idA)
+  const b = characters.find((c) => c.id === idB)
 
-  const charA = chars.find((c) => c.id === idA) ?? null
-  const charB = chars.find((c) => c.id === idB) ?? null
+  const setPair = (na: string, nb: string) => setParams({ a: na, b: nb }, { replace: true })
 
-  const achievementRows = useMemo(() => {
-    if (!rarity || !wiki || tab !== 'achievements') return []
-    return buildAchievementCompareRows(charA, charB, rarity, wiki)
-  }, [tab, charA, charB, rarity, wiki])
-
-  const huntRows = useMemo((): HuntCompareRow[] => {
-    if (!rarity || !wiki) return []
-    switch (tab) {
-      case 'bestiary':
-        return buildBestiaryCompareRows(charA, charB, rarity, wiki)
-      case 'bosstiary':
-        return buildBosstiaryCompareRows(charA, charB, rarity, wiki)
-      case 'quests':
-        return buildQuestCompareRows(charA, charB, rarity, wiki)
-      default:
-        return []
-    }
-  }, [tab, charA, charB, rarity, wiki])
-
-  function setPair(nextA: string, nextB: string) {
-    const p = new URLSearchParams(params)
-    if (nextA) p.set('a', nextA)
-    else p.delete('a')
-    if (nextB) p.set('b', nextB)
-    else p.delete('b')
-    setParams(p)
-  }
-
-  if (chars.length === 0) {
+  if (characters.length < 2) {
     return (
-      <div className="page">
-        <h1>Compare</h1>
-        <p>
-          Add at least one character on the{' '}
-          <Link to="/characters">Characters</Link> page.
-        </p>
+      <div>
+        <div className="page-head">
+          <div>
+            <h1>Compare</h1>
+            <p>Put two characters side by side and see who has the rarer collection.</p>
+          </div>
+        </div>
+        <div className="card empty">
+          <h3>You need two characters to compare</h3>
+          <p>
+            Add another of your own, or open a share link from a friend and save it.
+            {characters.length === 1 && ` You have ${characters[0]!.name} so far.`}
+          </p>
+          <Link to="/add" className="btn btn-primary" style={{ marginTop: 14 }}>
+            <IconPlus /> Add character
+          </Link>
+        </div>
       </div>
     )
   }
+  if (!catalog) return <PageSkeleton />
 
   return (
-    <div className="page">
-      <h1>Compare</h1>
-      <div className="form-grid compare-pickers">
-        <label>
-          Character A
-          <select value={idA} onChange={(e) => setPair(e.target.value, idB)}>
-            <option value="">—</option>
-            {chars.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Character B
-          <select value={idB} onChange={(e) => setPair(idA, e.target.value)}>
-            <option value="">—</option>
-            {chars.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
-      </div>
-
-      {!charA && !charB && <p className="muted">Pick one or two characters.</p>}
-
-      <div className="tab-bar" role="tablist">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            type="button"
-            role="tab"
-            aria-selected={tab === t.id}
-            className={tab === t.id ? 'tab active' : 'tab'}
-            onClick={() => setTab(t.id)}
-          >
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {!rarity || !wiki ? (
-        <p className="muted">Waiting for rarity / wiki data…</p>
-      ) : (
-        <div className="table-wrap">
-          <table className="data-table compare-table">
-            <thead>
-              <tr>
-                <th>Name</th>
-                {tab === 'achievements' && (
-                  <>
-                    <th>Category</th>
-                    <th className="num">Pts</th>
-                  </>
-                )}
-                <th className="num">Population</th>
-                <th className="center">{charA?.name ?? 'A'}</th>
-                <th className="center">{charB?.name ?? 'B'}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tab === 'achievements'
-                ? achievementRows.map((row: AchievementCompareRow) => (
-                    <CompareRowCells key={row.key} row={row} showAchievementMeta />
-                  ))
-                : huntRows.map((row) => <CompareRowCells key={row.key} row={row} />)}
-            </tbody>
-          </table>
-          {tab === 'achievements' && achievementRows.length === 0 && (
-            <p className="muted">No overlapping entries for this tab.</p>
-          )}
-          {tab !== 'achievements' && huntRows.length === 0 && (
-            <p className="muted">No overlapping entries for this tab.</p>
-          )}
+    <div>
+      <div className="page-head">
+        <div>
+          <h1>Compare</h1>
+          <p>Who has more, and who has rarer? Click a category to see exactly what differs.</p>
         </div>
+      </div>
+
+      <div className="vs">
+        <Picker label="Character A" value={idA} characters={characters} onChange={(v) => setPair(v, idB)} />
+        <button type="button" className="btn btn-icon vs-swap" aria-label="Swap characters" onClick={() => setPair(idB, idA)}>
+          <IconSwap />
+        </button>
+        <Picker label="Character B" value={idB} characters={characters} onChange={(v) => setPair(idA, v)} />
+      </div>
+
+      {a && b && a.id === b.id && <div className="banner">Pick two different characters.</div>}
+
+      {a && b && a.id !== b.id && (
+        <>
+          <div className="card card-pad" style={{ marginBottom: 24 }}>
+            <div className="row between" style={{ marginBottom: 10 }}>
+              <div>
+                <b>{a.name}</b>
+                <div className="muted small">{characterMeta(a).join(' · ')}</div>
+              </div>
+              <div style={{ textAlign: 'right' }}>
+                <b>{b.name}</b>
+                <div className="muted small">{characterMeta(b).join(' · ')}</div>
+              </div>
+            </div>
+            <div className="score">
+              {METRICS.map((m) => (
+                <ScoreRow key={m} metric={m} a={a} b={b} active={metric === m} onClick={() => setMetric(m)} />
+              ))}
+            </div>
+          </div>
+
+          <Diff
+            catalog={catalog}
+            metric={metric}
+            a={a}
+            b={b}
+            mobileCol={mobileCol}
+            setMobileCol={setMobileCol}
+          />
+        </>
       )}
     </div>
   )
 }
 
-function CompareRowCells({
-  row,
-  showAchievementMeta,
+function Picker({
+  label,
+  value,
+  characters,
+  onChange,
 }: {
-  row: HuntCompareRow | AchievementCompareRow
-  showAchievementMeta?: boolean
+  label: string
+  value: string
+  characters: Character[]
+  onChange: (id: string) => void
 }) {
-  const ach = showAchievementMeta ? (row as AchievementCompareRow) : null
   return (
-    <tr className={bazaarRarityTableRowClass(row.populationPct)}>
-      <td>
-        <span className={bazaarRarityTextClass(row.populationPct)}>{row.name}</span>
-      </td>
-      {ach && (
-        <>
-          <td className="muted small">{ach.category}</td>
-          <td className="num">{ach.points ?? '—'}</td>
-        </>
-      )}
-      <td className="num">{formatPopulationPct(row.populationPct)}</td>
-      <td className="center">{row.onA ? '✓' : ''}</td>
-      <td className="center">{row.onB ? '✓' : ''}</td>
-    </tr>
+    <label className="field">
+      <span className="field-label">{label}</span>
+      <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+        {characters.map((c) => (
+          <option key={c.id} value={c.id}>
+            {c.name}
+            {c.source.kind === 'shared' ? ' (shared)' : ''}
+          </option>
+        ))}
+      </select>
+    </label>
+  )
+}
+
+function ScoreRow({
+  metric,
+  a,
+  b,
+  active,
+  onClick,
+}: {
+  metric: Metric
+  a: Character
+  b: Character
+  active: boolean
+  onClick: () => void
+}) {
+  const na = ownedCount(a, metric)
+  const nb = ownedCount(b, metric)
+  const max = Math.max(na, nb, 1)
+  return (
+    <div className="score-row" role="button" tabIndex={0} aria-current={active} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
+      <span className={`score-val${na > nb ? ' win' : ''}`}>{na}</span>
+      <div className="score-bar left">
+        <span style={{ width: `${(100 * na) / max}%` }} />
+      </div>
+      <span className="score-label">{METRIC_LABEL[metric]}</span>
+      <div className="score-bar right">
+        <span style={{ width: `${(100 * nb) / max}%` }} />
+      </div>
+      <span className={`score-val${nb > na ? ' win' : ''}`} style={{ textAlign: 'right' }}>
+        {nb}
+      </span>
+    </div>
+  )
+}
+
+function Diff({
+  catalog,
+  metric,
+  a,
+  b,
+  mobileCol,
+  setMobileCol,
+}: {
+  catalog: Catalog
+  metric: Metric
+  a: Character
+  b: Character
+  mobileCol: 'a' | 'both' | 'b'
+  setMobileCol: (v: 'a' | 'both' | 'b') => void
+}) {
+  const { onlyA, both, onlyB } = useMemo(() => {
+    const sa = ownedSet(a, metric)
+    const sb = ownedSet(b, metric)
+    const index = catalog.index[metric] as Map<string, AnyEntry>
+    const item = (key: string, addons?: number): Item | null => {
+      const entry = index.get(key)
+      if (!entry) return null
+      const pct =
+        metric === 'outfit' ? outfitPct(catalog, entry as never, addons) : holderPct(catalog, metric, entry)
+      return { entry, pct }
+    }
+    const build = (keys: string[], src?: Character) =>
+      keys
+        .map((k) => item(k, metric === 'outfit' && src ? src.outfit[k] : undefined))
+        .filter((x): x is Item => x != null)
+        .sort(byRarity)
+    return {
+      onlyA: build([...sa].filter((k) => !sb.has(k)), a),
+      both: build([...sa].filter((k) => sb.has(k))),
+      onlyB: build([...sb].filter((k) => !sa.has(k)), b),
+    }
+  }, [catalog, metric, a, b])
+
+  const cols = [
+    { id: 'a' as const, title: `Only ${a.name}`, items: onlyA },
+    { id: 'both' as const, title: 'Both have', items: both },
+    { id: 'b' as const, title: `Only ${b.name}`, items: onlyB },
+  ]
+
+  return (
+    <section>
+      <div className="row between wrap gap-12" style={{ marginBottom: 14 }}>
+        <h2 className="section-title">{METRIC_LABEL[metric]}</h2>
+        <div className="show-mobile-only">
+          <Segmented
+            label="Column"
+            value={mobileCol}
+            onChange={setMobileCol}
+            options={cols.map((c) => ({ value: c.id, label: `${c.id === 'both' ? 'Both' : c.id.toUpperCase()} · ${c.items.length}` }))}
+          />
+        </div>
+      </div>
+      <div className="venn">
+        {cols.map((c) => (
+          <Column key={c.id} title={c.title} items={c.items} hiddenOnMobile={mobileCol !== c.id} />
+        ))}
+      </div>
+    </section>
+  )
+}
+
+function Column({ title, items, hiddenOnMobile }: { title: string; items: Item[]; hiddenOnMobile: boolean }) {
+  const [all, setAll] = useState(false)
+  const shown = all ? items : items.slice(0, COLUMN_LIMIT)
+  return (
+    <div className={`venn-col${hiddenOnMobile ? ' hide-on-mobile' : ''}`}>
+      <h3>
+        {title} <span>{items.length}</span>
+      </h3>
+      <div className="list">
+        {items.length === 0 ? (
+          <div className="empty small">Nothing</div>
+        ) : (
+          shown.map(({ entry, pct }) => {
+            const t = tierOf(pct)
+            return (
+              <div key={entry.key} className={`entry readonly tier-${t}`}>
+                <div className="title" style={{ minWidth: 0 }}>
+                  <span className="nm">{entry.name}</span>
+                  {t !== 'common' && t !== 'unknown' && <TierBadge tier={t} />}
+                </div>
+                <RarityCell pct={pct} />
+              </div>
+            )
+          })
+        )}
+        {items.length > shown.length && (
+          <div className="list-more">
+            <button type="button" className="btn btn-sm" onClick={() => setAll(true)}>
+              Show all {items.length}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
   )
 }

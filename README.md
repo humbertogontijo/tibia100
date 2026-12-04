@@ -1,35 +1,48 @@
-# Tibia True Face
+# True Face
 
-Static character **compare + rarity** — no database, no auth, no Coolify.
-
-| Path | Role |
-|------|------|
-| [`apps/web`](apps/web) | React + Vite SPA (characters in `localStorage`) |
-| [`packages/bazaar-data`](packages/bazaar-data) | TypeScript bazaar sync → rarity stats |
-| [`data/stats`](data/stats) | `rarity.json.gz` (committed) |
-| [`data/wiki`](data/wiki) | `catalog-lite.json` (committed) |
-| [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | Rebuild wiki catalog |
+How rare is your Tibia character? A static site that compares a character's achievements, bestiary,
+bosstiary, quest lines, outfits and mounts against every character sold on the Char Bazaar.
+No database, no accounts: characters live in the visitor's browser.
 
 **Live:** https://humbertogontijo.github.io/tibia-true-face/
 
-Hosted on **GitHub Pages** (`.github/workflows/pages.yml`).
+| Path | Role |
+|------|------|
+| [`apps/web`](apps/web) | React + Vite SPA |
+| [`packages/bazaar-data`](packages/bazaar-data) | Scrapes finished Char Bazaar auctions → facts → site data |
+| [`data/facts`](data/facts) | One JSON line per finished auction (committed, append-only) |
+| [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes) |
+
+## How it fits together
+
+1. `bazaar:sync` (daily CI) walks **past** Char Bazaar auctions only, so every scraped page is final, and
+   appends canonical facts (see `packages/bazaar-data/src/canon.ts` for key formats).
+2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`:
+   - `catalog.json`: every trackable entry with a readable name and holder counts
+   - `bazaar/<xx>.json`: the latest snapshot per character name, sharded by name hash, which powers
+     "find my character" one-click import
+3. Pages builds the SPA with that data baked in.
+
+Character data entry in the app:
+- **Find by name**: Char Bazaar archive snapshot (if it was ever sold) + basics from TibiaData.
+- **Achievements**: copy the character's edit page on tibia.com and paste it. Earned achievements are read
+  from the page's checkboxes.
+- **Everything else**: searchable checklists / sprite grids over the full catalog, or paste a list of names.
+- **Sharing**: a character is encoded into the link fragment (`/s#…`), so no backend is needed.
 
 ## Develop
 
 ```bash
 bun install
-bun run wiki:export
-mkdir -p apps/web/public/data/stats apps/web/public/data/wiki
-cp data/stats/rarity.json.gz apps/web/public/data/stats/
-cp data/manifest.json apps/web/public/data/stats/manifest.json
-cp data/wiki/catalog-lite.json apps/web/public/data/wiki/
+bun run site:data   # writes apps/web/public/data (git-ignored)
 bun run dev
 ```
 
 ## Data jobs
 
 ```bash
-bun run bazaar:sync          # later / CI
-bun run bazaar:rebuild-stats
-bun run wiki:build && bun run wiki:export
+bun run bazaar:sync      # fetch new finished auctions
+bun run bazaar:repair    # one-off cleanup of facts from the old caption parser (idempotent)
+bun run site:data
+bun test --cwd packages/bazaar-data
 ```

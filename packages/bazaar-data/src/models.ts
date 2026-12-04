@@ -16,6 +16,11 @@ export type AuctionFact = {
   item_keys: string[]
   outfit_slugs: string[]
   mount_ids: string[]
+  /**
+   * Metrics whose lists could not be captured for this auction (e.g. scraped by a broken parser).
+   * Stats exclude the auction from that metric's population instead of counting it as "has none".
+   */
+  unknown_metrics?: string[]
   scraped_at: string
 }
 
@@ -62,6 +67,9 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
     item_keys: stringArray(row.item_keys),
     outfit_slugs: stringArray(row.outfit_slugs),
     mount_ids: stringArray(row.mount_ids),
+    ...(Array.isArray(row.unknown_metrics) && row.unknown_metrics.length
+      ? { unknown_metrics: stringArray(row.unknown_metrics) }
+      : {}),
     scraped_at: String(row.scraped_at ?? utcIsoNow()),
   }
 }

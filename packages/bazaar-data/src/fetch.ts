@@ -1,6 +1,14 @@
 import { parseAuctionHeaderFromHtml } from './auction_header.ts'
 import { toCetDateString, toIsoUtc } from './datetime.ts'
-import { parseDetailsHtml } from './details_html.ts'
+import { normalizeSex, normalizeVocation } from './canon.ts'
+import {
+  mountIdsFromHtml,
+  outfitKeysFromHtml,
+  PAGED_SECTION_TYPES,
+  parseDetailsHtml,
+  type PagedSection,
+  type ParsedDetails,
+} from './details_html.ts'
 import { parseHistoryPage } from './history_list.ts'
 import type { TibiaHttp } from './http_client.ts'
 import type { AuctionFact, ListHit } from './models.ts'
@@ -17,26 +25,33 @@ export async function fetchHistoryPage(
   return parseHistoryPage(html)
 }
 
+const PAGED_ENDPOINT = 'https://www.tibia.com/websiteservices/handle_charactertrades.php'
+
 export function headerAndDetailsToFact(
   header: NonNullable<ReturnType<typeof parseAuctionHeaderFromHtml>>,
-  html: string,
+  details: ParsedDetails,
 ): AuctionFact | null {
   const end = header.auction_end
   if (!end) return null
-  const details = parseDetailsHtml(html)
+  if (details.unknown_achievements.length) {
+    console.log(
+      `[parse] auction ${header.auction_id}: ${details.unknown_achievements.length} achievement(s) ` +
+        `not in wiki catalog: ${details.unknown_achievements.slice(0, 5).join(', ')}`,
+    )
+  }
 
   return {
     auction_id: header.auction_id,
     character_name: header.character_name,
     world: header.world,
-    vocation: header.vocation,
-    sex: header.sex,
+    vocation: normalizeVocation(header.vocation),
+    sex: normalizeSex(header.sex),
     level: header.level,
     auction_end: toIsoUtc(end),
     auction_end_date: toCetDateString(end),
     bid_value: header.bid_value,
     has_been_bidded: header.has_been_bidded,
-    achievement_ids: details.achievement_slugs,
+    achievement_ids: details.achievement_ids,
     bestiary_slugs: details.bestiary_slugs,
     bosstiary_slugs: details.bosstiary_slugs,
     quest_keys: details.quest_keys,
@@ -44,6 +59,36 @@ export function headerAndDetailsToFact(
     outfit_slugs: details.outfit_slugs,
     mount_ids: details.mount_ids,
     scraped_at: utcIsoNow(),
+  }
+}
+
+/** Fetch pages 2..N of the outfit/mount sections and merge them into `details`. */
+async function fetchPagedExtras(
+  http: TibiaHttp,
+  auctionId: number,
+  details: ParsedDetails,
+  referer: string,
+): Promise<void> {
+  const targets: [PagedSection, 'outfit_slugs' | 'mount_ids', (html: string) => string[]][] = [
+    ['Outfits', 'outfit_slugs', outfitKeysFromHtml],
+    ['StoreOutfits', 'outfit_slugs', outfitKeysFromHtml],
+    ['Mounts', 'mount_ids', mountIdsFromHtml],
+    ['StoreMounts', 'mount_ids', mountIdsFromHtml],
+  ]
+  for (const [section, field, extract] of targets) {
+    for (let page = 2; page <= details.pages[section]; page++) {
+      const json = await http.postFormJson<{ AjaxObjects?: { Data?: string }[] }>(
+        PAGED_ENDPOINT,
+        {
+          auctionid: String(auctionId),
+          currentpage: String(page),
+          type: String(PAGED_SECTION_TYPES[section]),
+        },
+        referer,
+      )
+      const html = json.AjaxObjects?.[0]?.Data ?? ''
+      details[field] = [...new Set([...details[field], ...extract(html)])].sort()
+    }
   }
 }
 
@@ -55,7 +100,14 @@ export async function fetchAuctionFact(
   const html = await http.getText(url, { referer: historyBazaarUrl(1) })
   const header = parseAuctionHeaderFromHtml(html, auctionId)
   if (!header) return null
-  return headerAndDetailsToFact(header, html)
+  const details = parseDetailsHtml(html)
+  try {
+    await fetchPagedExtras(http, auctionId, details, url)
+  } catch (exc) {
+    // Page 1 of outfits/mounts is still useful; flag nothing as unknown for a partial list.
+    console.log(`[sync] paged extras failed auction_id=${auctionId}: ${exc}`)
+  }
+  return headerAndDetailsToFact(header, details)
 }
 
 export async function* iterMissingHistoryHits(

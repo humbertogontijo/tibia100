@@ -32,6 +32,8 @@ export function rebuildRarityStats(
   }
 
   let population = 0
+  /** Auctions whose list for a metric is known (see `AuctionFact.unknown_metrics`). */
+  const populationByMetric: Record<string, number> = {}
   let min_end: string | null = null
   let max_end: string | null = null
   const seenIds = new Set<number>()
@@ -48,7 +50,10 @@ export function rebuildRarityStats(
       if (min_end === null || day < min_end) min_end = day
       if (max_end === null || day > max_end) max_end = day
     }
+    const unknown = new Set((row.unknown_metrics as string[] | undefined) ?? [])
     for (const [metric, field] of Object.entries(METRIC_FIELDS)) {
+      if (unknown.has(metric)) continue
+      populationByMetric[metric] = (populationByMetric[metric] ?? 0) + 1
       const values = (row[field] as unknown[]) ?? []
       const counter = counters.get(metric)!
       const unique = new Set<string>()
@@ -69,9 +74,10 @@ export function rebuildRarityStats(
   }[] = []
 
   for (const [metric, counter] of counters) {
+    const metricPopulation = populationByMetric[metric] ?? 0
     const sorted = [...counter.entries()].sort((a, b) => b[1] - a[1])
     for (const [slug, count] of sorted) {
-      const pct = population ? (100.0 * count) / population : 0
+      const pct = metricPopulation ? (100.0 * count) / metricPopulation : 0
       outRows.push({
         metric,
         slug,
@@ -84,6 +90,7 @@ export function rebuildRarityStats(
   mkdirSync(STATS_DIR, { recursive: true })
   const payload = {
     population_n: population,
+    population_by_metric: populationByMetric,
     min_auction_end_date: min_end,
     max_auction_end_date: max_end,
     rows: outRows,

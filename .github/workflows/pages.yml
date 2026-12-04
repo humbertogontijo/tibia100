@@ -23,12 +23,8 @@ jobs:
         with:
           bun-version: 1.3.11
       - run: bun install --frozen-lockfile
-      - name: Bake data into SPA public/
-        run: |
-          mkdir -p apps/web/public/data/stats apps/web/public/data/wiki
-          cp -f data/stats/rarity.json.gz apps/web/public/data/stats/
-          cp -f data/manifest.json apps/web/public/data/stats/manifest.json
-          cp -f data/wiki/catalog-lite.json apps/web/public/data/wiki/
+      - name: Build site data (catalog + bazaar lookup shards)
+        run: bun run site:data
       - run: bun run --cwd apps/web build
       - name: SPA fallback for deep links
         run: cp apps/web/dist/index.html apps/web/dist/404.html

@@ -1,145 +1,152 @@
+/**
+ * Char Bazaar auction details → canonical keys (see `canon.ts`).
+ *
+ * Sections are addressed by their container id (`#Achievements`, `#BestiaryProgress`, …).
+ * Every list section renders all rows in the DOM; the "(N more entries) [show all]" footer is a
+ * client-side toggle, so we only need to skip header / footer rows. Outfits and mounts are the
+ * exception: only page 1 is embedded and the rest is served by `handle_charactertrades.php`
+ * (see `pagedSections` + `fetch.ts`).
+ */
 import * as cheerio from 'cheerio'
 import type { CheerioAPI } from 'cheerio'
 import type { Element } from 'domhandler'
-import { slugifyName } from './slug.ts'
+import { creatureKey, questKey, resolveAchievementId } from './canon.ts'
 
 export type ParsedDetails = {
-  achievement_slugs: string[]
+  achievement_ids: string[]
+  /** Achievement titles we could not map to an id (new achievements missing from the wiki). */
+  unknown_achievements: string[]
   bestiary_slugs: string[]
   bosstiary_slugs: string[]
   quest_keys: string[]
   item_keys: string[]
   outfit_slugs: string[]
   mount_ids: string[]
+  /** Last page number per paginated section (1 = nothing more to fetch). */
+  pages: Record<PagedSection, number>
 }
 
-function captionBlocks($: CheerioAPI): Map<string, Element> {
-  const out = new Map<string, Element>()
-  $('.CaptionContainer .Text').each((_, cap) => {
-    const title = $(cap).text().replace(/\s+/g, ' ').trim()
-    const container = (
-      $(cap).closest('.TableContainer').get(0) ?? $(cap).closest('table').get(0)
-    ) as Element | undefined
-    if (container && title) out.set(title, container)
+/** `type` values for `handle_charactertrades.php`. */
+export const PAGED_SECTION_TYPES = {
+  ItemSummary: 0,
+  StoreItemSummary: 1,
+  Mounts: 2,
+  StoreMounts: 3,
+  Outfits: 4,
+  StoreOutfits: 5,
+} as const
+
+export type PagedSection = keyof typeof PAGED_SECTION_TYPES
+
+const SKIP_ROW_CLASSES = ['LabelH', 'IndicateMoreEntries']
+
+function clean(text: string): string {
+  return text.replace(/ /g, ' ').replace(/\s+/g, ' ').trim()
+}
+
+/** Data rows of `#<id> table.TableContent`, minus header and "more entries" rows. */
+function contentRows($: CheerioAPI, id: string): Element[] {
+  const rows: Element[] = []
+  $(`#${id} table.TableContent tr`).each((_, tr) => {
+    const $tr = $(tr)
+    const cls = ($tr.attr('class') ?? '').split(/\s+/)
+    if (cls.some((c) => SKIP_ROW_CLASSES.includes(c))) return
+    if ($tr.find('.IndicateMoreEntriesText, .ShowMoreOrLess').length) return
+    if ($tr.find('table').length) return
+    rows.push(tr as Element)
   })
+  return rows
+}
+
+function singleCellNames($: CheerioAPI, id: string): string[] {
+  const names: string[] = []
+  for (const tr of contentRows($, id)) {
+    const tds = $(tr).children('td')
+    if (tds.length !== 1) continue
+    const text = clean($(tds[0]).text())
+    if (!text || /^no .* (yet|available)/i.test(text)) continue
+    names.push(text)
+  }
+  return names
+}
+
+function progressNames($: CheerioAPI, id: string): string[] {
+  const names: string[] = []
+  for (const tr of contentRows($, id)) {
+    const tds = $(tr).children('td')
+    if (tds.length < 3) continue
+    const step = clean($(tds[0]).text())
+    if (!/^[0-4]$/.test(step)) continue
+    const name = clean($(tds[2]).text())
+    if (name) names.push(name)
+  }
+  return names
+}
+
+export function outfitKeysFromHtml(html: string): string[] {
+  const out: string[] = []
+  for (const m of html.matchAll(/\/outfits\/(\d+)_(\d+)\.gif/g)) out.push(`${m[1]}:${m[2]}`)
   return out
 }
 
-function objectIdsFromImgs($: CheerioAPI, block: Element): string[] {
-  const ids: string[] = []
-  $(block)
-    .find("img[src*='/objects/'], img[src*='/charactertrade/objects/']")
-    .each((_, img) => {
-      const src = $(img).attr('src') ?? ''
-      const m = src.match(/\/objects\/(\d+)/)
-      if (m) ids.push(m[1]!)
-    })
-  return [...new Set(ids)].sort()
+export function mountIdsFromHtml(html: string): string[] {
+  const out: string[] = []
+  for (const m of html.matchAll(/\/mounts\/(\d+)\.gif/g)) out.push(m[1]!)
+  return out
 }
 
-function mountIdsFromImgs($: CheerioAPI, block: Element): string[] {
-  const ids: string[] = []
-  $(block)
-    .find("img[src*='/mounts/'], img[src*='/charactertrade/mounts/']")
-    .each((_, img) => {
-      const src = $(img).attr('src') ?? ''
-      const m = src.match(/\/mounts\/(\d+)/)
-      if (m) ids.push(m[1]!)
-    })
-  return [...new Set(ids)].sort()
+export function objectIdsFromHtml(html: string): string[] {
+  const out: string[] = []
+  for (const m of html.matchAll(/\/objects\/(\d+)\.gif/g)) out.push(m[1]!)
+  return out
 }
 
-function outfitSlugsFromImgs($: CheerioAPI, block: Element): string[] {
-  const slugs: string[] = []
-  $(block)
-    .find("img[src*='/outfits/'], img[src*='/charactertrade/outfits/']")
-    .each((_, img) => {
-      const src = $(img).attr('src') ?? ''
-      const m = src.match(/\/outfits\/(\d+)_(\d+)/)
-      if (m) slugs.push(`${m[1]}:${m[2]}`)
-    })
-  return [...new Set(slugs)].sort()
+function blockPageHtml($: CheerioAPI, id: string): string {
+  return $(`#${id} .BlockPage`).first().html() ?? ''
 }
+
+function lastPage($: CheerioAPI, id: string): number {
+  let last = 1
+  $(`#${id} .PageLink a`).each((_, a) => {
+    const m = ($(a).attr('href') ?? '').match(/currentpage=(\d+)/)
+    if (m) last = Math.max(last, Number(m[1]))
+  })
+  return last
+}
+
+const sortedUnique = (xs: Iterable<string>) => [...new Set(xs)].sort()
 
 export function parseDetailsHtml(html: string): ParsedDetails {
   const $ = cheerio.load(html)
-  const blocks = captionBlocks($)
-  const out: ParsedDetails = {
-    achievement_slugs: [],
-    bestiary_slugs: [],
-    bosstiary_slugs: [],
-    quest_keys: [],
-    item_keys: [],
-    outfit_slugs: [],
-    mount_ids: [],
+
+  const achievementIds: string[] = []
+  const unknown: string[] = []
+  for (const title of singleCellNames($, 'Achievements')) {
+    const id = resolveAchievementId(title)
+    if (id) achievementIds.push(id)
+    else unknown.push(title)
   }
 
-  const ach = blocks.get('Achievements')
-  if (ach) {
-    const names: string[] = []
-    $(ach)
-      .find('tr')
-      .each((_, tr) => {
-        const cells = $(tr)
-          .find('td')
-          .map((__, td) => $(td).text().replace(/\s+/g, ' ').trim())
-          .get()
-          .filter((c) => c && c !== '*' && c !== 'Secret')
-        if (cells.length >= 1) {
-          const name = cells[0]!
-          if (name && !/^\d+$/.test(name) && !name.toLowerCase().includes('page')) {
-            names.push(name)
-          }
-        }
-      })
-    out.achievement_slugs = [...new Set(names.map(slugifyName))].sort()
+  const pages = {} as Record<PagedSection, number>
+  for (const id of Object.keys(PAGED_SECTION_TYPES) as PagedSection[]) {
+    pages[id] = lastPage($, id)
   }
 
-  for (const [title, attr] of [
-    ['Bestiary Progress', 'bestiary_slugs'],
-    ['Bosstiary Progress', 'bosstiary_slugs'],
-  ] as const) {
-    const block = blocks.get(title)
-    if (!block) continue
-    const slugs: string[] = []
-    $(block)
-      .find('tr')
-      .each((_, tr) => {
-        const tds = $(tr)
-          .find('td')
-          .map((__, td) => $(td).text().replace(/\s+/g, ' ').trim())
-          .get()
-        if (!tds.length) return
-        const name = tds[0]!
-        if (name && !name.toLowerCase().startsWith('step') && name.toLowerCase() !== 'kills') {
-          slugs.push(slugifyName(name))
-        }
-      })
-    out[attr] = [...new Set(slugs)].sort()
+  return {
+    achievement_ids: sortedUnique(achievementIds),
+    unknown_achievements: sortedUnique(unknown),
+    bestiary_slugs: sortedUnique(progressNames($, 'BestiaryProgress').map(creatureKey)),
+    bosstiary_slugs: sortedUnique(progressNames($, 'BosstiaryProgress').map(creatureKey)),
+    quest_keys: sortedUnique(singleCellNames($, 'CompletedQuestLines').map(questKey)),
+    item_keys: sortedUnique(objectIdsFromHtml(blockPageHtml($, 'ItemSummary'))),
+    outfit_slugs: sortedUnique([
+      ...outfitKeysFromHtml(blockPageHtml($, 'Outfits')),
+      ...outfitKeysFromHtml(blockPageHtml($, 'StoreOutfits')),
+    ]),
+    mount_ids: sortedUnique([
+      ...mountIdsFromHtml(blockPageHtml($, 'Mounts')),
+      ...mountIdsFromHtml(blockPageHtml($, 'StoreMounts')),
+    ]),
+    pages,
   }
-
-  const quests = blocks.get('Completed Quest Lines')
-  if (quests) {
-    const q: string[] = []
-    const headerRe = /^(quest(\s+line)?(\s+name)?|name)$/i
-    $(quests)
-      .find('tr')
-      .each((_, tr) => {
-        const t = $(tr).text().replace(/\s+/g, ' ').trim()
-        if (!t || headerRe.test(t)) return
-        q.push(slugifyName(t))
-      })
-    out.quest_keys = [...new Set(q)].sort()
-  }
-
-  const items = blocks.get('Item Summary')
-  if (items) out.item_keys = objectIdsFromImgs($, items)
-
-  const mounts = blocks.get('Mounts')
-  if (mounts) out.mount_ids = mountIdsFromImgs($, mounts)
-
-  const outfits = blocks.get('Outfits')
-  if (outfits) out.outfit_slugs = outfitSlugsFromImgs($, outfits)
-
-  return out
 }

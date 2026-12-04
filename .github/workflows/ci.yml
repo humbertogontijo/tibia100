@@ -20,10 +20,9 @@ jobs:
       - run: bun install --frozen-lockfile
       - name: Typecheck bazaar-data
         run: bun run --cwd packages/bazaar-data typecheck
+      - name: Test bazaar parser
+        run: bun test --cwd packages/bazaar-data
+      - name: Build site data
+        run: bun run site:data
       - name: Build web
-        run: |
-          mkdir -p apps/web/public/data/stats apps/web/public/data/wiki
-          cp -f data/stats/rarity.json.gz apps/web/public/data/stats/
-          cp -f data/manifest.json apps/web/public/data/stats/manifest.json
-          cp -f data/wiki/catalog-lite.json apps/web/public/data/wiki/
-          bun run --cwd apps/web build
+        run: bun run --cwd apps/web build

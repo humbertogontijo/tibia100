@@ -100,4 +100,40 @@ export class TibiaHttp {
     }
     throw new Error(`rate-limited fetching ${url}`)
   }
+
+  /**
+   * POST an XHR-style form to tibia.com and return the JSON body.
+   * Used for paginated auction sections (`handle_charactertrades.php`).
+   */
+  async postFormJson<T>(url: string, form: Record<string, string>, referer: string): Promise<T> {
+    const headers: Record<string, string> = {
+      'User-Agent': DEFAULT_UA,
+      Accept: 'application/json, text/javascript, */*; q=0.01',
+      'Accept-Language': 'en-US,en;q=0.9',
+      'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+      'X-Requested-With': 'XMLHttpRequest',
+      Referer: referer,
+    }
+    for (let attempt = 0; attempt < 6; attempt++) {
+      await this.pace()
+      this.lastRequest = performance.now()
+      const init: TibiaFetchInit = {
+        method: 'POST',
+        headers,
+        body: new URLSearchParams(form).toString(),
+        signal: AbortSignal.timeout(this.timeoutMs),
+      }
+      if (this.proxy) init.proxy = this.proxy
+      const resp = await fetch(url, init)
+      if (resp.status === 403 || resp.status === 429) {
+        const sleepS = Math.min(300, 15 * 2 ** attempt)
+        console.log(`[http] ${resp.status} on POST ${url}; backing off ${sleepS.toFixed(0)}s`)
+        await sleep(sleepS * 1000)
+        continue
+      }
+      if (!resp.ok) throw new Error(`[http] ${resp.status} ${resp.statusText} POST ${url}`)
+      return (await resp.json()) as T
+    }
+    throw new Error(`rate-limited posting ${url}`)
+  }
 }

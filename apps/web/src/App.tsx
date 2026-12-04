@@ -1,28 +1,46 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
-import { DataProvider } from './context/DataContext'
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
-import { routerBasename } from './lib/baseUrl'
-import { HomePage } from './pages/Home'
-import { CharactersPage } from './pages/Characters'
-import { CharacterDetailPage } from './pages/CharacterDetail'
+import { ToastProvider } from './components/ui'
+import { CatalogProvider } from './data/CatalogProvider'
+import { routerBasename } from './lib/paths'
+import { AddCharacterPage } from './pages/AddCharacter'
+import { CharacterPage, SharedCharacterPage } from './pages/Character'
 import { ComparePage } from './pages/Compare'
-import { StatisticsPage } from './pages/Statistics'
+import { ExplorePage } from './pages/Explore'
+import { HomePage } from './pages/Home'
+
+function ScrollToTop() {
+  const { pathname } = useLocation()
+  useEffect(() => {
+    window.scrollTo(0, 0)
+  }, [pathname])
+  return null
+}
 
 export default function App() {
   return (
-    <DataProvider>
-      <BrowserRouter basename={routerBasename()}>
-        <Routes>
-          <Route element={<Layout />}>
-            <Route index element={<HomePage />} />
-            <Route path="characters" element={<CharactersPage />} />
-            <Route path="characters/:id" element={<CharacterDetailPage />} />
-            <Route path="compare" element={<ComparePage />} />
-            <Route path="statistics" element={<StatisticsPage />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Route>
-        </Routes>
-      </BrowserRouter>
-    </DataProvider>
+    <CatalogProvider>
+      <ToastProvider>
+        <BrowserRouter basename={routerBasename()}>
+          <ScrollToTop />
+          <Routes>
+            <Route element={<Layout />}>
+              <Route index element={<HomePage />} />
+              <Route path="add" element={<AddCharacterPage />} />
+              <Route path="c/:id" element={<CharacterPage />} />
+              <Route path="s" element={<SharedCharacterPage />} />
+              <Route path="compare" element={<ComparePage />} />
+              <Route path="explore" element={<ExplorePage />} />
+              {/* Old routes */}
+              <Route path="characters" element={<Navigate to="/" replace />} />
+              <Route path="characters/:id" element={<Navigate to="/" replace />} />
+              <Route path="statistics" element={<Navigate to="/explore" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
+            </Route>
+          </Routes>
+        </BrowserRouter>
+      </ToastProvider>
+    </CatalogProvider>
   )
 }

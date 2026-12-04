@@ -1,0 +1,300 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { formatPct, tierOf, TIER_LABEL, type Tier } from '../lib/rarity'
+import { IconCheck, IconX } from './icons'
+
+// ---- rarity ------------------------------------------------------------------------------
+
+export function TierBadge({ pct, tier }: { pct?: number | null; tier?: Tier }) {
+  const t = tier ?? tierOf(pct ?? null)
+  return <span className={`badge tier-${t}`}>{TIER_LABEL[t]}</span>
+}
+
+export function RarityCell({ pct }: { pct: number | null }) {
+  const t = tierOf(pct)
+  return (
+    <div className={`right tier-${t}`}>
+      <span className="pct small" title={pct == null ? 'Not tracked by the bazaar data' : `${pct.toFixed(3)}% of characters`}>
+        {pct == null ? 'No data' : formatPct(pct)}
+      </span>
+      <div className="meter" aria-hidden>
+        <span style={{ width: `${pct == null ? 0 : Math.max(2, Math.min(100, pct))}%` }} />
+      </div>
+    </div>
+  )
+}
+
+export function Check({ on }: { on: boolean }) {
+  return (
+    <span className={on ? 'check on' : 'check'} aria-hidden>
+      <IconCheck />
+    </span>
+  )
+}
+
+// ---- sprites -----------------------------------------------------------------------------
+
+/** Remote pixel art with a monogram fallback (remote hosts can block hotlinking). */
+export function Sprite({ src, alt, className }: { src: string | null; alt: string; className?: string }) {
+  const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
+  if (!src || failed) {
+    return (
+      <span className="mono" aria-hidden>
+        {alt.slice(0, 1).toUpperCase()}
+      </span>
+    )
+  }
+  return <img src={src} alt={alt} className={className} loading="lazy" decoding="async" onError={() => setFailed(true)} />
+}
+
+// ---- dialog ------------------------------------------------------------------------------
+
+export function Dialog({
+  open,
+  onClose,
+  title,
+  subtitle,
+  children,
+  footer,
+  wide,
+}: {
+  open: boolean
+  onClose: () => void
+  title: string
+  subtitle?: ReactNode
+  children: ReactNode
+  footer?: ReactNode
+  wide?: boolean
+}) {
+  const ref = useRef<HTMLDialogElement>(null)
+  const titleId = useId()
+  useEffect(() => {
+    const d = ref.current
+    if (!d) return
+    if (open && !d.open) d.showModal()
+    if (!open && d.open) d.close()
+  }, [open])
+  return (
+    <dialog
+      ref={ref}
+      className="dialog"
+      style={wide ? { width: 'min(760px, calc(100vw - 24px))' } : undefined}
+      aria-labelledby={titleId}
+      onClose={onClose}
+      onCancel={(e) => {
+        e.preventDefault()
+        onClose()
+      }}
+      onClick={(e) => {
+        if (e.target === ref.current) onClose()
+      }}
+    >
+      {open && (
+        <>
+          <div className="dialog-head">
+            <div className="grow">
+              <h2 id={titleId}>{title}</h2>
+              {subtitle && <p>{subtitle}</p>}
+            </div>
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close">
+              <IconX />
+            </button>
+          </div>
+          <div className="dialog-body">{children}</div>
+          {footer && <div className="dialog-foot">{footer}</div>}
+        </>
+      )}
+    </dialog>
+  )
+}
+
+// ---- toasts ------------------------------------------------------------------------------
+
+type Toast = { id: number; text: string; action?: { label: string; run: () => void } }
+const ToastCtx = createContext<(text: string, action?: Toast['action']) => void>(() => {})
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const [toasts, setToasts] = useState<Toast[]>([])
+  const push = useCallback((text: string, action?: Toast['action']) => {
+    const id = Date.now() + Math.random()
+    setToasts((t) => [...t.slice(-2), { id, text, action }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), action ? 7000 : 3500)
+  }, [])
+  return (
+    <ToastCtx.Provider value={push}>
+      {children}
+      <div className="toasts" role="status" aria-live="polite">
+        {toasts.map((t) => (
+          <div key={t.id} className="toast">
+            {t.text}
+            {t.action && (
+              <button
+                type="button"
+                onClick={() => {
+                  t.action!.run()
+                  setToasts((all) => all.filter((x) => x.id !== t.id))
+                }}
+              >
+                {t.action.label}
+              </button>
+            )}
+          </div>
+        ))}
+      </div>
+    </ToastCtx.Provider>
+  )
+}
+
+export const useToast = () => useContext(ToastCtx)
+
+// ---- menu --------------------------------------------------------------------------------
+
+export function Menu({ trigger, children }: { trigger: (toggle: () => void) => ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onDoc = (e: MouseEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+    }
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    document.addEventListener('mousedown', onDoc)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('mousedown', onDoc)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open])
+  return (
+    <div className="menu" ref={ref}>
+      {trigger(() => setOpen((o) => !o))}
+      {open && (
+        <div className="menu-pop" role="menu" onClick={() => setOpen(false)}>
+          {children}
+        </div>
+      )}
+    </div>
+  )
+}
+
+// ---- combobox ----------------------------------------------------------------------------
+
+export function Combobox({
+  value,
+  onChange,
+  options,
+  placeholder,
+  id,
+}: {
+  value: string
+  onChange: (v: string) => void
+  options: string[]
+  placeholder?: string
+  id?: string
+}) {
+  const [open, setOpen] = useState(false)
+  const [active, setActive] = useState(0)
+  const listId = useId()
+  const filtered = useMemo(() => {
+    const q = value.trim().toLowerCase()
+    const list = q ? options.filter((o) => o.toLowerCase().includes(q)) : options
+    return list.slice(0, 50)
+  }, [value, options])
+
+  function pick(v: string) {
+    onChange(v)
+    setOpen(false)
+  }
+
+  return (
+    <div className="combo">
+      <input
+        id={id}
+        className="input"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-autocomplete="list"
+        autoComplete="off"
+        value={value}
+        placeholder={placeholder}
+        onChange={(e) => {
+          onChange(e.target.value)
+          setOpen(true)
+          setActive(0)
+        }}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setTimeout(() => setOpen(false), 120)}
+        onKeyDown={(e) => {
+          if (!open || !filtered.length) return
+          if (e.key === 'ArrowDown') {
+            e.preventDefault()
+            setActive((a) => Math.min(filtered.length - 1, a + 1))
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault()
+            setActive((a) => Math.max(0, a - 1))
+          } else if (e.key === 'Enter') {
+            e.preventDefault()
+            pick(filtered[active]!)
+          } else if (e.key === 'Escape') {
+            setOpen(false)
+          }
+        }}
+      />
+      {open && filtered.length > 0 && !(filtered.length === 1 && filtered[0] === value) && (
+        <ul className="combo-list" id={listId} role="listbox">
+          {filtered.map((o, i) => (
+            <li
+              key={o}
+              role="option"
+              aria-selected={i === active}
+              onMouseDown={(e) => {
+                e.preventDefault()
+                pick(o)
+              }}
+              onMouseEnter={() => setActive(i)}
+            >
+              {o}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+// ---- segmented ---------------------------------------------------------------------------
+
+export function Segmented<T extends string>({
+  value,
+  onChange,
+  options,
+  label,
+}: {
+  value: T
+  onChange: (v: T) => void
+  options: { value: T; label: ReactNode }[]
+  label: string
+}) {
+  return (
+    <div className="seg" role="group" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+          {o.label}
+        </button>
+      ))}
+    </div>
+  )
+}

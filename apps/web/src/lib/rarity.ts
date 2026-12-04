@@ -1,88 +1,45 @@
-import { gunzipSync } from 'fflate'
-import { assetUrl } from './baseUrl'
+export type Tier = 'legendary' | 'epic' | 'rare' | 'uncommon' | 'common' | 'unknown'
 
-export type RarityMetric =
-  | 'achievement'
-  | 'bestiary'
-  | 'bosstiary'
-  | 'quest'
-  | 'item'
-  | 'outfit'
-  | 'mount'
+export const TIERS: Exclude<Tier, 'unknown'>[] = ['legendary', 'epic', 'rare', 'uncommon', 'common']
 
-export type RarityRow = {
-  metric: string
-  slug: string
-  holder_count: number
-  population_pct?: number
+export const TIER_LABEL: Record<Tier, string> = {
+  legendary: 'Legendary',
+  epic: 'Epic',
+  rare: 'Rare',
+  uncommon: 'Uncommon',
+  common: 'Common',
+  unknown: 'No data',
 }
 
-export type RarityPayload = {
-  population_n: number
-  rows: RarityRow[]
+/** Upper bound (exclusive, % of characters) for each tier. */
+export const TIER_MAX_PCT: Record<Exclude<Tier, 'unknown' | 'common'>, number> = {
+  legendary: 0.1,
+  epic: 1,
+  rare: 5,
+  uncommon: 25,
 }
 
-export type RarityMaps = {
-  populationN: number
-  byMetric: Map<RarityMetric, Map<string, RarityRow>>
+export function tierOf(pct: number | null): Tier {
+  if (pct == null || !Number.isFinite(pct)) return 'unknown'
+  if (pct < TIER_MAX_PCT.legendary) return 'legendary'
+  if (pct < TIER_MAX_PCT.epic) return 'epic'
+  if (pct < TIER_MAX_PCT.rare) return 'rare'
+  if (pct < TIER_MAX_PCT.uncommon) return 'uncommon'
+  return 'common'
 }
 
-const RARITY_URL = assetUrl('data/stats/rarity.json.gz')
-
-let cached: RarityMaps | null = null
-
-export async function loadRarity(): Promise<RarityMaps> {
-  if (cached) return cached
-  const res = await fetch(RARITY_URL)
-  if (!res.ok) throw new Error(`Failed to load rarity (${res.status})`)
-  const buf = new Uint8Array(await res.arrayBuffer())
-  const json = gunzipSync(buf)
-  const text = new TextDecoder().decode(json)
-  const payload = JSON.parse(text) as RarityPayload
-  cached = buildRarityMaps(payload)
-  return cached
+export function formatPct(pct: number | null): string {
+  if (pct == null || !Number.isFinite(pct)) return '—'
+  if (pct === 0) return '0%'
+  if (pct < 0.01) return '<0.01%'
+  if (pct < 1) return `${pct.toFixed(2)}%`
+  if (pct < 10) return `${pct.toFixed(1)}%`
+  return `${Math.round(pct)}%`
 }
 
-export function buildRarityMaps(payload: RarityPayload): RarityMaps {
-  const byMetric = new Map<RarityMetric, Map<string, RarityRow>>()
-  for (const row of payload.rows) {
-    if (!isRarityMetric(row.metric)) continue
-    let map = byMetric.get(row.metric)
-    if (!map) {
-      map = new Map()
-      byMetric.set(row.metric, map)
-    }
-    map.set(row.slug, row)
-  }
-  return { populationN: payload.population_n, byMetric }
-}
-
-function isRarityMetric(m: string): m is RarityMetric {
-  return (
-    m === 'achievement' ||
-    m === 'bestiary' ||
-    m === 'bosstiary' ||
-    m === 'quest' ||
-    m === 'item' ||
-    m === 'outfit' ||
-    m === 'mount'
-  )
-}
-
-export function rarityPct(maps: RarityMaps, metric: RarityMetric, slug: string): number | null {
-  const row = maps.byMetric.get(metric)?.get(slug)
-  if (!row) return null
-  if (typeof row.population_pct === 'number' && Number.isFinite(row.population_pct)) {
-    return row.population_pct
-  }
-  if (maps.populationN > 0) {
-    return (row.holder_count / maps.populationN) * 100
-  }
-  return null
-}
-
-export function rowsForMetric(maps: RarityMaps, metric: RarityMetric): RarityRow[] {
-  const map = maps.byMetric.get(metric)
-  if (!map) return []
-  return [...map.values()]
+/** "1 in 3,412" style phrasing for small percentages. */
+export function oneIn(pct: number | null): string | null {
+  if (pct == null || pct <= 0 || pct >= 50) return null
+  const n = Math.round(100 / pct)
+  return `1 in ${n.toLocaleString()}`
 }

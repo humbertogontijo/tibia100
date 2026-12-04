@@ -1,5 +1,7 @@
 #!/usr/bin/env bun
 import { migrateParquet } from './migrate_parquet.ts'
+import { repairAllFacts } from './repair.ts'
+import { buildSiteData } from './site.ts'
 import { rebuildRarityStats } from './stats.ts'
 import { saveState } from './store.ts'
 import { sync } from './sync.ts'
@@ -11,6 +13,8 @@ Commands:
   sync              Fetch missing matured auctions and rebuild stats
   rebuild-stats     Rebuild rarity stats from local facts only
   migrate-parquet   Convert auctions.parquet partitions to auctions.jsonl.gz
+  repair            Clean facts written by the old caption parser (idempotent; --dry-run)
+  build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR)
 
 Sync options:
   --floor-date YYYY-MM-DD
@@ -73,6 +77,34 @@ async function main(argv: string[]): Promise<number> {
         2,
       ),
     )
+    return 0
+  }
+
+  if (cmd === 'repair') {
+    const dryRun = args.includes('--dry-run')
+    const report = repairAllFacts({ dryRun })
+    const unmatched = [...report.unmatchedAchievements.entries()].sort((a, b) => b[1] - a[1])
+    console.log(
+      JSON.stringify(
+        {
+          dry_run: dryRun,
+          facts: report.facts,
+          changed: report.changed,
+          unknown_by_metric: report.unknownByMetric,
+          unmatched_achievements: unmatched.length,
+          unmatched_top: unmatched.slice(0, 15),
+        },
+        null,
+        2,
+      ),
+    )
+    if (!dryRun) rebuildRarityStats()
+    return 0
+  }
+
+  if (cmd === 'build-site') {
+    const result = buildSiteData({ outDir: readFlag(args, '--out') })
+    console.log(JSON.stringify(result, null, 2))
     return 0
   }
 

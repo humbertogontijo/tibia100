@@ -1,0 +1,229 @@
+/**
+ * Characters live only in this browser (localStorage). One record per character; every
+ * category is a list of canonical catalog keys (see the data pipeline's `canon.ts`).
+ */
+import { useSyncExternalStore } from 'react'
+import type { Metric } from './catalog'
+
+export type Sex = 'male' | 'female'
+
+export type CharacterSource =
+  | { kind: 'manual' }
+  | { kind: 'bazaar'; auctionDate: string }
+  | { kind: 'shared'; sharedAt: string }
+
+export type Character = {
+  id: string
+  name: string
+  world: string
+  vocation: string
+  level: number | null
+  sex: Sex
+  source: CharacterSource
+  achievement: string[]
+  bestiary: string[]
+  bosstiary: string[]
+  quest: string[]
+  mount: string[]
+  /** Outfit key → addons bitmask (0 = base only, 1 = first, 2 = second, 3 = both). */
+  outfit: Record<string, number>
+  createdAt: string
+  updatedAt: string
+}
+
+export type ListMetric = Exclude<Metric, 'outfit'>
+
+const KEY = 'ttf.characters.v2'
+const LEGACY_KEY = 'ttf.characters.v1'
+
+const EMPTY: Character[] = []
+let snapshot: Character[] = EMPTY
+let snapshotRaw: string | null | undefined
+const listeners = new Set<() => void>()
+
+function safeGet(key: string): string | null {
+  try {
+    return localStorage.getItem(key)
+  } catch {
+    return null
+  }
+}
+
+function read(): Character[] {
+  let raw = safeGet(KEY)
+  if (raw == null) {
+    const legacy = safeGet(LEGACY_KEY)
+    if (legacy) {
+      try {
+        const migrated = coerceList(JSON.parse(legacy))
+        raw = JSON.stringify(migrated)
+        localStorage.setItem(KEY, raw)
+      } catch {
+        /* ignore corrupt legacy data */
+      }
+    }
+  }
+  if (raw === snapshotRaw) return snapshot
+  snapshotRaw = raw
+  try {
+    snapshot = raw ? coerceList(JSON.parse(raw)) : EMPTY
+  } catch {
+    snapshot = EMPTY
+  }
+  return snapshot
+}
+
+function write(next: Character[]) {
+  const raw = JSON.stringify(next)
+  try {
+    localStorage.setItem(KEY, raw)
+  } catch {
+    /* quota / private mode: keep in memory for this session */
+  }
+  snapshotRaw = raw
+  snapshot = next.length ? next : EMPTY
+  for (const l of listeners) l()
+}
+
+function subscribe(fn: () => void) {
+  listeners.add(fn)
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === KEY) fn()
+  }
+  window.addEventListener('storage', onStorage)
+  return () => {
+    listeners.delete(fn)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+export function useCharacters(): Character[] {
+  return useSyncExternalStore(subscribe, read, () => EMPTY)
+}
+
+export function useCharacter(id: string | undefined): Character | undefined {
+  const all = useCharacters()
+  return id ? all.find((c) => c.id === id) : undefined
+}
+
+export function getCharacter(id: string): Character | undefined {
+  return read().find((c) => c.id === id)
+}
+
+export function saveCharacter(c: Character): Character {
+  const next = { ...c, updatedAt: new Date().toISOString() }
+  const all = read()
+  const i = all.findIndex((x) => x.id === c.id)
+  write(i >= 0 ? all.map((x, j) => (j === i ? next : x)) : [...all, next])
+  return next
+}
+
+export function updateCharacter(id: string, patch: (c: Character) => Character): void {
+  const c = getCharacter(id)
+  if (c) saveCharacter(patch(c))
+}
+
+export function deleteCharacter(id: string): void {
+  write(read().filter((c) => c.id !== id))
+}
+
+export function newCharacter(init: Partial<Character> & { name: string }): Character {
+  const now = new Date().toISOString()
+  return {
+    id: crypto.randomUUID(),
+    world: '',
+    vocation: '',
+    level: null,
+    sex: 'male',
+    source: { kind: 'manual' },
+    achievement: [],
+    bestiary: [],
+    bosstiary: [],
+    quest: [],
+    mount: [],
+    outfit: {},
+    createdAt: now,
+    updatedAt: now,
+    ...init,
+  }
+}
+
+export function ownedCount(c: Character, metric: Metric): number {
+  return metric === 'outfit' ? Object.keys(c.outfit).length : c[metric].length
+}
+
+export function toggleKey(list: string[], key: string, on?: boolean): string[] {
+  const has = list.includes(key)
+  const want = on ?? !has
+  if (want === has) return list
+  return want ? [...list, key] : list.filter((k) => k !== key)
+}
+
+// ---- backup -------------------------------------------------------------------------------
+
+export function exportBackup(): string {
+  return JSON.stringify({ app: 'tibia-true-face', version: 2, characters: read() }, null, 2)
+}
+
+/** Accepts a v2 backup, a bare array, or legacy v1 records. Merges by id. */
+export function importBackup(text: string): number {
+  const parsed = JSON.parse(text) as unknown
+  const list =
+    parsed && typeof parsed === 'object' && 'characters' in parsed
+      ? (parsed as { characters: unknown }).characters
+      : parsed
+  const incoming = coerceList(Array.isArray(list) ? list : [list])
+  const byId = new Map(read().map((c) => [c.id, c]))
+  for (const c of incoming) byId.set(c.id, c)
+  write([...byId.values()])
+  return incoming.length
+}
+
+// ---- coercion (v2 + legacy v1) -----------------------------------------------------------
+
+function strList(v: unknown): string[] {
+  if (!Array.isArray(v)) return []
+  return [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== ''))]
+}
+
+function coerceList(v: unknown): Character[] {
+  if (!Array.isArray(v)) return []
+  return v.map(coerce).filter((c): c is Character => c != null)
+}
+
+function coerce(v: unknown): Character | null {
+  if (!v || typeof v !== 'object') return null
+  const o = v as Record<string, unknown>
+  const name = typeof o.name === 'string' ? o.name.trim() : ''
+  if (!name) return null
+  const outfit: Record<string, number> = {}
+  if (o.outfit && typeof o.outfit === 'object' && !Array.isArray(o.outfit)) {
+    for (const [k, a] of Object.entries(o.outfit as Record<string, unknown>)) {
+      if (typeof a === 'number') outfit[k] = a & 3
+    }
+  } else {
+    for (const k of strList(o.outfitSlugs)) outfit[k] = 0
+  }
+  const source =
+    o.source && typeof o.source === 'object' && 'kind' in (o.source as object)
+      ? (o.source as CharacterSource)
+      : { kind: 'manual' as const }
+  const now = new Date().toISOString()
+  return {
+    id: typeof o.id === 'string' && o.id ? o.id : crypto.randomUUID(),
+    name,
+    world: typeof o.world === 'string' ? o.world : '',
+    vocation: typeof o.vocation === 'string' ? o.vocation : '',
+    level: typeof o.level === 'number' && Number.isFinite(o.level) ? o.level : null,
+    sex: o.sex === 'female' ? 'female' : 'male',
+    source,
+    achievement: strList(o.achievement ?? o.achievementIds),
+    bestiary: strList(o.bestiary ?? o.bestiarySlugs),
+    bosstiary: strList(o.bosstiary ?? o.bosstiarySlugs),
+    quest: strList(o.quest ?? o.questKeys),
+    mount: strList(o.mount ?? o.mountIds),
+    outfit,
+    createdAt: typeof o.createdAt === 'string' ? o.createdAt : now,
+    updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : now,
+  }
+}

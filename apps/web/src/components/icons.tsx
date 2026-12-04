@@ -1,0 +1,146 @@
+import type { SVGProps } from 'react'
+
+function Svg(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={2}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+      {...props}
+    />
+  )
+}
+
+export const IconSearch = () => (
+  <Svg>
+    <circle cx="11" cy="11" r="7" />
+    <path d="m20 20-3.5-3.5" />
+  </Svg>
+)
+export const IconPlus = () => (
+  <Svg>
+    <path d="M12 5v14M5 12h14" />
+  </Svg>
+)
+export const IconCheck = () => (
+  <Svg strokeWidth={3}>
+    <path d="M5 12.5 10 17 19 7" />
+  </Svg>
+)
+export const IconX = () => (
+  <Svg>
+    <path d="M18 6 6 18M6 6l12 12" />
+  </Svg>
+)
+export const IconShare = () => (
+  <Svg>
+    <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" />
+  </Svg>
+)
+export const IconSwap = () => (
+  <Svg>
+    <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
+  </Svg>
+)
+export const IconMore = () => (
+  <Svg>
+    <circle cx="5" cy="12" r="1.2" />
+    <circle cx="12" cy="12" r="1.2" />
+    <circle cx="19" cy="12" r="1.2" />
+  </Svg>
+)
+export const IconTrash = () => (
+  <Svg>
+    <path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" />
+  </Svg>
+)
+export const IconEdit = () => (
+  <Svg>
+    <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" />
+  </Svg>
+)
+export const IconPaste = () => (
+  <Svg>
+    <rect x="8" y="2" width="8" height="4" rx="1" />
+    <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+  </Svg>
+)
+export const IconDownload = () => (
+  <Svg>
+    <path d="M12 3v12M7 10l5 5 5-5M5 21h14" />
+  </Svg>
+)
+export const IconExternal = () => (
+  <Svg>
+    <path d="M14 4h6v6M20 4 10 14M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+  </Svg>
+)
+export const IconInfo = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 16v-4M12 8h.01" />
+  </Svg>
+)
+export const IconAlert = () => (
+  <Svg>
+    <path d="M12 3 2 21h20L12 3ZM12 10v4M12 18h.01" />
+  </Svg>
+)
+export const IconTrophy = () => (
+  <Svg>
+    <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
+  </Svg>
+)
+export const IconSkull = () => (
+  <Svg>
+    <path d="M12 3a8 8 0 0 0-5 14.2V20h10v-2.8A8 8 0 0 0 12 3Z" />
+    <circle cx="9" cy="11" r="1.5" />
+    <circle cx="15" cy="11" r="1.5" />
+    <path d="M10 20v-2M14 20v-2" />
+  </Svg>
+)
+export const IconShirt = () => (
+  <Svg>
+    <path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0Z" />
+  </Svg>
+)
+export const IconSun = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="4" />
+    <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </Svg>
+)
+export const IconMoon = () => (
+  <Svg>
+    <path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z" />
+  </Svg>
+)
+export const IconArrowRight = () => (
+  <Svg>
+    <path d="M5 12h14M13 6l6 6-6 6" />
+  </Svg>
+)
+export const IconCompare = () => (
+  <Svg>
+    <path d="M9 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h4M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M12 2v20" />
+  </Svg>
+)
+
+/** Brand mark: a faceted gem. */
+export const BrandMark = () => (
+  <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden>
+    <defs>
+      <linearGradient id="gem" x1="0" y1="0" x2="1" y2="1">
+        <stop offset="0" stopColor="#ffd98a" />
+        <stop offset="0.55" stopColor="#e5a63a" />
+        <stop offset="1" stopColor="#b86a12" />
+      </linearGradient>
+    </defs>
+    <path d="M16 2 29 12 16 30 3 12Z" fill="url(#gem)" />
+    <path d="M3 12h26M16 2l-5 10 5 18 5-18-5-10Z" fill="none" stroke="rgba(60,30,0,.35)" strokeWidth="1.2" />
+  </svg>
+)
