@@ -4,14 +4,15 @@ import { migrateParquet } from './migrate_parquet.ts'
 import { repairAllFacts } from './repair.ts'
 import { buildSiteData } from './site.ts'
 import { rebuildRarityStats } from './stats.ts'
-import { saveState } from './store.ts'
+import { loadState, saveState } from './store.ts'
 import { sync } from './sync.ts'
 
 function printHelp(): void {
   console.log(`Usage: bun run src/cli.ts <command> [options]
 
 Commands:
-  sync              Fetch missing matured auctions and rebuild stats
+  sync              Ask tibia.com for every auction id from the newest down to the epoch
+                    (skipping ids already settled), then rebuild stats. Safe to stop with Ctrl-C.
   rebuild-stats     Rebuild rarity stats from local facts only
   migrate-parquet   Convert auctions.parquet partitions to auctions.jsonl.gz
   repair            Clean facts written by the old caption parser (idempotent; --dry-run)
@@ -19,11 +20,11 @@ Commands:
   build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR)
 
 Sync options:
-  --floor-date YYYY-MM-DD
-  --max-pages N
-  --max-details N
-  --stop-after-known N   (default 75)
-  --flush-every N        (default 25; 0 = end only)
+  --epoch ID         lowest auction id to scan down to (saved; default 1910000)
+  --rate N           request ceiling per second (default 0.6; tibia.com allows ~0.65 per IP)
+  --max-ids N        stop after asking for N ids
+  --flush-every N    write facts + state every N auctions (default 100)
+  --recheck-dead     ask again for ids recorded as dead
 `)
 }
 
@@ -48,12 +49,13 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (cmd === 'sync') {
+    const rate = readFlag(args, '--rate')
     const result = await sync({
-      floorDate: readFlag(args, '--floor-date') ?? null,
-      maxPages: readIntFlag(args, '--max-pages') ?? null,
-      maxDetails: readIntFlag(args, '--max-details') ?? null,
-      stopAfterKnown: readIntFlag(args, '--stop-after-known') ?? 75,
-      flushEvery: readIntFlag(args, '--flush-every') ?? 25,
+      epoch: readIntFlag(args, '--epoch'),
+      maxIds: readIntFlag(args, '--max-ids') ?? null,
+      rate: rate === undefined ? undefined : Number(rate),
+      flushEvery: readIntFlag(args, '--flush-every'),
+      recheckDead: args.includes('--recheck-dead'),
     })
     console.log(JSON.stringify(result, null, 2))
     return 0
@@ -68,7 +70,7 @@ async function main(argv: string[]): Promise<number> {
   if (cmd === 'rebuild-stats') {
     const rebuilt = rebuildRarityStats()
     saveState({
-      known_auction_ids: rebuilt.known_auction_ids,
+      ...loadState(),
       max_end_date: rebuilt.max_end,
       min_end_date: rebuilt.min_end,
       population_n: rebuilt.population_n,

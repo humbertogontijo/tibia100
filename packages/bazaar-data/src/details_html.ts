@@ -64,7 +64,8 @@ function singleCellNames($: CheerioAPI, id: string): string[] {
     const tds = $(tr).children('td')
     if (tds.length !== 1) continue
     const text = clean($(tds[0]).text())
-    if (!text || /^no .* (yet|available)/i.test(text)) continue
+    // Empty-state rows: "No achievements.", "No quest line finished yet.", …
+    if (!text || /^no .* (yet|available)/i.test(text) || /^no [^.]*\.$/i.test(text)) continue
     names.push(text)
   }
   return names

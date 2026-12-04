@@ -20,7 +20,7 @@ jobs:
       - name: Sync bazaar facts + rarity
         env:
           TIBIA_FETCH_PROXY: ${{ secrets.TIBIA_FETCH_PROXY }}
-        run: bun run --cwd packages/bazaar-data src/cli.ts sync --flush-every 50 --stop-after-known 75
+        run: bun run --cwd packages/bazaar-data src/cli.ts sync
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"

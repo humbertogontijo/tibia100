@@ -24,19 +24,6 @@ export type AuctionFact = {
   scraped_at: string
 }
 
-export type ListHit = {
-  auction_id: number
-  auction_end: Date
-  auction_end_date: string
-  bid_value: number
-  has_been_bidded: boolean
-  character_name: string
-  world: string
-  level: number
-  vocation: string
-  sex: string
-}
-
 export function utcIsoNow(): string {
   const d = new Date()
   d.setUTCSeconds(d.getUTCSeconds(), 0)

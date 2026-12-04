@@ -17,36 +17,97 @@ import {
   factsPartitionPath,
 } from './paths.ts'
 
+/** Sorted, non-overlapping inclusive id ranges: `[[from, to], …]`. */
+export type IdRanges = [number, number][]
+
+/**
+ * Scan bookkeeping. Facts are the source of truth for auctions we have; the state only records
+ * ids that settled *without* a fact, so they are never fetched again.
+ */
 export type BazaarState = {
-  known_auction_ids: number[]
+  /** Lowest auction id the scan goes down to. */
+  epoch: number
+  /** Cancelled auctions (nothing to keep). */
+  cancelled: IdRanges
+  /** Ids tibia.com answers with its error page (unused ids or auctions it no longer serves). */
+  dead: IdRanges
+  /** Auctions still open at the last scan: `[id, end unix seconds]`; skipped until they end. */
+  running: [number, number][]
+  /** Newest auction id seen on the bazaar at the last scan. */
+  newest_seen: number | null
   max_end_date: string | null
   min_end_date: string | null
   population_n: number
 }
 
+export const DEFAULT_EPOCH = 1_910_000
+
 export function loadState(): BazaarState {
-  if (!existsSync(STATE_PATH)) {
-    return {
-      known_auction_ids: [],
-      max_end_date: null,
-      min_end_date: null,
-      population_n: 0,
-    }
+  const empty: BazaarState = {
+    epoch: DEFAULT_EPOCH,
+    cancelled: [],
+    dead: [],
+    running: [],
+    newest_seen: null,
+    max_end_date: null,
+    min_end_date: null,
+    population_n: 0,
   }
-  const raw = JSON.parse(readFileSync(STATE_PATH, 'utf8')) as BazaarState
-  return raw
+  if (!existsSync(STATE_PATH)) return empty
+  // Older states carried `known_auction_ids`; facts already say that, so it is dropped.
+  const raw = JSON.parse(readFileSync(STATE_PATH, 'utf8')) as Partial<BazaarState>
+  return {
+    ...empty,
+    ...Object.fromEntries(Object.entries(raw).filter(([k]) => k in empty)),
+  } as BazaarState
 }
 
 export function saveState(state: BazaarState): void {
   mkdirSync(dirname(STATE_PATH), { recursive: true })
-  const ids = [...new Set(state.known_auction_ids.map((x) => Number(x)))].sort((a, b) => a - b)
-  const next = { ...state, known_auction_ids: ids, population_n: ids.length }
-  writeFileSync(STATE_PATH, `${JSON.stringify(next, null, 2)}\n`)
+  const lines = [
+    '{',
+    `  "epoch": ${state.epoch},`,
+    `  "newest_seen": ${JSON.stringify(state.newest_seen)},`,
+    `  "min_end_date": ${JSON.stringify(state.min_end_date)},`,
+    `  "max_end_date": ${JSON.stringify(state.max_end_date)},`,
+    `  "population_n": ${state.population_n},`,
+    `  "cancelled": ${JSON.stringify(state.cancelled)},`,
+    `  "running": ${JSON.stringify(state.running)},`,
+    `  "dead": ${JSON.stringify(state.dead)}`,
+    '}',
+  ]
+  writeFileSync(STATE_PATH, `${lines.join('\n')}\n`)
 }
 
-export function knownAuctionIds(state?: BazaarState): Set<number> {
-  const st = state ?? loadState()
-  return new Set(st.known_auction_ids.map((x) => Number(x)))
+export function rangesToSet(ranges: IdRanges): Set<number> {
+  const out = new Set<number>()
+  for (const [a, b] of ranges) for (let i = a; i <= b; i++) out.add(i)
+  return out
+}
+
+export function setToRanges(ids: Iterable<number>): IdRanges {
+  const sorted = [...new Set(ids)].sort((a, b) => a - b)
+  const out: IdRanges = []
+  for (const id of sorted) {
+    const last = out[out.length - 1]
+    if (last && id === last[1] + 1) last[1] = id
+    else out.push([id, id])
+  }
+  return out
+}
+
+/**
+ * Auction ids we already have complete facts for. Facts with `unknown_metrics` (written by the
+ * old broken parser) are left out so the scan fetches them again and replaces them.
+ */
+export function knownAuctionIds(): { complete: Set<number>; incomplete: number } {
+  const complete = new Set<number>()
+  let incomplete = 0
+  for (const row of iterAllFactRows()) {
+    if (Array.isArray(row.unknown_metrics) && row.unknown_metrics.length) incomplete++
+    else complete.add(Number(row.auction_id))
+  }
+  return { complete, incomplete }
 }
 
 function readJsonlGz(path: string): AuctionFact[] {

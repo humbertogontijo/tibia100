@@ -9,15 +9,38 @@ Sync Tibia Char Bazaar auction facts and publish grouped rarity statistics for t
 | `data/facts/auctions/date=YYYY-MM-DD/auctions.jsonl.gz` | One `AuctionFact` JSON object per line (gzip) |
 | `data/stats/rarity.json.gz` | `{ population_n, min_auction_end_date, max_auction_end_date, rows }` |
 | `data/manifest.json` | Schema version, population bounds, metric list |
-| `data/state.json` | `known_auction_ids` and summary fields for incremental sync |
+| `data/state.json` | Scan bookkeeping: `epoch`, ids settled without a fact (`cancelled`, `dead` as id ranges), `running` auctions with their end time, summary fields |
 
-## Scripts
+## Sync
 
 ```bash
-bun run --cwd packages/bazaar-data sync [--floor-date YYYY-MM-DD] [--max-pages N] [--max-details N]
-bun run --cwd packages/bazaar-data rebuild-stats
-bun run --cwd packages/bazaar-data migrate-parquet
+# from the repo root; safe to stop with Ctrl-C and resume later
+bun run bazaar:sync
 ```
+
+The sync asks tibia.com for every auction id from the newest one on the bazaar down to the
+**epoch** (default `1910000`, about July 2025; change with `--epoch ID`, which is saved in
+`state.json`). Each id is settled once:
+
+| tibia.com shows | recorded as |
+|---|---|
+| a finished auction (sold or not) | a fact in `data/facts` |
+| a cancelled auction | `state.cancelled` |
+| its "internal error" page (unused id, or an auction it no longer serves) | `state.dead` |
+| an auction still running | `state.running` with its end time; asked again after it ends |
+
+Facts the old parser left incomplete (`unknown_metrics`) are fetched again and replaced.
+
+**Speed.** tibia.com is behind a Cloudflare per-IP rate limit of roughly 20 requests per 30 s
+(about 0.65/s), shared by page loads and the outfit/mount page requests. The sync paces itself at
+`--rate 0.6` and backs off automatically on 429s, so throughput is about 0.5 auction ids per
+second (~45k ids a day). Concurrency does not help; it only triggers the limit. Use the same
+network for other tibia.com browsing sparingly while a scan runs, since it shares the budget.
+
+Options: `--epoch ID`, `--rate N`, `--max-ids N`, `--flush-every N` (default 100),
+`--recheck-dead`.
+
+Other commands: `rebuild-stats`, `repair [--dry-run]`, `creature-images`, `build-site [--out DIR]`.
 
 Set `TIBIA_FETCH_PROXY` or `HTTPS_PROXY` for outbound fetches if needed.
 
@@ -27,4 +50,4 @@ Set `TIBIA_FETCH_PROXY` or `HTTPS_PROXY` for outbound fetches if needed.
 import { sync, rebuildRarityStats } from '@tibia-true-face/bazaar-data'
 ```
 
-HTML parsing uses **cheerio** only (no tibiapy): history list rows from `.Auction` blocks; detail captions for achievements, bestiary, items, etc.
+HTML parsing uses **cheerio** only (no tibiapy): the auction header from the `.Auction` block and each section by its container id (`#Achievements`, `#BestiaryProgress`, …).

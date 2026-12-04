@@ -15,8 +15,10 @@ No database, no accounts: characters live in the visitor's browser.
 
 ## How it fits together
 
-1. `bazaar:sync` (daily CI) walks **past** Char Bazaar auctions only, so every scraped page is final, and
-   appends canonical facts (see `packages/bazaar-data/src/canon.ts` for key formats).
+1. `bazaar:sync` (run locally; tibia.com blocks CI runners) asks tibia.com for every auction id from
+   the newest down to an epoch, keeps finished auctions as canonical facts (see
+   `packages/bazaar-data/src/canon.ts` for key formats) and records the rest so they are never asked
+   for again. Details and speed limits: [`packages/bazaar-data/README.md`](packages/bazaar-data/README.md#sync).
 2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`:
    - `catalog.json`: every trackable entry with a readable name and holder counts
    - `bazaar/<xx>.json`: the latest snapshot per character name, sharded by name hash, which powers
@@ -41,7 +43,7 @@ bun run dev
 ## Data jobs
 
 ```bash
-bun run bazaar:sync      # fetch new finished auctions
+bun run bazaar:sync      # fetch finished auctions newest → epoch (Ctrl-C safe, resumes)
 bun run bazaar:repair    # one-off cleanup of facts from the old caption parser (idempotent)
 bun run site:data
 bun test --cwd packages/bazaar-data

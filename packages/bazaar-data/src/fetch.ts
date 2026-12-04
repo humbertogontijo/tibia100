@@ -9,20 +9,18 @@ import {
   type PagedSection,
   type ParsedDetails,
 } from './details_html.ts'
-import { parseHistoryPage } from './history_list.ts'
 import type { TibiaHttp } from './http_client.ts'
-import type { AuctionFact, ListHit } from './models.ts'
+import type { AuctionFact } from './models.ts'
 import { utcIsoNow } from './models.ts'
-import { auctionDetailUrl, historyBazaarUrl, TIBIA_SITE_ROOT } from './urls.ts'
+import { auctionDetailUrl, NEWEST_AUCTIONS_URL, PAST_TRADES_URL, TIBIA_SITE_ROOT } from './urls.ts'
 
-export async function fetchHistoryPage(
-  http: TibiaHttp,
-  page: number,
-): Promise<{ hits: ListHit[]; totalPages: number }> {
-  const url = historyBazaarUrl(page)
-  const referer = page > 1 ? historyBazaarUrl(1) : TIBIA_SITE_ROOT
-  const html = await http.getText(url, { referer })
-  return parseHistoryPage(html)
+/** Highest auction id on the bazaar right now (current auctions sorted by start date, newest first). */
+export async function fetchNewestAuctionId(http: TibiaHttp): Promise<number> {
+  const html = await http.getText(NEWEST_AUCTIONS_URL, { referer: TIBIA_SITE_ROOT })
+  let max = 0
+  for (const m of html.matchAll(/auctionid=(\d+)/g)) max = Math.max(max, Number(m[1]))
+  if (!max) throw new Error('could not read the newest auction id from the current bazaar page')
+  return max
 }
 
 const PAGED_ENDPOINT = 'https://www.tibia.com/websiteservices/handle_charactertrades.php'
@@ -92,80 +90,35 @@ async function fetchPagedExtras(
   }
 }
 
-export async function fetchAuctionFact(
-  http: TibiaHttp,
-  auctionId: number,
-): Promise<AuctionFact | null> {
+/**
+ * What an auction id turned out to be:
+ * - `fact`      — a finished auction (sold or not), parsed
+ * - `running`   — still open; ask again on a later run
+ * - `cancelled` — never ran to completion; nothing to keep
+ * - `dead`      — tibia.com shows its "internal error" page (unused id, or an auction it no longer serves)
+ */
+export type AuctionOutcome =
+  | { kind: 'fact'; fact: AuctionFact }
+  | { kind: 'running'; end: Date | null }
+  | { kind: 'cancelled' }
+  | { kind: 'dead' }
+
+export async function fetchAuctionById(http: TibiaHttp, auctionId: number): Promise<AuctionOutcome> {
   const url = auctionDetailUrl(auctionId)
-  const html = await http.getText(url, { referer: historyBazaarUrl(1) })
+  const html = await http.getText(url, { referer: PAST_TRADES_URL })
   const header = parseAuctionHeaderFromHtml(html, auctionId)
-  if (!header) return null
+  if (!header) return { kind: 'dead' }
+  if (/class="AuctionInfo"\s*>(?:\s*<[^>]+>)*\s*cancelled/i.test(html)) return { kind: 'cancelled' }
+  if (!header.auction_end || header.auction_end.getTime() > Date.now()) {
+    return { kind: 'running', end: header.auction_end }
+  }
   const details = parseDetailsHtml(html)
   try {
     await fetchPagedExtras(http, auctionId, details, url)
   } catch (exc) {
     // Page 1 of outfits/mounts is still useful; flag nothing as unknown for a partial list.
-    console.log(`[sync] paged extras failed auction_id=${auctionId}: ${exc}`)
+    console.log(`[scan] paged extras failed auction_id=${auctionId}: ${exc}`)
   }
-  return headerAndDetailsToFact(header, details)
-}
-
-export async function* iterMissingHistoryHits(
-  http: TibiaHttp,
-  options: {
-    knownIds: Set<number>
-    maxPages?: number | null
-    stopAfterKnown?: number
-    floorDate?: string | null
-  },
-): AsyncGenerator<ListHit> {
-  const known_ids = options.knownIds
-  const max_pages = options.maxPages ?? null
-  const stop_after_known = options.stopAfterKnown ?? 75
-  const floor_date = options.floorDate ?? null
-
-  const first = await fetchHistoryPage(http, 1)
-  const sample = first.hits[0]?.auction_end_date ?? null
-  console.log(`[list] history total_pages=${first.totalPages} oldest_retained≈${sample}`)
-
-  let consecutive_known = 0
-  let pages_visited = 0
-  const empty_corpus = known_ids.size === 0
-
-  for (let page = first.totalPages; page >= 1; page--) {
-    if (max_pages !== null && pages_visited >= max_pages) break
-    const { hits, totalPages } =
-      page === 1 && pages_visited === 0 ? first : await fetchHistoryPage(http, page)
-    const total_pages = totalPages
-    void total_pages
-    pages_visited += 1
-    if (!hits.length) continue
-
-    const newest = hits.reduce((a, h) => (h.auction_end_date > a ? h.auction_end_date : a), hits[0]!.auction_end_date)
-    const oldest = hits.reduce((a, h) => (h.auction_end_date < a ? h.auction_end_date : a), hits[0]!.auction_end_date)
-    console.log(
-      `[list] page ${page}/${first.totalPages} range=${oldest}..${newest} ` +
-        `hits=${hits.length} consecutive_known=${consecutive_known}`,
-    )
-
-    if (floor_date !== null && newest < floor_date) {
-      console.log(`[list] page newest ${newest} < floor ${floor_date}; stop`)
-      break
-    }
-
-    const sorted = [...hits].sort((a, b) => b.auction_end.getTime() - a.auction_end.getTime())
-    for (const hit of sorted) {
-      if (floor_date !== null && hit.auction_end_date < floor_date) continue
-      if (known_ids.has(hit.auction_id)) {
-        consecutive_known += 1
-        if (!empty_corpus && consecutive_known >= stop_after_known) {
-          console.log(`[list] caught up after ${consecutive_known} consecutive known auctions`)
-          return
-        }
-        continue
-      }
-      consecutive_known = 0
-      yield hit
-    }
-  }
+  const fact = headerAndDetailsToFact(header, details)
+  return fact ? { kind: 'fact', fact } : { kind: 'dead' }
 }

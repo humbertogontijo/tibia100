@@ -1,107 +1,191 @@
-import { fetchAuctionFact, iterMissingHistoryHits } from './fetch.ts'
+/**
+ * Bazaar scan by auction id, newest first, down to `epoch`.
+ *
+ * Every id between the newest auction on the bazaar and the epoch is asked for once (facts the old
+ * parser left incomplete are asked for again and replaced). Finished
+ * auctions become facts; cancelled and dead ids are recorded in `state.json` so they are never
+ * asked for again; auctions still running are remembered with their end time and revisited on
+ * the first run after they end. Stopping (Ctrl-C) at any point keeps everything fetched so far.
+ *
+ * Throughput is bounded by tibia.com's per-IP rate limit (see `TibiaHttp`), so the loop is
+ * sequential and spends no request it can avoid: no list pages, no re-fetching settled ids, and
+ * the full stats rebuild runs once at the end instead of on every flush.
+ */
+import { fetchAuctionById, fetchNewestAuctionId } from './fetch.ts'
 import { TibiaHttp } from './http_client.ts'
 import type { AuctionFact } from './models.ts'
 import { rebuildRarityStats } from './stats.ts'
-import { knownAuctionIds, loadState, saveState, writeFacts } from './store.ts'
-
-function persist(facts: AuctionFact[], known: Set<number>) {
-  if (facts.length) {
-    writeFacts(facts)
-    facts.length = 0
-  }
-  const rebuilt = rebuildRarityStats()
-  const state = {
-    known_auction_ids: rebuilt.known_auction_ids,
-    max_end_date: rebuilt.max_end,
-    min_end_date: rebuilt.min_end,
-    population_n: rebuilt.population_n,
-  }
-  saveState(state)
-  known.clear()
-  for (const x of rebuilt.known_auction_ids) known.add(x)
-  return rebuilt
-}
+import {
+  knownAuctionIds,
+  loadState,
+  rangesToSet,
+  saveState,
+  setToRanges,
+  writeFacts,
+  type BazaarState,
+} from './store.ts'
 
 export type SyncOptions = {
-  floorDate?: string | null
-  maxPages?: number | null
-  maxDetails?: number | null
-  stopAfterKnown?: number
+  /** Lowest auction id to scan down to (saved in state.json for later runs). */
+  epoch?: number
+  /** Stop after asking for this many ids (handy for a quick check). */
+  maxIds?: number | null
+  /** Request ceiling per second; the client backs off below it on 429s. */
+  rate?: number
+  /** Write facts + state every N fetched auctions. */
   flushEvery?: number
+  /** Ask again for ids previously recorded as dead. */
+  recheckDead?: boolean
 }
 
-export async function sync(options: SyncOptions = {}): Promise<{
-  fetched: number
+export type SyncResult = {
+  asked: number
+  facts: number
+  cancelled: number
+  dead: number
+  running: number
+  failed: number
+  remaining: number
   population_n: number
   min_end: string | null
   max_end: string | null
-  rarity_rows: number
-}> {
-  const floor_date = options.floorDate ?? null
-  const max_pages = options.maxPages ?? null
-  const max_details = options.maxDetails ?? null
-  const stop_after_known = options.stopAfterKnown ?? 75
-  const flush_every = options.flushEvery ?? 25
+}
 
-  const state = loadState()
-  const known = knownAuctionIds(state)
+const fmtDuration = (s: number) => {
+  if (!Number.isFinite(s)) return '?'
+  const d = Math.floor(s / 86400)
+  const h = Math.floor((s % 86400) / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return d ? `${d}d${h}h` : h ? `${h}h${m}m` : `${m}m`
+}
+
+export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
+  const state: BazaarState = loadState()
+  if (options.epoch != null) state.epoch = options.epoch
+  const flushEvery = options.flushEvery ?? 100
+  const maxIds = options.maxIds ?? null
+  const recheckDead = options.recheckDead ?? false
+
+  const { complete: known, incomplete } = knownAuctionIds()
+  const cancelled = rangesToSet(state.cancelled)
+  const dead = rangesToSet(state.dead)
+  const nowS = () => Date.now() / 1000
+  const running = new Map(state.running)
+
+  const http = new TibiaHttp({ rate: options.rate })
+  const newest = Math.max(await fetchNewestAuctionId(http), state.newest_seen ?? 0)
+  state.newest_seen = newest
+
+  const isSettled = (id: number) =>
+    known.has(id) ||
+    cancelled.has(id) ||
+    (!recheckDead && dead.has(id)) ||
+    (running.get(id) ?? 0) > nowS()
+  let todo = 0
+  for (let id = newest; id >= state.epoch; id--) if (!isSettled(id)) todo++
   console.log(
-    `[sync] known_auctions=${known.size} ` +
-      `floor=${floor_date ?? 'none (full catch-up)'} ` +
-      `stop_after_known=${stop_after_known}`,
+    `[scan] ids ${state.epoch}..${newest} · have ${known.size} facts` +
+      (incomplete ? ` (+${incomplete} incomplete, re-fetching)` : '') +
+      ' · ' +
+      `${todo.toLocaleString()} ids to ask · ceiling ${http.maxRate}/s`,
   )
 
-  const pending: AuctionFact[] = []
-  let fetched = 0
-  let attempted = 0
+  let stopping = false
+  const onSignal = () => {
+    if (stopping) process.exit(130)
+    stopping = true
+    console.log('\n[scan] stopping after the current auction (Ctrl-C again to quit immediately)…')
+  }
+  process.on('SIGINT', onSignal)
+  process.on('SIGTERM', onSignal)
 
-  const http = new TibiaHttp()
+  const pending: AuctionFact[] = []
+  const counts = { asked: 0, facts: 0, cancelled: 0, dead: 0, running: 0, failed: 0 }
+  const saveProgress = () => {
+    if (pending.length) {
+      writeFacts(pending)
+      pending.length = 0
+    }
+    state.cancelled = setToRanges(cancelled)
+    state.dead = setToRanges(dead)
+    state.running = [...running].filter(([, end]) => end > nowS() - 86400).sort((a, b) => a[0] - b[0])
+    saveState(state)
+  }
+
+  const t0 = performance.now()
+  let lastLog = 0
   try {
-    for await (const hit of iterMissingHistoryHits(http, {
-      knownIds: known,
-      maxPages: max_pages,
-      stopAfterKnown: stop_after_known,
-      floorDate: floor_date,
-    })) {
-      if (max_details !== null && attempted >= max_details) {
-        console.log(`[sync] hit max_details=${max_details}`)
-        break
-      }
-      attempted += 1
+    for (let id = newest; id >= state.epoch; id--) {
+      if (stopping) break
+      if (isSettled(id)) continue
+      if (maxIds !== null && counts.asked >= maxIds) break
+      counts.asked++
       try {
-        const fact = await fetchAuctionFact(http, hit.auction_id)
-        if (!fact) {
-          console.log(`[sync] skip empty auction_id=${hit.auction_id}`)
-          continue
-        }
-        pending.push(fact)
-        known.add(fact.auction_id)
-        fetched += 1
-        console.log(
-          `[sync] detail ${fetched} id=${fact.auction_id} ` +
-            `end=${fact.auction_end_date} name=${fact.character_name} ` +
-            `achievements=${fact.achievement_ids.length} mounts=${fact.mount_ids.length}`,
-        )
-        if (flush_every > 0 && pending.length >= flush_every) {
-          const rebuilt = persist(pending, known)
-          console.log(
-            `[sync] flushed population=${rebuilt.population_n} rarity_rows=${rebuilt.rarity_rows}`,
-          )
+        const out = await fetchAuctionById(http, id)
+        switch (out.kind) {
+          case 'fact':
+            pending.push(out.fact)
+            known.add(id)
+            running.delete(id)
+            dead.delete(id)
+            counts.facts++
+            break
+          case 'cancelled':
+            cancelled.add(id)
+            running.delete(id)
+            dead.delete(id)
+            counts.cancelled++
+            break
+          case 'dead':
+            dead.add(id)
+            counts.dead++
+            break
+          case 'running':
+            // Unknown end: look again in an hour.
+            running.set(id, out.end ? out.end.getTime() / 1000 : nowS() + 3600)
+            counts.running++
+            break
         }
       } catch (exc) {
-        console.log(`[sync] detail failed auction_id=${hit.auction_id}: ${exc}`)
+        counts.failed++
+        console.log(`[scan] id=${id} failed: ${exc}`)
+      }
+
+      if (pending.length >= flushEvery) saveProgress()
+      const elapsed = (performance.now() - t0) / 1000
+      if (elapsed - lastLog >= 30) {
+        lastLog = elapsed
+        const perS = counts.asked / elapsed
+        const left = todo - counts.asked
+        console.log(
+          `[scan] id ${id} · asked ${counts.asked.toLocaleString()}/${todo.toLocaleString()} ` +
+            `(${perS.toFixed(2)} ids/s, ${http.rate.toFixed(2)} req/s, 429s ${http.counters.rateLimited}) · ` +
+            `facts ${counts.facts} cancelled ${counts.cancelled} dead ${counts.dead} running ${counts.running} ` +
+            `failed ${counts.failed} · ETA ${fmtDuration(left / perS)}`,
+        )
       }
     }
   } finally {
+    process.off('SIGINT', onSignal)
+    process.off('SIGTERM', onSignal)
+    saveProgress()
     await http.close()
   }
 
-  const rebuilt = persist(pending, known)
+  console.log('[scan] rebuilding rarity stats…')
+  const rebuilt = rebuildRarityStats()
+  state.population_n = rebuilt.population_n
+  state.min_end_date = rebuilt.min_end
+  state.max_end_date = rebuilt.max_end
+  saveState(state)
+
+  let remaining = 0
+  for (let id = newest; id >= state.epoch; id--) if (!isSettled(id)) remaining++
   return {
-    fetched,
+    ...counts,
+    remaining,
     population_n: rebuilt.population_n,
     min_end: rebuilt.min_end,
     max_end: rebuilt.max_end,
-    rarity_rows: rebuilt.rarity_rows,
   }
 }
