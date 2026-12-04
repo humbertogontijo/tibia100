@@ -9,6 +9,7 @@ import { CharacterPage, SharedCharacterPage } from './pages/Character'
 import { ComparePage } from './pages/Compare'
 import { ExplorePage } from './pages/Explore'
 import { HomePage } from './pages/Home'
+import { ToolsPage } from './pages/Tools'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -32,6 +33,9 @@ export default function App() {
               <Route path="s" element={<SharedCharacterPage />} />
               <Route path="compare" element={<ComparePage />} />
               <Route path="explore" element={<ExplorePage />} />
+              <Route path="tools" element={<ToolsPage />} />
+              <Route path="tools/:tool" element={<ToolsPage />} />
+              <Route path="bosses" element={<Navigate to="/tools/creature-checker" replace />} />
               {/* Old routes */}
               <Route path="characters" element={<Navigate to="/" replace />} />
               <Route path="characters/:id" element={<Navigate to="/" replace />} />

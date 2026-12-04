@@ -42,6 +42,12 @@ export async function writeGeneratedV1Modules(sources: WikiCatalogSourceSlices):
   await Promise.all(
     Object.entries(modules).map(async ([name, data]) => {
       const path = join(generatedDir, `${name}.ts`)
+      // A real catalog is never empty; an empty slice means the source could not be
+      // fetched, so the previous module is better than wiping it.
+      if (Array.isArray(data) && data.length === 0) {
+        console.warn(`[tibia-wiki] ${name} is empty, keeping ${path}`)
+        return
+      }
       await writeFile(path, moduleBody(data), 'utf8')
       console.log(`[tibia-wiki] wrote ${path}`)
     }),

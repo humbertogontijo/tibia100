@@ -56,6 +56,10 @@ export function headerAndDetailsToFact(
     item_keys: details.item_keys,
     outfit_slugs: details.outfit_slugs,
     mount_ids: details.mount_ids,
+    // An achievement the wiki catalog does not know yet would be silently dropped. Mark the
+    // list unknown instead, so stats skip it and the next sync (with a fresher catalog,
+    // `bun run wiki:build`) fetches the auction again.
+    ...(details.unknown_achievements.length ? { unknown_metrics: ['achievement'] } : {}),
     scraped_at: utcIsoNow(),
   }
 }

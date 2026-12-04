@@ -81,6 +81,7 @@ export function Layout() {
             </NavItem>
             <NavItem to="/compare">Compare</NavItem>
             <NavItem to="/explore">Explore</NavItem>
+            <NavItem to="/tools">Tools</NavItem>
           </nav>
           <div className="topbar-actions">
             <button
@@ -105,6 +106,7 @@ export function Layout() {
         </NavItem>
         <NavItem to="/compare">Compare</NavItem>
         <NavItem to="/explore">Explore</NavItem>
+        <NavItem to="/tools">Tools</NavItem>
       </nav>
 
       <main>

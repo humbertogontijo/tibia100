@@ -1,0 +1,150 @@
+/**
+ * Creature check schedule: some rare spawns can only appear at fixed intervals after the server
+ * boots (after the daily server save at 10:00 CET/CEST). Knowing the boot time gives every check.
+ *
+ * Times are kept in server time (Europe/Berlin wall clock) so a boot time means the same thing in
+ * every viewer's timezone; the UI shows the resulting instants in the viewer's local time.
+ */
+
+export const SERVER_TIMEZONE = 'Europe/Berlin'
+
+export type BootTime = { hour: number; minute: number; second: number }
+
+export type CreatureCheck = {
+  id: string
+  name: string
+  /** Minutes after server boot until the first check. */
+  startOffsetMinutes: number
+  /** Minutes between checks. */
+  intervalMinutes: number
+  /** Seasonal: only listed while this event is switched on. */
+  event?: 'bewitched'
+  /** Creatures shown for the check (cycled when several). */
+  sprites?: readonly string[]
+}
+
+export const CREATURE_CHECKS: readonly CreatureCheck[] = [
+  { id: 'mystic-jaguar', name: 'Mystic Jaguar', startOffsetMinutes: 10, intervalMinutes: 15 },
+  {
+    id: 'hive',
+    name: 'Hive',
+    startOffsetMinutes: 0,
+    intervalMinutes: 15,
+    sprites: ['Chopper', 'Shadowstalker', 'Mindmasher', 'Rotspit', 'Maw', 'Fleshslicer'],
+  },
+  { id: 'mawhawk', name: 'Mawhawk', startOffsetMinutes: 0, intervalMinutes: 10 },
+  { id: 'albino-dragon', name: 'Albino Dragon', startOffsetMinutes: 10, intervalMinutes: 30 },
+  { id: 'banelord', name: 'Bane Lord', startOffsetMinutes: 0, intervalMinutes: 25, event: 'bewitched' },
+]
+
+export const DEFAULT_BOOT: BootTime = { hour: 10, minute: 0, second: 0 }
+
+const TIME_RE = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/
+
+export function parseBootTime(raw: string): BootTime | null {
+  const m = raw.trim().match(TIME_RE)
+  if (!m) return null
+  const [hour, minute, second] = [Number(m[1]), Number(m[2]), Number(m[3] ?? 0)]
+  if (hour > 23 || minute > 59 || second > 59) return null
+  return { hour, minute, second }
+}
+
+export function formatBootTime(t: BootTime): string {
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(t.hour)}:${p(t.minute)}:${p(t.second)}`
+}
+
+// ---- server-timezone arithmetic -------------------------------------------------------------
+
+type YMD = { year: number; month: number; day: number }
+
+const partsFmt = new Intl.DateTimeFormat('en-US', {
+  timeZone: SERVER_TIMEZONE,
+  hourCycle: 'h23',
+  year: 'numeric',
+  month: 'numeric',
+  day: 'numeric',
+  hour: 'numeric',
+  minute: 'numeric',
+  second: 'numeric',
+})
+
+/** Server wall-clock parts of an instant. */
+export function serverParts(ms: number): YMD & BootTime {
+  const get = (type: string, parts: Intl.DateTimeFormatPart[]) =>
+    Number(parts.find((p) => p.type === type)?.value ?? 0)
+  const parts = partsFmt.formatToParts(new Date(ms))
+  return {
+    year: get('year', parts),
+    month: get('month', parts),
+    day: get('day', parts),
+    hour: get('hour', parts) % 24,
+    minute: get('minute', parts),
+    second: get('second', parts),
+  }
+}
+
+/** UTC instant of a server wall-clock time (handles CET/CEST). */
+export function serverWallToMs(d: YMD, t: BootTime): number {
+  const naive = Date.UTC(d.year, d.month - 1, d.day, t.hour, t.minute, t.second)
+  // Offset at (approximately) that instant; a second pass settles DST edges.
+  let ms = naive
+  for (let i = 0; i < 2; i++) {
+    const p = serverParts(ms)
+    const asUtc = Date.UTC(p.year, p.month - 1, p.day, p.hour, p.minute, p.second)
+    ms = naive - (asUtc - ms)
+  }
+  return ms
+}
+
+const addDays = (d: YMD, n: number): YMD => {
+  const x = new Date(Date.UTC(d.year, d.month - 1, d.day + n))
+  return { year: x.getUTCFullYear(), month: x.getUTCMonth() + 1, day: x.getUTCDate() }
+}
+
+/** Most recent boot instant at or before `nowMs`. */
+export function bootAnchorMs(boot: BootTime, nowMs: number): number {
+  const today = serverParts(nowMs)
+  const at = serverWallToMs(today, boot)
+  return at <= nowMs ? at : serverWallToMs(addDays(today, -1), boot)
+}
+
+/** The next server save (10:00 server time) after `nowMs`: checks are listed up to it. */
+export function nextServerSaveMs(nowMs: number): number {
+  const today = serverParts(nowMs)
+  const at = serverWallToMs(today, DEFAULT_BOOT)
+  return at > nowMs ? at : serverWallToMs(addDays(today, 1), DEFAULT_BOOT)
+}
+
+// ---- schedule -------------------------------------------------------------------------------
+
+export function nextCheckMs(anchorMs: number, check: CreatureCheck, nowMs: number): number {
+  const first = anchorMs + check.startOffsetMinutes * 60_000
+  if (nowMs <= first) return first
+  const interval = check.intervalMinutes * 60_000
+  return first + Math.ceil((nowMs - first) / interval) * interval
+}
+
+export function checkTimes(anchorMs: number, check: CreatureCheck, fromMs: number, untilMs: number): number[] {
+  const out: number[] = []
+  for (let t = nextCheckMs(anchorMs, check, fromMs); t <= untilMs; t += check.intervalMinutes * 60_000) out.push(t)
+  return out
+}
+
+export type ScheduledCheck = { check: CreatureCheck; nextMs: number; upcoming: number[] }
+
+export function schedule(
+  boot: BootTime,
+  nowMs: number,
+  options: { events?: ReadonlySet<string> } = {},
+): { anchorMs: number; untilMs: number; checks: ScheduledCheck[] } {
+  const anchorMs = bootAnchorMs(boot, nowMs)
+  const untilMs = nextServerSaveMs(nowMs)
+  const checks = CREATURE_CHECKS.filter((c) => !c.event || options.events?.has(c.event))
+    .map((check) => {
+      const upcoming = checkTimes(anchorMs, check, nowMs, untilMs)
+      return { check, nextMs: upcoming[0] ?? nextCheckMs(anchorMs, check, nowMs), upcoming }
+    })
+    .sort((a, b) => a.nextMs - b.nextMs)
+  return { anchorMs, untilMs, checks }
+}
