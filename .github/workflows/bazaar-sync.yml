@@ -4,10 +4,6 @@ on:
   schedule:
     - cron: '15 6 * * *'
   workflow_dispatch:
-  push:
-    paths:
-      - 'packages/bazaar-data/**'
-      - '.github/workflows/bazaar-sync.yml'
 
 permissions:
   contents: write

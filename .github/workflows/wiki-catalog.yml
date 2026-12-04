@@ -4,10 +4,6 @@ on:
   schedule:
     - cron: '0 5 * * 1'
   workflow_dispatch:
-  push:
-    paths:
-      - 'scrapers/tibia-wiki/**'
-      - '.github/workflows/wiki-catalog.yml'
 
 permissions:
   contents: write
@@ -21,15 +17,13 @@ jobs:
         with:
           bun-version: 1.3.11
       - run: bun install --frozen-lockfile
-      - name: Rebuild + export static JSON
-        run: |
-          bun run --cwd scrapers/tibia-wiki build-catalog
-          bun run --cwd scrapers/tibia-wiki export-static-json
+      - name: Export catalog-lite from committed generated sources
+        run: bun run --cwd scrapers/tibia-wiki export-static-json
       - name: Commit wiki JSON
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/wiki scrapers/tibia-wiki/generated || true
+          git add data/wiki || true
           if git diff --staged --quiet; then
             echo "No wiki changes"
           else
