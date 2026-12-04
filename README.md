@@ -10,6 +10,8 @@ Static character **compare + rarity** — no database, no auth, no Coolify.
 | [`data/wiki`](data/wiki) | `catalog-lite.json` (committed) |
 | [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | Rebuild wiki catalog |
 
+**Live:** https://humbertogontijo.github.io/tibia-true-face/
+
 Hosted on **GitHub Pages** (`.github/workflows/pages.yml`).
 
 ## Develop
