@@ -6,6 +6,8 @@ export const CHARACTERS_STORAGE_KEY = 'ttf.characters.v1'
 type Listener = () => void
 
 const listeners = new Set<Listener>()
+let snapshot: LocalCharacter[] = []
+let snapshotRaw: string | null = null
 
 function emit() {
   for (const l of listeners) l()
@@ -14,12 +16,19 @@ function emit() {
 function readRaw(): LocalCharacter[] {
   try {
     const raw = localStorage.getItem(CHARACTERS_STORAGE_KEY)
-    if (!raw) return []
+    if (raw === snapshotRaw) return snapshot
+    snapshotRaw = raw
+    if (!raw) {
+      snapshot = []
+      return snapshot
+    }
     const parsed = JSON.parse(raw) as unknown
-    if (!Array.isArray(parsed)) return []
-    return parsed.filter(isLocalCharacter)
+    snapshot = Array.isArray(parsed) ? parsed.filter(isLocalCharacter) : []
+    return snapshot
   } catch {
-    return []
+    snapshotRaw = null
+    snapshot = []
+    return snapshot
   }
 }
 
@@ -30,7 +39,10 @@ function isLocalCharacter(v: unknown): v is LocalCharacter {
 }
 
 function writeAll(chars: LocalCharacter[]) {
-  localStorage.setItem(CHARACTERS_STORAGE_KEY, JSON.stringify(chars))
+  const raw = JSON.stringify(chars)
+  localStorage.setItem(CHARACTERS_STORAGE_KEY, raw)
+  snapshotRaw = raw
+  snapshot = chars
   emit()
 }
 

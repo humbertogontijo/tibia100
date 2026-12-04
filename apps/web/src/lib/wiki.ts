@@ -1,3 +1,5 @@
+import { assetUrl } from './baseUrl'
+
 export type WikiAchievement = {
   slug: string
   achievementId: string | null
@@ -49,7 +51,7 @@ export type WikiIndexes = {
   mountById: Map<string, WikiMount>
 }
 
-const WIKI_URL = './data/wiki/catalog-lite.json'
+const WIKI_URL = assetUrl('data/wiki/catalog-lite.json')
 
 let cached: WikiIndexes | null = null
 

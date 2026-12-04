@@ -1,4 +1,5 @@
 import { gunzipSync } from 'fflate'
+import { assetUrl } from './baseUrl'
 
 export type RarityMetric =
   | 'achievement'
@@ -26,7 +27,7 @@ export type RarityMaps = {
   byMetric: Map<RarityMetric, Map<string, RarityRow>>
 }
 
-const RARITY_URL = './data/stats/rarity.json.gz'
+const RARITY_URL = assetUrl('data/stats/rarity.json.gz')
 
 let cached: RarityMaps | null = null
 

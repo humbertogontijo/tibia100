@@ -3,6 +3,7 @@ import { defineConfig } from 'vite'
 
 export default defineConfig({
   plugins: [react()],
-  base: './',
+  // GitHub Pages project site: https://humbertogontijo.github.io/tibia-true-face/
+  base: '/tibia-true-face/',
   publicDir: 'public',
 })
