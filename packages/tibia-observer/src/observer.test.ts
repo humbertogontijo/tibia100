@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { observerCall, observerUrl, normalizeAppToken, ObserverHttpError, parseExploredAreas } from './client'
-import { DESKTOP_CATEGORIES, desktopItems, pickNew, type DesktopCategory } from './notifications'
+import { DESKTOP_CATEGORIES, desktopItems, pickNew, worldActivity, type DesktopCategory } from './notifications'
 import { normalizeUserSettings, ruleNameProblem } from './rules'
 import { newerRelease } from './version'
 import type { AllNotifications } from './types'
@@ -128,5 +128,33 @@ describe('newerRelease', () => {
     const list = [rel('extension-v0.2.0'), rel('extension-v0.10.0'), rel('extension-v0.11.0', { prerelease: true }), rel('v9.0.0')]
     expect(newerRelease(list, '0.1.0')).toEqual({ version: '0.10.0', url: 'https://x/extension-v0.10.0', zipUrl: 'https://x/extension-v0.10.0.zip', xpiUrl: null })
     expect(newerRelease(list, '0.10.0')).toBeNull()
+  })
+})
+
+describe('worldActivity', () => {
+  const all = {
+    miniWorldChanges: [
+      { notificationId: 1, world: 'Antica', title: 'Orc Fortress', body: 'Orcs moved in.', ruleIds: [] },
+      { notificationId: 2, world: 'Bona', title: 'Other', body: '', ruleIds: [] },
+    ],
+    raidAnnouncements: [
+      { raidId: 7, announcementDate: '', startDate: '2026-12-04T12:00:00Z', worldName: 'antica', areaName: 'Edron', subareaName: 'Hero Cave', ruleIds: [] },
+    ],
+    events: [
+      { eventCategory: 'worldEvent', eventTitle: 'Bewitched', eventSubtitle: 'Starts today' },
+      { eventCategory: 'worldEvent', eventTitle: 'Bewitched', eventSubtitle: 'Starts today' },
+    ],
+  } as unknown as AllNotifications
+
+  it('keeps what happens on the world plus events, once each', () => {
+    const items = worldActivity(all, 'Antica', Date.parse('2026-12-04T11:00:00Z'))
+    expect(items.map((i) => i.kind)).toEqual(['miniWorldChange', 'raid', 'event'])
+    expect(items[0]).toMatchObject({ topic: 'Orc Fortress', text: 'Orc Fortress Orcs moved in.' })
+    expect(items[1]).toMatchObject({ title: 'Raid announced', detail: 'Edron · Hero Cave', startsAt: '2026-12-04T12:00:00.000Z' })
+    expect(items[2]).toMatchObject({ topic: 'Bewitched' })
+  })
+
+  it('says a raid started once its start time passed', () => {
+    expect(worldActivity(all, 'Antica', Date.parse('2026-12-04T13:00:00Z'))[1]).toMatchObject({ title: 'Raid started', startsAt: null })
   })
 })

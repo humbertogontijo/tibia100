@@ -3520,3 +3520,30 @@ button.showcase-badge {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* ---- "Now on <world>" (Observer, character page) ---- */
+.world-now {
+  margin-bottom: 20px;
+}
+.world-now .section-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.world-now-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.world-now-list > li {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.world-now-related {
+  align-items: center;
+}

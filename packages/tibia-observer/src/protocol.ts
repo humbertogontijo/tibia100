@@ -19,6 +19,7 @@ import type {
   WorldData,
 } from './types'
 import type { DesktopCategory } from './notifications'
+import type { SiteCharacter, WatchStatus } from './managed'
 
 /** Tag on window.postMessage traffic between the site and the content script. */
 export const BRIDGE_PAGE = 'ttf-observer-page'
@@ -67,6 +68,10 @@ export type ObserverState = {
   update: ExtensionUpdate | null
   /** Whether the extension may reach observer.tibia.com / www.tibia.com (Firefox asks separately). */
   hostAccess: { observer: boolean; tibia: boolean }
+  /** Worlds Tibia100 watches and the rules it keeps for them. */
+  watch: WatchStatus
+  /** Show the full rule editor, alert filters and accounts. */
+  advanced: boolean
 }
 
 /** Read-only Observer data a page may ask for. */
@@ -101,6 +106,13 @@ export type BridgeRequest =
   | { type: 'reloadExtension' }
   /** Fetch a character's "Edit Character" page with the visitor's own tibia.com login. */
   | { type: 'tibiaAchievementsPage'; name: string }
+  /** The site's saved characters, most recently updated first; their worlds get managed rules. */
+  | { type: 'syncSiteCharacters'; characters: SiteCharacter[] }
+  /** Re-run the managed-rule sync now. */
+  | { type: 'syncWatch' }
+  | { type: 'setAdvanced'; advanced: boolean }
+  /** What the background's last poll got from Observer (no Observer call unless it has nothing yet). */
+  | { type: 'live' }
 
 export type BridgeResponseData = {
   state: ObserverState
@@ -116,7 +128,17 @@ export type BridgeResponseData = {
   checkUpdate: ObserverState
   reloadExtension: true
   tibiaAchievementsPage: { html: string; url: string }
+  syncSiteCharacters: true
+  syncWatch: ObserverState
+  setAdvanced: ObserverState
+  live: ObserverLiveData
 }
+
+/** The background's latest copy of Observer's active notifications; null when not linked. */
+export type ObserverLiveData = { all: AllNotifications; at: string } | null
+
+/** Extension storage keys whose changes the content script announces to the site as `changed`. */
+export const BRIDGE_WATCHED_KEYS = ['live', 'watch', 'session', 'cache', 'advanced', 'desktop'] as const
 
 export type BridgeErrorCode = 'notLinked' | 'expired' | 'loginFailed' | 'notLoggedIn' | 'noHostAccess' | 'http' | 'bad'
 

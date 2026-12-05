@@ -16,22 +16,29 @@ import {
   loginStatusMessage,
   loginWithAppToken,
   normalizeAppToken,
+  normalizeUserSettings,
   observerCall,
   parseAreaData,
   parseBoosted,
   parseExploredAreas,
   pickNew,
+  reconcileManagedRules,
+  ruleLimits,
+  watchedWorlds,
   type AccountData,
   type BridgeRequest,
   type BridgeResponse,
   type DesktopItem,
   type DesktopPrefs,
+  type ObserverLiveData,
   type DynamicClientSettings,
   type ExtensionUpdate,
   type LoginResult,
   type ObserverResource,
   type ObserverState,
+  type SiteCharacter,
   type UserSettings,
+  type WatchStatus,
 } from '@tibia100/tibia-observer'
 
 const OBSERVER_ORIGIN = 'https://observer.tibia.com/*'
@@ -58,7 +65,34 @@ type Stored = {
   update?: ExtensionUpdate | null
   /** Version we already showed an "update available" notification for. */
   updateNotified?: string
+  /** Characters saved on the tibia100 site, most recently updated first. */
+  siteCharacters?: SiteCharacter[]
+  /** Observer rule ids the extension created (removed again when their world stops being watched). */
+  managedRuleIds?: string[]
+  watch?: WatchStatus
+  advanced?: boolean
+  /** The last `/Account/allNotifications` answer; pages read this instead of calling Observer. */
+  live?: ObserverLiveData
 }
+
+const STORED_KEYS: (keyof Stored)[] = [
+  'session',
+  'cache',
+  'desktop',
+  'seen',
+  'lastPoll',
+  'update',
+  'updateNotified',
+  'siteCharacters',
+  'managedRuleIds',
+  'watch',
+  'advanced',
+  'live',
+]
+
+const EMPTY_WATCH: WatchStatus = { worlds: [], mwc: [], raid: [], skipped: { mwc: [], raid: [] }, syncedAt: null, error: null }
+/** A site visit re-syncs when the last sync is older than this, even if its characters didn't change. */
+const RESYNC_AFTER_MS = 30 * 60_000
 
 const DEFAULT_DESKTOP: DesktopPrefs = {
   enabled: true,
@@ -68,7 +102,7 @@ const DEFAULT_DESKTOP: DesktopPrefs = {
 
 const store = {
   async get(): Promise<Stored> {
-    return (await browser.storage.local.get(['session', 'cache', 'desktop', 'seen', 'lastPoll', 'update', 'updateNotified'])) as Stored
+    return (await browser.storage.local.get(STORED_KEYS)) as Stored
   },
   set: (patch: Partial<Stored>) => browser.storage.local.set(patch),
   remove: (keys: (keyof Stored)[]) => browser.storage.local.remove(keys),
@@ -106,6 +140,8 @@ async function state(): Promise<ObserverState> {
     desktop: desktopPrefs(s),
     lastPoll: s.lastPoll ?? null,
     hostAccess: await hostAccess(),
+    watch: s.watch ?? EMPTY_WATCH,
+    advanced: !!s.advanced,
   }
 }
 
@@ -175,8 +211,76 @@ async function syncAlarms() {
   await browser.alarms.clear(REFRESH_ALARM)
   if (!live) return
   browser.alarms.create(REFRESH_ALARM, { periodInMinutes: REFRESH_EVERY_MIN })
-  if (prefs.enabled) browser.alarms.create(POLL_ALARM, { periodInMinutes: Math.max(1, prefs.intervalMin), delayInMinutes: 0.1 })
+  // Always poll while linked: the site shows what's active even with desktop alerts off.
+  browser.alarms.create(POLL_ALARM, { periodInMinutes: Math.max(1, prefs.intervalMin), delayInMinutes: 0.1 })
 }
+
+// ---- managed rules -------------------------------------------------------------------------
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
+let syncing: Promise<void> = Promise.resolve()
+
+/**
+ * Keep one mini world change rule and one raid rule per watched world (site characters + linked
+ * account characters) and the event notifications on. With `base`, those are the settings the
+ * user just edited: enforce on them and store them. Without, fetch the account's current
+ * settings first and only write when something has to change. Runs one at a time.
+ */
+function syncManaged(base?: UserSettings): Promise<void> {
+  const run = async () => {
+    const start = await store.get()
+    if (!start.session || start.session.expired) return
+    try {
+      // Login hands back the account's current settings, including edits made in the Observer app.
+      if (!base) await refresh()
+      const s = await store.get()
+      await withBearer(async (bearerToken) => {
+        const [account, catalog, areas] = await Promise.all([
+          observerCall('accountCharacters', { bearerToken }),
+          observerCall('miniWorldChangesGet', { bearerToken }),
+          observerCall('areaGetAreaData', { bearerToken }).then(parseAreaData),
+        ])
+        const mwcIds = (catalog ?? []).map((m) => m.id)
+        const areaIds = areas.map((a) => a.areaId)
+        if (!mwcIds.length || !areaIds.length) throw new Error('Observer did not send its mini world change or raid region lists.')
+        const worlds = watchedWorlds(s.siteCharacters ?? [], account ?? [])
+        const limits = s.cache?.limits ?? null
+        const plan = reconcileManagedRules({
+          settings: normalizeUserSettings(base ?? s.cache?.settings),
+          worlds: worlds.map((w) => w.world),
+          created: s.managedRuleIds ?? [],
+          mwcIds,
+          areaIds,
+          limits: ruleLimits(limits),
+          clientLimits: limits,
+        })
+        let settings = plan.settings
+        if (plan.changed || base) {
+          settings =
+            (await observerCall('settingsStoreUserSettings', { bearerToken, body: { ...settings, appSetupCompleted: true } })) ?? settings
+        }
+        const latest = await store.get()
+        await store.set({
+          cache: { accounts: [], limits: null, ...latest.cache, settings },
+          managedRuleIds: plan.created,
+          watch: { worlds, mwc: plan.mwc, raid: plan.raid, skipped: plan.skipped, syncedAt: new Date().toISOString(), error: null },
+        })
+        // New or widened rules can match things right away; don't wait for the next poll.
+        if (plan.changed) void poll()
+      })
+    } catch (err) {
+      const latest = await store.get()
+      await store.set({ watch: { ...EMPTY_WATCH, ...latest.watch, error: errorText(err) } })
+      if (base) throw err
+    }
+  }
+  const next = syncing.catch(() => {}).then(run)
+  syncing = next.catch(() => {})
+  return next
+}
+
+const sameCharacters = (a: SiteCharacter[] | undefined, b: SiteCharacter[]) =>
+  JSON.stringify((a ?? []).map((c) => [c.name, c.world])) === JSON.stringify(b.map((c) => [c.name, c.world]))
 
 // ---- desktop notifications -----------------------------------------------------------------
 
@@ -202,7 +306,10 @@ async function poll() {
   try {
     const all = await withBearer((bearerToken) => observerCall('accountAllNotifications', { bearerToken }))
     const { show, seen } = pickNew(desktopItems(all), s.seen ?? null, prefs.categories)
-    await store.set({ seen, lastPoll: { at: new Date().toISOString(), error: null } })
+    const at = new Date().toISOString()
+    // Only rewrite `live` when it changed: pages listen for that key to refresh.
+    const live = JSON.stringify(all) === JSON.stringify(s.live?.all) ? {} : { live: { all, at } }
+    await store.set({ seen, lastPoll: { at, error: null }, ...live })
     if (!prefs.enabled) return
     for (const item of show.slice(0, BURST)) notify(item)
     if (show.length > BURST) {
@@ -216,6 +323,8 @@ async function poll() {
 
 function boot() {
   void syncAlarms()
+  // Also sets up managed rules for accounts linked before they existed (right after an update).
+  void syncManaged().catch(() => {})
   browser.alarms.create(UPDATE_ALARM, { periodInMinutes: UPDATE_EVERY_MIN })
   void checkUpdate()
 }
@@ -328,6 +437,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       await saveLogin(login)
       await store.set({ seen: null })
       await syncAlarms()
+      await syncManaged()
       return state()
     }
     case 'addAccount': {
@@ -335,23 +445,44 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       const res = await withBearer((bearerToken) => observerCall('accountAddAccountLink', { bearerToken, body: { value } }))
       if (res?.status !== 'success') throw new BridgeError(loginStatusMessage(res?.status ?? 'unknown'), 'loginFailed')
       await refresh()
+      await syncManaged()
       return state()
     }
     case 'unlink':
-      await store.remove(['session', 'cache', 'seen', 'lastPoll'])
+      await store.remove(['session', 'cache', 'seen', 'lastPoll', 'managedRuleIds', 'watch', 'live'])
       await syncAlarms()
       return state()
     case 'refresh':
       await refresh()
       return state()
-    case 'saveSettings': {
-      const stored = await withBearer((bearerToken) =>
-        observerCall('settingsStoreUserSettings', { bearerToken, body: { ...req.settings, appSetupCompleted: true } }),
-      )
-      const s = await store.get()
-      await store.set({ cache: { accounts: [], limits: null, ...s.cache, settings: stored ?? req.settings } })
+    case 'saveSettings':
+      // Saved through the managed-rule pass, so an edit can't switch off what Tibia100 watches.
+      await syncManaged(req.settings)
       return state()
+    case 'syncSiteCharacters': {
+      const characters = (Array.isArray(req.characters) ? req.characters : [])
+        .filter((c) => typeof c?.name === 'string' && typeof c?.world === 'string' && c.world.trim())
+        .slice(0, 200)
+        .map((c) => ({ name: c.name.slice(0, 40), world: c.world.trim().slice(0, 40) }))
+      const s = await store.get()
+      const changed = !sameCharacters(s.siteCharacters, characters)
+      if (changed) await store.set({ siteCharacters: characters })
+      const stale = !s.watch?.syncedAt || Date.now() - Date.parse(s.watch.syncedAt) > RESYNC_AFTER_MS
+      if (changed || stale) await syncManaged()
+      return true
     }
+    case 'syncWatch':
+      await syncManaged()
+      return state()
+    case 'live': {
+      const s = await store.get()
+      if (!s.session || s.session.expired) return null
+      if (!s.live) await poll()
+      return (await store.get()).live ?? null
+    }
+    case 'setAdvanced':
+      await store.set({ advanced: !!req.advanced })
+      return state()
     case 'get':
       return getResource(req.resource, req.params)
     case 'setDesktop': {
@@ -392,7 +523,7 @@ export default defineBackground({
     })
     browser.alarms.onAlarm.addListener((alarm) => {
       if (alarm.name === POLL_ALARM) void poll()
-      if (alarm.name === REFRESH_ALARM) void refresh().catch(() => {})
+      if (alarm.name === REFRESH_ALARM) void syncManaged().catch(() => {})
       if (alarm.name === UPDATE_ALARM) void checkUpdate()
     })
     browser.runtime.onInstalled.addListener(boot)

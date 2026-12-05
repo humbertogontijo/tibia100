@@ -5,6 +5,7 @@ import { useCatalogState } from '../data/CatalogProvider'
 import { CharacterSwitcher } from './CharacterSwitcher'
 import { BrandMark, IconAlert, IconMoon, IconSun } from './icons'
 import { useToast } from './ui'
+import { useSyncSiteCharacters } from '../observer/bridge'
 
 type Theme = 'light' | 'dark'
 
@@ -44,6 +45,7 @@ export function Layout() {
   const [theme, toggleTheme] = useTheme()
   const { catalog, error } = useCatalogState()
   const characters = useCharacters()
+  useSyncSiteCharacters(characters)
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
 

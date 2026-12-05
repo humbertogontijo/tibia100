@@ -19,6 +19,7 @@ import {
 import { assetUrl } from '../lib/paths'
 import { creatureSprites } from '../lib/sprites'
 import { ObserverTool } from '../observer/ObserverTool'
+import { isEventActive, useObserverLive } from '../observer/useObserver'
 
 const TOOLS = [
   { id: 'creature-checker', label: 'Creature checker' },
@@ -133,7 +134,10 @@ function CreatureChecker() {
     })
   const boot: BootTime = parseBootTime(prefs.boot) ?? DEFAULT_BOOT
   const now = useNow()
-  const events = useMemo(() => new Set(prefs.bewitched ? ['bewitched'] : []), [prefs.bewitched])
+  // Observer (through the extension) knows when Bewitched is on; the switch is for everyone else.
+  const observerBewitched = isEventActive(useObserverLive().all, 'bewitched')
+  const bewitched = prefs.bewitched || observerBewitched
+  const events = useMemo(() => new Set(bewitched ? ['bewitched'] : []), [bewitched])
   const plan = schedule(boot, now, { events })
   const silenced = new Set(prefs.silenced)
 
@@ -153,7 +157,7 @@ function CreatureChecker() {
     }
     return out
   }
-  const alarmKey = `${prefs.boot}|${prefs.bewitched}|${prefs.silenced.join(',')}|${prefs.sound}|${prefs.volume}|${prefs.repeats}|${prefs.lead}`
+  const alarmKey = `${prefs.boot}|${bewitched}|${prefs.silenced.join(',')}|${prefs.sound}|${prefs.volume}|${prefs.repeats}|${prefs.lead}`
   useEffect(() => {
     if (alarmOn) scheduler.current!.update(alarmTimes, settings)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -207,9 +211,15 @@ function CreatureChecker() {
             exact time your world came online for precise checks.
           </p>
           <label className="toggle">
-            <input type="checkbox" checked={prefs.bewitched} onChange={(e) => update({ bewitched: e.target.checked })} />
+            <input
+              type="checkbox"
+              checked={bewitched}
+              disabled={observerBewitched}
+              onChange={(e) => update({ bewitched: e.target.checked })}
+            />
             <span>
-              Bewitched event is on <span className="muted">(adds Bane Lord)</span>
+              Bewitched event is on{' '}
+              <span className="muted">{observerBewitched ? '(Observer says so; adds Bane Lord)' : '(adds Bane Lord)'}</span>
             </span>
           </label>
         </section>

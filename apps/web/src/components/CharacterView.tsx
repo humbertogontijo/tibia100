@@ -31,6 +31,7 @@ import { PART_METRIC, parsePart } from "./PartTabs";
 import { Planner } from "./Planner";
 import { TitlesPanel } from "./TitlesPanel";
 import { Segmented, useToast } from "./ui";
+import { WorldNow } from "../observer/WorldNow";
 
 /** Inside a category: what's left, ranked (the default), or the whole list to tick. */
 type ListMode = "todo" | "all";
@@ -304,6 +305,8 @@ export function CharacterView({
             {headerActions}
           </div>
         </header>
+
+        {editable && <WorldNow catalog={catalog} character={saved} />}
 
         <CompletionCard
           completion={completion}

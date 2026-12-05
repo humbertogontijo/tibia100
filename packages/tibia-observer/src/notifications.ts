@@ -160,3 +160,68 @@ export function pickNew(
   const next = [...(seen ?? []), ...fresh.map((i) => i.key)]
   return { show, seen: next.slice(-SEEN_LIMIT) }
 }
+
+/** Something happening that matters to one world: a raid or mini world change there, or an event. */
+export type WorldActivity = {
+  key: string
+  kind: 'raid' | 'miniWorldChange' | 'event'
+  title: string
+  detail: string
+  /** The name of the thing itself (event or mini world change title), for finding related content. */
+  topic: string | null
+  /** Everything Observer said about it, for finding names it mentions. */
+  text: string
+  /** Raids: when it starts (ISO), if it hasn't yet. */
+  startsAt: string | null
+}
+
+const sameWorld = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.trim().toLowerCase()
+
+/**
+ * Raids and mini world changes on `world`, and every event (Observer doesn't say which world a
+ * world event is on, and global ones are everywhere).
+ */
+export function worldActivity(all: Partial<AllNotifications> | null | undefined, world: string, now = Date.now()): WorldActivity[] {
+  if (!all) return []
+  const out: WorldActivity[] = []
+  for (const m of arr(all.miniWorldChanges)) {
+    if (!sameWorld(m.world, world)) continue
+    out.push({
+      key: `mwc:${m.notificationId}`,
+      kind: 'miniWorldChange',
+      title: m.title,
+      detail: m.body ?? '',
+      topic: m.title || null,
+      text: [m.title, m.body].filter(Boolean).join(' '),
+      startsAt: null,
+    })
+  }
+  for (const r of arr(all.raidAnnouncements)) {
+    if (!sameWorld(r.worldName, world)) continue
+    const start = Date.parse(r.startDate)
+    const where = [r.areaName, r.subareaName].filter(Boolean).join(' · ')
+    out.push({
+      key: `raid:${r.raidId}:${r.subareaName || r.areaName}`,
+      kind: 'raid',
+      title: start > now ? 'Raid announced' : 'Raid started',
+      detail: where,
+      topic: null,
+      text: where,
+      startsAt: start > now ? new Date(start).toISOString() : null,
+    })
+  }
+  for (const e of arr(all.events)) {
+    const title = e.eventTitle || titleCase(String(e.eventCategory))
+    out.push({
+      key: `event:${e.eventCategory}:${e.eventTitle}:${e.eventSubtitle}`,
+      kind: 'event',
+      title,
+      detail: e.eventSubtitle ?? '',
+      topic: e.eventTitle || null,
+      text: [e.eventTitle, e.eventSubtitle].filter(Boolean).join(' '),
+      startsAt: null,
+    })
+  }
+  // Events repeat per notification setting (announced / started / ending); keep one of each.
+  return out.filter((a, i) => out.findIndex((b) => b.key === a.key) === i)
+}

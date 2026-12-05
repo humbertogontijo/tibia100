@@ -1,12 +1,12 @@
 /** Tools → Observer: the Observer UI through the extension, or how to install it. */
 import { EXTENSION_LATEST_XPI, EXTENSION_LATEST_ZIP, EXTENSION_RELEASES_URL } from '@tibia100/tibia-observer'
 import { IconDownload, IconExternal, IconInfo } from '../components/icons'
-import { pageSend, useExtension } from './bridge'
+import { onExtensionChange, pageSend, useExtension } from './bridge'
 import { ObserverApp } from './ObserverApp'
 
 export function ObserverTool() {
   const version = useExtension()
-  if (version) return <ObserverApp send={pageSend} surface="site" />
+  if (version) return <ObserverApp send={pageSend} surface="site" listen={onExtensionChange} />
   return <InstallExtension />
 }
 
@@ -17,8 +17,9 @@ export function InstallExtension({ compact }: { compact?: boolean }) {
         <h2 className="section-title">Install the tibia100 extension</h2>
         <p className="muted">
           Tibia Observer (raids, mini world changes, Char Bazaar and house alerts, your characters' status) only answers the
-          official app and browser extensions, not websites. The free tibia100 extension links your account, shows desktop
-          notifications, and lets this page manage your rules. It can also import achievements straight from tibia.com.
+          official app and browser extensions, not websites. Link your account in the free tibia100 extension and it watches
+          the worlds of your characters for mini world changes, raids and events, with desktop notifications and nothing to
+          set up. It can also import achievements straight from tibia.com.
         </p>
       </div>
       <ol className="howto">

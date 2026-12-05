@@ -1,10 +1,11 @@
 /**
- * Tibia Observer: link a Tibia account, see what Observer knows, edit notification rules and
- * desktop alerts. Rendered by the site (Tools → Observer, through the extension's content script)
+ * Tibia Observer: link a Tibia account and let Tibia100 watch the worlds your characters play on
+ * (mini world changes, raids, events). The full rule editor, alert filters and accounts sit behind
+ * "Advanced". Rendered by the site (Tools → Observer, through the extension's content script)
  * and by the extension's own popup/page. All Observer traffic goes through `send`, i.e. the
  * extension's background script, which keeps the session token.
  */
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   DESKTOP_CATEGORIES,
   DESKTOP_CATEGORY_LABEL,
@@ -19,6 +20,7 @@ import {
   VOCATIONS,
   desktopItems,
   getResource,
+  isManagedWorld,
   newBazaarRule,
   newMwcRule,
   newRaidRule,
@@ -29,6 +31,7 @@ import {
   type Area,
   type BridgeSend,
   type CharacterData,
+  type DesktopCategory,
   type DesktopPrefs,
   type DynamicClientSettings,
   type ExtensionUpdate,
@@ -37,6 +40,7 @@ import {
   type NotificationSettings,
   type ObserverState,
   type UserSettings,
+  type WatchStatus,
   type WorldData,
   type WorldTypeId,
 } from '@tibia100/tibia-observer'
@@ -45,18 +49,32 @@ import './observer.css'
 
 export type ObserverSurface = 'site' | 'extension' | 'popup'
 
+/** Subscribe to "the extension's Observer data changed" (new poll result, synced rules…); returns an unsubscribe. */
+export type ListenForChanges = (fn: () => void) => () => void
+
+const Listen = createContext<ListenForChanges | undefined>(undefined)
+
+/** Re-run `fn` whenever the extension's data changes. */
+function useOnChange(fn: () => void) {
+  const listen = useContext(Listen)
+  useEffect(() => listen?.(fn), [listen, fn])
+}
+
 type Props = {
   send: BridgeSend
   surface: ObserverSurface
   /** Extension pages only: ask the browser for access to observer.tibia.com / www.tibia.com. */
   requestHostAccess?: () => Promise<boolean>
+  /** How this surface hears about changes: the content script's event on the site, storage events in the extension. */
+  listen?: ListenForChanges
   /** Popup only: open the full-size page. */
   openFullPage?: () => void
 }
 
 const TABS = [
-  ['overview', 'Overview'],
-  ['notifications', 'Notifications'],
+  ['home', 'Watching'],
+  ['overview', 'Characters'],
+  ['notifications', 'All notifications'],
   ['rules', 'Rules'],
   ['alerts', 'Desktop alerts'],
   ['accounts', 'Accounts'],
@@ -101,19 +119,22 @@ function ErrorBanner({ error }: { error: string | null }) {
   )
 }
 
-export function ObserverApp({ send, surface, requestHostAccess, openFullPage }: Props) {
+export function ObserverApp({ send, surface, listen, requestHostAccess, openFullPage }: Props) {
   const [state, setState] = useState<ObserverState | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [tab, setTab] = useState<Tab>('overview')
+  const [tab, setTab] = useState<Tab>('home')
 
   const refreshState = useCallback(() => send({ type: 'state' }).then(setState, (e: unknown) => setError(message(e))), [send])
   useEffect(() => void refreshState(), [refreshState])
+  // A sync finished, a poll found something new, another tab changed a setting.
+  useEffect(() => listen?.(() => void refreshState()), [listen, refreshState])
 
   if (!state) {
     return error ? <ErrorBanner error={error} /> : <p className="muted">Connecting to the extension…</p>
   }
 
   const shell = (children: ReactNode) => (
+    <Listen.Provider value={listen}>
     <div className={`obs obs-${surface} stack gap-16`}>
       {surface === 'popup' && (
         <div className="row gap-8 obs-popup-head">
@@ -128,6 +149,7 @@ export function ObserverApp({ send, surface, requestHostAccess, openFullPage }: 
       {state.update && <UpdateBanner send={send} update={state.update} current={state.version} surface={surface} />}
       {children}
     </div>
+    </Listen.Provider>
   )
 
   if (!state.hostAccess.observer || !state.hostAccess.tibia) {
@@ -136,6 +158,9 @@ export function ObserverApp({ send, surface, requestHostAccess, openFullPage }: 
   if (!state.linked || state.expired) {
     return shell(<LinkCard send={send} expired={state.expired} onLinked={setState} />)
   }
+
+  const home = <Home send={send} state={state} onChange={setState} />
+  if (!state.advanced) return shell(home)
 
   return shell(
     <>
@@ -146,6 +171,7 @@ export function ObserverApp({ send, surface, requestHostAccess, openFullPage }: 
           </button>
         ))}
       </div>
+      {tab === 'home' && home}
       {tab === 'overview' && <Overview send={send} />}
       {tab === 'notifications' && <Notifications send={send} />}
       {tab === 'rules' && <Rules send={send} state={state} onSaved={setState} />}
@@ -319,6 +345,122 @@ function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: bool
   )
 }
 
+// ---- home (the default view) ---------------------------------------------------------------
+
+const WATCHED: DesktopCategory[] = ['miniWorldChange', 'raid', 'event']
+
+function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverState; onChange: (s: ObserverState) => void }) {
+  const [error, setError] = useState<string | null>(null)
+  const [busy, setBusy] = useState(false)
+  const run = (p: Promise<ObserverState | true>) => {
+    setBusy(true)
+    setError(null)
+    p.then(
+      (s) => {
+        if (s !== true) onChange(s)
+        setBusy(false)
+      },
+      (e: unknown) => {
+        setError(message(e))
+        setBusy(false)
+      },
+    )
+  }
+  const prefs = state.desktop
+  const alertsOn = prefs.enabled && WATCHED.every((c) => prefs.categories[c])
+  return (
+    <div className="stack gap-16">
+      <WatchCard watch={state.watch} busy={busy} onSync={() => run(send({ type: 'syncWatch' }))} />
+      <Notifications
+        send={send}
+        only={WATCHED}
+        title="Right now"
+        hint="Mini world changes, raids and events on the worlds above."
+        empty="Nothing going on right now."
+      />
+      <section className="card card-pad stack gap-12">
+        <label className="toggle">
+          <input
+            type="checkbox"
+            checked={alertsOn}
+            disabled={busy}
+            onChange={(e) =>
+              run(
+                send({
+                  type: 'setDesktop',
+                  prefs: {
+                    ...prefs,
+                    enabled: e.target.checked,
+                    categories: { ...prefs.categories, ...Object.fromEntries(WATCHED.map((c) => [c, true])) },
+                  },
+                }),
+              )
+            }
+          />
+          <span>Desktop notifications when something starts</span>
+        </label>
+        <p className="field-hint">Works with tibia100 closed, as long as the browser is running.</p>
+        <div className="divider" />
+        <label className="toggle">
+          <input type="checkbox" checked={state.advanced} disabled={busy} onChange={(e) => run(send({ type: 'setAdvanced', advanced: e.target.checked }))} />
+          <span>Advanced: edit Observer rules, alert filters and linked accounts</span>
+        </label>
+      </section>
+      <ErrorBanner error={error} />
+    </div>
+  )
+}
+
+function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean; onSync: () => void }) {
+  const skipped = new Set([...watch.skipped.mwc, ...watch.skipped.raid])
+  return (
+    <section className="card card-pad stack gap-12">
+      <div className="row gap-8">
+        <div className="grow">
+          <h2 className="section-title">Watching</h2>
+          <p className="muted small">
+            Worlds of your tibia100 characters and of the linked account. Tibia100 keeps the Observer rules for them, nothing to
+            set up.
+          </p>
+        </div>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={onSync} disabled={busy}>
+          {busy ? 'Syncing…' : 'Sync now'}
+        </button>
+      </div>
+      {watch.worlds.length === 0 && (
+        <p className="muted">{watch.syncedAt ? 'No worlds yet. Add a character on tibia100 to start watching its world.' : 'Not synced yet.'}</p>
+      )}
+      {watch.worlds.length > 0 && (
+        <ul className="obs-list">
+          {watch.worlds.map((w) => (
+            <li key={w.world} className="obs-row">
+              <div className="grow" style={{ minWidth: 0 }}>
+                <b>{w.world}</b>
+                <div className="muted small">{w.characters.join(', ')}</div>
+              </div>
+              <div className="chips obs-flags">
+                {watch.mwc.includes(w.world) && <span className="chip" aria-pressed>Mini world changes</span>}
+                {watch.raid.includes(w.world) && <span className="chip" aria-pressed>Raids</span>}
+                {skipped.has(w.world) && <span className="chip obs-dim">No free rule slot</span>}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+      {skipped.size > 0 && (
+        <p className="field-hint">
+          Observer allows a limited number of rules per account. Worlds marked "No free rule slot" are left out; remove rules you
+          don't need under Advanced → Rules to make room.
+        </p>
+      )}
+      <p className="field-hint">
+        Last synced {fmt(watch.syncedAt)}
+        {watch.error ? ` · failed: ${watch.error}` : ''}
+      </p>
+    </section>
+  )
+}
+
 // ---- overview ------------------------------------------------------------------------------
 
 function Overview({ send }: { send: BridgeSend }) {
@@ -400,24 +542,56 @@ function CharacterRow({ c }: { c: CharacterData }) {
 
 // ---- notifications -------------------------------------------------------------------------
 
-function Notifications({ send }: { send: BridgeSend }) {
-  const all = useLoad(() => getResource(send, 'notifications'), [send])
-  const items = useMemo(() => desktopItems(all.data), [all.data])
+function Notifications({
+  send,
+  only,
+  title = 'Active notifications',
+  hint = 'What your rules match right now. Observer only shows what is still active.',
+  empty = 'Nothing active. Add rules to get raids, mini world changes and more.',
+}: {
+  send: BridgeSend
+  only?: DesktopCategory[]
+  title?: string
+  hint?: string
+  empty?: string
+}) {
+  // The background's latest poll result: no Observer call, and refreshed when a poll finds something new.
+  const all = useLoad(() => send({ type: 'live' }), [send])
+  useOnChange(all.reload)
+  const [checking, setChecking] = useState(false)
+  const [checkError, setCheckError] = useState<string | null>(null)
+  const checkNow = () => {
+    setChecking(true)
+    setCheckError(null)
+    send({ type: 'pollNow' })
+      .then(
+        (s) => setCheckError(s.lastPoll?.error ?? null),
+        (e: unknown) => setCheckError(message(e)),
+      )
+      .finally(() => {
+        setChecking(false)
+        all.reload()
+      })
+  }
+  const items = useMemo(() => desktopItems(all.data?.all).filter((i) => !only || only.includes(i.category)), [all.data, only])
   return (
     <section className="card card-pad stack gap-12">
       <div className="row gap-8">
         <div className="grow">
-          <h2 className="section-title">Active notifications</h2>
-          <p className="muted small">What your rules match right now. Observer only shows what is still active.</p>
+          <h2 className="section-title">{title}</h2>
+          <p className="muted small">
+            {hint}
+            {all.data?.at && <> Checked {fmt(all.data.at)}.</>}
+          </p>
         </div>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={all.reload} disabled={all.loading}>
-          Reload
+        <button type="button" className="btn btn-sm btn-ghost" onClick={checkNow} disabled={checking}>
+          {checking ? 'Checking…' : 'Check now'}
         </button>
       </div>
-      <ErrorBanner error={all.error} />
+      <ErrorBanner error={all.error ?? checkError} />
       {all.loading && !all.data && <p className="muted">Loading…</p>}
-      {all.data && items.length === 0 && <p className="muted">Nothing active. Add rules to get raids, mini world changes and more.</p>}
-      {DESKTOP_CATEGORIES.map((cat) => {
+      {all.data && items.length === 0 && <p className="muted">{empty}</p>}
+      {(only ?? DESKTOP_CATEGORIES).map((cat) => {
         const list = items.filter((i) => i.category === cat)
         if (!list.length) return null
         return (
@@ -531,8 +705,8 @@ function Rules({ send, state, onSaved }: { send: BridgeSend; state: ObserverStat
       {!r && refs.loading && <p className="muted">Loading worlds and catalogs…</p>}
       {r && (
         <>
-          <MwcRules draft={draft} setDraft={setDraft} refs={r} limits={limits} />
-          <RaidRules draft={draft} setDraft={setDraft} refs={r} limits={limits} />
+          <MwcRules draft={draft} setDraft={setDraft} refs={r} limits={limits} watch={state.watch} />
+          <RaidRules draft={draft} setDraft={setDraft} refs={r} limits={limits} watch={state.watch} />
           <BazaarRules draft={draft} setDraft={setDraft} refs={r} limits={limits} />
           <TrainingRules draft={draft} setDraft={setDraft} refs={r} limits={limits} />
           <HouseRules draft={draft} setDraft={setDraft} refs={r} limits={limits} />
@@ -555,7 +729,7 @@ function Rules({ send, state, onSaved }: { send: BridgeSend; state: ObserverStat
   )
 }
 
-type SectionProps = { draft: Draft; setDraft: SetDraft; refs: Refs; limits: DynamicClientSettings | null }
+type SectionProps = { draft: Draft; setDraft: SetDraft; refs: Refs; limits: DynamicClientSettings | null; watch?: WatchStatus }
 
 function Section({
   title,
@@ -598,12 +772,23 @@ function Section({
   )
 }
 
-function SettingSelect({ label, value, onChange }: { label: string; value: NotificationSettings | undefined; onChange: (v: NotificationSettings) => void }) {
+function SettingSelect({
+  label,
+  value,
+  onChange,
+  required,
+}: {
+  label: string
+  value: NotificationSettings | undefined
+  onChange: (v: NotificationSettings) => void
+  /** Tibia100 relies on it: "Off" isn't offered. */
+  required?: boolean
+}) {
   return (
     <label className="field">
       <span className="field-label">{label}</span>
       <select className="select" value={value ?? 'none'} onChange={(e) => onChange(e.target.value as NotificationSettings)}>
-        {NOTIFICATION_SETTINGS.map((s) => (
+        {NOTIFICATION_SETTINGS.filter((s) => !required || s !== 'none' || value === 'none').map((s) => (
           <option key={s} value={s}>
             {NOTIFICATION_SETTING_LABEL[s]}
           </option>
@@ -613,13 +798,23 @@ function SettingSelect({ label, value, onChange }: { label: string; value: Notif
   )
 }
 
-function WorldSelect({ value, worlds, onChange }: { value: string | undefined; worlds: WorldData[]; onChange: (v: string) => void }) {
+function WorldSelect({
+  value,
+  worlds,
+  onChange,
+  disabled,
+}: {
+  value: string | undefined
+  worlds: WorldData[]
+  onChange: (v: string) => void
+  disabled?: boolean
+}) {
   const names = worlds.map((w) => w.name)
   if (value && !names.includes(value)) names.unshift(value)
   return (
     <label className="field">
       <span className="field-label">World</span>
-      <select className="select" value={value ?? ''} onChange={(e) => onChange(e.target.value)}>
+      <select className="select" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {names.map((n) => (
           <option key={n} value={n}>
             {n}
@@ -636,6 +831,7 @@ function RuleCard({
   invalid,
   limits,
   onRemove,
+  managed,
   children,
 }: {
   name: string | undefined
@@ -643,6 +839,8 @@ function RuleCard({
   invalid?: boolean
   limits: DynamicClientSettings | null
   onRemove: () => void
+  /** Tibia100 keeps this rule: it can't be removed and only its name and push setting are editable. */
+  managed?: boolean
   children: ReactNode
 }) {
   const problem = onName ? ruleNameProblem(name, limits) : null
@@ -657,9 +855,15 @@ function RuleCard({
         ) : (
           <b className="grow">{name}</b>
         )}
-        <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onRemove} aria-label="Remove rule" style={{ alignSelf: 'flex-end' }}>
-          <IconTrash />
-        </button>
+        {managed ? (
+          <span className="chip" style={{ alignSelf: 'flex-end' }} title="Tibia100 keeps this rule for a world your characters play on.">
+            Managed by Tibia100
+          </span>
+        ) : (
+          <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onRemove} aria-label="Remove rule" style={{ alignSelf: 'flex-end' }}>
+            <IconTrash />
+          </button>
+        )}
       </div>
       {problem && <p className="field-hint obs-problem">{problem}</p>}
       {invalid && <p className="field-hint obs-problem">Observer reports this rule as invalid.</p>}
@@ -673,11 +877,13 @@ function ChipToggles<T extends string | number>({
   selected,
   onChange,
   dim,
+  disabled,
 }: {
   items: { id: T; label: string }[]
   selected: readonly T[]
   onChange: (next: T[]) => void
   dim?: (id: T) => boolean
+  disabled?: boolean
 }) {
   const set = new Set(selected)
   return (
@@ -688,6 +894,7 @@ function ChipToggles<T extends string | number>({
           type="button"
           className={`chip${dim?.(it.id) ? ' obs-dim' : ''}`}
           aria-pressed={set.has(it.id)}
+          disabled={disabled}
           onClick={() => onChange(set.has(it.id) ? selected.filter((x) => x !== it.id) : [...selected, it.id])}
         >
           {it.label}
@@ -701,7 +908,7 @@ function replaceAt<T>(list: T[], i: number, patch: Partial<T>): T[] {
   return list.map((x, j) => (j === i ? { ...x, ...patch } : x))
 }
 
-function MwcRules({ draft, setDraft, refs, limits }: SectionProps) {
+function MwcRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
   const rules = draft.miniWorldChangeNotificationRules
   const set = (fn: (l: typeof rules) => typeof rules) => setDraft((d) => ({ ...d, miniWorldChangeNotificationRules: fn(d.miniWorldChangeNotificationRules) }))
   const allIds = refs.mwc.map((m) => m.id)
@@ -710,49 +917,68 @@ function MwcRules({ draft, setDraft, refs, limits }: SectionProps) {
       title="Mini world changes"
       count={rules.length}
       max={ruleLimits(limits).mwc}
-      hint="One rule per world. Pick which changes to hear about."
+      hint="One rule per world. Rules for worlds Tibia100 watches always cover every change; you can rename them or turn on push."
       onAdd={() => set((l) => [...l, newMwcRule(refs.worlds[0]?.name ?? '', allIds)])}
     >
-      {rules.map((rule, i) => (
-        <RuleCard
-          key={rule.ruleId}
-          name={rule.ruleName}
-          onName={(ruleName) => set((l) => replaceAt(l, i, { ruleName }))}
-          invalid={refs.invalid.has(rule.ruleId)}
-          limits={limits}
-          onRemove={() => set((l) => l.filter((_, j) => j !== i))}
-        >
-          <div className="obs-grid">
-            <WorldSelect value={rule.world} worlds={refs.worlds} onChange={(world) => set((l) => replaceAt(l, i, { world }))} />
-            <SettingSelect label="Notify" value={rule.notifications} onChange={(notifications) => set((l) => replaceAt(l, i, { notifications }))} />
-            <label className="toggle" style={{ alignSelf: 'flex-end' }}>
-              <input type="checkbox" checked={rule.isEnabled} onChange={(e) => set((l) => replaceAt(l, i, { isEnabled: e.target.checked }))} />
-              <span>Enabled</span>
-            </label>
-          </div>
-          <div className="row gap-8">
-            <span className="field-label grow">
-              Changes <span className="muted">{rule.miniworldChanges.length} of {allIds.length}</span>
-            </span>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { miniworldChanges: allIds }))}>
-              All
-            </button>
-            <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { miniworldChanges: [] }))}>
-              None
-            </button>
-          </div>
-          <ChipToggles
-            items={refs.mwc.map((m) => ({ id: m.id, label: m.name }))}
-            selected={rule.miniworldChanges}
-            onChange={(miniworldChanges) => set((l) => replaceAt(l, i, { miniworldChanges }))}
-          />
-        </RuleCard>
-      ))}
+      {rules.map((rule, i) => {
+        const managed = isManagedWorld(watch, 'mwc', rule.world)
+        return (
+          <RuleCard
+            key={rule.ruleId}
+            name={rule.ruleName}
+            onName={(ruleName) => set((l) => replaceAt(l, i, { ruleName }))}
+            invalid={refs.invalid.has(rule.ruleId)}
+            limits={limits}
+            managed={managed}
+            onRemove={() => set((l) => l.filter((_, j) => j !== i))}
+          >
+            <div className="obs-grid">
+              <WorldSelect value={rule.world} worlds={refs.worlds} disabled={managed} onChange={(world) => set((l) => replaceAt(l, i, { world }))} />
+              <SettingSelect
+                label="Notify"
+                value={rule.notifications}
+                required={managed}
+                onChange={(notifications) => set((l) => replaceAt(l, i, { notifications }))}
+              />
+              <label className="toggle" style={{ alignSelf: 'flex-end' }}>
+                <input
+                  type="checkbox"
+                  checked={rule.isEnabled}
+                  disabled={managed}
+                  onChange={(e) => set((l) => replaceAt(l, i, { isEnabled: e.target.checked }))}
+                />
+                <span>Enabled</span>
+              </label>
+            </div>
+            <div className="row gap-8">
+              <span className="field-label grow">
+                Changes <span className="muted">{rule.miniworldChanges.length} of {allIds.length}</span>
+              </span>
+              {!managed && (
+                <>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { miniworldChanges: allIds }))}>
+                    All
+                  </button>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { miniworldChanges: [] }))}>
+                    None
+                  </button>
+                </>
+              )}
+            </div>
+            <ChipToggles
+              items={refs.mwc.map((m) => ({ id: m.id, label: m.name }))}
+              selected={rule.miniworldChanges}
+              disabled={managed}
+              onChange={(miniworldChanges) => set((l) => replaceAt(l, i, { miniworldChanges }))}
+            />
+          </RuleCard>
+        )
+      })}
     </Section>
   )
 }
 
-function RaidRules({ draft, setDraft, refs, limits }: SectionProps) {
+function RaidRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
   const rules = draft.raidNotificationRules
   const set = (fn: (l: typeof rules) => typeof rules) => setDraft((d) => ({ ...d, raidNotificationRules: fn(d.raidNotificationRules) }))
   const exploredFor = (world: string | undefined) =>
@@ -770,6 +996,7 @@ function RaidRules({ draft, setDraft, refs, limits }: SectionProps) {
     >
       {rules.map((rule, i) => {
         const explored = exploredFor(rule.world)
+        const managed = isManagedWorld(watch, 'raid', rule.world)
         return (
           <RuleCard
             key={rule.ruleId ?? i}
@@ -777,29 +1004,35 @@ function RaidRules({ draft, setDraft, refs, limits }: SectionProps) {
             onName={(ruleName) => set((l) => replaceAt(l, i, { ruleName }))}
             invalid={!!rule.ruleId && refs.invalid.has(rule.ruleId)}
             limits={limits}
+            managed={managed}
             onRemove={() => set((l) => l.filter((_, j) => j !== i))}
           >
             <div className="obs-grid">
-              <WorldSelect value={rule.world} worlds={refs.worlds} onChange={(world) => set((l) => replaceAt(l, i, { world }))} />
+              <WorldSelect value={rule.world} worlds={refs.worlds} disabled={managed} onChange={(world) => set((l) => replaceAt(l, i, { world }))} />
               {RAID_FIELDS.map(([k, label]) => (
-                <SettingSelect key={k} label={label} value={rule[k]} onChange={(v) => set((l) => replaceAt(l, i, { [k]: v }))} />
+                <SettingSelect key={k} label={label} value={rule[k]} required={managed} onChange={(v) => set((l) => replaceAt(l, i, { [k]: v }))} />
               ))}
             </div>
             <div className="row gap-8">
               <span className="field-label grow">
                 Regions <span className="muted">{rule.regionIds?.length ?? 0} picked · {explored.size} explored</span>
               </span>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { regionIds: [...explored] }))}>
-                All explored
-              </button>
-              <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { regionIds: [] }))}>
-                None
-              </button>
+              {!managed && (
+                <>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { regionIds: [...explored] }))}>
+                    All explored
+                  </button>
+                  <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { regionIds: [] }))}>
+                    None
+                  </button>
+                </>
+              )}
             </div>
             <ChipToggles
               items={refs.areas.map((a) => ({ id: a.areaId, label: a.name }))}
               selected={rule.regionIds ?? []}
               dim={(id) => !explored.has(id)}
+              disabled={managed}
               onChange={(regionIds) => set((l) => replaceAt(l, i, { regionIds }))}
             />
           </RuleCard>
@@ -1014,6 +1247,7 @@ function GlobalRules({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) 
                   key={k}
                   label={label}
                   value={rule[k]}
+                  required={key === 'eventNotificationRule'}
                   onChange={(v) => setDraft((d) => ({ ...d, [key]: { ...(d[key] as object), [k]: v } }))}
                 />
               ))}
