@@ -28,7 +28,7 @@ import { CompletionCard, SourceBanner } from "./Completion";
 import { IconCheck, IconEdit, IconPlus, IconTrophy } from "./icons";
 import { AchievementImportDialog, AddItemsDialog } from "./ImportDialogs";
 import { PART_METRIC, parsePart } from "./PartTabs";
-import { Planner } from "./Planner";
+import { BoostedToday, Planner } from "./Planner";
 import { TitlesPanel } from "./TitlesPanel";
 import { Segmented, useToast } from "./ui";
 import { WorldNow } from "../observer/WorldNow";
@@ -325,6 +325,16 @@ export function CharacterView({
           aria-label={PART_LABEL[part]}
         >
           {sources && <SourceBanner source={sources[part]} />}
+
+          {(part === "charm" || part === "boss") && (
+            <div className="part-boosted">
+              <BoostedToday
+                catalog={catalog}
+                character={character}
+                only={part === "charm" ? "creature" : "boss"}
+              />
+            </div>
+          )}
 
           <div className="row between wrap gap-8 part-mode">
             <Segmented

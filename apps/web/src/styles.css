@@ -3524,26 +3524,71 @@ button.showcase-badge {
 /* ---- "Now on <world>" (Observer, character page) ---- */
 .world-now {
   margin-bottom: 20px;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
-.world-now .section-title {
+.world-now-head {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.world-now-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
+.world-now-row {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  align-items: baseline;
+  gap: 10px;
 }
-.world-now-list > li {
+.world-now-kind {
+  flex: 0 0 132px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.world-now-items {
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  flex-wrap: wrap;
+  gap: 6px;
   min-width: 0;
 }
-.world-now-related {
+.world-now-item {
+  display: inline-flex;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.world-now-item .chip {
+  height: 26px;
+}
+.world-now-missing {
+  border: 0;
+  background: none;
+  padding: 0 2px;
+  color: var(--accent-strong);
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.world-now-missing::before {
+  content: '→ ';
+  color: var(--text-2);
+}
+.world-now-missing:hover {
+  text-decoration: underline;
+}
+.world-now-detail {
+  margin: 2px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+@media (max-width: 560px) {
+  .world-now-row {
+    flex-direction: column;
+    gap: 4px;
+  }
+  .world-now-kind {
+    flex-basis: auto;
+  }
+}
+.part-boosted:not(:empty) {
+  margin-bottom: 16px;
 }

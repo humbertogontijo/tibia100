@@ -166,9 +166,6 @@ export function Planner({
 
   return (
     <div className="stack gap-24">
-      {part === 'charm' && <BoostedToday catalog={catalog} character={character} only="creature" />}
-      {part === 'boss' && <BoostedToday catalog={catalog} character={character} only="boss" />}
-
       {likely.length > 0 && (
         <div className="banner banner-accent">
           <span className="grow">

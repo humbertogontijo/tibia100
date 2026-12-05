@@ -3,7 +3,7 @@
  * each with the things this character is still missing that it's a chance at. Shows only while
  * something is going on and the extension is linked.
  */
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { worldActivity, type WorldActivity } from '@tibia100/tibia-observer'
 import { METRIC_SINGULAR, type Catalog } from '../data/catalog'
@@ -12,71 +12,85 @@ import { relatedEntries } from '../lib/observerLinks'
 import { useOpenEntry } from '../components/EntryDetails'
 import { useObserverLive } from './useObserver'
 
-const KIND_LABEL: Record<WorldActivity['kind'], string> = {
-  raid: 'Raid',
-  miniWorldChange: 'Mini world change',
-  event: 'Event',
-}
+const KINDS: [WorldActivity['kind'], string][] = [
+  ['raid', 'Raids'],
+  ['miniWorldChange', 'Mini world changes'],
+  ['event', 'Events'],
+]
 const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
 
 export function WorldNow({ catalog, character }: { catalog: Catalog; character: Character }) {
   const { linked, all, state } = useObserverLive()
   const open = useOpenEntry()
+  const [shown, setShown] = useState<string | null>(null)
   const world = character.world.trim()
   const items = useMemo(
     () =>
-      worldActivity(all, world).map((item) => ({ item, related: relatedEntries(catalog, item, character) })),
+      worldActivity(all, world).map((item) => ({ item, related: relatedEntries(catalog, item, character, 3) })),
     [all, world, catalog, character],
   )
   if (!linked || !world) return null
   const unwatched = state?.watch.skipped.mwc.some((w) => w.toLowerCase() === world.toLowerCase())
   if (!items.length && !unwatched) return null
+  const detail = items.find((x) => x.item.key === shown)?.item
 
   return (
-    <section className="card card-pad stack gap-12 world-now" aria-label={`Now on ${world}`}>
-      <div className="row gap-8">
-        <h2 className="section-title grow">
-          <span className="live-dot" aria-hidden /> Now on {world}
-        </h2>
+    <section className="card world-now" aria-label={`Now on ${world}`}>
+      <div className="world-now-head">
+        <span className="live-dot" aria-hidden />
+        <b className="grow">Now on {world}</b>
         <Link to="/tools/observer" className="btn btn-sm btn-ghost">
           Observer
         </Link>
       </div>
-      {unwatched && (
-        <p className="field-hint">
-          Mini world changes on {world} aren't watched: the Observer account has no free rule slot. Free one under Observer →
-          Advanced → Rules.
-        </p>
-      )}
-      {items.length > 0 && (
-        <ul className="world-now-list">
-          {items.map(({ item, related }) => (
-            <li key={item.key}>
-              <div>
-                <span className="muted small">{KIND_LABEL[item.kind]} · </span>
-                <b>{item.title}</b>
-                {item.detail && <span className="muted"> · {item.detail}</span>}
-                {item.startsAt && <span className="muted"> · starts {timeFmt.format(new Date(item.startsAt))}</span>}
-              </div>
-              {related.length > 0 && (
-                <div className="chips world-now-related">
-                  <span className="muted small">Still missing:</span>
+      {KINDS.map(([kind, label]) => {
+        const group = items.filter((x) => x.item.kind === kind)
+        if (!group.length) return null
+        return (
+          <div key={kind} className="world-now-row">
+            <span className="world-now-kind">{label}</span>
+            <div className="world-now-items">
+              {group.map(({ item, related }) => (
+                <span key={item.key} className="world-now-item">
+                  <button
+                    type="button"
+                    className="chip"
+                    aria-pressed={shown === item.key}
+                    aria-expanded={shown === item.key}
+                    title={[item.detail, item.startsAt && `Starts ${timeFmt.format(new Date(item.startsAt))}`].filter(Boolean).join(' · ')}
+                    onClick={() => setShown((k) => (k === item.key ? null : item.key))}
+                  >
+                    {kind === 'raid' ? item.detail || item.title : item.title}
+                    {item.startsAt && <span className="muted"> {timeFmt.format(new Date(item.startsAt))}</span>}
+                  </button>
                   {related.map((r) => (
                     <button
                       key={`${r.metric}:${r.key}`}
                       type="button"
-                      className="chip"
-                      title={`${METRIC_SINGULAR[r.metric]}: ${r.name}`}
+                      className="world-now-missing"
+                      title={`Still missing (${METRIC_SINGULAR[r.metric]}): ${r.name}`}
                       onClick={() => open?.({ metric: r.metric, key: r.key })}
                     >
                       {r.name}
                     </button>
                   ))}
-                </div>
-              )}
-            </li>
-          ))}
-        </ul>
+                </span>
+              ))}
+            </div>
+          </div>
+        )
+      })}
+      {detail && (
+        <p className="world-now-detail">
+          <b>{detail.title}</b>
+          {detail.detail && <> · {detail.detail}</>}
+          {detail.startsAt && <> · starts {timeFmt.format(new Date(detail.startsAt))}</>}
+        </p>
+      )}
+      {unwatched && (
+        <p className="world-now-detail muted">
+          Mini world changes on {world} aren't watched: no free Observer rule slot. Free one under Observer → Advanced → Rules.
+        </p>
       )}
     </section>
   )
