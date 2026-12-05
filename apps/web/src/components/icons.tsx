@@ -74,6 +74,15 @@ export const IconEdit = () => (
     <path d="M12 20h9M16.5 3.5a2.1 2.1 0 1 1 3 3L7 19l-4 1 1-4Z" />
   </Svg>
 )
+/** Choosing what counts: the score's category switches. */
+export const IconSliders = () => (
+  <Svg>
+    <path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+    <circle cx="15" cy="6" r="2" />
+    <circle cx="9" cy="12" r="2" />
+    <circle cx="17" cy="18" r="2" />
+  </Svg>
+)
 export const IconPaste = () => (
   <Svg>
     <rect x="8" y="2" width="8" height="4" rx="1" />

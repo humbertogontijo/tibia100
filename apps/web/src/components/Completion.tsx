@@ -11,7 +11,7 @@ import {
   type PartKey,
 } from '../lib/completion'
 import type { PartSource, SourceStatus } from '../lib/partSources'
-import { IconAlert, IconCheck, IconEdit, IconInfo } from './icons'
+import { IconAlert, IconCheck, IconInfo, IconSliders } from './icons'
 
 const STATUS_TITLE: Record<SourceStatus, string> = {
   auto: 'Kept up to date',
@@ -62,7 +62,15 @@ export function SourceBanner({ source }: { source: PartSource }) {
     <div className={`source-banner s-${source.status}`}>
       <Icon />
       <p className="grow small">
-        <b>{STATUS_TITLE[source.status]}</b> · <SourceText source={source} />. <span className="muted">{source.detail}</span>
+        <b>{STATUS_TITLE[source.status]}</b>
+        {/* "Needs you" is both the status and the source: say it once. */}
+        {source.source !== STATUS_TITLE[source.status] && (
+          <>
+            {' · '}
+            <SourceText source={source} />
+          </>
+        )}
+        . <span className="muted">{source.detail}</span>
       </p>
       {source.action && (
         <button
@@ -227,6 +235,8 @@ export function CompletionCard({
                 type="button"
                 className={choosing ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
                 aria-pressed={choosing}
+                aria-label={choosing ? 'Done choosing categories' : 'Choose which categories count'}
+                title={choosing ? undefined : 'Choose which categories count'}
                 onClick={() => setChoosing((c) => !c)}
               >
                 {choosing ? (
@@ -234,9 +244,7 @@ export function CompletionCard({
                     <IconCheck /> Done
                   </>
                 ) : (
-                  <>
-                    <IconEdit />
-                  </>
+                  <IconSliders />
                 )}
               </button>
             )}
