@@ -153,6 +153,16 @@ describe('completion', () => {
     expect(behind.fromProfile.achievements).toBe(false)
   })
 
+  test('a recent tibia.com total wins even below the list (account-wide page, reset quests)', () => {
+    const now = Date.parse('2026-12-05T12:00:00Z')
+    const c = character({ achievement: ['1', '2'], profile: { achievementPoints: 6, titles: null, checkedAt: '2026-12-05T08:00:00Z' } })
+    const r = completionOf(cat, c, undefined, false, now)
+    expect(r.have.achievements).toBe(6)
+    expect(r.fromProfile.achievements).toBe(true)
+    // A day-old profile no longer lowers what the list proves.
+    expect(completionOf(cat, c, undefined, false, now + 2 * 24 * 3600_000).have.achievements).toBe(8)
+  })
+
   test('bestiary plan counts kills left from the step reached', () => {
     const c = character({ bestiary: ['wolf'], steps: { bestiary: { wolf: 2 } } })
     const wolf = bestiaryPlan(cat, c).find((i) => i.key === 'wolf')!

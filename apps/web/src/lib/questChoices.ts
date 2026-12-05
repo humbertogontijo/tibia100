@@ -11,6 +11,8 @@
 import { normalizeLookup, type Catalog } from '../data/catalog'
 
 type ChoiceSpec = {
+  /** Stable id: what a character's `resetPicks` is keyed by. */
+  id: string
   quest: string
   /** Resets needed to have every side. */
   resets: number
@@ -19,10 +21,11 @@ type ChoiceSpec = {
 }
 
 export const QUEST_CHOICE_SPECS: ChoiceSpec[] = [
-  { quest: 'Jack to the Future Quest', resets: 1, sides: [['Truth Be Told'], ["You Don't Know Jack"]] },
-  { quest: 'The Djinn War Quest', resets: 1, sides: [['Efreet Ally'], ['Marid Ally']] },
-  { quest: 'Secret Service Quest', resets: 2, sides: [['Top AVIN Agent'], ['Top CGB Agent'], ['Top TBI Agent']] },
+  { id: 'jack', quest: 'Jack to the Future Quest', resets: 1, sides: [['Truth Be Told'], ["You Don't Know Jack"]] },
+  { id: 'djinn', quest: 'The Djinn War Quest', resets: 1, sides: [['Efreet Ally'], ['Marid Ally']] },
+  { id: 'secret_service', quest: 'Secret Service Quest', resets: 2, sides: [['Top AVIN Agent'], ['Top CGB Agent'], ['Top TBI Agent']] },
   {
+    id: 'dreamers_challenge',
     quest: "Dreamer's Challenge Quest",
     resets: 1,
     sides: [
@@ -32,14 +35,16 @@ export const QUEST_CHOICE_SPECS: ChoiceSpec[] = [
   },
   // In Service of Yalahar has two separate choices: who you followed, and which addon you took.
   {
+    id: 'yalahar_follower',
     quest: 'In Service of Yalahar Quest',
     resets: 2,
     sides: [['Follower of Azerus'], ['Follower of Palimuth'], ['Turncoat']],
   },
-  { quest: 'In Service of Yalahar Quest', resets: 1, sides: [['Yalahari of Power'], ['Yalahari of Wisdom']] },
+  { id: 'yalahar_addon', quest: 'In Service of Yalahar Quest', resets: 1, sides: [['Yalahari of Power'], ['Yalahari of Wisdom']] },
 ]
 
 export type QuestChoice = {
+  id: string
   quest: string
   resets: number
   /** Achievement keys per side (names the catalog doesn't know are left out). */
@@ -61,7 +66,7 @@ export function questChoices(catalog: Catalog): QuestChoice[] {
     )
     if (sides.filter((s) => s.length).length < 2) continue
     const points = sides.map((s) => s.reduce((n, k) => n + (catalog.index.achievement.get(k)?.points ?? 0), 0))
-    out.push({ quest: spec.quest, resets: spec.resets, sides, points })
+    out.push({ id: spec.id, quest: spec.quest, resets: spec.resets, sides, points })
   }
   cache.set(catalog, out)
   return out
@@ -101,6 +106,12 @@ export function blockedAchievements(catalog: Catalog, owned: Iterable<string>): 
     })
   }
   return out
+}
+
+/** Choices where the character holds achievements from more than one side. */
+export function choiceCollisions(catalog: Catalog, owned: Iterable<string>): QuestChoice[] {
+  const have = owned instanceof Set ? (owned as Set<string>) : new Set(owned)
+  return questChoices(catalog).filter((ch) => ch.sides.filter((s) => s.some((k) => have.has(k))).length > 1)
 }
 
 /**

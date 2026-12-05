@@ -190,14 +190,18 @@ export function bossStep(c: Character, key: string): number | null {
   return c.steps?.bosstiary?.[key] ?? 0
 }
 
+/** A tibia.com profile this recent is trusted over the summed list (it refreshes every 6 h). */
+export const PROFILE_TRUST_MS = 24 * 3600_000
+
 export function completionOf(
   catalog: Catalog,
   c: Character,
   parts: PartKey[] = COMPLETION_PARTS,
   resets = false,
+  now = Date.now(),
 ): Completion {
   const base = maxParts(catalog, resets)
-  // A character holding more than one side of a choice (they bought a reset) raises their own maximum.
+  // A character holding more than one side of a choice raises their own maximum.
   const beyond = resets ? 0 : pointsBeyondOneSide(catalog, c.achievement)
   const max = beyond ? { ...base, achievements: base.achievements + beyond } : base
   const counted = parts.length ? parts : COMPLETION_PARTS
@@ -233,11 +237,15 @@ export function completionOf(
   let listedPoints = 0
   for (const key of new Set(c.achievement)) listedPoints += catalog.index.achievement.get(key)?.points ?? 0
   const titlesTicked = new Set((c.title ?? []).filter((k) => catalog.titleIndex.has(k))).size
-  // The profile is exact and live; the lists may lag behind it (or, if the profile is old, run
-  // ahead). Either way both are things the character really has, so the larger one counts.
+  // Tibia.com's total is this character's own number. The list can run past it: tibia.com's
+  // achievements page covers the whole account, and points can stop counting (after a quest reset)
+  // while the achievement stays listed. So a recent profile wins outright; only an old one (a shared
+  // character, a failed refresh) loses to a list that has grown since.
   const profilePoints = c.profile?.achievementPoints ?? null
   const profileTitles = c.profile?.titles ?? null
-  const achievementPoints = Math.max(listedPoints, profilePoints ?? 0)
+  const profileFresh = c.profile != null && now - (Date.parse(c.profile.checkedAt) || 0) <= PROFILE_TRUST_MS
+  const useProfilePoints = profilePoints != null && profilePoints > 0 && (profileFresh || profilePoints >= listedPoints)
+  const achievementPoints = useProfilePoints ? profilePoints : listedPoints
   const titles = Math.min(catalog.title.length, Math.max(titlesTicked, profileTitles ?? 0))
   const quests = new Set(c.quest.filter((k) => catalog.index.quest.has(k))).size
   const mounts = new Set(c.mount.filter((k) => catalog.index.mount.has(k))).size
@@ -292,7 +300,7 @@ export function completionOf(
       animus,
     },
     fromProfile: {
-      achievements: profilePoints != null && profilePoints >= listedPoints && profilePoints > 0,
+      achievements: useProfilePoints,
       titles: profileTitles != null && profileTitles >= titlesTicked && profileTitles > 0,
     },
     echoPoints,

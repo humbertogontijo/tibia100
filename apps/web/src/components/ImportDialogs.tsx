@@ -20,6 +20,7 @@ import {
   type AchievementPageResult,
 } from '../lib/importers'
 import { outfitFullPct } from '../lib/insights'
+import { choiceCollisions, type QuestChoice } from '../lib/questChoices'
 import { formatPct, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { pageSend, useExtension } from '../observer/bridge'
@@ -49,7 +50,8 @@ export function AchievementImportDialog({
   character: Character
   /** Earned achievement keys, plus mounts the user ticked where an achievement proves only "one of
    * these"; the caller adds them (and what the achievements unlock) to the character. */
-  onImport: (ids: string[], mounts: string[]) => void
+  /** `remove`: achievements on the character that tibia.com says aren't earned. */
+  onImport: (ids: string[], mounts: string[], remove: string[]) => void
 }) {
   const [result, setResult] = useState<AchievementPageResult | null>(null)
   const [error, setError] = useState<'plain' | 'empty' | null>(null)
@@ -63,6 +65,7 @@ export function AchievementImportDialog({
     setError(null)
     setChosen(new Set())
     setFetchError(null)
+    setPicks({})
   }
 
   /** With the tibia100 extension: read the page with the visitor's own tibia.com login. */
@@ -104,16 +107,52 @@ export function AchievementImportDialog({
     }
   }
 
-  const known = useMemo(() => result?.earned.filter((id) => catalog.index.achievement.has(id)) ?? [], [result, catalog])
+  const earnedOnPage = useMemo(
+    () => result?.earned.filter((id) => catalog.index.achievement.has(id)) ?? [],
+    [result, catalog],
+  )
+  // The page can show more than one side of a resettable quest (it covers the whole account, and a
+  // reset keeps the old side listed). The player picks which side is this character's; the other
+  // sides aren't imported.
+  const collisions = useMemo(() => choiceCollisions(catalog, earnedOnPage), [catalog, earnedOnPage])
+  const [picks, setPicks] = useState<Record<string, number[]>>({})
+  /** Sides to import: what the player ticked, else the sides the character already has (all of
+   * them when it has none yet). */
+  const pickOf = (ch: QuestChoice): number[] => {
+    if (picks[ch.id]) return picks[ch.id]!
+    const shown = ch.sides.flatMap((s, i) => (s.some((k) => earnedOnPage.includes(k)) ? [i] : []))
+    const held = shown.filter((i) => ch.sides[i]!.some((k) => character.achievement.includes(k)))
+    return held.length ? held : shown
+  }
+  const known = useMemo(() => {
+    const skip = new Set<string>()
+    for (const ch of collisions) {
+      const keep = pickOf(ch)
+      ch.sides.forEach((s, i) => !keep.includes(i) && s.forEach((k) => skip.add(k)))
+    }
+    return earnedOnPage.filter((id) => !skip.has(id))
+    // pickOf reads picks, earnedOnPage and character
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [earnedOnPage, collisions, picks, character])
   const have = useMemo(() => new Set(character.achievement), [character])
   const fresh = useMemo(() => known.filter((id) => !have.has(id)), [known, have])
-  const merged = useMemo(() => [...character.achievement, ...fresh], [character, fresh])
+  const nameMismatch =
+    result?.character && result.character.name.toLowerCase() !== character.name.toLowerCase()
+  // The page lists every achievement the character has earned (secret ones included), so anything
+  // else on the character is stale. Not when the page is someone else's.
+  const stale = useMemo(() => {
+    if (!result || nameMismatch) return []
+    const earned = new Set(known)
+    return character.achievement.filter((id) => catalog.index.achievement.has(id) && !earned.has(id))
+  }, [result, nameMismatch, known, character, catalog])
+  const merged = useMemo(() => {
+    const drop = new Set(stale)
+    return [...character.achievement.filter((id) => !drop.has(id)), ...fresh]
+  }, [character, fresh, stale])
   const unlocks = useMemo(
     () => withAchievementUnlocks(catalog, { ...character, achievement: merged }),
     [catalog, character, merged],
   )
-  const nameMismatch =
-    result?.character && result.character.name.toLowerCase() !== character.name.toLowerCase()
   const choices = useMemo(() => mountChoices(catalog, character, merged), [catalog, character, merged])
   const mountCount = unlocks.mounts + chosen.size
   const summary = [
@@ -122,7 +161,8 @@ export function AchievementImportDialog({
     mountCount ? plural(mountCount, 'mount') : null,
     unlocks.quests ? plural(unlocks.quests, 'quest line') : null,
   ].filter(Boolean)
-  const nothingNew = result != null && summary.length === 0
+  const stalePoints = stale.reduce((n, id) => n + (catalog.index.achievement.get(id)?.points ?? 0), 0)
+  const nothingNew = result != null && summary.length === 0 && stale.length === 0
 
   const pasteZone = (compact: boolean) => (
     <div className={`paste-zone${compact ? ' compact' : ''}${result ? ' ok' : ''}`}>
@@ -143,7 +183,7 @@ export function AchievementImportDialog({
               <b>{result.character?.name ?? 'Page'} read</b>
               <span className="muted">
                 {' '}
-                · {known.length} of {result.listed} achievements earned
+                · {earnedOnPage.length} of {result.listed} achievements earned
               </span>
             </span>
             <span className="muted small paste-again">Paste again to replace</span>
@@ -167,14 +207,22 @@ export function AchievementImportDialog({
       title="Import from Tibia.com"
       subtitle={
         result
-          ? `Everything below is added to ${character.name}. Nothing already there changes.`
+          ? `Tibia.com's list replaces ${character.name}'s achievements; outfits, mounts and quest lines are only added.`
           : 'Takes about a minute. Nothing is sent anywhere: the page is read right here in your browser.'
       }
       footer={
         <>
           {result && (
             <span className="dialog-foot-note muted small">
-              {nothingNew ? `Nothing new for ${character.name}` : `Adds ${summary.join(', ')}`}
+              {nothingNew
+                ? `Nothing new for ${character.name}`
+                : [
+                    summary.length ? `Adds ${summary.join(', ')}` : null,
+                    stale.length ? `removes ${plural(stale.length, 'achievement')}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(', ')
+                    .replace(/^r/, 'R')}
             </span>
           )}
           <button type="button" className="btn btn-ghost" onClick={close}>
@@ -185,11 +233,11 @@ export function AchievementImportDialog({
             className="btn btn-primary"
             disabled={!result || nothingNew}
             onClick={() => {
-              onImport(known, [...chosen])
+              onImport(known, [...chosen], stale)
               close()
             }}
           >
-            <IconPlus /> Add to {character.name}
+            <IconPlus /> Apply to {character.name}
           </button>
         </>
       }
@@ -270,6 +318,36 @@ export function AchievementImportDialog({
                 .sort((a, b) => (a.pct ?? -1) - (b.pct ?? -1))}
             />
           </ImportSection>
+          {collisions.length > 0 && (
+            <ImportSection
+              icon={<IconScroll />}
+              title="Quest resets"
+              added={collisions.length}
+              note="Tibia.com lists more than one side of these quests. Tick the sides this character has: the others aren't imported."
+            >
+              <div className="stack gap-12">
+                {collisions.map((ch) => (
+                  <ResetChoice key={ch.id} catalog={catalog} choice={ch} onPage={earnedOnPage} picked={pickOf(ch)} onChange={(p) => setPicks((prev) => ({ ...prev, [ch.id]: p }))} />
+                ))}
+              </div>
+            </ImportSection>
+          )}
+          {stale.length > 0 && (
+            <ImportSection
+              icon={<IconTrophy />}
+              title={`Removed from ${character.name}`}
+              added={stale.length}
+              removed
+              note={`${stalePoints} points: not earned on Tibia.com, or the other side of a quest reset`}
+              empty=""
+            >
+              <ChipList
+                items={stale
+                  .map((id) => catalog.index.achievement.get(id)!)
+                  .map((a) => ({ key: a.key, name: a.name, pct: holderPct(catalog, 'achievement', a) }))}
+              />
+            </ImportSection>
+          )}
           <UnlockSections
             catalog={catalog}
             character={character}
@@ -324,6 +402,7 @@ function ImportSection({
   empty,
   children,
   extra,
+  removed = false,
 }: {
   icon: ReactNode
   title: string
@@ -333,6 +412,8 @@ function ImportSection({
   children: ReactNode
   /** Always shown below (e.g. choices that aren't counted until picked). */
   extra?: ReactNode
+  /** The count is taken away, not added. */
+  removed?: boolean
 }) {
   return (
     <section className={`import-section${added ? '' : ' none'}`}>
@@ -342,7 +423,7 @@ function ImportSection({
           <h3>{title}</h3>
           {note && <div className="muted small">{note}</div>}
         </div>
-        <span className="import-count num">{added ? `+${added.toLocaleString()}` : '0'}</span>
+        <span className="import-count num">{added ? `${removed ? '−' : '+'}${added.toLocaleString()}` : '0'}</span>
       </header>
       {added ? children : empty && !extra ? <p className="muted small">{empty}</p> : null}
       {extra}
@@ -823,5 +904,49 @@ export function AddItemsDialog({
         )}
       </div>
     </Dialog>
+  )
+}
+
+/** One resettable quest: a column per side shown on the page, ticked when it's imported. */
+function ResetChoice({
+  catalog,
+  choice,
+  onPage,
+  picked,
+  onChange,
+}: {
+  catalog: Catalog
+  choice: QuestChoice
+  onPage: string[]
+  picked: number[]
+  onChange: (sides: number[]) => void
+}) {
+  const listed = new Set(onPage)
+  const sides = choice.sides.map((s, i) => ({ i, keys: s.filter((k) => listed.has(k)) })).filter((s) => s.keys.length)
+  const points = (keys: string[]) => keys.reduce((n, k) => n + (catalog.index.achievement.get(k)?.points ?? 0), 0)
+  const toggle = (i: number) => {
+    const next = picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i].sort()
+    if (next.length) onChange(next) // at least one side stays
+  }
+  return (
+    <fieldset className="reset-choice">
+      <legend>{choice.quest}</legend>
+      <div className="reset-cols">
+        {sides.map((s) => {
+          const on = picked.includes(s.i)
+          return (
+            <label key={s.i} className={`reset-col${on ? ' on' : ''}`}>
+              <input type="checkbox" checked={on} onChange={() => toggle(s.i)} />
+              <span className="stack gap-4">
+                {s.keys.map((k) => (
+                  <b key={k}>{catalog.index.achievement.get(k)?.name}</b>
+                ))}
+                <span className="muted small">{points(s.keys)} points</span>
+              </span>
+            </label>
+          )
+        })}
+      </div>
+    </fieldset>
   )
 }

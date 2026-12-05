@@ -3482,3 +3482,41 @@ button.showcase-badge {
     border-color: var(--tier);
   }
 }
+
+/* Import: pick the side of a resettable quest that belongs to this character */
+.reset-choice {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.reset-choice legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.reset-cols {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+.reset-col {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+  font-size: 13px;
+}
+.reset-col input {
+  margin-top: 2px;
+  accent-color: var(--accent);
+}
+.reset-col.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

@@ -446,16 +446,22 @@ export function CharacterView({
               onClose={() => setDialog(null)}
               catalog={catalog}
               character={character}
-              onImport={(ids, mounts) => {
+              onImport={(ids, mounts, remove) => {
                 const before = new Set(character.achievement);
                 const added = ids.filter((id) => !before.has(id));
+                const drop = new Set(remove);
                 commitAchievements(
                   {
                     ...character,
-                    achievement: [...character.achievement, ...added],
+                    achievement: [...character.achievement.filter((id) => !drop.has(id)), ...added],
                     mount: [...new Set([...character.mount, ...mounts])],
                   },
-                  `Added ${added.length} ${added.length === 1 ? "achievement" : "achievements"}`,
+                  [
+                    `Added ${added.length} ${added.length === 1 ? "achievement" : "achievements"}`,
+                    remove.length ? `removed ${remove.length}` : null,
+                  ]
+                    .filter(Boolean)
+                    .join(", "),
                 );
               }}
             />

@@ -69,7 +69,13 @@ export function partSources(
   for (const k of new Set(c.achievement)) points += catalog.index.achievement.get(k)?.points ?? 0
   const achievements: PartSource =
     p?.achievementPoints != null
-      ? points >= p.achievementPoints
+      ? points > p.achievementPoints && completion.fromProfile.achievements
+        ? {
+            status: 'auto',
+            source: tibia,
+            detail: `${p.achievementPoints.toLocaleString()} points from Tibia.com count in the score. Your list adds up to ${points.toLocaleString()}: tibia.com's achievements page covers the whole account, and some achievements stop counting points (after a quest reset), so Tibia.com's own number wins.`,
+          }
+        : points >= p.achievementPoints
         ? {
             status: 'auto',
             source: tibia,
