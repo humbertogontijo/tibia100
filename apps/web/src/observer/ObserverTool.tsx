@@ -1,5 +1,5 @@
 /** Tools → Observer: the Observer UI through the extension, or how to install it. */
-import { EXTENSION_LATEST_XPI, EXTENSION_LATEST_ZIP, EXTENSION_RELEASES_URL } from '@tibia-true-face/tibia-observer'
+import { EXTENSION_LATEST_XPI, EXTENSION_LATEST_ZIP, EXTENSION_RELEASES_URL } from '@tibia100/tibia-observer'
 import { IconDownload, IconExternal, IconInfo } from '../components/icons'
 import { pageSend, useExtension } from './bridge'
 import { ObserverApp } from './ObserverApp'
@@ -14,10 +14,10 @@ export function InstallExtension({ compact }: { compact?: boolean }) {
   return (
     <section className={`card ${compact ? '' : 'card-pad'} stack gap-16`}>
       <div>
-        <h2 className="section-title">Install the TrueFace extension</h2>
+        <h2 className="section-title">Install the tibia100 extension</h2>
         <p className="muted">
           Tibia Observer (raids, mini world changes, Char Bazaar and house alerts, your characters' status) only answers the
-          official app and browser extensions, not websites. The free TrueFace extension links your account, shows desktop
+          official app and browser extensions, not websites. The free tibia100 extension links your account, shows desktop
           notifications, and lets this page manage your rules. It can also import achievements straight from tibia.com.
         </p>
       </div>

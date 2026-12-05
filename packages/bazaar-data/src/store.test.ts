@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { AuctionFact } from './models.ts'
+import { achievementIdsFromNames } from './canon.ts'
+import { rowToAuctionFact } from './models.ts'
 import { keepEarlierLists } from './store.ts'
 
 const fact = (over: Partial<AuctionFact>): AuctionFact => ({
@@ -43,5 +45,26 @@ describe('keepEarlierLists', () => {
     const next = fact({ achievement_ids: ['3'] })
     expect(keepEarlierLists(next, undefined)).toBe(next)
     expect(keepEarlierLists(next, fact({ achievement_ids: ['1'] })).achievement_ids).toEqual(['3'])
+  })
+})
+
+describe('achievement titles', () => {
+  test('ids are worked out from stored titles with the current catalog', () => {
+    // A row scraped while the catalog lacked "Sail Away!": stale ids, full titles.
+    const row = { ...fact({ achievement_ids: ['584'] }), achievement_names: ['Principled', 'Sail Away!', 'Not Yet In Wiki'] }
+    const f = rowToAuctionFact(row as unknown as Record<string, unknown>)
+    expect(f.achievement_ids).toEqual(['584', '616'])
+    expect(achievementIdsFromNames(row.achievement_names).unknown).toEqual(['Not Yet In Wiki'])
+  })
+
+  test('older rows without titles keep their ids', () => {
+    expect(rowToAuctionFact(fact({ achievement_ids: ['1', '2'] }) as unknown as Record<string, unknown>).achievement_ids).toEqual(['1', '2'])
+  })
+
+  test('a blanked page keeps the earlier titles with the earlier ids', () => {
+    const prev = fact({ achievement_ids: ['616'], achievement_names: ['Sail Away!'] })
+    const out = keepEarlierLists(fact({ achievement_names: [] }), prev)
+    expect(out.achievement_ids).toEqual(['616'])
+    expect(out.achievement_names).toEqual(['Sail Away!'])
   })
 })

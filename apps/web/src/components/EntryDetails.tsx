@@ -2,7 +2,7 @@
  * Details for one catalog entry: what it is, how rare it is, a TibiaWiki link and the most recent
  * bazaar characters that had it (each linking to its finished auction on tibia.com).
  */
-import { useDeferredValue, useEffect, useState } from 'react'
+import { createContext, useContext, useDeferredValue, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import {
   holderPct,
   isCreatureMetric,
@@ -19,6 +19,7 @@ import {
   type OutfitEntry,
   type QuestEntry,
 } from '../data/catalog'
+import type { Character } from '../data/characters'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
 import { outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
@@ -343,4 +344,72 @@ function StepReach({ metric, steps, population }: { metric: CreatureMetric; step
       ))}
     </div>
   )
+}
+
+/** Something to open in the details dialog: a catalog entry by list and key. */
+export type EntryTarget = { metric: Metric; key: string }
+
+const OpenEntry = createContext<((t: EntryTarget) => void) | null>(null)
+
+/** Opens an entry's details, when the page has an `EntryDetailsProvider` (null otherwise). */
+export const useOpenEntry = () => useContext(OpenEntry)
+
+/**
+ * Lets anything under it (plan rows, title lists, showcase badges) open the details dialog, the same
+ * one the category lists use, with the character's ownership when there is one.
+ */
+export function EntryDetailsProvider({
+  catalog,
+  character,
+  children,
+}: {
+  catalog: Catalog
+  character?: Character
+  children: ReactNode
+}) {
+  const [target, setTarget] = useState<EntryTarget | null>(null)
+  const entry = target ? ((catalog.index[target.metric] as Map<string, AnyEntry>).get(target.key) ?? null) : null
+  let owned: boolean | undefined
+  let ownedStep: number | undefined
+  if (target && character) {
+    const m = target.metric
+    owned = m === 'outfit' ? target.key in character.outfit : character[m].includes(target.key)
+    if (owned && isCreatureMetric(m)) ownedStep = character.steps?.[m]?.[target.key] ?? -1
+  }
+  return (
+    <OpenEntry.Provider value={setTarget}>
+      {children}
+      <EntryDetailsDialog
+        catalog={catalog}
+        metric={target?.metric ?? 'achievement'}
+        entry={entry}
+        onClose={() => setTarget(null)}
+        owned={owned}
+        ownedStep={ownedStep}
+      />
+    </OpenEntry.Provider>
+  )
+}
+
+/**
+ * Props that make a list row open details on click or Enter, leaving its own buttons, checkboxes
+ * and links alone. Nothing when `open` is null.
+ */
+export function openRowProps(open: (() => void) | null) {
+  if (!open) return {}
+  const inner = (e: MouseEvent | KeyboardEvent) =>
+    (e.target as HTMLElement).closest('button, input, a, label, summary') != null && e.target !== e.currentTarget
+  return {
+    role: 'button',
+    tabIndex: 0,
+    'data-openable': '',
+    onClick: (e: MouseEvent) => {
+      if (!inner(e)) open()
+    },
+    onKeyDown: (e: KeyboardEvent) => {
+      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+      e.preventDefault()
+      open()
+    },
+  }
 }

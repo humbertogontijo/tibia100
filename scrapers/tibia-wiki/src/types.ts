@@ -6,7 +6,7 @@ import type {
   MountCatalogEntry,
   OutfitCatalogEntry,
   QuestCatalogEntry,
-} from '@tibia-true-face/shared/catalog/wikiCatalogTypes'
+} from '@tibia100/shared/catalog/wikiCatalogTypes'
 
 export type {
   AchievementCatalogEntry,
@@ -17,7 +17,7 @@ export type {
   OutfitCatalogEntry,
   QuestCatalogEntry,
   PublicWikiCatalog,
-} from '@tibia-true-face/shared/catalog/wikiCatalogTypes'
+} from '@tibia100/shared/catalog/wikiCatalogTypes'
 
 /** In-memory indexes built from TibiaWiki `generated/v1` modules. */
 export type WikiCatalog = {

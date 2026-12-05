@@ -13,6 +13,9 @@ describe('parseDetailsHtml (real auction fixture)', () => {
   test('achievements resolve to numeric ids, nothing unknown', () => {
     expect(parsed.achievement_ids.length).toBeGreaterThan(200)
     expect(parsed.achievement_ids.every((id) => /^\d+$/.test(id))).toBe(true)
+    // The titles are kept as shown: they're what facts store.
+    expect(parsed.achievement_names.length).toBe(parsed.achievement_ids.length)
+    expect(parsed.achievement_names).toContain('Yalahari of Wisdom')
     expect(parsed.unknown_achievements).toEqual([])
   })
 

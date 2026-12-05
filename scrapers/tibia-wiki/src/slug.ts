@@ -1,6 +1,6 @@
-import { creatureDisplayNameToSlug } from '@tibia-true-face/shared/catalog/creatureSlug'
+import { creatureDisplayNameToSlug } from '@tibia100/shared/catalog/creatureSlug'
 
-/** Mirrors `achievementSlugForStorage` in `@tibia-true-face/shared` (avoid circular imports). */
+/** Mirrors `achievementSlugForStorage` in `@tibia100/shared` (avoid circular imports). */
 const ACHIEVEMENT_SLUG_MAX_LEN = 200
 
 function djb2Hash(s: string): string {

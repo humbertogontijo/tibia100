@@ -1,0 +1,135 @@
+/**
+ * Quests that make the player pick a side: each side gives its own achievements, and taking one
+ * closes the others. Since the Newhaven update the NPC Oblivis can reset these quests (100kk the
+ * first time, 10kk less per reset down to 50kk), so the other sides are reachable, just costly.
+ *
+ * By default the score counts one side per choice (the best one, or the one the character took);
+ * players who plan to buy resets can count every side (`resets`).
+ *
+ * @see https://www.tibiawiki.com.br/wiki/Reset_de_Quest
+ */
+import { normalizeLookup, type Catalog } from '../data/catalog'
+
+type ChoiceSpec = {
+  quest: string
+  /** Resets needed to have every side. */
+  resets: number
+  /** Each side: the achievement names it gives. */
+  sides: string[][]
+}
+
+export const QUEST_CHOICE_SPECS: ChoiceSpec[] = [
+  { quest: 'Jack to the Future Quest', resets: 1, sides: [['Truth Be Told'], ["You Don't Know Jack"]] },
+  { quest: 'The Djinn War Quest', resets: 1, sides: [['Efreet Ally'], ['Marid Ally']] },
+  { quest: 'Secret Service Quest', resets: 2, sides: [['Top AVIN Agent'], ['Top CGB Agent'], ['Top TBI Agent']] },
+  {
+    quest: "Dreamer's Challenge Quest",
+    resets: 1,
+    sides: [
+      ['Nightmare Knight', 'Nightmare Walker', 'Lord Protector'],
+      ['Bone Brother', 'Skull and Bones', 'Dread Lord'],
+    ],
+  },
+  // In Service of Yalahar has two separate choices: who you followed, and which addon you took.
+  {
+    quest: 'In Service of Yalahar Quest',
+    resets: 2,
+    sides: [['Follower of Azerus'], ['Follower of Palimuth'], ['Turncoat']],
+  },
+  { quest: 'In Service of Yalahar Quest', resets: 1, sides: [['Yalahari of Power'], ['Yalahari of Wisdom']] },
+]
+
+export type QuestChoice = {
+  quest: string
+  resets: number
+  /** Achievement keys per side (names the catalog doesn't know are left out). */
+  sides: string[][]
+  /** Achievement points per side. */
+  points: number[]
+}
+
+const cache = new WeakMap<Catalog, QuestChoice[]>()
+
+/** The choices, in the catalog's achievement keys. */
+export function questChoices(catalog: Catalog): QuestChoice[] {
+  let out = cache.get(catalog)
+  if (out) return out
+  out = []
+  for (const spec of QUEST_CHOICE_SPECS) {
+    const sides = spec.sides.map((names) =>
+      names.map((n) => catalog.byName.achievement?.get(normalizeLookup(n))).filter((k): k is string => k != null),
+    )
+    if (sides.filter((s) => s.length).length < 2) continue
+    const points = sides.map((s) => s.reduce((n, k) => n + (catalog.index.achievement.get(k)?.points ?? 0), 0))
+    out.push({ quest: spec.quest, resets: spec.resets, sides, points })
+  }
+  cache.set(catalog, out)
+  return out
+}
+
+/** Points no character can have without a reset: every side but the best one, summed over choices. */
+export function resetOnlyPoints(catalog: Catalog): number {
+  let n = 0
+  for (const ch of questChoices(catalog)) n += ch.points.reduce((a, b) => a + b, 0) - Math.max(...ch.points)
+  return n
+}
+
+export type ChoiceBlock = {
+  quest: string
+  resets: number
+  /** Names of the achievements the character has from this choice (the side they took). */
+  taken: string[]
+}
+
+/**
+ * Achievements the character can only get with a quest reset: the other sides of every choice
+ * they have already made. Choices they haven't made block nothing.
+ */
+export function blockedAchievements(catalog: Catalog, owned: Iterable<string>): Map<string, ChoiceBlock> {
+  const have = owned instanceof Set ? (owned as Set<string>) : new Set(owned)
+  const out = new Map<string, ChoiceBlock>()
+  for (const ch of questChoices(catalog)) {
+    const taken = ch.sides.map((s) => s.some((k) => have.has(k)))
+    if (!taken.some(Boolean)) continue
+    const names = ch.sides
+      .flat()
+      .filter((k) => have.has(k))
+      .map((k) => catalog.index.achievement.get(k)?.name ?? k)
+    ch.sides.forEach((s, i) => {
+      if (taken[i]) return
+      for (const k of s) out.set(k, { quest: ch.quest, resets: ch.resets, taken: names })
+    })
+  }
+  return out
+}
+
+/**
+ * Points the character already holds beyond one side per choice (they bought a reset, or the data
+ * mixes sides). Added to the maximum so it never sits below what they have.
+ */
+export function pointsBeyondOneSide(catalog: Catalog, owned: Iterable<string>): number {
+  const have = owned instanceof Set ? (owned as Set<string>) : new Set(owned)
+  let n = 0
+  for (const ch of questChoices(catalog)) {
+    let held = 0
+    for (const k of ch.sides.flat()) if (have.has(k)) held += catalog.index.achievement.get(k)?.points ?? 0
+    n += Math.max(0, held - Math.max(...ch.points))
+  }
+  return n
+}
+
+/** For a choice not made yet: the other sides' names, keyed by achievement. */
+export function openChoices(catalog: Catalog, owned: Iterable<string>): Map<string, { quest: string; others: string[] }> {
+  const have = owned instanceof Set ? (owned as Set<string>) : new Set(owned)
+  const out = new Map<string, { quest: string; others: string[] }>()
+  for (const ch of questChoices(catalog)) {
+    if (ch.sides.some((s) => s.some((k) => have.has(k)))) continue
+    ch.sides.forEach((s, i) => {
+      const others = ch.sides
+        .filter((_, j) => j !== i)
+        .map((o) => catalog.index.achievement.get(o[0]!)?.name ?? o[0]!)
+      for (const k of s) out.set(k, { quest: ch.quest, others })
+    })
+  }
+  return out
+}

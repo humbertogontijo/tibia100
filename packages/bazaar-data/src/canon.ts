@@ -50,6 +50,22 @@ export function achievementIdIndex(): Map<string, string> {
   return index
 }
 
+/**
+ * Achievement titles as the auction page shows them → client ids, with the current wiki catalog.
+ * Facts keep the titles (`achievement_names`) and ids are worked out when facts are read, so a
+ * catalog update (`bun run wiki:build`) reaches every stored auction without fetching it again.
+ */
+export function achievementIdsFromNames(names: readonly string[]): { ids: string[]; unknown: string[] } {
+  const ids = new Set<string>()
+  const unknown = new Set<string>()
+  for (const n of names) {
+    const id = resolveAchievementId(n)
+    if (id) ids.add(id)
+    else if (n.trim()) unknown.add(n)
+  }
+  return { ids: [...ids].sort(), unknown: [...unknown].sort() }
+}
+
 /** Resolve a title (or legacy name-slug) to an achievement id; numeric ids pass through. */
 export function resolveAchievementId(titleOrSlug: string): string | null {
   const t = titleOrSlug.trim()

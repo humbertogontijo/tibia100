@@ -1,5 +1,5 @@
 {
-  "name": "@tibia-true-face/tibia-wiki",
+  "name": "@tibia100/tibia-wiki",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
     "./generated/v1/titles": "./generated/v1/titles.ts"
   },
   "dependencies": {
-    "@tibia-true-face/shared": "workspace:*"
+    "@tibia100/shared": "workspace:*"
   },
   "scripts": {
     "build-catalog": "bun run scripts/build-catalog.ts",

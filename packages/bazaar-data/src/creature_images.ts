@@ -61,7 +61,7 @@ function candidateKeys(name: string): string[] {
 }
 
 async function getJson<T>(path: string): Promise<T> {
-  const res = await fetch(`${API}/${path}`, { headers: { 'user-agent': 'tibia-true-face-site-builder' } })
+  const res = await fetch(`${API}/${path}`, { headers: { 'user-agent': 'tibia100-site-builder' } })
   if (!res.ok) throw new Error(`TibiaData ${path}: HTTP ${res.status}`)
   return (await res.json()) as T
 }

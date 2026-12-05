@@ -39,7 +39,7 @@ import {
   type UserSettings,
   type WorldData,
   type WorldTypeId,
-} from '@tibia-true-face/tibia-observer'
+} from '@tibia100/tibia-observer'
 import { IconAlert, IconCheck, IconDownload, IconExternal, IconPlus, IconTrash } from '../components/icons'
 import './observer.css'
 
@@ -245,7 +245,7 @@ function HostAccess({
           Allow access
         </button>
       ) : (
-        <p className="field-hint">Click the TrueFace extension icon in your browser's toolbar and choose “Allow access”, then reload this page.</p>
+        <p className="field-hint">Click the tibia100 extension icon in your browser's toolbar and choose “Allow access”, then reload this page.</p>
       )}
       <ErrorBanner error={error} />
     </section>
@@ -1052,7 +1052,7 @@ function Alerts({ send, state, onChange }: { send: BridgeSend; state: ObserverSt
         <h2 className="section-title">Desktop alerts</h2>
         <p className="muted small">
           The extension checks Observer in the background and shows a system notification for anything new your rules match, even
-          with TrueFace closed (the browser has to be running).
+          with tibia100 closed (the browser has to be running).
         </p>
       </div>
       <label className="toggle">

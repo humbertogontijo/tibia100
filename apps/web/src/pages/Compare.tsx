@@ -1,11 +1,15 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { characterMeta } from '../components/CharacterBits'
+import { CompletionRadar } from '../components/Completion'
 import { IconPlus, IconSwap } from '../components/icons'
+import { PasteCharacterButton, ShareCharacterButton } from '../components/ShareCharacter'
 import { RarityCell, Segmented, TierBadge } from '../components/ui'
 import { holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ownedCount, useCharacters, type Character } from '../data/characters'
+import { completionOf, formatCompletion, PART_LABEL, PARTS } from '../lib/completion'
+import { useCountResets, useScoreParts } from '../data/prefs'
 import { byRarity, outfitPct, ownedSet } from '../lib/insights'
 import { tierOf } from '../lib/rarity'
 import { PageSkeleton } from './Character'
@@ -33,18 +37,24 @@ export function ComparePage() {
         <div className="page-head">
           <div>
             <h1>Compare</h1>
-            <p>Put two characters side by side and see who has the rarer collection.</p>
+            <p>Put two characters side by side and see who is closer to 100%.</p>
           </div>
         </div>
         <div className="card empty">
           <h3>You need two characters to compare</h3>
           <p>
-            Add another of your own, or open a share link from a friend and save it.
+            Add another of your own, or paste a character a friend shared with you.
             {characters.length === 1 && ` You have ${characters[0]!.name} so far.`}
           </p>
-          <Link to="/add" className="btn btn-primary" style={{ marginTop: 14 }}>
-            <IconPlus /> Add character
-          </Link>
+          <div className="row gap-8 wrap" style={{ marginTop: 14, justifyContent: 'center' }}>
+            <Link to="/add" className="btn btn-primary">
+              <IconPlus /> Add character
+            </Link>
+            <PasteCharacterButton
+              onAdded={(c) => characters.length === 1 && setPair(characters[0]!.id, c.id)}
+            />
+            {characters.length === 1 && <ShareCharacterButton characters={characters} />}
+          </div>
         </div>
       </div>
     )
@@ -56,22 +66,40 @@ export function ComparePage() {
       <div className="page-head">
         <div>
           <h1>Compare</h1>
-          <p>Who has more, and who has rarer? Click a category to see exactly what differs.</p>
+          <p>
+            Who is closer to 100%, and where? Click a category to see exactly what differs. Share a character with a
+            friend, or paste one they sent you.
+          </p>
+        </div>
+        <div className="row gap-8">
+          <ShareCharacterButton characters={characters} />
+          <PasteCharacterButton label="Paste" onAdded={(c) => setPair(c.id === idA ? idB : idA, c.id)} />
         </div>
       </div>
 
       <div className="vs">
-        <Picker label="Character A" value={idA} characters={characters} onChange={(v) => setPair(v, idB)} />
+        <Picker
+          label="Character A"
+          value={idA}
+          characters={characters}
+          onChange={(v) => setPair(v, idB)}
+        />
         <button type="button" className="btn btn-icon vs-swap" aria-label="Swap characters" onClick={() => setPair(idB, idA)}>
           <IconSwap />
         </button>
-        <Picker label="Character B" value={idB} characters={characters} onChange={(v) => setPair(idA, v)} />
+        <Picker
+          label="Character B"
+          value={idB}
+          characters={characters}
+          onChange={(v) => setPair(idA, v)}
+        />
       </div>
 
       {a && b && a.id === b.id && <div className="banner">Pick two different characters.</div>}
 
       {a && b && a.id !== b.id && (
         <>
+          <CompareCompletion catalog={catalog} a={a} b={b} />
           <div className="card card-pad" style={{ marginBottom: 24 }}>
             <div className="row between" style={{ marginBottom: 10 }}>
               <div>
@@ -100,6 +128,49 @@ export function ComparePage() {
           />
         </>
       )}
+    </div>
+  )
+}
+
+/** Both scores and the counted parts, side by side. */
+function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; b: Character }) {
+  const [parts] = useScoreParts()
+  const [resets] = useCountResets()
+  const ca = completionOf(catalog, a, parts, resets)
+  const cb = completionOf(catalog, b, parts, resets)
+  const pct = (c: typeof ca, k: (typeof PARTS)[number]) => (c.max[k] ? Math.floor((1000 * c.have[k]) / c.max[k]) / 10 : 0)
+  return (
+    <div className="card card-pad compare-completion" style={{ marginBottom: 16 }}>
+      {[
+        [a, ca],
+        [b, cb],
+      ].map(([c, comp], i) => {
+        const ch = c as Character
+        const cc = comp as typeof ca
+        const other = i === 0 ? cb : ca
+        return (
+          <div key={ch.id} className={`cc-side${i === 1 ? ' cc-right' : ''}`}>
+            <CompletionRadar completion={cc} size={72} />
+            <div>
+              <div className="muted small">{ch.name}</div>
+              <div className={`cc-pct${cc.ratio > other.ratio ? ' lead' : ''}`}>{formatCompletion(cc.ratio)}</div>
+            </div>
+          </div>
+        )
+      })}
+      <div className="cc-parts">
+        {PARTS.filter((k) => parts.includes(k)).map((k) => {
+          const x = pct(ca, k)
+          const y = pct(cb, k)
+          return (
+            <div key={k} className="cc-part">
+              <span className={x > y ? 'lead' : undefined}>{x}%</span>
+              <span className="muted">{PART_LABEL[k]}</span>
+              <span className={y > x ? 'lead' : undefined}>{y}%</span>
+            </div>
+          )
+        })}
+      </div>
     </div>
   )
 }

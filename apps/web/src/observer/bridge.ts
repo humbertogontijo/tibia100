@@ -1,5 +1,5 @@
 /**
- * Talk to the TrueFace browser extension from the site. Its content script marks the page with
+ * Talk to the tibia100 browser extension from the site. Its content script marks the page with
  * `<html data-ttf-extension>` and relays window.postMessage requests to the extension.
  */
 import { useEffect, useState } from 'react'
@@ -10,7 +10,7 @@ import {
   unwrap,
   type BridgeResponse,
   type BridgeSend,
-} from '@tibia-true-face/tibia-observer'
+} from '@tibia100/tibia-observer'
 
 const TIMEOUT_MS = 60_000
 

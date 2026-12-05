@@ -4,11 +4,13 @@ import { Layout } from './components/Layout'
 import { ToastProvider } from './components/ui'
 import { CatalogProvider } from './data/CatalogProvider'
 import { routerBasename } from './lib/paths'
+import { AboutPage } from './pages/About'
 import { AddCharacterPage } from './pages/AddCharacter'
 import { CharacterPage, SharedCharacterPage } from './pages/Character'
 import { ComparePage } from './pages/Compare'
 import { ExplorePage } from './pages/Explore'
 import { HomePage } from './pages/Home'
+import { SnapshotPage } from './pages/Snapshot'
 import { ToolsPage } from './pages/Tools'
 
 function ScrollToTop() {
@@ -30,11 +32,13 @@ export default function App() {
               <Route index element={<HomePage />} />
               <Route path="add" element={<AddCharacterPage />} />
               <Route path="c/:id" element={<CharacterPage />} />
+              <Route path="snapshot/:auctionId" element={<SnapshotPage />} />
               <Route path="s" element={<SharedCharacterPage />} />
               <Route path="compare" element={<ComparePage />} />
               <Route path="explore" element={<ExplorePage />} />
               <Route path="tools" element={<ToolsPage />} />
               <Route path="tools/:tool" element={<ToolsPage />} />
+              <Route path="about" element={<AboutPage />} />
               <Route path="bosses" element={<Navigate to="/tools/creature-checker" replace />} />
               {/* Old routes */}
               <Route path="characters" element={<Navigate to="/" replace />} />

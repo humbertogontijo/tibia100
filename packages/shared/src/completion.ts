@@ -1,8 +1,15 @@
 /**
- * Tibia completion score, the same definition community tools use (e.g. GuildStats' "Tibia
- * Completed"):
+ * Tibia completion score: the average of how complete each category is.
  *
- *   (boss points + charm points + achievement points × 10 + titles × 100) / max possible
+ *   score = mean over the counted categories of (have ÷ everything available)
+ *
+ * Each category is counted in the game's own unit where it has one (charm points, boss points,
+ * achievement points) and in plain items otherwise (titles, quest lines, outfits and addons,
+ * mounts, Animus Masteries). There are no cross-category weights: every category the player
+ * counts is an equal share, and players can leave categories out.
+ *
+ * GuildStats' "Tibia Completed" is a different formula (a points sum with achievement points × 10
+ * and titles × 100); `guildstatsRatio` reproduces it for reference.
  *
  * Charm points include the one-time Echo Warden bonus per creature. Point values follow TibiaWiki
  * (Cyclopedia → Bestiary difficulties, Bosstiary table, Echo Warden). The maxima are not
@@ -61,8 +68,9 @@ export const BOSS_KILLS: Record<BossClass, [number, number, number]> = {
   Nemesis: [1, 3, 5],
 }
 
-export const ACHIEVEMENT_WEIGHT = 10
-export const TITLE_WEIGHT = 100
+/** GuildStats' weights, only for `guildstatsRatio`. */
+export const GUILDSTATS_ACHIEVEMENT_WEIGHT = 10
+export const GUILDSTATS_TITLE_WEIGHT = 100
 
 export function asDifficulty(s: string | null | undefined): BestiaryDifficulty | null {
   return BESTIARY_DIFFICULTIES.includes(s as BestiaryDifficulty) ? (s as BestiaryDifficulty) : null
@@ -90,28 +98,70 @@ export function bossPointsAt(bossClass: string | null | undefined, step: number)
   return BOSS_STEP_POINTS[c][Math.max(0, Math.min(3, Math.trunc(step)))]!
 }
 
+/**
+ * Outfit items (the outfit and each addon count one) held at an addon mask (bit 1 first addon,
+ * bit 2 second; null = not owned). `rule`: `none` the outfit has no addons, `one` only one addon
+ * can be had. `everyone`: every character starts with the outfit, so only its addons count.
+ */
+export function outfitItems(addons: number | null | undefined, rule?: 'none' | 'one', everyone = false): number {
+  if (addons == null) return 0
+  const base = everyone ? 0 : 1
+  if (rule === 'none') return base
+  const bits = (addons & 1 ? 1 : 0) + (addons & 2 ? 1 : 0)
+  return base + (rule === 'one' ? Math.min(1, bits) : bits)
+}
+
+export function outfitMaxItems(rule?: 'none' | 'one', everyone = false): number {
+  return outfitItems(3, rule, everyone)
+}
+
 export function bossMaxPoints(bossClass: string | null | undefined): number {
   return bossPointsAt(bossClass, 3)
 }
 
+/** What a character has (or the most there is) per category, each in its own unit. */
 export type CompletionParts = {
   /** Bestiary charm points, Echo Warden bonus included. */
   charm: number
+  /** Boss points. */
   boss: number
-  /** Achievement points × 10. */
+  /** Achievement points. */
   achievements: number
-  /** Titles × 100. */
   titles: number
+  /** Finished quest lines. */
+  quests: number
+  /** Outfit items: see `outfitItems`. */
+  outfits: number
+  mounts: number
+  /** Animus Masteries. */
+  animus: number
 }
 
-export const COMPLETION_PARTS: (keyof CompletionParts)[] = ['charm', 'boss', 'achievements', 'titles']
+export type PartKey = keyof CompletionParts
 
-export function completionTotal(p: CompletionParts): number {
-  return p.charm + p.boss + p.achievements + p.titles
+export const COMPLETION_PARTS: PartKey[] = ['charm', 'boss', 'achievements', 'titles', 'quests', 'outfits', 'mounts', 'animus']
+/** The categories GuildStats' "Tibia Completed" covers. */
+export const GUILDSTATS_PARTS: PartKey[] = ['charm', 'boss', 'achievements', 'titles']
+
+/** How complete one category is, in [0, 1] (0 when there is nothing to have). */
+export function partRatio(have: CompletionParts, max: CompletionParts, k: PartKey): number {
+  return max[k] > 0 ? Math.min(1, have[k] / max[k]) : 0
 }
 
-/** Score in [0, 1]; 0 when nothing can be scored. */
-export function completionRatio(have: CompletionParts, max: CompletionParts): number {
-  const m = completionTotal(max)
-  return m > 0 ? Math.min(1, completionTotal(have) / m) : 0
+/**
+ * The score in [0, 1]: the average of the categories in `parts` (all by default). Categories with
+ * nothing available are skipped; 0 when none is left.
+ */
+export function completionRatio(have: CompletionParts, max: CompletionParts, parts: PartKey[] = COMPLETION_PARTS): number {
+  const counted = parts.filter((k) => max[k] > 0)
+  if (!counted.length) return 0
+  return counted.reduce((n, k) => n + partRatio(have, max, k), 0) / counted.length
+}
+
+/** GuildStats' "Tibia Completed": (charm + boss points + achievement points × 10 + titles × 100) ÷ max. */
+export function guildstatsRatio(have: CompletionParts, max: CompletionParts): number {
+  const sum = (p: CompletionParts) =>
+    p.charm + p.boss + p.achievements * GUILDSTATS_ACHIEVEMENT_WEIGHT + p.titles * GUILDSTATS_TITLE_WEIGHT
+  const m = sum(max)
+  return m > 0 ? Math.min(1, sum(have) / m) : 0
 }

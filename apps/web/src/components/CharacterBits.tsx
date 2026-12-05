@@ -1,14 +1,28 @@
-import { useEffect, useRef, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { countPercentile, holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
-import { ownedCount, type Character } from '../data/characters'
-import { outfitFullPct, rarestOwned, type Owned } from '../lib/insights'
-import { formatPct, TIER_MAX_PCT, tierOf } from '../lib/rarity'
+import { METRIC_LABEL, type Catalog } from '../data/catalog'
+import type { Character } from '../data/characters'
+import { AXES, AXIS_LABEL, axisShare, completionOf } from '../lib/completion'
+import { useCountResets, useScoreParts } from '../data/prefs'
+import { rarestOwned, type Owned } from '../lib/insights'
+import { formatPct, tierOf } from '../lib/rarity'
 import { outfitSprite } from '../lib/sprites'
-import { Sprite, TierBadge } from './ui'
+import { ScoreBadge } from './Completion'
+import { useOpenEntry } from './EntryDetails'
+import { CheckButton, Dialog, Sprite, TierBadge } from './ui'
 
 /** The character's look: their rarest owned outfit, else a monogram. */
-export function Avatar({ catalog, character, large }: { catalog: Catalog | null; character: Character; large?: boolean }) {
+export function Avatar({
+  catalog,
+  character,
+  large,
+  small,
+}: {
+  catalog: Catalog | null
+  character: Character
+  large?: boolean
+  small?: boolean
+}) {
   let src: string | null = null
   if (catalog) {
     const best = Object.entries(character.outfit)
@@ -21,7 +35,7 @@ export function Avatar({ catalog, character, large }: { catalog: Catalog | null;
     }
   }
   return (
-    <span className={large ? 'avatar avatar-lg' : 'avatar'}>
+    <span className={large ? 'avatar avatar-lg' : small ? 'avatar avatar-sm' : 'avatar'}>
       <Sprite src={src} alt={character.name} />
     </span>
   )
@@ -33,10 +47,10 @@ export function characterMeta(c: Character): string[] {
   )
 }
 
-const CARD_METRICS: Metric[] = ['achievement', 'bosstiary', 'mount']
-
 export function CharacterCard({ catalog, character }: { catalog: Catalog | null; character: Character }) {
-  const top = catalog ? rarestOwned(catalog, character, 1)[0] : undefined
+  const [parts] = useScoreParts()
+  const [resets] = useCountResets()
+  const completion = catalog ? completionOf(catalog, character, parts, resets) : null
   return (
     <Link to={`/c/${character.id}`} className="card char-card">
       <div className="head">
@@ -47,34 +61,26 @@ export function CharacterCard({ catalog, character }: { catalog: Catalog | null;
         </div>
         {character.source.kind === 'shared' && <span className="badge tier-common">Friend</span>}
       </div>
-      <div className="stats">
-        {CARD_METRICS.map((m) => {
-          const n = ownedCount(character, m, catalog ?? undefined)
-          const p = catalog && n ? countPercentile(catalog, m, n) : null
-          return (
-            <div className="mini-stat" key={m}>
-              <div className="v">{n}</div>
-              <div className="l">
-                {METRIC_LABEL[m]}
-                {p != null ? ` · top ${Math.max(1, 100 - p)}%` : ''}
-              </div>
-            </div>
-          )
-        })}
-      </div>
-      {top ? <RareLine item={top} /> : <span className="muted small">Add achievements, bosses and more to see what's rare →</span>}
+      {completion && (
+        <>
+          <ScoreBadge completion={completion} />
+          <div className="stats">
+            {AXES.map((a) => {
+              const f = axisShare(completion, a)
+              return f == null ? null : (
+                <div className="mini-stat" key={a}>
+                  <div className="v">{Math.floor(100 * f)}%</div>
+                  <div className="l">{AXIS_LABEL[a]}</div>
+                </div>
+              )
+            })}
+          </div>
+        </>
+      )}
+      {completion && completion.ratio === 0 && (
+        <span className="muted small">Fill in your bestiary, bosses, achievements and collection to see your score →</span>
+      )}
     </Link>
-  )
-}
-
-function RareLine({ item }: { item: Owned }) {
-  return (
-    <div className="row gap-8 small" style={{ minWidth: 0 }}>
-      <span className="muted">Rarest:</span>
-      <b style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.entry.name}</b>
-      <span className="grow" />
-      <TierBadge pct={item.pct} />
-    </div>
   )
 }
 
@@ -95,93 +101,126 @@ export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
   )
 }
 
-/** Entries held by under 1% of characters (or nobody in the sample): epic or rarer. */
-function rareCount(catalog: Catalog, m: Metric): number {
-  return (catalog[m] as AnyEntry[]).filter((e) => {
-    const pct = m === 'outfit' ? outfitFullPct(catalog, e as OutfitEntry) : holderPct(catalog, m, e)
-    return pct == null || pct < TIER_MAX_PCT.epic
-  }).length
-}
+const SHOWCASE_MAX = 3
+const PICK_FROM = 30
+const showcaseId = (o: Owned) => `${o.metric}:${o.entry.key}`
 
 /**
- * The category picker shared by the character and Explore pages: one card per category. With a
- * character it shows what they have out of the total and how they compare; without one, the
- * category's size and how much of it is rare.
+ * The character's showcase next to their name: the rare things they picked, or their rarest ones.
+ * With `onPick`, a "Change" button opens a picker over their rarest things.
  */
-export function MetricTabs({
+export function Showcase({
   catalog,
-  selected,
-  onSelect,
   character,
-  editable,
+  onPick,
 }: {
   catalog: Catalog
-  selected: Metric
-  onSelect: (m: Metric) => void
-  character?: Character
-  editable?: boolean
+  character: Character
+  onPick?: (ids: string[] | undefined) => void
 }) {
-  const ref = useRef<HTMLDivElement>(null)
-  // On phones the cards are one swipeable row: keep the selected one in view (only the row
-  // scrolls, never the page).
-  useEffect(() => {
-    const row = ref.current
-    const card = row?.querySelector<HTMLElement>('[aria-selected="true"]')
-    if (!row || !card || row.scrollWidth <= row.clientWidth) return
-    const pad = 16
-    const left = card.offsetLeft - row.offsetLeft
-    if (left - pad < row.scrollLeft) row.scrollTo({ left: left - pad, behavior: 'smooth' })
-    else if (left + card.offsetWidth + pad > row.scrollLeft + row.clientWidth)
-      row.scrollTo({ left: left + card.offsetWidth + pad - row.clientWidth, behavior: 'smooth' })
-  }, [selected])
+  const rarest = useMemo(() => rarestOwned(catalog, character, PICK_FROM), [catalog, character])
+  const byId = useMemo(() => new Map(rarest.map((o) => [showcaseId(o), o])), [rarest])
+  // Picks the character no longer has (or that fell out of the rarest) are skipped.
+  const picked = (character.showcase ?? []).map((id) => byId.get(id)).filter((o): o is Owned => o != null)
+  const shown = picked.length ? picked : rarest.slice(0, SHOWCASE_MAX)
+  const [open, setOpen] = useState(false)
+  const openEntry = useOpenEntry()
+  const [choice, setChoice] = useState<string[]>([])
 
+  if (!rarest.length) return null
   return (
-    <div ref={ref} className="overview" role="tablist" aria-label="Categories">
-      {METRICS.map((m) => {
-        const total = catalog[m].length
-        let value: ReactNode
-        let foot: ReactNode
-        if (character) {
-          const n = ownedCount(character, m, catalog)
-          const p = n ? countPercentile(catalog, m, n) : null
-          value = (
+    <div className="showcase">
+      {shown.map((o) => (
+        <button
+          type="button"
+          key={showcaseId(o)}
+          onClick={() => openEntry?.({ metric: o.metric, key: o.entry.key })}
+          className={`showcase-badge tier-${tierOf(o.pct)}`}
+          title={`${METRIC_LABEL[o.metric]} · ${o.pct == null ? 'none seen on the Char Bazaar' : `${formatPct(o.pct)} of characters`}`}
+        >
+          <b>{o.entry.name}</b>
+          <small>{o.pct == null ? 'none seen' : formatPct(o.pct)}</small>
+        </button>
+      ))}
+      {onPick && (
+        <button
+          type="button"
+          className="linkish small"
+          onClick={() => {
+            setChoice(shown.map(showcaseId))
+            setOpen(true)
+          }}
+        >
+          Change
+        </button>
+      )}
+      {onPick && (
+        <Dialog
+          open={open}
+          onClose={() => setOpen(false)}
+          title="Show off"
+          subtitle={`Pick up to ${SHOWCASE_MAX} of your rarest things to show next to your name.`}
+          footer={
             <>
-              {n} <small>/ {total}</small>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  onPick(undefined)
+                  setOpen(false)
+                }}
+              >
+                Use my rarest
+              </button>
+              <span className="grow" />
+              <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={!choice.length}
+                onClick={() => {
+                  onPick(choice)
+                  setOpen(false)
+                }}
+              >
+                Save
+              </button>
             </>
-          )
-          foot =
-            p != null ? (
-              <>
-                More than <b>{p}%</b> of characters
-              </>
-            ) : editable ? (
-              'Not filled in yet'
-            ) : (
-              'None recorded'
-            )
-        } else {
-          value = total.toLocaleString()
-          foot = (
-            <>
-              <b className="rare">{rareCount(catalog, m)}</b> held by under {TIER_MAX_PCT.epic}%
-            </>
-          )
-        }
-        return (
-          <button
-            key={m}
-            type="button"
-            role="tab"
-            className="stat-card"
-            aria-selected={selected === m}
-            onClick={() => onSelect(m)}
-          >
-            <span className="label">{METRIC_LABEL[m]}</span>
-            <span className="value">{value}</span>
-            <span className="foot">{foot}</span>
-          </button>
-        )
-      })}
+          }
+        >
+          <ul className="plan-list card">
+            {rarest.map((o) => {
+              const id = showcaseId(o)
+              const on = choice.includes(id)
+              return (
+                <li key={id} className="plan-row">
+                  <CheckButton
+                    on={on}
+                    label={o.entry.name}
+                    onToggle={() =>
+                      setChoice((c) => (on ? c.filter((x) => x !== id) : c.length < SHOWCASE_MAX ? [...c, id] : c))
+                    }
+                  />
+                  <div className="grow" style={{ minWidth: 0 }}>
+                    <div className="plan-name">
+                      <b>{o.entry.name}</b>
+                      <TierBadge pct={o.pct} />
+                    </div>
+                    <div className="plan-meta">
+                      {METRIC_LABEL[o.metric]} · {o.pct == null ? 'none seen' : `${formatPct(o.pct)} of characters`}
+                    </div>
+                  </div>
+                </li>
+              )
+            })}
+          </ul>
+          <p className="muted small" style={{ marginTop: 8 }}>
+            {choice.length} of {SHOWCASE_MAX} picked{choice.length >= SHOWCASE_MAX ? '. Untick one to pick another.' : '.'}
+          </p>
+        </Dialog>
+      )}
     </div>
   )
 }

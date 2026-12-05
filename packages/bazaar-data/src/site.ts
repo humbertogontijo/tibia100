@@ -1,8 +1,9 @@
 /**
  * Build the web app's static data bundle from auction facts + the TibiaWiki catalog.
  *
- *   <out>/catalog.json      every trackable thing, with readable names and bazaar holder counts
- *   <out>/bazaar/<xx>.json  latest auction snapshot per character name, sharded by name hash
+ *   <out>/catalog.json       every trackable thing, with readable names and bazaar holder counts
+ *   <out>/bazaar/<xx>.json   latest auction snapshot per character name, sharded by name hash
+ *   <out>/auctions/<xx>.json every auction snapshot, sharded by auction id
  *
  * Shards reference catalog entries by **index** (bitsets), so a shard is only valid for the
  * catalog it was built with; both carry the same `version`.
@@ -17,9 +18,14 @@ import mountsWiki from '../../../scrapers/tibia-wiki/generated/v1/mounts.ts'
 import outfitsWiki from '../../../scrapers/tibia-wiki/generated/v1/outfits.ts'
 import questsWiki from '../../../scrapers/tibia-wiki/generated/v1/quests.ts'
 import titlesWiki from '../../../scrapers/tibia-wiki/generated/v1/titles.ts'
-import { ACHIEVEMENT_WEIGHT, bossPointsAt, charmPointsFor } from '../../shared/src/completion.ts'
+import {
+  COMPLETION_PARTS,
+  bossPointsAt,
+  charmPointsFor,
+  outfitItems,
+} from '../../shared/src/completion.ts'
 import { CREATURE_IMAGES_PATH } from './creature_images.ts'
-import { creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
+import { achievementIdsFromNames, creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
 import { iterAllFactRows } from './store.ts'
@@ -34,6 +40,11 @@ export function nameShard(name: string): string {
     h = Math.imul(h, 0x01000193) >>> 0
   }
   return (h % SHARD_COUNT).toString(16).padStart(2, '0')
+}
+
+/** Auction-id shard; the web app computes the same. */
+export function auctionShard(auctionId: number): string {
+  return (((auctionId % SHARD_COUNT) + SHARD_COUNT) % SHARD_COUNT).toString(16).padStart(2, '0')
 }
 
 export function normalizeName(name: string): string {
@@ -66,6 +77,16 @@ export function wikiPlaces(raw: string | null | undefined, max = 4): string[] | 
     if (out.length >= max) break
   }
   return out.length ? out : undefined
+}
+
+/** Matches auction title names to the wiki's: the game spells a few differently
+ * ("Beastrider" vs. the wiki's "Beaststrider", "Armourer" vs. "Armorer"). */
+export function titleLookupKey(name: string): string {
+  return name
+    .toLowerCase()
+    .replace(/beastrider/g, 'beaststrider')
+    .replace(/armourer/g, 'armorer')
+    .replace(/[^a-z0-9]/g, '')
 }
 
 const titleCaseQuest = (key: string) =>
@@ -106,20 +127,23 @@ export type SiteCatalog = {
   /** Achievement points (sum over earned achievements) at percentiles 0..100. */
   pointsDistribution: number[]
   /**
-   * Completion points without titles and Echo Wardens (the bazaar doesn't show them): charm points
-   * of completed bestiary entries + boss points + achievement points × 10, at percentiles 0..100,
-   * over auctions that recorded bestiary and bosstiary steps. `n`: how many auctions.
+   * Completion points per part (`COMPLETION_PARTS` order, see `packages/shared/src/completion.ts`)
+   * for every auction that kept all detail sections (bestiary and bosstiary steps, titles, animus
+   * masteries), each in its own unit (see `CompletionParts`). Echo Wardens aren't shown on
+   * auctions, so `charm` leaves them out. The site scores these over the categories a visitor
+   * counts to place a character among them.
    */
-  scoreDistribution: { n: number; q: number[] }
-  /** Character titles (not tracked by the bazaar). Count ×100 in the completion score. */
-  title: {
-    key: string
-    name: string
+  scoreSample: number[][]
+  /** Character titles. `holders` / `titlePopulation`: auctions that list their titles. */
+  title: (Base & {
     female?: string
     permanent: boolean
     description?: string
     notes?: string
-  }[]
+  })[]
+  titlePopulation: number
+  /** Auctions that recorded bestiary details, the base of each bestiary entry's `animus` count. */
+  animusPopulation: number
   worlds: string[]
   achievement: (Base & {
     grade: number | null
@@ -135,9 +159,11 @@ export type SiteCatalog = {
    * step. `steps[s]`: characters at exactly step `s` (bestiary 0-4, 4 = completed; bosstiary 0-3:
    * killed, Prowess, Expertise, Mastery). */
   /** `rare`: TibiaWiki "Very Rare" occurrence (double charm points, 5 kills). `loc`: places it lives. */
+  /** `animus`: characters with the creature's Animus Mastery (out of `animusPopulation`). */
   bestiary: (Base & {
     class: string | null
     difficulty: string | null
+    animus?: number
     rare?: true
     loc?: string[]
     img?: string
@@ -168,6 +194,8 @@ export type SiteCatalog = {
 
 /** Compact snapshot of one auctioned character (see `encodeBits`). */
 export type BazaarSnapshot = {
+  /** Char Bazaar auction id. */
+  i: number
   n: string
   w: string
   v: string
@@ -186,6 +214,9 @@ export type BazaarSnapshot = {
    * auctions that recorded steps; `b` / `x` still list the creatures with any progress. */
   bs?: string
   xs?: string
+  /** Titles and Animus Masteries (bitsets over `title` / `bestiary`); only auctions with details. */
+  t?: string
+  am?: string
   /** Metrics this snapshot could not capture. */
   u?: Metric[]
 }
@@ -257,6 +288,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   const title: SiteCatalog['title'] = titlesWiki.map((t) => ({
     key: t.slug,
     name: t.name,
+    holders: 0,
     ...(t.female ? { female: t.female } : {}),
     permanent: t.permanent,
     ...(t.description ? { description: t.description } : {}),
@@ -331,6 +363,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   // first, then name them from the wiki where a matching "<line> Quest" page exists.
   const facts: AuctionFact[] = []
   for (const row of iterAllFactRows()) facts.push(rowToAuctionFact(row))
+  reportUnknownAchievements(facts)
   const seenAuctions = new Set<number>()
   const uniqueFacts = facts
     .filter((f) =>
@@ -416,11 +449,21 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     number[]
   >
   const pointCounts: number[] = []
-  const scoreCounts: number[] = []
+  const titleIdx = new Map<string, number>()
+  title.forEach((t, i) => {
+    titleIdx.set(titleLookupKey(t.name), i)
+    if (t.female) titleIdx.set(titleLookupKey(t.female), i)
+  })
+  let titlePopulation = 0
+  let animusPopulation = 0
+  const animusCount = new Array<number>(bestiary.length).fill(0)
+  const unmatchedTitles = new Map<string, number>()
+  const scoreSample: number[][] = []
   const worlds = new Set<string>()
   let minEnd: string | null = null
   let maxEnd: string | null = null
   const latestByName = new Map<string, BazaarSnapshot>()
+  const byAuctionId = new Map<number, BazaarSnapshot>()
 
   // Auction table, newest first: fact j (ascending by date) lands at row `total - 1 - j`.
   const total = uniqueFacts.length
@@ -523,18 +566,42 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       }
       counts[metric].push(complete)
     }
+    // Titles and Animus Masteries: only auctions that kept the detail sections list them.
+    let titleSet: Set<number> | null = null
+    if (f.details?.titles) {
+      titleSet = new Set()
+      titlePopulation += 1
+      for (const name of f.details.titles) {
+        const i = titleIdx.get(titleLookupKey(name))
+        if (i == null) unmatchedTitles.set(name, (unmatchedTitles.get(name) ?? 0) + 1)
+        else titleSet.add(i)
+      }
+      for (const i of titleSet) title[i]!.holders! += 1
+    }
+    let animusSet: Set<number> | null = null
+    if (f.details?.bestiary && !unknown.has('bestiary')) {
+      animusSet = new Set()
+      animusPopulation += 1
+      for (const [key, row] of Object.entries(f.details.bestiary)) {
+        const i = bestiaryIdx.get(creatureKey(key))
+        if (i != null && row[2]) animusSet.add(i)
+      }
+      for (const i of animusSet) animusCount[i]! += 1
+    }
+
     if (!unknown.has('achievement')) {
       let pts = 0
       for (const i of sets.achievement) pts += achievement[i]!.points ?? 0
       pointCounts.push(pts)
-      if (steps.bestiary && steps.bosstiary) {
-        let score = pts * ACHIEVEMENT_WEIGHT
+      if (steps.bestiary && steps.bosstiary && titleSet && animusSet && !unknown.has('quest') && !unknown.has('outfit') && !unknown.has('mount')) {
+        const p = { charm: 0, boss: 0, achievements: pts, titles: titleSet.size, quests: sets.quest.size, outfits: 0, mounts: sets.mount.size, animus: animusSet.size }
         for (const [i, step] of steps.bestiary) {
           const e = bestiary[i]!
-          if (step === STEP_MAX.bestiary) score += charmPointsFor(e.difficulty, e.rare)
+          if (step === STEP_MAX.bestiary) p.charm += charmPointsFor(e.difficulty, e.rare)
         }
-        for (const [i, step] of steps.bosstiary) score += bossPointsAt(bosstiary[i]!.class, step)
-        scoreCounts.push(score)
+        for (const [i, step] of steps.bosstiary) p.boss += bossPointsAt(bosstiary[i]!.class, step)
+        for (const [i, addons] of outfitAddons) p.outfits += outfitItems(addons, outfit[i]!.addonRule, outfit[i]!.default)
+        scoreSample.push(COMPLETION_PARTS.map((k) => p[k]))
       }
     }
     for (const [metric, list, set] of lists) {
@@ -559,9 +626,6 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       }
     }
 
-    const nameKey = normalizeName(f.character_name)
-    const prev = latestByName.get(nameKey)
-    if (prev && prev.d >= f.auction_end_date) continue
     let o = ''
     for (let i = 0; i < outfit.length; i++) {
       const a = outfitAddons.get(i)
@@ -569,6 +633,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     }
     o = o.replace(/\.+$/, '')
     const snap: BazaarSnapshot = {
+      i: f.auction_id,
       n: f.character_name,
       w: f.world,
       v: normalizeVocation(f.vocation),
@@ -580,12 +645,17 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       x: encodeBits(sets.bosstiary, bosstiary.length),
       bs: stepString(steps.bestiary, bestiary.length),
       xs: stepString(steps.bosstiary, bosstiary.length),
+      t: titleSet ? encodeBits(titleSet, title.length) : undefined,
+      am: animusSet ? encodeBits(animusSet, bestiary.length) : undefined,
       q: encodeBits(sets.quest, quest.length),
       m: encodeBits(sets.mount, mount.length),
       o: o || undefined,
       u: unknown.size ? ([...unknown].filter((m) => METRICS.includes(m as Metric)) as Metric[]) : undefined,
     }
-    latestByName.set(nameKey, snap)
+    byAuctionId.set(f.auction_id, snap)
+    const nameKey = normalizeName(f.character_name)
+    const prev = latestByName.get(nameKey)
+    if (!prev || prev.d < f.auction_end_date) latestByName.set(nameKey, snap)
   }
 
   // Zero holders among tens of thousands of characters almost always means "not captured"
@@ -593,6 +663,10 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   for (const list of [achievement, bestiary, bosstiary, quest, outfit, mount] as Base[][]) {
     for (const e of list) if (e.holders === 0) e.holders = null
   }
+  // Titles and animus come from auctions that kept every section, where the list is complete, so
+  // zero there does mean nobody (unless no auction had the section at all).
+  if (!titlePopulation) for (const t of title) t.holders = null
+  if (animusPopulation) bestiary.forEach((e, i) => (e.animus = animusCount[i]!))
 
   // Busts browser caches of shards/holder files whenever entries *or* their holders change.
   const version = createHash('sha256')
@@ -617,8 +691,10 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       number[]
     >,
     pointsDistribution: quantiles(pointCounts),
-    scoreDistribution: { n: scoreCounts.length, q: quantiles(scoreCounts) },
+    scoreSample,
     title,
+    titlePopulation,
+    animusPopulation,
     worlds: [...worlds].sort(),
     achievement,
     bestiary,
@@ -643,6 +719,15 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     const bucket = shards.get(shard) ?? {}
     bucket[nameKey] = snap
     shards.set(shard, bucket)
+  }
+  const auctionDir = join(stage, 'auctions')
+  mkdirSync(auctionDir, { recursive: true })
+  const auctionShards = new Map<string, Record<string, BazaarSnapshot>>()
+  for (const [id, snap] of byAuctionId) {
+    const shard = auctionShard(id)
+    const bucket = auctionShards.get(shard) ?? {}
+    bucket[String(id)] = snap
+    auctionShards.set(shard, bucket)
   }
   // "Who had it" lists (see `HolderFile`), fetched when an entry is opened.
   const holdersDir = join(stage, 'holders')
@@ -682,10 +767,17 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     shardBytes += body.length
     writeFileSync(join(shardDir, `${id}.json`), body)
   }
+  let auctionBytes = 0
+  for (let i = 0; i < SHARD_COUNT; i++) {
+    const id = i.toString(16).padStart(2, '0')
+    const body = JSON.stringify({ version, auctions: auctionShards.get(id) ?? {} })
+    auctionBytes += body.length
+    writeFileSync(join(auctionDir, `${id}.json`), body)
+  }
   writeFileSync(join(stage, 'catalog.json'), JSON.stringify(catalog))
 
   // Swap in: folders first, the catalog (which names the version the shards carry) last.
-  for (const dir of ['bazaar', 'holders']) {
+  for (const dir of ['bazaar', 'auctions', 'holders']) {
     const live = join(outDir, dir)
     const old = join(stage, `${dir}.old`)
     if (existsSync(live)) renameSync(live, old)
@@ -699,6 +791,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     version,
     characters: uniqueFacts.length,
     names: latestByName.size,
+    auctions: byAuctionId.size,
+    auctionKB: Math.round(auctionBytes / 1024),
     population,
     entries: {
       achievement: achievement.length,
@@ -720,6 +814,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     unmatched: {
       outfitLooks: Object.fromEntries([...unmatchedLooks].sort((a, b) => b[1] - a[1]).slice(0, 15)),
       mountIds: Object.fromEntries([...unmatchedMounts].sort((a, b) => b[1] - a[1]).slice(0, 15)),
+      titles: Object.fromEntries([...unmatchedTitles].sort((a, b) => b[1] - a[1]).slice(0, 15)),
     },
     shardsMB: Math.round(shardBytes / 1024 / 1024),
   }
@@ -901,4 +996,22 @@ function achievementUnlocks() {
     return { ach: String(a.achievementId) }
   }
   return { outfitUnlock, mountUnlock }
+}
+
+/**
+ * Achievement titles on auction pages that the wiki catalog doesn't know yet. They're kept in the
+ * facts and count as soon as `bun run wiki:build` picks them up: no re-fetch needed.
+ */
+function reportUnknownAchievements(facts: AuctionFact[]): void {
+  const counts = new Map<string, number>()
+  for (const f of facts) {
+    if (!f.achievement_names?.length) continue
+    for (const n of achievementIdsFromNames(f.achievement_names).unknown) counts.set(n, (counts.get(n) ?? 0) + 1)
+  }
+  if (!counts.size) return
+  const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 10)
+  console.warn(
+    `[site] ${counts.size} achievement title(s) not in the wiki catalog (run \`bun run wiki:build\`): ` +
+      top.map(([n, c]) => `${n} (${c})`).join(', '),
+  )
 }

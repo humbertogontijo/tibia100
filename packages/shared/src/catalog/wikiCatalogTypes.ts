@@ -1,6 +1,6 @@
 import type { AchievementCategory } from './achievementCategory'
 
-/** TibiaWiki-derived catalog row shapes (split modules in `@tibia-true-face/tibia-wiki/generated/v1`). */
+/** TibiaWiki-derived catalog row shapes (split modules in `@tibia100/tibia-wiki/generated/v1`). */
 
 export type AchievementCatalogEntry = {
   slug: string

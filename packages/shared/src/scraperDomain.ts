@@ -1,6 +1,6 @@
 /**
  * Scraper **package** domains: IDs, types, and cron-based schedules.
- * Synthetic jobs (API-only) are *not* part of these unions; register them in `@tibia-true-face/worker`.
+ * Synthetic jobs (API-only) are *not* part of these unions; register them in `@tibia100/worker`.
  */
 
 export const SCRAPER_IDS = ['tibia-data', 'tibia-wiki', 'tibia-official'] as const

@@ -5,7 +5,7 @@ import {
   correctedAchievementPoints,
   buildAchievementQuestLinkMaps,
   categoryFromLinkedQuests,
-} from '@tibia-true-face/shared'
+} from '@tibia100/shared'
 import { achievementSlugForStorage } from './slug'
 import type {
   AchievementCatalogEntry,

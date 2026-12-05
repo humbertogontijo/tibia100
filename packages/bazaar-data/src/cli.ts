@@ -6,6 +6,9 @@ import { buildSiteData } from './site.ts'
 import { rebuildRarityStats } from './stats.ts'
 import { loadState, saveState } from './store.ts'
 import { sync } from './sync.ts'
+import { fetchAuctionById } from './fetch.ts'
+import { TibiaHttp } from './http_client.ts'
+import { writeFacts } from './store.ts'
 
 function printHelp(): void {
   console.log(`Usage: bun run src/cli.ts <command> [options]
@@ -13,6 +16,8 @@ function printHelp(): void {
 Commands:
   sync              Ask tibia.com for every auction id from the newest down to the epoch
                     (skipping ids already settled), then rebuild stats. Safe to stop with Ctrl-C.
+  fetch ID [ID…]    Fetch these auctions now and store them (replacing what's stored); then run
+                    rebuild-stats / build-site to see them. Doesn't touch the sync state.
   rebuild-stats     Rebuild rarity stats from local facts only
   migrate-parquet   Convert auctions.parquet partitions to auctions.jsonl.gz
   repair            Clean facts written by the old caption parser (idempotent; --dry-run)
@@ -59,6 +64,35 @@ async function main(argv: string[]): Promise<number> {
     })
     console.log(JSON.stringify(result, null, 2))
     return 0
+  }
+
+  if (cmd === 'fetch') {
+    const ids = args.slice(1).map(Number).filter((n) => Number.isInteger(n) && n > 0)
+    if (!ids.length) {
+      console.error('Usage: fetch ID [ID…]')
+      return 2
+    }
+    const http = new TibiaHttp({})
+    let failed = 0
+    try {
+      for (const id of ids) {
+        const out = await fetchAuctionById(http, id)
+        if (out.kind === 'fact') {
+          writeFacts([out.fact])
+          const f = out.fact
+          console.log(
+            `[fetch] ${id}: ${f.character_name} · ${f.achievement_ids.length ? `${f.achievement_ids.length} achievements` : 'no achievements on the page'} · ` +
+              `${f.mount_ids.length} mounts${f.unknown_metrics?.length ? ` · unknown: ${f.unknown_metrics.join(', ')}` : ''}`,
+          )
+        } else {
+          failed++
+          console.log(`[fetch] ${id}: ${out.kind}, nothing stored`)
+        }
+      }
+    } finally {
+      await http.close()
+    }
+    return failed ? 1 : 0
   }
 
   if (cmd === 'creature-images') {

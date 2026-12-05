@@ -1,6 +1,6 @@
 /**
- * Messages between the TrueFace extension's background script and the pages that drive it
- * (the extension's own popup/page and, through a content script, the TrueFace site).
+ * Messages between the tibia100 extension's background script and the pages that drive it
+ * (the extension's own popup/page and, through a content script, the tibia100 site).
  *
  * The bearer token never leaves the background script: pages get state and data, not the token.
  */
@@ -27,12 +27,12 @@ export const BRIDGE_EXTENSION = 'ttf-observer-extension'
 export const BRIDGE_DATASET_KEY = 'ttfExtension'
 
 /** GitHub repo whose `extension-v*` releases carry the extension builds. */
-export const EXTENSION_REPO = 'humbertogontijo/tibia-true-face'
+export const EXTENSION_REPO = 'humbertogontijo/tibia100'
 export const EXTENSION_TAG_PREFIX = 'extension-v'
 export const EXTENSION_RELEASES_URL = `https://github.com/${EXTENSION_REPO}/releases`
 /** Assets of the newest release (only extension releases are published in this repo). */
-export const EXTENSION_LATEST_ZIP = `${EXTENSION_RELEASES_URL}/latest/download/trueface-extension.zip`
-export const EXTENSION_LATEST_XPI = `${EXTENSION_RELEASES_URL}/latest/download/trueface-extension.xpi`
+export const EXTENSION_LATEST_ZIP = `${EXTENSION_RELEASES_URL}/latest/download/tibia100-extension.zip`
+export const EXTENSION_LATEST_XPI = `${EXTENSION_RELEASES_URL}/latest/download/tibia100-extension.xpi`
 
 /** A newer extension release than the one running. */
 export type ExtensionUpdate = {

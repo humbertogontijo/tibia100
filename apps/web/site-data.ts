@@ -23,6 +23,8 @@ const INPUTS = [
   join(ROOT, 'data'),
   join(ROOT, 'scrapers', 'tibia-wiki', 'generated', 'v1'),
   join(ROOT, 'packages', 'bazaar-data', 'src'),
+  // The completion point rules the site data's score distribution uses.
+  join(ROOT, 'packages', 'shared', 'src'),
 ]
 const DEBOUNCE_MS = 5_000
 

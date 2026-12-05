@@ -1,3 +1,5 @@
+import { achievementIdsFromNames } from './canon.ts'
+
 export type AuctionFact = {
   auction_id: number
   character_name: string
@@ -9,7 +11,13 @@ export type AuctionFact = {
   auction_end_date: string
   bid_value: number
   has_been_bidded: boolean
+  /**
+   * Derived from `achievement_names` whenever those are stored (see `rowToAuctionFact`); the
+   * stored value is only a convenience copy. Facts older than schema 3 have ids only.
+   */
   achievement_ids: string[]
+  /** Achievement titles exactly as the page lists them (from {@link FACT_SCHEMA} 3). */
+  achievement_names?: string[]
   bestiary_slugs: string[]
   bosstiary_slugs: string[]
   quest_keys: string[]
@@ -31,8 +39,13 @@ export type AuctionFact = {
 /**
  * 2: every auction page section is kept in `details`, and every page of the paged sections
  * (items, store items, outfits, mounts, familiars) is fetched.
+ * 3: achievement titles are stored as shown (`achievement_names`) and resolved to ids on read,
+ * so new achievements in the wiki catalog never need a re-fetch.
+ *
+ * Rule for new fields: store what the page shows (names, image ids), never something looked up in
+ * a catalog at scrape time. Catalogs change; the page snapshot doesn't.
  */
-export const FACT_SCHEMA = 2
+export const FACT_SCHEMA = 3
 
 /**
  * Item key: client object id, plus `:t<N>` for a tiered item (`"34097:t2"`).
@@ -94,6 +107,7 @@ export function auctionFactToRow(fact: AuctionFact): AuctionFact {
 }
 
 export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
+  const names = Array.isArray(row.achievement_names) ? stringArray(row.achievement_names) : null
   return {
     auction_id: Number(row.auction_id),
     character_name: String(row.character_name ?? ''),
@@ -105,7 +119,9 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
     auction_end_date: String(row.auction_end_date ?? ''),
     bid_value: Number(row.bid_value ?? 0),
     has_been_bidded: Boolean(row.has_been_bidded),
-    achievement_ids: stringArray(row.achievement_ids),
+    // Titles win over stored ids: they resolve with today's catalog.
+    achievement_ids: names?.length ? achievementIdsFromNames(names).ids : stringArray(row.achievement_ids),
+    ...(names ? { achievement_names: names } : {}),
     bestiary_slugs: stringArray(row.bestiary_slugs),
     bosstiary_slugs: stringArray(row.bosstiary_slugs),
     quest_keys: stringArray(row.quest_keys),

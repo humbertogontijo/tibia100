@@ -33,7 +33,7 @@ export function headerAndDetailsToFact(
   const end = header.auction_end
   if (!end) return null
   const unknown = [...partial]
-  if (details.unknown_achievements.length) unknown.push('achievement')
+  // Not a reason to fetch again: the titles are stored and resolve once the wiki catalog has them.
   if (details.unknown_achievements.length) {
     console.log(
       `[parse] auction ${header.auction_id}: ${details.unknown_achievements.length} achievement(s) ` +
@@ -53,16 +53,15 @@ export function headerAndDetailsToFact(
     bid_value: header.bid_value,
     has_been_bidded: header.has_been_bidded,
     achievement_ids: details.achievement_ids,
+    achievement_names: details.achievement_names,
     bestiary_slugs: details.bestiary_slugs,
     bosstiary_slugs: details.bosstiary_slugs,
     quest_keys: details.quest_keys,
     item_keys: details.item_keys,
     outfit_slugs: details.outfit_slugs,
     mount_ids: details.mount_ids,
-    // An achievement the wiki catalog does not know yet would be silently dropped. Mark the
-    // list unknown instead, so stats skip it and the next sync (with a fresher catalog,
-    // `bun run wiki:build`) fetches the auction again.
-    // Partial lists are marked the same way, so they are fetched again rather than kept short.
+    // Partial lists (a later page failed) are marked unknown, so they are fetched again rather
+    // than kept short.
     ...(unknown.length ? { unknown_metrics: unknown } : {}),
     schema: FACT_SCHEMA,
     details: details.details,

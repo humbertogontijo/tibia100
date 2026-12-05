@@ -41,6 +41,17 @@ export const IconShare = () => (
     <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" />
   </Svg>
 )
+export const IconUsers = () => (
+  <Svg>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" />
+  </Svg>
+)
+export const IconChevronDown = () => (
+  <Svg>
+    <path d="m6 9 6 6 6-6" />
+  </Svg>
+)
 export const IconSwap = () => (
   <Svg>
     <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
@@ -143,17 +154,14 @@ export const IconCompare = () => (
   </Svg>
 )
 
-/** Brand mark: a faceted gem. */
+/**
+ * Brand mark: the completion radar. One spoke per score category inside the octagon frame; the
+ * filled shape is a character on the way to 100%, so a full octagon means done.
+ */
 export const BrandMark = () => (
-  <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden>
-    <defs>
-      <linearGradient id="gem" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0" stopColor="#ffd98a" />
-        <stop offset="0.55" stopColor="#e5a63a" />
-        <stop offset="1" stopColor="#b86a12" />
-      </linearGradient>
-    </defs>
-    <path d="M16 2 29 12 16 30 3 12Z" fill="url(#gem)" />
-    <path d="M3 12h26M16 2l-5 10 5 18 5-18-5-10Z" fill="none" stroke="rgba(60,30,0,.35)" strokeWidth="1.2" />
+  <svg className="brand-mark" viewBox="0 0 48 48" aria-hidden>
+    <path d="M24.0 3.0 L38.8 9.2 L45.0 24.0 L38.8 38.8 L24.0 45.0 L9.2 38.8 L3.0 24.0 L9.2 9.2Z" fill="none" stroke="currentColor" strokeOpacity=".5" strokeWidth="2.4" strokeLinejoin="round" />
+    <path d="M24 24L24.0 3.0M24 24L38.8 9.2M24 24L45.0 24.0M24 24L38.8 38.8M24 24L24.0 45.0M24 24L9.2 38.8M24 24L3.0 24.0M24 24L9.2 9.2" stroke="currentColor" strokeOpacity=".2" strokeWidth="1.4" />
+    <path d="M24.0 5.5 L33.2 14.8 L40.8 24.0 L31.4 31.4 L24.0 39.1 L15.7 32.3 L6.4 24.0 L15.1 15.1Z" fill="var(--accent)" stroke="var(--accent)" strokeWidth="2.4" strokeLinejoin="round" />
   </svg>
 )

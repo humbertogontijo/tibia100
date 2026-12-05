@@ -1,7 +1,7 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { browser } from 'wxt/browser'
-import { unwrap, type BridgeResponse, type BridgeSend } from '@tibia-true-face/tibia-observer'
+import { unwrap, type BridgeResponse, type BridgeSend } from '@tibia100/tibia-observer'
 import '../../web/src/styles.css'
 import { ObserverApp, type ObserverSurface } from '../../web/src/observer/ObserverApp'
 

@@ -1,8 +1,8 @@
 name: Extension release
 
 # Push a tag `extension-v<version>` matching apps/extension/package.json to publish:
-#   trueface-extension.zip   Chrome/Edge/Brave (load unpacked)
-#   trueface-extension.xpi   Firefox, signed by Mozilla (unlisted) when AMO_JWT_ISSUER/AMO_JWT_SECRET are set
+#   tibia100-extension.zip   Chrome/Edge/Brave (load unpacked)
+#   tibia100-extension.xpi   Firefox, signed by Mozilla (unlisted) when AMO_JWT_ISSUER/AMO_JWT_SECRET are set
 #   updates.json             Firefox update manifest (gecko.update_url points at the latest release's copy)
 # The extension checks these releases and offers an Update button.
 on:
@@ -50,7 +50,7 @@ jobs:
           bunx wxt zip
           bunx wxt zip -b firefox
           mkdir -p ../../release
-          cp ".output/trueface-extension-${VERSION}-chrome.zip" ../../release/trueface-extension.zip
+          cp ".output/tibia100-extension-${VERSION}-chrome.zip" ../../release/tibia100-extension.zip
 
       - name: Lint Firefox build
         run: bunx web-ext@10.9.0 lint --self-hosted --source-dir apps/extension/.output/firefox-mv3
@@ -62,14 +62,14 @@ jobs:
             --source-dir apps/extension/.output/firefox-mv3 \
             --artifacts-dir release/amo \
             --api-key "$AMO_JWT_ISSUER" --api-secret "$AMO_JWT_SECRET"
-          mv release/amo/*.xpi release/trueface-extension.xpi
+          mv release/amo/*.xpi release/tibia100-extension.xpi
           rm -rf release/amo
-          hash=$(sha256sum release/trueface-extension.xpi | cut -d' ' -f1)
-          link="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/trueface-extension.xpi"
+          hash=$(sha256sum release/tibia100-extension.xpi | cut -d' ' -f1)
+          link="https://github.com/${GITHUB_REPOSITORY}/releases/download/${GITHUB_REF_NAME}/tibia100-extension.xpi"
           cat > release/updates.json <<JSON
           {
             "addons": {
-              "observer@tibia-true-face": {
+              "observer@tibia100": {
                 "updates": [
                   { "version": "${VERSION}", "update_link": "${link}", "update_hash": "sha256:${hash}" }
                 ]

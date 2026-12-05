@@ -10,12 +10,14 @@
 import * as cheerio from 'cheerio'
 import type { CheerioAPI } from 'cheerio'
 import type { Element } from 'domhandler'
-import { creatureKey, questKey, resolveAchievementId } from './canon.ts'
+import { achievementIdsFromNames, creatureKey, questKey } from './canon.ts'
 import { parseTibiaBazaarDateTime, toIsoUtc } from './datetime.ts'
 import type { AuctionDetails } from './models.ts'
 
 export type ParsedDetails = {
   achievement_ids: string[]
+  /** Achievement titles as listed (what facts store; ids are derived from these). */
+  achievement_names: string[]
   /** Achievement titles we could not map to an id (new achievements missing from the wiki). */
   unknown_achievements: string[]
   bestiary_slugs: string[]
@@ -334,13 +336,8 @@ function parseOtherSections($: CheerioAPI): AuctionDetails {
 export function parseDetailsHtml(html: string): ParsedDetails {
   const $ = cheerio.load(html)
 
-  const achievementIds: string[] = []
-  const unknown: string[] = []
-  for (const title of singleCellNames($, 'Achievements')) {
-    const id = resolveAchievementId(title)
-    if (id) achievementIds.push(id)
-    else unknown.push(title)
-  }
+  const achievementNames = singleCellNames($, 'Achievements')
+  const resolved = achievementIdsFromNames(achievementNames)
 
   const pages = {} as Record<PagedSection, number>
   const paged = {} as Record<PagedSection, string[]>
@@ -350,8 +347,9 @@ export function parseDetailsHtml(html: string): ParsedDetails {
   }
 
   const parsed: ParsedDetails = {
-    achievement_ids: sortedUnique(achievementIds),
-    unknown_achievements: sortedUnique(unknown),
+    achievement_ids: resolved.ids,
+    achievement_names: sortedUnique(achievementNames),
+    unknown_achievements: resolved.unknown,
     bestiary_slugs: sortedUnique(progressNames($, 'BestiaryProgress').map(creatureKey)),
     bosstiary_slugs: sortedUnique(progressNames($, 'BosstiaryProgress').map(creatureKey)),
     quest_keys: sortedUnique(singleCellNames($, 'CompletedQuestLines').map(questKey)),

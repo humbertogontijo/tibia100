@@ -121,7 +121,7 @@ describe('newerRelease', () => {
     draft: false,
     prerelease: false,
     html_url: `https://x/${tag}`,
-    assets: [{ name: 'trueface-extension.zip', browser_download_url: `https://x/${tag}.zip` }],
+    assets: [{ name: 'tibia100-extension.zip', browser_download_url: `https://x/${tag}.zip` }],
     ...extra,
   })
   it('picks the newest extension release above the current version', () => {

@@ -1,6 +1,6 @@
 {
-  "name": "@tibia-true-face/extension",
-  "version": "0.1.0",
+  "name": "@tibia100/extension",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,7 +13,7 @@
     "postinstall": "wxt prepare"
   },
   "dependencies": {
-    "@tibia-true-face/tibia-observer": "workspace:*",
+    "@tibia100/tibia-observer": "workspace:*",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"
   },

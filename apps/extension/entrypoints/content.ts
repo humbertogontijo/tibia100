@@ -1,15 +1,15 @@
 /**
- * Runs on the TrueFace site only. Relays window.postMessage requests from the page to the
+ * Runs on the tibia100 site only. Relays window.postMessage requests from the page to the
  * background script and posts the answers back. Firefox has no `externally_connectable`, so this
  * is how the site talks to the extension in every browser.
  */
 import { browser } from 'wxt/browser'
 import { defineContentScript } from 'wxt/utils/define-content-script'
-import { BRIDGE_EXTENSION, BRIDGE_PAGE, type BridgeRequest, type BridgeResponse } from '@tibia-true-face/tibia-observer'
+import { BRIDGE_EXTENSION, BRIDGE_PAGE, type BridgeRequest, type BridgeResponse } from '@tibia100/tibia-observer'
 
 export default defineContentScript({
   // Development builds add localhost (see wxt.config.ts).
-  matches: ['https://humbertogontijo.github.io/tibia-true-face/*'],
+  matches: ['https://humbertogontijo.github.io/tibia100/*'],
   runAt: 'document_start',
   main() {
     const version = browser.runtime.getManifest().version

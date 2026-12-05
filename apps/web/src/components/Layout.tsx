@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { exportBackup, importBackup, useCharacters } from '../data/characters'
 import { useCatalogState } from '../data/CatalogProvider'
+import { CharacterSwitcher } from './CharacterSwitcher'
 import { BrandMark, IconAlert, IconMoon, IconSun } from './icons'
 import { useToast } from './ui'
 
@@ -51,7 +52,7 @@ export function Layout() {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
     a.href = url
-    a.download = `true-face-backup-${new Date().toISOString().slice(0, 10)}.json`
+    a.download = `tibia100-backup-${new Date().toISOString().slice(0, 10)}.json`
     a.click()
     URL.revokeObjectURL(url)
   }
@@ -61,7 +62,7 @@ export function Layout() {
       const n = importBackup(await file.text())
       toast(`Restored ${n} character${n === 1 ? '' : 's'} from backup`)
     } catch {
-      toast('That file is not a True Face backup')
+      toast('That file is not a tibia100 backup')
     }
   }
 
@@ -69,19 +70,20 @@ export function Layout() {
     <div className="shell">
       <header className="topbar">
         <div className="container topbar-inner">
-          <Link to="/" className="brand" aria-label="True Face home">
+          <Link to="/" className="brand" aria-label="tibia100 home">
             <BrandMark />
             <span className="brand-name">
-              True<span>Face</span>
+              tibia<span>100</span>
             </span>
           </Link>
           <nav className="nav" aria-label="Main">
             <NavItem to="/" end>
-              Characters
+              Home
             </NavItem>
             <NavItem to="/compare">Compare</NavItem>
             <NavItem to="/explore">Explore</NavItem>
             <NavItem to="/tools">Tools</NavItem>
+            <NavItem to="/about">How it works</NavItem>
           </nav>
           <div className="topbar-actions">
             <button
@@ -93,16 +95,14 @@ export function Layout() {
             >
               {theme === 'dark' ? <IconSun /> : <IconMoon />}
             </button>
-            <Link to="/add" className="btn btn-primary btn-sm">
-              Add character
-            </Link>
+            <CharacterSwitcher />
           </div>
         </div>
       </header>
 
       <nav className="nav bottom-nav" aria-label="Main">
         <NavItem to="/" end>
-          Characters
+          Home
         </NavItem>
         <NavItem to="/compare">Compare</NavItem>
         <NavItem to="/explore">Explore</NavItem>
@@ -114,7 +114,7 @@ export function Layout() {
           {error && (
             <div className="banner banner-danger" role="alert" style={{ marginBottom: 20 }}>
               <IconAlert />
-              <span>Couldn't load the rarity catalog ({error}). Check your connection and reload the page.</span>
+              <span>Couldn't load the game catalog ({error}). Check your connection and reload the page.</span>
             </div>
           )}
           <Outlet />
@@ -124,14 +124,18 @@ export function Layout() {
       <footer className="footer">
         <div className="container footer-inner">
           <span>
+            tibia100 is a fan site, not affiliated with CipSoft. Game data from TibiaWiki and TibiaData;
             {catalog
-              ? `Rarity from ${catalog.characters.toLocaleString()} characters sold on the Char Bazaar · updated ${new Date(
+              ? ` comparisons from ${catalog.characters.toLocaleString()} characters sold on the Char Bazaar (updated ${new Date(
                   catalog.generatedAt,
-                ).toLocaleDateString()}`
-              : 'Rarity from characters sold on the Char Bazaar'}
-            {' · '}Your characters are stored only in this browser.
+                ).toLocaleDateString()}).`
+              : ' comparisons from characters sold on the Char Bazaar.'}
+            {' '}Your characters are stored only in this browser.
           </span>
           <span className="footer-links">
+            <Link to="/about" className="linkish">
+              How the score works
+            </Link>
             <button type="button" className="linkish" onClick={download} disabled={!characters.length}>
               Download backup
             </button>

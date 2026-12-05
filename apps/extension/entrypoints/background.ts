@@ -1,6 +1,6 @@
 /**
  * Background script: owns the Observer session (bearer token), answers bridge requests from the
- * extension's pages and the TrueFace site's content script, and polls Observer for desktop
+ * extension's pages and the tibia100 site's content script, and polls Observer for desktop
  * notifications.
  */
 import { browser } from 'wxt/browser'
@@ -32,7 +32,7 @@ import {
   type ObserverResource,
   type ObserverState,
   type UserSettings,
-} from '@tibia-true-face/tibia-observer'
+} from '@tibia100/tibia-observer'
 
 const OBSERVER_ORIGIN = 'https://observer.tibia.com/*'
 const TIBIA_ORIGIN = 'https://www.tibia.com/*'
@@ -130,7 +130,7 @@ async function withBearer<T>(fn: (bearerToken: string) => Promise<T>): Promise<T
         key: 'session-expired',
         category: 'news',
         title: 'Observer session expired',
-        message: 'Open the TrueFace extension and link your account again.',
+        message: 'Open the tibia100 extension and link your account again.',
       })
       throw new BridgeError('Your Observer session expired. Link your account again.', 'expired')
     }
@@ -206,7 +206,7 @@ async function poll() {
     if (!prefs.enabled) return
     for (const item of show.slice(0, BURST)) notify(item)
     if (show.length > BURST) {
-      notify({ key: 'more', category: 'news', title: `${show.length - BURST} more Observer notifications`, message: 'Open TrueFace to see them all.' })
+      notify({ key: 'more', category: 'news', title: `${show.length - BURST} more Observer notifications`, message: 'Open tibia100 to see them all.' })
     }
   } catch (err) {
     await store.set({ lastPoll: { at: new Date().toISOString(), error: err instanceof Error ? err.message : String(err) } })
@@ -240,7 +240,7 @@ async function checkUpdate() {
         notify({
           key: 'update',
           category: 'news',
-          title: `TrueFace extension ${update.version} is out`,
+          title: `tibia100 extension ${update.version} is out`,
           message: 'Open the extension to update.',
           url: browser.runtime.getURL('/observer.html'),
         })
@@ -363,7 +363,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       return state()
     }
     case 'testNotification':
-      notify({ key: 'test', category: 'news', title: 'TrueFace notifications work', message: 'Observer alerts will look like this.' })
+      notify({ key: 'test', category: 'news', title: 'tibia100 notifications work', message: 'Observer alerts will look like this.' })
       return true
     case 'pollNow':
       await poll()
@@ -398,7 +398,7 @@ export default defineBackground({
     browser.runtime.onInstalled.addListener(boot)
     browser.runtime.onStartup.addListener(boot)
     browser.runtime.onMessage.addListener((msg: BridgeRequest, sender, sendResponse) => {
-      // Only this extension's own pages and its content script (which runs on the TrueFace site only).
+      // Only this extension's own pages and its content script (which runs on the tibia100 site only).
       if (sender.id !== browser.runtime.id) return false
       handle(msg).then(
         (data): void => sendResponse({ ok: true, data } satisfies BridgeResponse),

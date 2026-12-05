@@ -157,6 +157,11 @@ export function keepEarlierLists(next: AuctionFact, prev: AuctionFact | undefine
       kept.push(field)
     }
   }
+  if (kept.includes('achievement_ids')) {
+    // The titles go with the ids: a blanked page has none, so keep the earlier ones (if any).
+    if (prev.achievement_names?.length) out.achievement_names = prev.achievement_names
+    else delete out.achievement_names
+  }
   if (kept.includes('achievement_ids') && out.details) {
     // The page's 0 points go with the blanked list; keep the earlier value, or drop it as unknown.
     const general = { ...out.details.general }

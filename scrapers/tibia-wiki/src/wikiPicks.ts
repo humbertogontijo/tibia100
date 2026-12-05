@@ -3,8 +3,8 @@ import {
   bazaarTradeItemKey,
   compareBazaarTradeItemKeys,
   outfitRarityFilterLookKeyFromWikiRow,
-} from '@tibia-true-face/shared'
-import { filterValidAchievementIds } from '@tibia-true-face/shared/catalog/achievementCatalogLookup'
+} from '@tibia100/shared'
+import { filterValidAchievementIds } from '@tibia100/shared/catalog/achievementCatalogLookup'
 
 import { getPublicWikiCatalog } from './publicCatalog'
 import type { ItemCatalogEntry, OutfitCatalogEntry } from './types'

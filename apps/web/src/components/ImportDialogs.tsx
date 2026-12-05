@@ -65,7 +65,7 @@ export function AchievementImportDialog({
     setFetchError(null)
   }
 
-  /** With the TrueFace extension: read the page with the visitor's own tibia.com login. */
+  /** With the tibia100 extension: read the page with the visitor's own tibia.com login. */
   function fetchFromTibia() {
     setFetching(true)
     setFetchError(null)
@@ -201,7 +201,7 @@ export function AchievementImportDialog({
               <IconCheck />
               <div className="stack gap-8 grow">
                 <span>
-                  <b>TrueFace extension found.</b> Read {character.name}'s achievements straight from tibia.com, using your login
+                  <b>tibia100 extension found.</b> Read {character.name}'s achievements straight from tibia.com, using your login
                   in this browser.
                 </span>
                 <button type="button" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} disabled={fetching} onClick={fetchFromTibia}>

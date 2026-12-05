@@ -3,7 +3,7 @@
  */
 import { assetUrl } from '../lib/paths'
 import type { Catalog, Metric } from './catalog'
-import type { Sex } from './characters'
+import { newCharacter, type Character, type Sex } from './characters'
 
 const SHARD_COUNT = 256
 
@@ -21,7 +21,13 @@ function nameShard(name: string): string {
   return (h % SHARD_COUNT).toString(16).padStart(2, '0')
 }
 
+/** Must match `auctionShard` in packages/bazaar-data/src/site.ts. */
+function auctionShard(auctionId: number): string {
+  return (((auctionId % SHARD_COUNT) + SHARD_COUNT) % SHARD_COUNT).toString(16).padStart(2, '0')
+}
+
 type RawSnapshot = {
+  i?: number
   n: string
   w: string
   v: string
@@ -37,10 +43,13 @@ type RawSnapshot = {
   /** Bestiary / bosstiary steps, one char per index (`.` none). */
   bs?: string
   xs?: string
+  t?: string
+  am?: string
   u?: Metric[]
 }
 
 export type BazaarMatch = {
+  auctionId: number
   name: string
   world: string
   vocation: string
@@ -55,6 +64,9 @@ export type BazaarMatch = {
   outfit: Record<string, number>
   /** Steps per bestiary / bosstiary key, when the auction recorded them. */
   steps: { bestiary: Record<string, number>; bosstiary: Record<string, number> }
+  /** Titles and Animus Masteries; null when the auction didn't record them. */
+  title: string[] | null
+  animus: string[] | null
   unknown: Metric[]
 }
 
@@ -69,15 +81,7 @@ function decodeBits<T extends { key: string }>(b64: string | undefined, entries:
   return out
 }
 
-export async function findInBazaar(catalog: Catalog, name: string): Promise<BazaarMatch | null> {
-  const key = normalizeName(name)
-  if (!key) return null
-  const res = await fetch(assetUrl(`data/bazaar/${nameShard(key)}.json?v=${catalog.version}`))
-  if (!res.ok) throw new Error(`Archive lookup failed (HTTP ${res.status})`)
-  const shard = (await res.json()) as { version: string; characters: Record<string, RawSnapshot> }
-  const s = shard.characters[key]
-  if (!s) return null
-  if (shard.version !== catalog.version) throw new Error('Archive is updating — reload the page')
+function decodeSnapshot(catalog: Catalog, s: RawSnapshot, auctionId: number): BazaarMatch {
   const outfit: Record<string, number> = {}
   ;(s.o ?? '').split('').forEach((ch, i) => {
     if (ch !== '.' && catalog.outfit[i]) outfit[catalog.outfit[i]!.key] = Number(ch) & 3
@@ -90,6 +94,7 @@ export async function findInBazaar(catalog: Catalog, name: string): Promise<Baza
     return out
   }
   return {
+    auctionId,
     name: s.n,
     world: s.w,
     vocation: s.v,
@@ -103,8 +108,67 @@ export async function findInBazaar(catalog: Catalog, name: string): Promise<Baza
     mount: decodeBits(s.m, catalog.mount),
     outfit,
     steps: { bestiary: steps(s.bs, catalog.bestiary), bosstiary: steps(s.xs, catalog.bosstiary) },
+    // Snapshots with steps come from auctions that kept every section: no bitset means none.
+    title: s.t != null || s.bs != null ? decodeBits(s.t, catalog.title) : null,
+    animus: s.am != null || s.bs != null ? decodeBits(s.am, catalog.bestiary) : null,
     unknown: s.u ?? [],
   }
+}
+
+export async function findInBazaar(catalog: Catalog, name: string): Promise<BazaarMatch | null> {
+  const key = normalizeName(name)
+  if (!key) return null
+  const res = await fetch(assetUrl(`data/bazaar/${nameShard(key)}.json?v=${catalog.version}`))
+  if (!res.ok) throw new Error(`Archive lookup failed (HTTP ${res.status})`)
+  const shard = (await res.json()) as { version: string; characters: Record<string, RawSnapshot> }
+  const s = shard.characters[key]
+  if (!s) return null
+  if (shard.version !== catalog.version) throw new Error('Archive is updating — reload the page')
+  const auctionId = typeof s.i === 'number' && s.i > 0 ? s.i : 0
+  return decodeSnapshot(catalog, s, auctionId)
+}
+
+/** Full Char Bazaar archive snapshot for one auction id. */
+export async function findAuction(catalog: Catalog, auctionId: number): Promise<BazaarMatch | null> {
+  if (!Number.isInteger(auctionId) || auctionId <= 0) return null
+  const res = await fetch(assetUrl(`data/auctions/${auctionShard(auctionId)}.json?v=${catalog.version}`))
+  if (!res.ok) throw new Error(`Archive lookup failed (HTTP ${res.status})`)
+  const shard = (await res.json()) as { version: string; auctions: Record<string, RawSnapshot> }
+  if (shard.version !== catalog.version) throw new Error('Archive is updating — reload the page')
+  const s = shard.auctions[String(auctionId)]
+  if (!s) return null
+  return decodeSnapshot(catalog, s, auctionId)
+}
+
+/** Turn an archive match into a Character suitable for the read-only snapshot page. */
+export function characterFromBazaar(match: BazaarMatch): Character {
+  const at = `${match.auctionDate}T12:00:00.000Z`
+  return newCharacter({
+    id: `snapshot:${match.auctionId || normalizeName(match.name)}`,
+    name: match.name,
+    world: match.world,
+    vocation: match.vocation,
+    level: match.level,
+    sex: match.sex,
+    // Manual source so the view doesn't claim this page was "forked from" itself.
+    source: { kind: 'manual' },
+    achievement: match.achievement,
+    bestiary: match.bestiary,
+    bosstiary: match.bosstiary,
+    quest: match.quest,
+    mount: match.mount,
+    outfit: match.outfit,
+    steps: match.steps,
+    ...(match.title ? { title: match.title } : {}),
+    ...(match.animus ? { animus: match.animus } : {}),
+    createdAt: at,
+    updatedAt: at,
+  })
+}
+
+/** Path to the read-only Char Bazaar snapshot page for an auction id. */
+export function snapshotPath(auctionId: number): string {
+  return `/snapshot/${auctionId}`
 }
 
 export type TibiaDataCharacter = {
@@ -114,6 +178,8 @@ export type TibiaDataCharacter = {
   level: number
   sex: Sex
   achievementPoints: number | null
+  /** How many titles the character has unlocked (tibia.com shows the count, not which ones). */
+  unlockedTitles: number | null
 }
 
 /** Public profile from TibiaData (api.tibiadata.com). Throws on network/API failure; null when the name doesn't exist. */
@@ -133,6 +199,7 @@ export async function findOnTibia(name: string): Promise<TibiaDataCharacter | nu
         level?: number
         sex?: string
         achievement_points?: number
+        unlocked_titles?: number
       }
     }
   }
@@ -145,5 +212,6 @@ export async function findOnTibia(name: string): Promise<TibiaDataCharacter | nu
     level: c.level ?? 0,
     sex: c.sex === 'female' ? 'female' : 'male',
     achievementPoints: c.achievement_points ?? null,
+    unlockedTitles: typeof c.unlocked_titles === 'number' ? c.unlocked_titles : null,
   }
 }

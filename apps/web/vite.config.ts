@@ -4,7 +4,7 @@ import { siteData } from './site-data'
 
 export default defineConfig({
   plugins: [react(), siteData()],
-  // GitHub Pages project site: https://humbertogontijo.github.io/tibia-true-face/
-  base: '/tibia-true-face/',
+  // GitHub Pages project site: https://humbertogontijo.github.io/tibia100/
+  base: '/tibia100/',
   publicDir: 'public',
 })

@@ -1,17 +1,31 @@
-# True Face
+# tibia100
 
-How rare is your Tibia character? A static site that compares a character's achievements, bestiary,
-bosstiary, quest lines, outfits and mounts against every character sold on the Char Bazaar.
-No database, no accounts: characters live in the visitor's browser.
+The road to 100% in Tibia. A fan site that scores how complete a character is (bestiary, bosstiary,
+achievements and titles) and plans what to do next: where to hunt, which bosses to push, which
+titles the character already qualifies for. No database, no accounts: characters live in the
+visitor's browser.
 
-**Live:** https://humbertogontijo.github.io/tibia-true-face/
+**Live:** https://humbertogontijo.github.io/tibia100/
+
+## The score
+
+The average of eight categories (bestiary, bosstiary, achievements, titles, quest lines, outfits
+and addons, mounts, Animus Masteries), each as "what you have ÷ everything there is". Every category
+counts in its own unit: charm points (Echo Warden bonus included), boss points and achievement
+points where the game has them, plain counts elsewhere. There are no cross-category weights, and
+visitors can leave categories out. GuildStats' "Tibia Completed" (achievement points × 10, titles ×
+100) is shown alongside for reference. The rules live in
+[`packages/shared/src/completion.ts`](packages/shared/src/completion.ts); the maxima are summed over
+the catalog, so they follow game updates. The character score, the planner and the title
+suggestions are in [`apps/web/src/lib/completion.ts`](apps/web/src/lib/completion.ts). Bazaar
+percentiles leave Echo Wardens out, which auctions don't show.
 
 | Path | Role |
 |------|------|
 | [`apps/web`](apps/web) | React + Vite SPA |
 | [`packages/bazaar-data`](packages/bazaar-data) | Scrapes finished Char Bazaar auctions → facts → site data |
 | [`data/facts`](data/facts) | One JSON line per finished auction (committed, append-only) |
-| [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes) |
+| [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes, creature rarity, titles from the Cyclopedia page) |
 | [`apps/extension`](apps/extension) | Browser extension ([WXT](https://wxt.dev)): Tibia Observer (rules, desktop alerts) and tibia.com imports for the site. `bun run --cwd apps/extension dev` opens a browser with it (bridge also on localhost); `build` → load `.output/chrome-mv3` unpacked. Release: bump `version` in its package.json, tag `extension-v<version>` |
 | [`packages/tibia-observer`](packages/tibia-observer) | Observer API client, extension↔site message protocol, notification diffing |
 | [`scrapers/server-save`](scrapers/server-save) | Watches the daily server save on TibiaData and commits per-world boot times to `data/server-save/<date>.json` |
@@ -23,9 +37,12 @@ No database, no accounts: characters live in the visitor's browser.
    `packages/bazaar-data/src/canon.ts` for key formats) and records the rest so they are never asked
    for again. Details and speed limits: [`packages/bazaar-data/README.md`](packages/bazaar-data/README.md#sync).
 2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`:
-   - `catalog.json`: every trackable entry with a readable name and holder counts
+   - `catalog.json`: every trackable entry with a readable name and holder counts, the titles list,
+     and the bazaar distribution of completion points
    - `bazaar/<xx>.json`: the latest snapshot per character name, sharded by name hash, which powers
      "find my character" one-click import
+   - `auctions/<xx>.json`: every auction snapshot, sharded by auction id, which powers the read-only
+     `/snapshot/:auctionId` page
 3. Pages builds the SPA with that data baked in.
 
 Character data entry in the app:

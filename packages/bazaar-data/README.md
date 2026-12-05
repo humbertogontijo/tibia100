@@ -1,4 +1,4 @@
-# @tibia-true-face/bazaar-data
+# @tibia100/bazaar-data
 
 Sync Tibia Char Bazaar auction facts and publish grouped rarity statistics for the SPA (`/data` at monorepo root).
 
@@ -35,9 +35,13 @@ statistics: the flat lists the stats use (`achievement_ids`, `bestiary_slugs`, �
 kills, charms, blessings, imbuements, titles, gems, fragments, proficiencies, familiars …; see
 `AuctionDetails` in `src/models.ts`). Every page of the paginated sections is fetched.
 
-Facts that are incomplete (`unknown_metrics`: an achievement the wiki catalog doesn't know yet, or
-a later page that failed to load) or written in an older format (`schema` below `FACT_SCHEMA`) are
-fetched again and replaced.
+Facts store what the page shows, never a catalog lookup made at scrape time. Achievements are kept
+as their titles (`achievement_names`) and turned into ids when facts are read, with whatever wiki
+catalog is current. A new achievement therefore needs only `bun run wiki:build` and a site rebuild,
+not a re-fetch; titles the catalog doesn't know yet are listed in the site build log.
+
+Facts that are incomplete (`unknown_metrics`: a later page that failed to load) or written in an
+older format (`schema` below `FACT_SCHEMA`) are fetched again and replaced.
 
 **Speed.** tibia.com is behind a Cloudflare per-IP rate limit of roughly 20 requests per 30 s
 (about 0.65/s), shared by page loads and the outfit/mount page requests. The sync paces itself at
@@ -55,7 +59,7 @@ Set `TIBIA_FETCH_PROXY` or `HTTPS_PROXY` for outbound fetches if needed.
 ## Library
 
 ```ts
-import { sync, rebuildRarityStats } from '@tibia-true-face/bazaar-data'
+import { sync, rebuildRarityStats } from '@tibia100/bazaar-data'
 ```
 
 HTML parsing uses **cheerio** only (no tibiapy): the auction header from the `.Auction` block and each section by its container id (`#Achievements`, `#BestiaryProgress`, …).

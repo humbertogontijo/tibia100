@@ -4,7 +4,8 @@
  * updates, so links keep working.
  */
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
-import { newCharacter, type Character } from '../data/characters'
+import { getCharacters, newCharacter, saveCharacter, type Character } from '../data/characters'
+import { normalizeName } from '../data/lookup'
 import { appUrl } from './paths'
 
 type Payload = {
@@ -26,6 +27,12 @@ type Payload = {
   /** Titles and Echo Wardens (added later). */
   t?: string[]
   e?: string[]
+  /** Animus Masteries. */
+  am?: string[]
+  /** Showcased rare things (`metric:key`). */
+  sc?: string[]
+  /** tibia.com profile totals: achievement points, titles, when checked. */
+  p?: [number | null, number | null, string]
 }
 
 function toB64Url(bytes: Uint8Array): string {
@@ -57,6 +64,9 @@ export function shareLink(c: Character): string {
     xs: c.steps?.bosstiary,
     t: c.title?.length ? [...c.title].sort() : undefined,
     e: c.echo?.length ? [...c.echo].sort() : undefined,
+    am: c.animus?.length ? [...c.animus].sort() : undefined,
+    sc: c.showcase?.length ? c.showcase : undefined,
+    p: c.profile ? [c.profile.achievementPoints, c.profile.titles, c.profile.checkedAt] : undefined,
   }
   const packed = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 })
   return `${appUrl('s')}#${toB64Url(packed)}`
@@ -82,8 +92,38 @@ export function decodeShare(fragment: string): Character | null {
       steps: { bestiary: p.bs ?? {}, bosstiary: p.xs ?? {} },
       title: p.t ?? [],
       echo: p.e ?? [],
+      animus: p.am ?? [],
+      ...(Array.isArray(p.sc) ? { showcase: p.sc.filter((x) => typeof x === 'string').slice(0, 3) } : {}),
+      ...(Array.isArray(p.p) && typeof p.p[2] === 'string'
+        ? { profile: { achievementPoints: p.p[0] ?? null, titles: p.p[1] ?? null, checkedAt: p.p[2] } }
+        : {}),
     })
   } catch {
     return null
   }
+}
+
+/**
+ * Read a character from pasted text: a full share link, just its `#fragment`, or the bare payload.
+ * Surrounding whitespace and line breaks (from chat apps wrapping long links) are ignored.
+ */
+export function parseShared(text: string): Character | null {
+  const t = text.replace(/\s+/g, '')
+  if (!t) return null
+  const hash = t.lastIndexOf('#')
+  return decodeShare(hash >= 0 ? t.slice(hash + 1) : t)
+}
+
+/** The saved shared copy of this character, if one exists (matched by name). */
+export function savedCopyOf(shared: Character): Character | undefined {
+  const key = normalizeName(shared.name)
+  return getCharacters().find((c) => c.source.kind === 'shared' && normalizeName(c.name) === key)
+}
+
+/** Save a shared character to the list, replacing an earlier copy of the same character. */
+export function saveShared(shared: Character): { character: Character; updated: boolean } {
+  const existing = savedCopyOf(shared)
+  const character = existing ? { ...shared, id: existing.id, createdAt: existing.createdAt } : shared
+  saveCharacter(character)
+  return { character, updated: existing != null }
 }

@@ -3,7 +3,7 @@
  * Used by a scheduled worker and UI tier labels — not to be conflated with `rarity_catalog` slug %.
  *
  * Cohort: merged official columns only; compendium / user-pasted inputs are not used
- * as sources for the numeric point columns (see `rebuildPointStats` in @tibia-true-face/db).
+ * as sources for the numeric point columns (see `rebuildPointStats` in @tibia100/db).
  */
 export const POINT_STAT_METRICS = [
   'achievement',

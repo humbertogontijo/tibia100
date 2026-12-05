@@ -18,7 +18,7 @@ import type {
 export const OBSERVER_API_BASE = `https://observer.tibia.com/api/v${OBSERVER_API_VERSION}` as const
 
 /** Sent as `deviceIdentification` on login; shows up wherever the account lists connected devices. */
-export const OBSERVER_DEVICE_ID = 'TrueFace browser extension'
+export const OBSERVER_DEVICE_ID = 'tibia100 browser extension'
 
 export class ObserverHttpError extends Error {
   constructor(

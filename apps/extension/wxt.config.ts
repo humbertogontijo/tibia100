@@ -1,5 +1,5 @@
 import { defineConfig } from 'wxt'
-import { EXTENSION_REPO } from '@tibia-true-face/tibia-observer'
+import { EXTENSION_REPO } from '@tibia100/tibia-observer'
 
 /** Added to the content script's matches (entrypoints/content.ts) in development builds. */
 const DEV_MATCHES = ['http://localhost/*', 'http://127.0.0.1/*']
@@ -10,15 +10,15 @@ export default defineConfig({
   modules: ['@wxt-dev/module-react'],
   manifestVersion: 3,
   zip: {
-    artifactTemplate: 'trueface-extension-{{version}}-{{browser}}.zip',
+    artifactTemplate: 'tibia100-extension-{{version}}-{{browser}}.zip',
     // Signed unlisted on AMO; no source upload needed.
     zipSources: false,
   },
   manifest: ({ browser }) => ({
-    name: 'TrueFace · Tibia Observer',
-    short_name: 'TrueFace',
+    name: 'tibia100 · Tibia Observer',
+    short_name: 'tibia100',
     description:
-      'Tibia Observer in your browser: raids, mini world changes, Char Bazaar and house alerts, and one-click imports for TrueFace.',
+      'Tibia Observer in your browser: raids, mini world changes, Char Bazaar and house alerts, and one-click imports for tibia100.',
     icons,
     action: { default_title: 'Tibia Observer', default_icon: icons },
     permissions: ['storage', 'alarms', 'notifications'],
@@ -26,7 +26,7 @@ export default defineConfig({
     ...(browser === 'firefox' && {
       browser_specific_settings: {
         gecko: {
-          id: 'observer@tibia-true-face',
+          id: 'observer@tibia100',
           strict_min_version: '140.0',
           // Signed release builds: Firefox's own update check reads this (published with each release).
           update_url: `https://github.com/${EXTENSION_REPO}/releases/latest/download/updates.json`,

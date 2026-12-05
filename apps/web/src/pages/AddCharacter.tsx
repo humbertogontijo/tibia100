@@ -5,7 +5,15 @@ import { Combobox, Segmented, useToast } from '../components/ui'
 import { METRIC_LABEL, METRICS, type Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { newCharacter, saveCharacter, useCharacters, type Sex } from '../data/characters'
-import { findInBazaar, findOnTibia, normalizeName, type BazaarMatch, type TibiaDataCharacter } from '../data/lookup'
+import {
+  findAuction,
+  findInBazaar,
+  findOnTibia,
+  normalizeName,
+  snapshotPath,
+  type BazaarMatch,
+  type TibiaDataCharacter,
+} from '../data/lookup'
 
 const VOCATIONS = [
   'None',
@@ -31,6 +39,8 @@ export function AddCharacterPage() {
   const toast = useToast()
 
   const searched = params.get('name')?.trim() ?? ''
+  const auctionParam = Number(params.get('auction'))
+  const auctionId = Number.isInteger(auctionParam) && auctionParam > 0 ? auctionParam : 0
   const [query, setQuery] = useState(searched)
   const [bazaar, setBazaar] = useState<Status<BazaarMatch>>({ state: 'idle' })
   const [tibia, setTibia] = useState<Status<TibiaDataCharacter>>({ state: 'idle' })
@@ -38,25 +48,35 @@ export function AddCharacterPage() {
   const [form, setForm] = useState({ name: '', world: '', vocation: '', level: '', sex: 'male' as Sex })
   const [useSnapshot, setUseSnapshot] = useState(true)
 
-  // Run both lookups whenever the searched name changes.
+  // Run both lookups whenever the searched name (or pinned auction) changes.
   useEffect(() => {
-    if (!searched || !catalog) return
+    if ((!searched && !auctionId) || !catalog) return
     let live = true
-    setForm((f) => ({ ...f, name: searched }))
+    if (searched) setForm((f) => ({ ...f, name: searched }))
     setBazaar({ state: 'loading' })
     setTibia({ state: 'loading' })
-    findInBazaar(catalog, searched).then(
-      (m) => live && setBazaar(m ? { state: 'found', value: m } : { state: 'missing' }),
+    const archive = auctionId ? findAuction(catalog, auctionId) : findInBazaar(catalog, searched)
+    archive.then(
+      (m) => {
+        if (!live) return
+        setBazaar(m ? { state: 'found', value: m } : { state: 'missing' })
+        if (m && !searched) setForm((f) => ({ ...f, name: m.name }))
+      },
       (e: unknown) => live && setBazaar({ state: 'error', message: e instanceof Error ? e.message : String(e) }),
     )
-    findOnTibia(searched).then(
-      (c) => live && setTibia(c ? { state: 'found', value: c } : { state: 'missing' }),
-      () => live && setTibia({ state: 'error', message: 'TibiaData is unavailable right now, so fill in the details below' }),
-    )
+    const tibiaName = searched || undefined
+    if (tibiaName) {
+      findOnTibia(tibiaName).then(
+        (c) => live && setTibia(c ? { state: 'found', value: c } : { state: 'missing' }),
+        () => live && setTibia({ state: 'error', message: 'TibiaData is unavailable right now, so fill in the details below' }),
+      )
+    } else {
+      setTibia({ state: 'idle' })
+    }
     return () => {
       live = false
     }
-  }, [searched, catalog])
+  }, [searched, auctionId, catalog])
 
   // Prefill: live TibiaData beats the (older) auction snapshot.
   useEffect(() => {
@@ -72,12 +92,17 @@ export function AddCharacterPage() {
     }))
   }, [bazaar, tibia])
 
-  const lookupDone = searched && bazaar.state !== 'loading' && tibia.state !== 'loading' && bazaar.state !== 'idle'
+  const lookupDone =
+    (searched || auctionId > 0) &&
+    bazaar.state !== 'loading' &&
+    bazaar.state !== 'idle' &&
+    (!searched || tibia.state !== 'loading')
   const existing = characters.find((c) => normalizeName(c.name) === normalizeName(form.name))
 
   function search(e: FormEvent) {
     e.preventDefault()
     const n = query.trim()
+    // A fresh name search drops a pinned auction id so we take the latest sale of that name.
     if (n) setParams({ name: n })
   }
 
@@ -86,6 +111,7 @@ export function AddCharacterPage() {
     const name = form.name.trim()
     if (!name) return
     const snap = useSnapshot && bazaar.state === 'found' ? bazaar.value : null
+    const live = tibia.state === 'found' && normalizeName(tibia.value.name) === normalizeName(name) ? tibia.value : null
     const c = saveCharacter(
       newCharacter({
         name,
@@ -93,9 +119,18 @@ export function AddCharacterPage() {
         vocation: form.vocation,
         level: form.level ? Number(form.level) : null,
         sex: form.sex,
+        ...(live
+          ? {
+              profile: {
+                achievementPoints: live.achievementPoints,
+                titles: live.unlockedTitles,
+                checkedAt: new Date().toISOString(),
+              },
+            }
+          : {}),
         ...(snap
           ? {
-              source: { kind: 'bazaar', auctionDate: snap.auctionDate },
+              source: { kind: 'bazaar', auctionId: snap.auctionId, auctionDate: snap.auctionDate },
               achievement: snap.achievement,
               bestiary: snap.bestiary,
               bosstiary: snap.bosstiary,
@@ -103,6 +138,8 @@ export function AddCharacterPage() {
               mount: snap.mount,
               outfit: snap.outfit,
               steps: snap.steps,
+              ...(snap.title ? { title: snap.title } : {}),
+              ...(snap.animus ? { animus: snap.animus } : {}),
             }
           : {}),
       }),
@@ -143,8 +180,16 @@ export function AddCharacterPage() {
             <StatusLine
               status={bazaar}
               loading="Searching the Char Bazaar archive…"
-              found={(m) => `Found in the Char Bazaar archive (sold ${formatDate(m.auctionDate)})`}
-              missing="Not in the Char Bazaar archive (only characters that were sold are)"
+              found={(m) =>
+                auctionId
+                  ? `Char Bazaar auction #${m.auctionId} (sold ${formatDate(m.auctionDate)})`
+                  : `Found in the Char Bazaar archive (sold ${formatDate(m.auctionDate)})`
+              }
+              missing={
+                auctionId
+                  ? `Auction #${auctionId} is not in the Char Bazaar archive`
+                  : 'Not in the Char Bazaar archive (only characters that were sold are)'
+              }
             />
             <StatusLine
               status={tibia}
@@ -307,7 +352,8 @@ function SnapshotCard({
         </h2>
         <p className="muted small" style={{ marginTop: 4 }}>
           Level {match.level} {match.vocation} on {match.world}. The auction page listed everything below, and it's yours to
-          import as a starting point. You can update it afterwards.
+          import as a starting point. You can update it afterwards.{' '}
+          {match.auctionId > 0 ? <Link to={snapshotPath(match.auctionId)}>View full snapshot</Link> : null}
         </p>
       </div>
       <div className="found-stats">

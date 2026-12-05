@@ -9,7 +9,7 @@ export type Sex = 'male' | 'female'
 
 export type CharacterSource =
   | { kind: 'manual' }
-  | { kind: 'bazaar'; auctionDate: string }
+  | { kind: 'bazaar'; auctionDate: string; auctionId: number }
   | { kind: 'shared'; sharedAt: string }
 
 export type Character = {
@@ -31,6 +31,14 @@ export type Character = {
   title?: string[]
   /** Bestiary keys whose Echo Warden the character has defeated (one-time charm point bonus). */
   echo?: string[]
+  /** Bestiary keys whose Animus Mastery the character has unlocked. */
+  animus?: string[]
+  /**
+   * The rare things picked to show next to the name, as `metric:key` (at most 3). Unset: the
+   * rarest ones are shown.
+   */
+  showcase?: string[]
+  profile?: TibiaProfile
   /**
    * Bestiary / bosstiary key → step (see `STEP_MAX`), for keys in those lists. A key without a
    * step (older records, auctions that didn't record steps) has progress at an unknown step.
@@ -46,6 +54,19 @@ export type Character = {
 }
 
 export type ListMetric = Exclude<Metric, 'outfit'>
+
+/**
+ * Totals from the character's public tibia.com profile (via TibiaData). The score uses them
+ * directly: they are live and exact, while the lists only know what was imported or ticked.
+ */
+export type TibiaProfile = {
+  achievementPoints: number | null
+  titles: number | null
+  checkedAt: string
+}
+
+/** Profile totals older than this are refetched when the character is opened. */
+export const PROFILE_MAX_AGE_MS = 6 * 3600_000
 
 const KEY = 'ttf.characters.v2'
 const LEGACY_KEY = 'ttf.characters.v1'
@@ -120,6 +141,10 @@ export function useCharacter(id: string | undefined): Character | undefined {
   return id ? all.find((c) => c.id === id) : undefined
 }
 
+export function getCharacters(): Character[] {
+  return read()
+}
+
 export function getCharacter(id: string): Character | undefined {
   return read().find((c) => c.id === id)
 }
@@ -190,6 +215,7 @@ export function newCharacter(init: Partial<Character> & { name: string }): Chara
     outfit: {},
     title: [],
     echo: [],
+    animus: [],
     createdAt: now,
     updatedAt: now,
     ...init,
@@ -285,9 +311,34 @@ function coerceSteps(v: unknown): Character['steps'] {
   return out
 }
 
+function coerceProfile(v: unknown): TibiaProfile | undefined {
+  if (!v || typeof v !== 'object') return undefined
+  const o = v as Record<string, unknown>
+  const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? Math.trunc(x) : null)
+  if (typeof o.checkedAt !== 'string') return undefined
+  return { achievementPoints: num(o.achievementPoints), titles: num(o.titles), checkedAt: o.checkedAt }
+}
+
 function coerceList(v: unknown): Character[] {
   if (!Array.isArray(v)) return []
   return v.map(coerce).filter((c): c is Character => c != null)
+}
+
+function coerceSource(v: unknown): CharacterSource {
+  if (!v || typeof v !== 'object' || !('kind' in v)) return { kind: 'manual' }
+  const o = v as Record<string, unknown>
+  if (o.kind === 'shared') {
+    return { kind: 'shared', sharedAt: typeof o.sharedAt === 'string' ? o.sharedAt : new Date().toISOString() }
+  }
+  if (o.kind === 'bazaar' && typeof o.auctionDate === 'string') {
+    return {
+      kind: 'bazaar',
+      auctionDate: o.auctionDate,
+      // Older local saves only had the date; 0 means "unknown auction".
+      auctionId: typeof o.auctionId === 'number' && o.auctionId > 0 ? o.auctionId : 0,
+    }
+  }
+  return { kind: 'manual' }
 }
 
 function coerce(v: unknown): Character | null {
@@ -303,10 +354,7 @@ function coerce(v: unknown): Character | null {
   } else {
     for (const k of strList(o.outfitSlugs)) outfit[k] = 0
   }
-  const source =
-    o.source && typeof o.source === 'object' && 'kind' in (o.source as object)
-      ? (o.source as CharacterSource)
-      : { kind: 'manual' as const }
+  const source = coerceSource(o.source)
   const now = new Date().toISOString()
   return {
     id: typeof o.id === 'string' && o.id ? o.id : crypto.randomUUID(),
@@ -324,6 +372,8 @@ function coerce(v: unknown): Character | null {
     outfit,
     title: strList(o.title),
     echo: strList(o.echo),
+    animus: strList(o.animus),
+    ...(coerceProfile(o.profile) ? { profile: coerceProfile(o.profile) } : {}),
     steps: coerceSteps(o.steps),
     ...(o.added && typeof o.added === 'object' ? { added: o.added as Character['added'] } : {}),
     createdAt: typeof o.createdAt === 'string' ? o.createdAt : now,

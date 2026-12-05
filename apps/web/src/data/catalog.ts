@@ -54,6 +54,8 @@ export type AchievementEntry = Base & {
 export type BestiaryEntry = Base & {
   class: string | null
   difficulty: string | null
+  /** Bazaar characters with its Animus Mastery, out of `animusPopulation`. */
+  animus?: number
   rare?: true
   loc?: string[]
   img?: string
@@ -65,6 +67,8 @@ export type BosstiaryEntry = Base & { class: string | null; loc?: string[]; img?
 export type TitleEntry = {
   key: string
   name: string
+  /** Bazaar characters with it, out of `titlePopulation` (older data files lack it). */
+  holders?: number | null
   female?: string
   /** Permanent once earned; the others (highest level on world, …) can be lost. */
   permanent: boolean
@@ -119,10 +123,13 @@ export type SiteCatalog = {
   distribution: Record<Metric, number[]>
   /** Achievement points at percentiles 0..100 (older data files lack it). */
   pointsDistribution?: number[]
-  /** Completion points without titles and Echo Wardens, at percentiles 0..100 (see `completion.ts`). */
-  scoreDistribution?: { n: number; q: number[] }
+  /** Completion points per part (`COMPLETION_PARTS` order) of bazaar characters, Echo Wardens left
+   * out (see `completion.ts`). Older data files lack it. */
+  scoreSample?: number[][]
   worlds: string[]
   title?: TitleEntry[]
+  titlePopulation?: number
+  animusPopulation?: number
 } & { [M in Metric]: EntryOf[M][] }
 
 export type Catalog = SiteCatalog & {
@@ -165,6 +172,18 @@ export function holderPct(catalog: Catalog, metric: Metric, entry: Base): number
   if (entry.holders == null) return null
   const pop = catalog.population[metric]
   return pop > 0 ? (100 * entry.holders) / pop : null
+}
+
+/** Share of bazaar characters (percent) with the title; null when unknown. */
+export function titlePct(catalog: Catalog, t: TitleEntry): number | null {
+  const pop = catalog.titlePopulation ?? 0
+  return t.holders != null && pop > 0 ? (100 * t.holders) / pop : null
+}
+
+/** Share of bazaar characters (percent) with the creature's Animus Mastery; null when unknown. */
+export function animusPct(catalog: Catalog, e: BestiaryEntry): number | null {
+  const pop = catalog.animusPopulation ?? 0
+  return e.animus != null && pop > 0 ? (100 * e.animus) / pop : null
 }
 
 /** Percent of bazaar characters with fewer achievement points than `points`. */

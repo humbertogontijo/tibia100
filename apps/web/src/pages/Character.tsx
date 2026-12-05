@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CharacterView } from '../components/CharacterView'
 import { IconCompare, IconEdit, IconMore, IconShare, IconTrash } from '../components/icons'
@@ -6,13 +6,48 @@ import { Combobox, Dialog, Menu, Segmented, useToast } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import {
   deleteCharacter,
+  PROFILE_MAX_AGE_MS,
   saveCharacter,
+  updateCharacter,
   useCharacter,
   useCharacters,
   type Character,
 } from '../data/characters'
-import { normalizeName } from '../data/lookup'
-import { decodeShare, shareLink } from '../lib/share'
+import { findOnTibia, normalizeName } from '../data/lookup'
+
+/**
+ * Keep a character's tibia.com totals (achievement points, unlocked titles) and level fresh: refetch
+ * from TibiaData when they are missing or older than `PROFILE_MAX_AGE_MS`. Failures are quiet; the
+ * score just keeps using what it had.
+ */
+function useProfileRefresh(character: Character | undefined) {
+  const id = character?.id
+  const name = character?.name
+  const stale =
+    character != null &&
+    character.source.kind !== 'shared' &&
+    Date.now() - (Date.parse(character.profile?.checkedAt ?? '') || 0) > PROFILE_MAX_AGE_MS
+  useEffect(() => {
+    if (!id || !name || !stale) return
+    let live = true
+    findOnTibia(name).then(
+      (t) => {
+        if (!live || !t || normalizeName(t.name) !== normalizeName(name)) return
+        updateCharacter(id, (c) => ({
+          ...c,
+          level: t.level || c.level,
+          profile: { achievementPoints: t.achievementPoints, titles: t.unlockedTitles, checkedAt: new Date().toISOString() },
+        }))
+      },
+      () => {},
+    )
+    return () => {
+      live = false
+    }
+  }, [id, name, stale])
+}
+import { decodeShare, savedCopyOf, saveShared } from '../lib/share'
+import { ShareDialog } from '../components/ShareCharacter'
 
 export function CharacterPage() {
   const { id } = useParams()
@@ -21,6 +56,7 @@ export function CharacterPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [dialog, setDialog] = useState<'share' | 'edit' | 'delete' | null>(null)
+  useProfileRefresh(character)
 
   if (!character) {
     return (
@@ -28,7 +64,7 @@ export function CharacterPage() {
         <h3>Character not found</h3>
         <p>It may have been deleted, or it was saved in a different browser.</p>
         <Link to="/" className="btn" style={{ marginTop: 14 }}>
-          Back to your characters
+          Go home
         </Link>
       </div>
     )
@@ -129,7 +165,7 @@ export function CharacterPage() {
 export function SharedCharacterPage() {
   const { hash } = useLocation()
   const { catalog } = useCatalogState()
-  const characters = useCharacters()
+  useCharacters() // re-render when the saved list changes
   const navigate = useNavigate()
   const toast = useToast()
   const [shared] = useState(() => decodeShare(hash))
@@ -147,15 +183,12 @@ export function SharedCharacterPage() {
   }
   if (!catalog) return <PageSkeleton />
 
-  const existing = characters.find(
-    (c) => c.source.kind === 'shared' && normalizeName(c.name) === normalizeName(shared.name),
-  )
+  const existing = savedCopyOf(shared)
 
   function save() {
-    const c = existing ? { ...shared!, id: existing.id, createdAt: existing.createdAt } : shared!
-    saveCharacter(c)
-    toast(existing ? `${c.name} updated` : `${c.name} saved to your list`)
-    return c
+    const { character, updated } = saveShared(shared!)
+    toast(updated ? `${character.name} updated` : `${character.name} saved to your list`)
+    return character
   }
 
   return (
@@ -177,45 +210,6 @@ export function SharedCharacterPage() {
         </div>
       }
     />
-  )
-}
-
-function ShareDialog({ open, onClose, character }: { open: boolean; onClose: () => void; character: Character }) {
-  const toast = useToast()
-  const link = open ? shareLink(character) : ''
-  return (
-    <Dialog
-      open={open}
-      onClose={onClose}
-      title={`Share ${character.name}`}
-      subtitle="Anyone with this link can view this character and compare it with theirs. The data is inside the link itself, so nothing is uploaded."
-      footer={
-        <>
-          <button type="button" className="btn btn-ghost" onClick={onClose}>
-            Close
-          </button>
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={async () => {
-              try {
-                await navigator.clipboard.writeText(link)
-                toast('Link copied')
-              } catch {
-                toast('Copy failed. Select the link and copy it manually.')
-              }
-            }}
-          >
-            Copy link
-          </button>
-        </>
-      }
-    >
-      <textarea className="textarea" readOnly rows={3} value={link} onFocus={(e) => e.currentTarget.select()} style={{ fontFamily: 'var(--mono)', fontSize: 12 }} />
-      <p className="muted small" style={{ marginTop: 8 }}>
-        The link is a snapshot. If you update {character.name}, share a new link.
-      </p>
-    </Dialog>
   )
 }
 
