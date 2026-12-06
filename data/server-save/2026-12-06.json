@@ -1,0 +1,10 @@
+{
+  "date": "2026-12-06",
+  "serverSaveAt": "2026-12-06T09:00:00.000Z",
+  "source": "https://api.tibiadata.com/v5/worlds",
+  "startedAt": "2026-12-06T21:53:52.186Z",
+  "updatedAt": "2026-12-06T21:53:52.186Z",
+  "complete": true,
+  "worlds": {},
+  "missed": true
+}
