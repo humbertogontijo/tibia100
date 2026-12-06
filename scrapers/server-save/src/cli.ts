@@ -4,10 +4,15 @@
  *   bun run src/cli.ts           # exits unless SS is within the run window
  *   bun run src/cli.ts --force   # ignore the window (still waits for SS)
  *
+ * GitHub's cron is best-effort (runs can start hours late), so the workflow fires hourly and the
+ * first run inside the lead window keeps the runner until SS. A run that finds today's SS passed
+ * unwatched writes a `missed` marker and exits 1, once.
+ *
  * Polls TibiaData once per POLL_MS (its /v5/worlds response is cached for 60s, so faster
- * polling only re-reads the same snapshot).
+ * polling only re-reads the same snapshot). With SERVER_SAVE_PUSH=1 boots are committed and
+ * pushed as they come in (throttled), so the site sees them minutes after each world is up.
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import {
   TIBIADATA_WORLDS_URL,
@@ -16,6 +21,7 @@ import {
   newCycle,
   observe,
   parseWorldsResponse,
+  planRun,
   serverSaveAt,
   type ServerSaveCycle,
 } from './watch'
@@ -28,14 +34,20 @@ const MIN = 60_000
 const POLL_MS = env('SERVER_SAVE_POLL_MS', 60_000)
 /** Start this long before SS when the run comes up early. */
 const PRE_ROLL_MS = 3 * MIN
-/** Only run when SS is at most this far ahead (cron fires twice a day to cover CET/CEST). */
-const MAX_LEAD_MS = env('SERVER_SAVE_MAX_LEAD_MIN', 75) * MIN
+/**
+ * Keep the runner when SS is at most this far ahead. Lead + DEADLINE must stay under the job's
+ * timeout (GitHub-hosted runners cap a job at 6h).
+ */
+const MAX_LEAD_MS = env('SERVER_SAVE_MAX_LEAD_MIN', 240) * MIN
 /** Skip when SS was longer ago than this (nothing left to see). */
 const MAX_LATE_MS = env('SERVER_SAVE_MAX_LATE_MIN', 60) * MIN
 /** Don't declare done before this, so slow worlds that still read "online" can flip. */
 const SETTLE_MS = 15 * MIN
 /** Hard stop. */
-const DEADLINE_MS = env('SERVER_SAVE_DEADLINE_MIN', 180) * MIN
+const DEADLINE_MS = env('SERVER_SAVE_DEADLINE_MIN', 90) * MIN
+/** Min gap between mid-watch pushes. */
+const PUSH_EVERY_MS = 2 * MIN
+const PUSH = process.env.SERVER_SAVE_PUSH === '1'
 
 const REPO_ROOT = resolve(import.meta.dir, '../../..')
 const OUT_DIR = join(REPO_ROOT, 'data', 'server-save')
@@ -44,11 +56,45 @@ const force = process.argv.includes('--force')
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, Math.max(0, ms)))
 const log = (msg: string) => console.log(`[server-save ${new Date().toISOString()}] ${msg}`)
 
-function write(cycle: ServerSaveCycle) {
+const fileOf = (date: string) => join(OUT_DIR, `${date}.json`)
+
+function read(date: string): ServerSaveCycle | null {
+  try {
+    return JSON.parse(readFileSync(fileOf(date), 'utf8')) as ServerSaveCycle
+  } catch {
+    return null
+  }
+}
+
+function write(cycle: ServerSaveCycle, { latest = true } = {}) {
   mkdirSync(OUT_DIR, { recursive: true })
   const body = `${JSON.stringify(cycle, null, 2)}\n`
-  writeFileSync(join(OUT_DIR, `${cycle.date}.json`), body)
-  writeFileSync(join(OUT_DIR, 'latest.json'), body)
+  writeFileSync(fileOf(cycle.date), body)
+  if (latest) writeFileSync(join(OUT_DIR, 'latest.json'), body)
+}
+
+function git(...args: string[]): boolean {
+  const r = Bun.spawnSync(['git', ...args], { cwd: REPO_ROOT, stdout: 'inherit', stderr: 'inherit' })
+  return r.exitCode === 0
+}
+
+let lastPushAt = 0
+/**
+ * Commit + push what's written so far (no-op unless SERVER_SAVE_PUSH=1). Returns false when
+ * throttled, so the caller retries on a later poll.
+ */
+function publish(date: string, { force = false } = {}): boolean {
+  if (!PUSH) return true
+  if (!force && Date.now() - lastPushAt < PUSH_EVERY_MS) return false
+  lastPushAt = Date.now()
+  git('add', 'data/server-save')
+  if (Bun.spawnSync(['git', 'diff', '--staged', '--quiet'], { cwd: REPO_ROOT }).exitCode === 0) return true
+  if (!git('commit', '-q', '-m', `chore: server save boot times ${date}`)) return true
+  for (let i = 0; i < 3; i++) {
+    if (git('pull', '-q', '--rebase') && git('push', '-q')) return true
+  }
+  log('push failed; the workflow commits what is left at the end')
+  return true
 }
 
 async function fetchSnapshot() {
@@ -62,20 +108,24 @@ async function fetchSnapshot() {
 
 async function main() {
   const now = new Date()
-  let date = berlinDate(now)
-  // Past today's window: the next one to watch is tomorrow's.
-  if (now.getTime() - serverSaveAt(date).getTime() > MAX_LATE_MS) {
-    date = berlinDate(new Date(serverSaveAt(date).getTime() + 24 * 60 * MIN))
-  }
+  const plan = planRun(now, (d) => read(d)?.complete === true, { maxLeadMs: MAX_LEAD_MS, maxLateMs: MAX_LATE_MS, force })
+  const { date } = plan
   const ss = serverSaveAt(date).getTime()
-  const file = join(OUT_DIR, `${date}.json`)
+  const file = fileOf(date)
 
-  if (existsSync(file) && (JSON.parse(readFileSync(file, 'utf8')) as ServerSaveCycle).complete) {
+  if (plan.action === 'done') {
     log(`${date} already recorded; nothing to do`)
     return
   }
-  if (!force && ss - now.getTime() > MAX_LEAD_MS) {
-    log(`SS ${new Date(ss).toISOString()} is ${Math.round((ss - now.getTime()) / MIN)}m away; the other schedule covers it`)
+  if (plan.action === 'later') {
+    log(`SS ${new Date(ss).toISOString()} is ${Math.round(plan.leadMs / MIN)}m away; a later run takes it`)
+    return
+  }
+  if (plan.action === 'missed') {
+    // Not in latest.json: the site keeps showing the last real cycle (and falls back to 10:00).
+    write({ ...newCycle(date, now), complete: true, missed: true }, { latest: false })
+    log(`::error::server save ${date} was missed: no run started within ${MAX_LEAD_MS / MIN}m before SS`)
+    process.exitCode = 1
     return
   }
 
@@ -85,9 +135,13 @@ async function main() {
     await sleep(wait)
   }
 
-  const cycle = newCycle(date, new Date())
+  // Resume a cycle an earlier (cancelled/crashed) run started, so its boots aren't lost.
+  const prior = read(date)
+  const cycle = prior && !prior.complete ? prior : newCycle(date, new Date())
+  if (prior && !prior.complete) log(`resuming ${date} (${Object.values(prior.worlds).filter((r) => r.bootedAt).length} booted)`)
   let lastObservedAt = ''
   let failures = 0
+  let unpublished = false
   while (Date.now() < ss + DEADLINE_MS) {
     try {
       const snap = await fetchSnapshot()
@@ -99,8 +153,12 @@ async function main() {
         const offline = recs.filter((r) => r.offlineAt && !r.bootedAt).length
         if (booted.length) log(`booted: ${booted.join(', ')}`)
         log(`snapshot ${snap.observedAt}: ${offline} offline, ${recs.filter((r) => r.bootedAt).length} booted`)
-        if (booted.length) write(cycle)
+        if (booted.length) {
+          write(cycle)
+          unpublished = true
+        }
       }
+      if (unpublished && publish(date)) unpublished = false
       if (isSettled(cycle, new Date(), SETTLE_MS)) {
         cycle.complete = true
         break
@@ -120,6 +178,7 @@ async function main() {
   cycle.complete = true
   write(cycle)
   log(`wrote ${file}`)
+  publish(date, { force: true })
 }
 
 await main()

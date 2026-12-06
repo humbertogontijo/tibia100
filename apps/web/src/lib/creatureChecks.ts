@@ -148,3 +148,49 @@ export function schedule(
     .sort((a, b) => a.nextMs - b.nextMs)
   return { anchorMs, untilMs, checks }
 }
+
+// ---- detected boots (data/server-save, written by the server-save watcher) ------------------
+
+export type ServerSaveWorld = { offlineAt: string | null; lastOfflineAt: string | null; bootedAt: string | null }
+
+/** Shape of `data/server-save/latest.json` (fields the site reads). */
+export type ServerSaveData = {
+  date: string
+  serverSaveAt: string
+  complete: boolean
+  missed?: boolean
+  worlds: Record<string, ServerSaveWorld>
+}
+
+export type DetectedBoot = {
+  boot: BootTime
+  /** Last time the world was seen offline: the boot happened after this. */
+  fromMs: number
+  /** First time it was seen online again: the boot happened at or before this. */
+  toMs: number
+}
+
+/** The most recent server save (10:00 server time) at or before `nowMs`. */
+export function lastServerSaveMs(nowMs: number): number {
+  return bootAnchorMs(DEFAULT_BOOT, nowMs)
+}
+
+/**
+ * The boot the watcher saw for `world` in the current server-save cycle, or null when the data
+ * is from an earlier cycle or the world hasn't been seen coming back yet.
+ *
+ * The watcher only knows the boot fell in (lastOfflineAt, bootedAt] (TibiaData refreshes about
+ * once a minute). We use the start of that window: checks may show up to a minute or two early,
+ * never late.
+ */
+export function detectedBoot(data: ServerSaveData | null, world: string, nowMs: number): DetectedBoot | null {
+  if (!data || data.missed || !world) return null
+  if (Date.parse(data.serverSaveAt) !== lastServerSaveMs(nowMs)) return null
+  const rec = data.worlds[world]
+  if (!rec?.bootedAt) return null
+  const toMs = Date.parse(rec.bootedAt)
+  const lower = rec.lastOfflineAt ?? rec.offlineAt
+  const fromMs = lower ? Date.parse(lower) : toMs
+  const { hour, minute, second } = serverParts(fromMs)
+  return { boot: { hour, minute, second }, fromMs, toMs }
+}
