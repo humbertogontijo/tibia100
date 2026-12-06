@@ -45,6 +45,8 @@ export type ServerSaveCycle = {
   updatedAt: string
   /** True once every world that went offline is back (or the deadline passed). */
   complete: boolean
+  /** No run watched this server save (GitHub never started one in time); `worlds` is empty. */
+  missed?: boolean
   worlds: Record<string, WorldBoot>
 }
 
@@ -142,4 +144,38 @@ export function isSettled(cycle: ServerSaveCycle, now: Date, settleMs: number): 
   if (recs.some((r) => r.offlineAt && !r.bootedAt)) return false
   const anyOffline = recs.some((r) => r.offlineAt)
   return anyOffline && now.getTime() >= Date.parse(cycle.serverSaveAt) + settleMs
+}
+
+export type RunPlan =
+  /** This server save is already recorded (or marked missed). */
+  | { action: 'done'; date: string }
+  /** Today's server save passed without a run watching it: record it as missed. */
+  | { action: 'missed'; date: string }
+  /** The next server save is too far ahead for one job; a later run takes it. */
+  | { action: 'later'; date: string; leadMs: number }
+  /** Watch this server save (waiting for it first if it is ahead). */
+  | { action: 'watch'; date: string }
+
+/**
+ * What a run started at `now` should do. `recorded(date)` says whether that date's file already
+ * exists with `complete` set.
+ */
+export function planRun(
+  now: Date,
+  recorded: (date: string) => boolean,
+  opts: { maxLeadMs: number; maxLateMs: number; force?: boolean },
+): RunPlan {
+  const today = berlinDate(now)
+  const sinceToday = now.getTime() - serverSaveAt(today).getTime()
+  if (sinceToday >= 0) {
+    if (sinceToday <= opts.maxLateMs) {
+      return recorded(today) ? { action: 'done', date: today } : { action: 'watch', date: today }
+    }
+    if (!recorded(today)) return { action: 'missed', date: today }
+  }
+  const date = sinceToday >= 0 ? berlinDate(new Date(serverSaveAt(today).getTime() + 24 * 3_600_000)) : today
+  if (recorded(date)) return { action: 'done', date }
+  const leadMs = serverSaveAt(date).getTime() - now.getTime()
+  if (!opts.force && leadMs > opts.maxLeadMs) return { action: 'later', date, leadMs }
+  return { action: 'watch', date }
 }

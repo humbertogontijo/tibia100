@@ -5,11 +5,15 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
 import { Sprite } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
+import { useCharacters } from '../data/characters'
+import { useServerSave } from '../data/serverSave'
 import { ALARM_SOUNDS, AlarmScheduler, previewAlarm, type AlarmSettings, type AlarmSound } from '../lib/alarm'
 import {
   checkTimes,
   DEFAULT_BOOT,
+  detectedBoot,
   formatBootTime,
+  lastServerSaveMs,
   parseBootTime,
   schedule,
   serverParts,
@@ -53,7 +57,12 @@ export function ToolsPage() {
 // ---- creature checker ---------------------------------------------------------------------
 
 type Prefs = {
+  /** Manual boot time (server time), used when `bootMode` is 'manual'. */
   boot: string
+  /** 'auto': the boot the server-save watcher saw for `world` (10:00 until it has one). */
+  bootMode: 'auto' | 'manual'
+  /** World whose detected boot to use ('' = first character's world). */
+  world: string
   bewitched: boolean
   silenced: string[]
   sound: AlarmSound
@@ -66,6 +75,8 @@ type Prefs = {
 const PREFS_KEY = 'ttf.creatureChecker.v1'
 const DEFAULT_PREFS: Prefs = {
   boot: formatBootTime(DEFAULT_BOOT),
+  bootMode: 'auto',
+  world: '',
   bewitched: false,
   silenced: [],
   sound: 'pulse',
@@ -132,8 +143,22 @@ function CreatureChecker() {
       savePrefs(next)
       return next
     })
-  const boot: BootTime = parseBootTime(prefs.boot) ?? DEFAULT_BOOT
   const now = useNow()
+
+  // ---- boot time: detected from the server-save watcher, or set by hand ----
+  const { data: saveData, loading: saveLoading } = useServerSave()
+  const characters = useCharacters()
+  const myWorlds = useMemo(
+    () => [...new Set(characters.map((c) => c.world.trim()).filter(Boolean))].sort(),
+    [characters],
+  )
+  const allWorlds = useMemo(() => Object.keys(saveData?.worlds ?? {}).sort(), [saveData])
+  const world = prefs.world || myWorlds.find((w) => allWorlds.includes(w)) || myWorlds[0] || ''
+  const detected = detectedBoot(saveData, world, now)
+  const auto = prefs.bootMode === 'auto'
+  const boot: BootTime = auto ? (detected?.boot ?? DEFAULT_BOOT) : (parseBootTime(prefs.boot) ?? DEFAULT_BOOT)
+  const bootText = formatBootTime(boot)
+  const setManualBoot = (t: BootTime) => update({ boot: formatBootTime(t), bootMode: 'manual' })
   // Observer (through the extension) knows when Bewitched is on; the switch is for everyone else.
   const observerBewitched = isEventActive(useObserverLive().all, 'bewitched')
   const bewitched = prefs.bewitched || observerBewitched
@@ -157,7 +182,7 @@ function CreatureChecker() {
     }
     return out
   }
-  const alarmKey = `${prefs.boot}|${bewitched}|${prefs.silenced.join(',')}|${prefs.sound}|${prefs.volume}|${prefs.repeats}|${prefs.lead}`
+  const alarmKey = `${bootText}|${bewitched}|${prefs.silenced.join(',')}|${prefs.sound}|${prefs.volume}|${prefs.repeats}|${prefs.lead}`
   useEffect(() => {
     if (alarmOn) scheduler.current!.update(alarmTimes, settings)
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -184,7 +209,19 @@ function CreatureChecker() {
 
   const serverNow = serverParts(now)
   const bootLocal = timeFmt.format(plan.anchorMs)
-  const setBootNow = () => update({ boot: formatBootTime(serverNow) })
+  const setBootNow = () => setManualBoot(serverNow)
+  const bootHint = (() => {
+    if (!auto) return 'Using the time you set.'
+    if (!world) return 'Pick your world to use the boot time detected after server save.'
+    if (detected)
+      return `${world} came back between ${timeFmt.format(detected.fromMs)} and ${timeFmt.format(detected.toMs)} your time; checks count from the earlier one, so you're never late.`
+    const currentCycle = saveData && Date.parse(saveData.serverSaveAt) === lastServerSaveMs(now)
+    if (saveLoading) return 'Loading detected boot times…'
+    if (currentCycle && saveData.missed) return "Today's server save wasn't recorded; using 10:00. Set the exact time by hand if you know it."
+    if (currentCycle && !(world in saveData.worlds)) return `No boot data for ${world}; using 10:00.`
+    if (currentCycle) return `Waiting for ${world} to come back online; using 10:00 until then.`
+    return 'No boot data for this server save yet (it shows up a few minutes after worlds come back); using 10:00.'
+  })()
 
   return (
     <div className="stack gap-16">
@@ -193,22 +230,56 @@ function CreatureChecker() {
           <h2 className="section-title">Server boot</h2>
           <div className="row gap-8 wrap">
             <label className="field" style={{ flex: '1 1 140px' }}>
+              <span className="field-label">World</span>
+              <select className="select" value={world} onChange={(e) => update({ world: e.target.value, bootMode: 'auto' })}>
+                {!world && <option value="">Choose a world…</option>}
+                {myWorlds.length > 0 && (
+                  <optgroup label="Your characters">
+                    {myWorlds.map((w) => (
+                      <option key={w} value={w}>
+                        {w}
+                      </option>
+                    ))}
+                  </optgroup>
+                )}
+                <optgroup label="All worlds">
+                  {allWorlds
+                    .filter((w) => !myWorlds.includes(w))
+                    .map((w) => (
+                      <option key={w} value={w}>
+                        {w}
+                      </option>
+                    ))}
+                  {world && !myWorlds.includes(world) && !allWorlds.includes(world) && <option value={world}>{world}</option>}
+                </optgroup>
+              </select>
+            </label>
+            <label className="field" style={{ flex: '1 1 140px' }}>
               <span className="field-label">Boot time (server time, CET/CEST)</span>
               <input
                 className="input num"
                 type="time"
                 step={1}
-                value={prefs.boot}
-                onChange={(e) => e.target.value && update({ boot: formatBootTime(parseBootTime(e.target.value) ?? boot) })}
+                value={bootText}
+                onChange={(e) => {
+                  const t = e.target.value && parseBootTime(e.target.value)
+                  if (t) setManualBoot(t)
+                }}
               />
             </label>
-            <button type="button" className="btn" style={{ alignSelf: 'flex-end' }} onClick={setBootNow}>
+          </div>
+          <div className="row gap-8 wrap">
+            <button type="button" className="btn btn-sm" onClick={setBootNow}>
               Server is up now
             </button>
+            {!auto && (
+              <button type="button" className="btn btn-sm btn-ghost" onClick={() => update({ bootMode: 'auto' })}>
+                Use detected boot
+              </button>
+            )}
           </div>
           <p className="field-hint">
-            Last boot {bootLocal} your time. Server save is at 10:00 CET and worlds usually come back a few minutes later; set the
-            exact time your world came online for precise checks.
+            {bootHint} Last boot {bootLocal} your time.
           </p>
           <label className="toggle">
             <input
