@@ -41,6 +41,12 @@ export const IconShare = () => (
     <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" />
   </Svg>
 )
+export const IconUser = () => (
+  <Svg>
+    <circle cx="12" cy="8" r="4" />
+    <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
+  </Svg>
+)
 export const IconUsers = () => (
   <Svg>
     <circle cx="9" cy="8" r="3.5" />

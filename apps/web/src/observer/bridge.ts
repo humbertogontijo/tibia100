@@ -1,5 +1,6 @@
 /**
- * Talk to the tibia100 browser extension from the site. Its content script marks the page with
+ * Talk to the optional tibia100 browser extension from the site (only the tibia.com achievement
+ * import uses it now; Observer runs in the site itself, see ./engine). Its content script marks the page with
  * `<html data-ttf-extension>` and relays window.postMessage requests to the extension.
  */
 import { useEffect, useState } from 'react'
@@ -54,26 +55,6 @@ export const pageSend: BridgeSend = (request) =>
     window.addEventListener('message', onMessage)
     window.postMessage({ source: BRIDGE_PAGE, id, request }, location.origin)
   })
-
-/**
- * Tell the extension which characters are saved on the site (most recently updated first), so it
- * watches their worlds on Observer. Sent when the list of names/worlds changes; the extension
- * decides whether anything on Observer has to change.
- */
-export function useSyncSiteCharacters(characters: { name: string; world: string; updatedAt: string }[]) {
-  const version = useExtension()
-  const payload = JSON.stringify(
-    [...characters]
-      .filter((c) => c.world.trim())
-      .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-      .map((c) => ({ name: c.name, world: c.world })),
-  )
-  useEffect(() => {
-    if (!version) return
-    // Older extensions answer "Unknown request"; nothing to do about it here.
-    pageSend({ type: 'syncSiteCharacters', characters: JSON.parse(payload) }).catch(() => {})
-  }, [version, payload])
-}
 
 /** Run `fn` whenever the extension says its Observer data changed (new poll result, synced rules…). */
 export function onExtensionChange(fn: (keys: string[]) => void): () => void {

@@ -5,6 +5,7 @@ import { ToastProvider } from './components/ui'
 import { CatalogProvider } from './data/CatalogProvider'
 import { routerBasename } from './lib/paths'
 import { AboutPage } from './pages/About'
+import { AccountPage } from './pages/Account'
 import { AddCharacterPage } from './pages/AddCharacter'
 import { CharacterPage, SharedCharacterPage } from './pages/Character'
 import { ComparePage } from './pages/Compare'
@@ -36,6 +37,8 @@ export default function App() {
               <Route path="s" element={<SharedCharacterPage />} />
               <Route path="compare" element={<ComparePage />} />
               <Route path="explore" element={<ExplorePage />} />
+              <Route path="account" element={<AccountPage />} />
+              <Route path="tools/observer" element={<Navigate to="/account" replace />} />
               <Route path="tools" element={<ToolsPage />} />
               <Route path="tools/:tool" element={<ToolsPage />} />
               <Route path="about" element={<AboutPage />} />

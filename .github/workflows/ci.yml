@@ -26,6 +26,10 @@ jobs:
         run: bun test --cwd scrapers/server-save
       - name: Test Observer client
         run: bun test --cwd packages/tibia-observer
+      - name: Typecheck + test Worker (Observer proxy, server-save cron)
+        run: |
+          bun run --cwd apps/observer-proxy typecheck
+          bun test --cwd apps/observer-proxy
       - name: Typecheck + build extension
         run: |
           bun run --cwd apps/extension typecheck

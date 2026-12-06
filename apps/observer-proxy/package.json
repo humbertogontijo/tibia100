@@ -1,0 +1,22 @@
+{
+  "name": "@tibia100/observer-proxy",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@tibia100/server-save": "workspace:*",
+    "@tibia100/tibia-observer": "workspace:*"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4.20251201.0",
+    "@types/bun": "^1.3.13",
+    "typescript": "^6.0.3",
+    "wrangler": "^4.50.0"
+  }
+}

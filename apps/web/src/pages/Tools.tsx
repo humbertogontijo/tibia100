@@ -22,13 +22,10 @@ import {
 } from '../lib/creatureChecks'
 import { assetUrl } from '../lib/paths'
 import { creatureSprites } from '../lib/sprites'
-import { ObserverTool } from '../observer/ObserverTool'
+import { ObserverHint } from '../observer/ObserverPromo'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
 
-const TOOLS = [
-  { id: 'creature-checker', label: 'Creature checker' },
-  { id: 'observer', label: 'Observer' },
-] as const
+const TOOLS = [{ id: 'creature-checker', label: 'Creature checker' }] as const
 
 export function ToolsPage() {
   const { tool } = useParams()
@@ -49,7 +46,6 @@ export function ToolsPage() {
         ))}
       </div>
       {tool === 'creature-checker' && <CreatureChecker />}
-      {tool === 'observer' && <ObserverTool />}
     </div>
   )
 }
@@ -159,7 +155,7 @@ function CreatureChecker() {
   const boot: BootTime = auto ? (detected?.boot ?? DEFAULT_BOOT) : (parseBootTime(prefs.boot) ?? DEFAULT_BOOT)
   const bootText = formatBootTime(boot)
   const setManualBoot = (t: BootTime) => update({ boot: formatBootTime(t), bootMode: 'manual' })
-  // Observer (through the extension) knows when Bewitched is on; the switch is for everyone else.
+  // Observer (once linked) knows when Bewitched is on; the switch is for everyone else.
   const observerBewitched = isEventActive(useObserverLive().all, 'bewitched')
   const bewitched = prefs.bewitched || observerBewitched
   const events = useMemo(() => new Set(bewitched ? ['bewitched'] : []), [bewitched])
@@ -293,6 +289,7 @@ function CreatureChecker() {
               <span className="muted">{observerBewitched ? '(Observer says so; adds Bane Lord)' : '(adds Bane Lord)'}</span>
             </span>
           </label>
+          <ObserverHint id="checker-bewitched">With Observer linked, events like Bewitched switch on by themselves.</ObserverHint>
         </section>
 
         <section className="card card-pad stack gap-12">

@@ -5,7 +5,7 @@ import { useCatalogState } from '../data/CatalogProvider'
 import { CharacterSwitcher } from './CharacterSwitcher'
 import { BrandMark, IconAlert, IconMoon, IconSun } from './icons'
 import { useToast } from './ui'
-import { useSyncSiteCharacters } from '../observer/bridge'
+import { useSyncSiteCharacters } from '../observer/siteSync'
 
 type Theme = 'light' | 'dark'
 

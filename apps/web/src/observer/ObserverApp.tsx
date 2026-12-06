@@ -1,9 +1,9 @@
 /**
  * Tibia Observer: link a Tibia account and let Tibia100 watch the worlds your characters play on
  * (mini world changes, raids, events). The full rule editor, alert filters and accounts sit behind
- * "Advanced". Rendered by the site (Tools → Observer, through the extension's content script)
- * and by the extension's own popup/page. All Observer traffic goes through `send`, i.e. the
- * extension's background script, which keeps the session token.
+ * "Advanced". Rendered by the site's account page and by the extension's own popup/page. All
+ * Observer traffic goes through `send`: the site's in-page engine (./engine) or the extension's
+ * background script, whichever keeps the session token.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
@@ -130,7 +130,7 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
   useEffect(() => listen?.(() => void refreshState()), [listen, refreshState])
 
   if (!state) {
-    return error ? <ErrorBanner error={error} /> : <p className="muted">Connecting to the extension…</p>
+    return error ? <ErrorBanner error={error} /> : <p className="muted">{surface === 'site' ? 'Loading Observer…' : 'Connecting to the extension…'}</p>
   }
 
   const shell = (children: ReactNode) => (
@@ -156,7 +156,7 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
     return shell(<HostAccess state={state} requestHostAccess={requestHostAccess} onDone={refreshState} />)
   }
   if (!state.linked || state.expired) {
-    return shell(<LinkCard send={send} expired={state.expired} onLinked={setState} />)
+    return shell(<LinkCard send={send} surface={surface} expired={state.expired} onLinked={setState} />)
   }
 
   const home = <Home send={send} state={state} onChange={setState} />
@@ -278,7 +278,7 @@ function HostAccess({
   )
 }
 
-function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: boolean; onLinked: (s: ObserverState) => void }) {
+function LinkCard({ send, surface, expired, onLinked }: { send: BridgeSend; surface: ObserverSurface; expired: boolean; onLinked: (s: ObserverState) => void }) {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -339,7 +339,9 @@ function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: bool
       </ol>
       <ErrorBanner error={error} />
       <p className="field-hint">
-        The session token stays inside the extension on this computer. Tibia may count this as another Observer device.
+        {surface === 'site'
+          ? 'The session token is kept in this browser only. Observer calls pass through the tibia100 proxy (observer.tibia.com doesn’t accept calls from websites), which forwards them and stores nothing. Tibia may count this as another Observer device.'
+          : 'The session token stays inside the extension on this computer. Tibia may count this as another Observer device.'}
       </p>
     </section>
   )
@@ -399,7 +401,11 @@ function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverStat
           />
           <span>Desktop notifications when something starts</span>
         </label>
-        <p className="field-hint">Works with tibia100 closed, as long as the browser is running.</p>
+        <p className="field-hint">
+          {state.version === 'site'
+            ? 'While tibia100 is open in a tab (it can be in the background).'
+            : 'Works with tibia100 closed, as long as the browser is running.'}
+        </p>
         <div className="divider" />
         <label className="toggle">
           <input type="checkbox" checked={state.advanced} disabled={busy} onChange={(e) => run(send({ type: 'setAdvanced', advanced: e.target.checked }))} />
@@ -1285,8 +1291,9 @@ function Alerts({ send, state, onChange }: { send: BridgeSend; state: ObserverSt
       <div>
         <h2 className="section-title">Desktop alerts</h2>
         <p className="muted small">
-          The extension checks Observer in the background and shows a system notification for anything new your rules match, even
-          with tibia100 closed (the browser has to be running).
+          {state.version === 'site'
+            ? 'While a tibia100 tab is open (it can be in the background), the site checks Observer and shows a system notification for anything new your rules match.'
+            : 'The extension checks Observer in the background and shows a system notification for anything new your rules match, even with tibia100 closed (the browser has to be running).'}
         </p>
       </div>
       <label className="toggle">

@@ -1,0 +1,121 @@
+/**
+ * tibia100's Cloudflare Worker.
+ *
+ * `/api/v1.0/...`: lets the site call observer.tibia.com from the browser. Observer sends no CORS
+ * headers, so the site sends its calls here and this Worker forwards them. It forwards only the
+ * endpoints the site knows (OBSERVER_ENDPOINTS), only for the site's origins, and keeps nothing:
+ * the bearer token passes through and is never stored or logged.
+ *
+ * `/server-save/latest`, `/server-save/<YYYY-MM-DD>`: boot times the cron records (./serverSave).
+ */
+import { OBSERVER_API_VERSION, OBSERVER_ENDPOINTS } from '@tibia100/tibia-observer'
+import { currentDate, readCycle, tick, type ServerSaveEnv } from './serverSave'
+
+const UPSTREAM = 'https://observer.tibia.com'
+const PREFIX = `/api/v${OBSERVER_API_VERSION}`
+const MAX_BODY = 64 * 1024
+const USER_AGENT = 'tibia100-observer-proxy/1.0'
+
+export type Env = ServerSaveEnv & { ALLOWED_ORIGINS?: string }
+
+/** One matcher per known endpoint: method + path with `{param}` as one path segment. */
+const ROUTES = Object.values(OBSERVER_ENDPOINTS).map((ep) => ({
+  method: ep.method,
+  pattern: new RegExp(`^${PREFIX}${ep.path.replace(/[.*+?^$()|[\]\\]/g, '\\$&').replace(/\\?\{\w+\\?\}/g, '[^/]+')}$`, 'i'),
+}))
+
+export function isAllowedRoute(method: string, pathname: string): boolean {
+  return ROUTES.some((r) => r.method === method && r.pattern.test(pathname))
+}
+
+export function isAllowedOrigin(origin: string | null, env: Env): boolean {
+  if (!origin) return false
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true
+  return (env.ALLOWED_ORIGINS ?? '')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+    .includes(origin)
+}
+
+function cors(origin: string): Record<string, string> {
+  return {
+    'access-control-allow-origin': origin,
+    'access-control-allow-methods': 'GET, POST, OPTIONS',
+    'access-control-allow-headers': 'authorization, content-type, accept',
+    'access-control-max-age': '86400',
+    vary: 'Origin',
+  }
+}
+
+const json = (status: number, body: unknown, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json', ...headers } })
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Public, read-only: any origin may read boot times. */
+async function serverSave(request: Request, url: URL, env: Env): Promise<Response> {
+  const headers = { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=30' }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'access-control-allow-methods': 'GET' } })
+  if (request.method !== 'GET') return json(405, { error: 'GET only' }, headers)
+  const name = url.pathname.slice('/server-save/'.length)
+  let date: string
+  if (name === 'latest') date = currentDate(new Date())
+  else if (DATE.test(name)) date = name
+  else return json(404, { error: 'unknown path' }, headers)
+  let cycle = await readCycle(env, date)
+  // Before today's first tick wrote anything, `latest` is still yesterday's cycle.
+  if (!cycle && name === 'latest') cycle = await readCycle(env, new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10))
+  return cycle ? json(200, cycle, headers) : json(404, { error: 'no cycle recorded' }, headers)
+}
+
+export default {
+  async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
+    ctx.waitUntil(
+      tick(env).then(
+        (msg) => console.log(`[server-save] ${msg}`),
+        (err: unknown) => console.error(`[server-save] ${err instanceof Error ? err.message : String(err)}`),
+      ),
+    )
+  },
+
+  async fetch(request: Request, env: Env): Promise<Response> {
+    const url = new URL(request.url)
+    const origin = request.headers.get('origin')
+
+    if (url.pathname === '/' || url.pathname === '/health') return json(200, { ok: true })
+    if (url.pathname.startsWith('/server-save/')) return serverSave(request, url, env)
+    if (!isAllowedOrigin(origin, env)) return json(403, { error: 'origin not allowed' })
+    const headers = cors(origin!)
+
+    if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers })
+    if (!isAllowedRoute(request.method, url.pathname)) return json(404, { error: 'unknown endpoint' }, headers)
+
+    // Observer's Cloudflare challenges requests unless they carry a User-Agent *and* accept-encoding
+    // (Workers send neither by default). The Worker runtime decompresses the answer for us.
+    const forward = new Headers({ accept: 'application/json', 'accept-encoding': 'gzip', 'user-agent': USER_AGENT })
+    const auth = request.headers.get('authorization')
+    if (auth) forward.set('authorization', auth)
+    let body: string | undefined
+    if (request.method === 'POST') {
+      body = await request.text()
+      if (body.length > MAX_BODY) return json(413, { error: 'body too large' }, headers)
+      forward.set('content-type', request.headers.get('content-type') ?? 'application/json')
+    }
+
+    let upstream: Response
+    try {
+      upstream = await fetch(`${UPSTREAM}${url.pathname}${url.search}`, { method: request.method, headers: forward, body })
+    } catch {
+      return json(502, { error: 'observer.tibia.com unreachable' }, headers)
+    }
+    const out = new Headers(headers)
+    const type = upstream.headers.get('content-type')
+    if (type) out.set('content-type', type)
+    // Lets the site tell a Cloudflare challenge on Observer apart from a real API error.
+    const challenge = upstream.headers.get('cf-mitigated')
+    if (challenge) out.set('x-upstream-cf-mitigated', challenge)
+    out.set('access-control-expose-headers', 'x-upstream-cf-mitigated')
+    return new Response(upstream.body, { status: upstream.status, headers: out })
+  },
+}

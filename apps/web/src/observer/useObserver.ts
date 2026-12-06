@@ -1,18 +1,17 @@
 /**
- * Observer's active notifications on the site, through the extension. The extension's background
- * polls Observer and keeps the latest answer; this reads that copy and re-reads it when the
- * content script says it changed. No timers here, and one Observer poll however many tabs are open.
- * Without the extension, or before an account is linked, it's simply empty.
+ * Observer's active notifications on the site. The engine's polling tab keeps the latest answer;
+ * this reads that copy and re-reads it when it changes. No timers here, and one Observer poll however
+ * many tabs are open. Before an account is linked it's simply empty.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { AllNotifications, ObserverState } from '@tibia100/tibia-observer'
-import { onExtensionChange, pageSend, useExtension } from './bridge'
+import { observerSend as pageSend, onObserverChange } from './engine'
 
 export type ObserverLive = {
   /** Linked and the session works: `all` is what Observer has active. */
   linked: boolean
   all: AllNotifications | null
-  /** When the extension last got `all` from Observer. */
+  /** When `all` was last fetched from Observer. */
   at: string | null
   state: ObserverState | null
 }
@@ -39,11 +38,11 @@ function load(): Promise<void> {
   inflight = (async () => {
     try {
       const state = await pageSend({ type: 'state' })
-      const linked = state.linked && !state.expired && state.hostAccess.observer
+      const linked = state.linked && !state.expired
       const live = linked ? await pageSend({ type: 'live' }) : null
       publish({ linked, all: live?.all ?? null, at: live?.at ?? null, state })
     } catch {
-      // Older extension, no host access: keep what we had rather than show an error.
+      // Offline or Observer down: keep what we had rather than show an error.
     } finally {
       loaded = true
       inflight = null
@@ -60,7 +59,7 @@ let stopListening: (() => void) | null = null
 
 function subscribe(fn: () => void) {
   listeners.add(fn)
-  stopListening ??= onExtensionChange(() => void load())
+  stopListening ??= onObserverChange(() => void load())
   return () => {
     listeners.delete(fn)
     if (!listeners.size) {
@@ -73,12 +72,11 @@ function subscribe(fn: () => void) {
 }
 
 export function useObserverLive(): ObserverLive {
-  const version = useExtension()
   const live = useSyncExternalStore(subscribe, () => snapshot, () => EMPTY)
   useEffect(() => {
-    if (version && !loaded) void load()
-  }, [version])
-  return version ? live : EMPTY
+    if (!loaded) void load()
+  }, [])
+  return live
 }
 
 /**

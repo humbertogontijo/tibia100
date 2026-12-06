@@ -1,7 +1,7 @@
 /**
  * "Now on <world>": raids, mini world changes and events Observer reports for a character's world,
  * each with the things this character is still missing that it's a chance at. Shows only while
- * something is going on and the extension is linked.
+ * something is going on and Observer is linked; until then, a hint to link it.
  */
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -10,6 +10,7 @@ import { METRIC_SINGULAR, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { relatedEntries } from '../lib/observerLinks'
 import { useOpenEntry } from '../components/EntryDetails'
+import { ObserverHint, OBSERVER_PATH } from './ObserverPromo'
 import { useObserverLive } from './useObserver'
 
 const KINDS: [WorldActivity['kind'], string][] = [
@@ -29,7 +30,14 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
       worldActivity(all, world).map((item) => ({ item, related: relatedEntries(catalog, item, character, 3) })),
     [all, world, catalog, character],
   )
-  if (!linked || !world) return null
+  if (!world) return null
+  if (!linked) {
+    return (
+      <ObserverHint id="world-now">
+        See raids, mini world changes and events on {world} here, with what {character.name} is still missing from them.
+      </ObserverHint>
+    )
+  }
   const unwatched = state?.watch.skipped.mwc.some((w) => w.toLowerCase() === world.toLowerCase())
   if (!items.length && !unwatched) return null
   const detail = items.find((x) => x.item.key === shown)?.item
@@ -39,7 +47,7 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
       <div className="world-now-head">
         <span className="live-dot" aria-hidden />
         <b className="grow">Now on {world}</b>
-        <Link to="/tools/observer" className="btn btn-sm btn-ghost">
+        <Link to={OBSERVER_PATH} className="btn btn-sm btn-ghost">
           Observer
         </Link>
       </div>

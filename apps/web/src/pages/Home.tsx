@@ -7,6 +7,7 @@ import { BrandMark, IconArrowRight, IconSearch } from '../components/icons'
 import { BoostedToday } from '../components/Planner'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
+import { ObserverPromo } from '../observer/ObserverPromo'
 import { COMPLETION_PARTS, formatCompletion, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
 import type { Owned } from '../lib/insights'
 
@@ -190,6 +191,8 @@ function Welcome() {
           </div>
         </div>
       </section>
+
+      <ObserverPromo className="home-section" />
 
       {catalog && (
         <section className="home-section">

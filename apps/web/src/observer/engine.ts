@@ -1,0 +1,519 @@
+/**
+ * Tibia Observer in the site itself, no extension: what the extension's background script did,
+ * running in the page. Observer calls go through the tibia100 Worker proxy (observer.tibia.com sends
+ * no CORS headers). The session lives in this browser's localStorage and never reaches our servers
+ * beyond passing through the proxy.
+ *
+ * One open tab polls (Web Locks elect it); every tab hears about changes through `storage` events.
+ * Nothing polls while no tibia100 tab is open.
+ */
+import {
+  BridgeError,
+  DESKTOP_CATEGORIES,
+  ObserverHttpError,
+  desktopItems,
+  loginStatusMessage,
+  loginWithAppToken,
+  normalizeAppToken,
+  normalizeUserSettings,
+  observerCall,
+  parseAreaData,
+  parseBoosted,
+  parseExploredAreas,
+  pickNew,
+  reconcileManagedRules,
+  ruleLimits,
+  watchedWorlds,
+  type AccountData,
+  type BridgeRequest,
+  type BridgeSend,
+  type DesktopItem,
+  type DesktopPrefs,
+  type DynamicClientSettings,
+  type LoginResult,
+  type ObserverEndpointKey,
+  type ObserverLiveData,
+  type ObserverResource,
+  type ObserverState,
+  type SiteCharacter,
+  type UserSettings,
+  type WatchStatus,
+} from '@tibia100/tibia-observer'
+import { WORKER_URL } from '../lib/worker'
+
+const OBSERVER_PROXY = WORKER_URL
+
+const UPSTREAM = 'https://observer.tibia.com'
+const STORAGE_KEY = 'tibia100:observer'
+const POLL_LOCK = 'tibia100:observer-poll'
+/** Account/login hands out a fresh bearer; do it well before any plausible expiry. */
+const REFRESH_EVERY_MS = 12 * 60 * 60_000
+/** A site visit re-syncs when the last sync is older than this, even if its characters didn't change. */
+const RESYNC_AFTER_MS = 30 * 60_000
+/** At most this many notifications at once; the rest are summarised. */
+const BURST = 4
+const ICON = `${import.meta.env.BASE_URL}favicon.svg`
+
+type Session = { bearerToken: string; linkedAt: string; refreshedAt: string; expired: boolean }
+type Cache = { accounts: AccountData[]; settings: UserSettings | null; limits: DynamicClientSettings | null }
+type Stored = {
+  session?: Session
+  cache?: Cache
+  desktop?: DesktopPrefs
+  /** Keys of notifications already seen; null/absent = next poll only records a baseline. */
+  seen?: string[] | null
+  lastPoll?: { at: string; error: string | null }
+  siteCharacters?: SiteCharacter[]
+  /** Observer rule ids tibia100 created (removed again when their world stops being watched). */
+  managedRuleIds?: string[]
+  watch?: WatchStatus
+  advanced?: boolean
+  /** The last `/Account/allNotifications` answer; pages read this instead of calling Observer. */
+  live?: ObserverLiveData
+}
+
+const EMPTY_WATCH: WatchStatus = { worlds: [], mwc: [], raid: [], skipped: { mwc: [], raid: [] }, syncedAt: null, error: null }
+
+const DEFAULT_DESKTOP: DesktopPrefs = {
+  // Off until the visitor turns it on: that's when the browser asks for permission.
+  enabled: false,
+  intervalMin: 1,
+  categories: Object.fromEntries(DESKTOP_CATEGORIES.map((c) => [c, true])) as DesktopPrefs['categories'],
+}
+
+// ---- storage and change events --------------------------------------------------------------
+
+const changeListeners = new Set<(keys: string[]) => void>()
+
+function emit(keys: string[]) {
+  for (const fn of changeListeners) fn(keys)
+}
+
+const store = {
+  get(): Stored {
+    try {
+      return (JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '{}') as Stored) ?? {}
+    } catch {
+      return {}
+    }
+  },
+  set(patch: Partial<Stored>) {
+    const next = { ...store.get(), ...patch }
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      /* storage full or blocked: this tab keeps working, it just won't remember */
+    }
+    emit(Object.keys(patch))
+  },
+  remove(keys: (keyof Stored)[]) {
+    const next = store.get()
+    for (const k of keys) delete next[k]
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next))
+    } catch {
+      /* see set */
+    }
+    emit(keys)
+  },
+}
+
+/** Run `fn` whenever Observer data changes, in this tab or another one. */
+export function onObserverChange(fn: (keys: string[]) => void): () => void {
+  changeListeners.add(fn)
+  return () => changeListeners.delete(fn)
+}
+
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY || e.key === null) emit(['*'])
+  })
+}
+
+const desktopPrefs = (s: Stored): DesktopPrefs => ({
+  ...DEFAULT_DESKTOP,
+  ...s.desktop,
+  categories: { ...DEFAULT_DESKTOP.categories, ...s.desktop?.categories },
+})
+
+// ---- Observer calls through the proxy --------------------------------------------------------
+
+const viaProxy: typeof fetch = (input, init) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  return fetch(url.startsWith(UPSTREAM) ? OBSERVER_PROXY + url.slice(UPSTREAM.length) : url, init)
+}
+
+type CallOpts<K extends ObserverEndpointKey> = Omit<NonNullable<Parameters<typeof observerCall<K>>[1]>, 'fetchImpl'>
+const call = <K extends ObserverEndpointKey>(key: K, opts: CallOpts<K> = {} as CallOpts<K>) =>
+  observerCall(key, { ...opts, fetchImpl: viaProxy })
+
+function state(): ObserverState {
+  const s = store.get()
+  return {
+    version: 'site',
+    update: null,
+    linked: !!s.session,
+    expired: !!s.session?.expired,
+    linkedAt: s.session?.linkedAt ?? null,
+    refreshedAt: s.session?.refreshedAt ?? null,
+    accounts: s.cache?.accounts ?? [],
+    settings: s.cache?.settings ?? null,
+    limits: s.cache?.limits ?? null,
+    desktop: desktopPrefs(s),
+    lastPoll: s.lastPoll ?? null,
+    hostAccess: { observer: true, tibia: true },
+    watch: s.watch ?? EMPTY_WATCH,
+    advanced: !!s.advanced,
+  }
+}
+
+/** Run an authenticated call; a 401 marks the session expired. */
+async function withBearer<T>(fn: (bearerToken: string) => Promise<T>): Promise<T> {
+  const { session } = store.get()
+  if (!session) throw new BridgeError('Link your Tibia account first.', 'notLinked')
+  if (session.expired) throw new BridgeError('Your Observer session expired. Link your account again.', 'expired')
+  try {
+    return await fn(session.bearerToken)
+  } catch (err) {
+    if (err instanceof ObserverHttpError && err.unauthorized) {
+      store.set({ session: { ...session, expired: true } })
+      notify({ key: 'session-expired', category: 'news', title: 'Observer session expired', message: 'Open tibia100 and link your account again.' })
+      throw new BridgeError('Your Observer session expired. Link your account again.', 'expired')
+    }
+    throw err
+  }
+}
+
+async function fetchLimits(): Promise<DynamicClientSettings | null> {
+  try {
+    return (await call('status')).dynamicClientSettings ?? null
+  } catch {
+    return null
+  }
+}
+
+async function saveLogin(login: LoginResult, linkedAt?: string) {
+  const now = new Date().toISOString()
+  const limits = await fetchLimits()
+  const prev = store.get()
+  store.set({
+    session: { bearerToken: login.bearerToken!, linkedAt: linkedAt ?? now, refreshedAt: now, expired: false },
+    cache: {
+      accounts: login.accounts ?? prev.cache?.accounts ?? [],
+      settings: login.userSettings ?? prev.cache?.settings ?? null,
+      limits: limits ?? prev.cache?.limits ?? null,
+    },
+  })
+}
+
+async function refresh() {
+  const { session } = store.get()
+  if (!session || session.expired) return
+  const login = await withBearer((bearerToken) => call('accountLogin', { bearerToken }))
+  if (login.status !== 'success' || !login.bearerToken) throw new BridgeError(loginStatusMessage(login.status), 'loginFailed')
+  await saveLogin(login, session.linkedAt)
+}
+
+// ---- managed rules ---------------------------------------------------------------------------
+
+const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err))
+let syncing: Promise<void> = Promise.resolve()
+
+/**
+ * Keep one mini world change rule and one raid rule per watched world (site characters + linked
+ * account characters) and the event notifications on. With `base`, those are the settings the
+ * user just edited: enforce on them and store them. Without, fetch the account's current settings
+ * first and only write when something has to change. Runs one at a time.
+ */
+function syncManaged(base?: UserSettings): Promise<void> {
+  const run = async () => {
+    const start = store.get()
+    if (!start.session || start.session.expired) return
+    try {
+      // Login hands back the account's current settings, including edits made in the Observer app.
+      if (!base) await refresh()
+      const s = store.get()
+      await withBearer(async (bearerToken) => {
+        const [account, catalog, areas] = await Promise.all([
+          call('accountCharacters', { bearerToken }),
+          call('miniWorldChangesGet', { bearerToken }),
+          call('areaGetAreaData', { bearerToken }).then(parseAreaData),
+        ])
+        const mwcIds = (catalog ?? []).map((m) => m.id)
+        const areaIds = areas.map((a) => a.areaId)
+        if (!mwcIds.length || !areaIds.length) throw new Error('Observer did not send its mini world change or raid region lists.')
+        const worlds = watchedWorlds(s.siteCharacters ?? [], account ?? [])
+        const limits = s.cache?.limits ?? null
+        const plan = reconcileManagedRules({
+          settings: normalizeUserSettings(base ?? s.cache?.settings),
+          worlds: worlds.map((w) => w.world),
+          created: s.managedRuleIds ?? [],
+          mwcIds,
+          areaIds,
+          limits: ruleLimits(limits),
+          clientLimits: limits,
+        })
+        let settings = plan.settings
+        if (plan.changed || base) {
+          settings = (await call('settingsStoreUserSettings', { bearerToken, body: { ...settings, appSetupCompleted: true } })) ?? settings
+        }
+        const latest = store.get()
+        store.set({
+          cache: { accounts: [], limits: null, ...latest.cache, settings },
+          managedRuleIds: plan.created,
+          watch: { worlds, mwc: plan.mwc, raid: plan.raid, skipped: plan.skipped, syncedAt: new Date().toISOString(), error: null },
+        })
+        // New or widened rules can match things right away; don't wait for the next poll.
+        if (plan.changed) void poll()
+      })
+    } catch (err) {
+      const latest = store.get()
+      store.set({ watch: { ...EMPTY_WATCH, ...latest.watch, error: errorText(err) } })
+      if (base) throw err
+    }
+  }
+  const next = syncing.catch(() => {}).then(run)
+  syncing = next.catch(() => {})
+  return next
+}
+
+const sameCharacters = (a: SiteCharacter[] | undefined, b: SiteCharacter[]) =>
+  JSON.stringify((a ?? []).map((c) => [c.name, c.world])) === JSON.stringify(b.map((c) => [c.name, c.world]))
+
+// ---- notifications ---------------------------------------------------------------------------
+
+const canNotify = () => typeof Notification !== 'undefined' && Notification.permission === 'granted'
+
+function notify(item: DesktopItem) {
+  if (!canNotify()) return
+  try {
+    const n = new Notification(item.title, { body: item.message || undefined, icon: ICON, tag: item.key })
+    n.onclick = () => {
+      window.focus()
+      if (item.url) window.open(item.url, '_blank', 'noopener')
+      n.close()
+    }
+  } catch {
+    /* some mobile browsers only allow notifications from a service worker */
+  }
+}
+
+/** Ask for permission; must run before the first `await` of a click handler. */
+function askPermission(): Promise<NotificationPermission> {
+  if (typeof Notification === 'undefined') return Promise.resolve('denied')
+  if (Notification.permission !== 'default') return Promise.resolve(Notification.permission)
+  return Notification.requestPermission()
+}
+
+let polling: Promise<void> | null = null
+
+function poll(): Promise<void> {
+  polling ??= (async () => {
+    const s = store.get()
+    if (!s.session || s.session.expired) return
+    const prefs = desktopPrefs(s)
+    try {
+      const all = await withBearer((bearerToken) => call('accountAllNotifications', { bearerToken }))
+      const { show, seen } = pickNew(desktopItems(all), s.seen ?? null, prefs.categories)
+      const at = new Date().toISOString()
+      // Only rewrite `live` when it changed: pages listen for that key to refresh.
+      const live = JSON.stringify(all) === JSON.stringify(s.live?.all) ? {} : { live: { all, at } }
+      store.set({ seen, lastPoll: { at, error: null }, ...live })
+      if (!prefs.enabled) return
+      for (const item of show.slice(0, BURST)) notify(item)
+      if (show.length > BURST) {
+        notify({ key: 'more', category: 'news', title: `${show.length - BURST} more Observer notifications`, message: 'Open tibia100 to see them all.' })
+      }
+    } catch (err) {
+      store.set({ lastPoll: { at: new Date().toISOString(), error: errorText(err) } })
+    }
+  })().finally(() => {
+    polling = null
+  })
+  return polling
+}
+
+// ---- the polling tab -------------------------------------------------------------------------
+
+let timer: number | null = null
+
+/** Runs in the one tab holding the poll lock: poll on the chosen interval, re-login twice a day. */
+function tick() {
+  const s = store.get()
+  if (!s.session || s.session.expired) return
+  const refreshed = Date.parse(s.session.refreshedAt)
+  if (!refreshed || Date.now() - refreshed > REFRESH_EVERY_MS) void syncManaged().catch(() => {})
+  const last = Date.parse(s.lastPoll?.at ?? '')
+  const every = Math.max(1, desktopPrefs(s).intervalMin) * 60_000
+  // Another tab may have polled moments ago (before it closed and handed us the lock).
+  if (!last || Date.now() - last >= every - 5_000) void poll()
+}
+
+let started = false
+
+/** Start polling from this tab when no other tibia100 tab is (call once at startup). */
+export function startObserver() {
+  if (started || typeof window === 'undefined') return
+  started = true
+  const lead = () => {
+    tick()
+    timer = window.setInterval(tick, 30_000)
+  }
+  if (navigator.locks?.request) {
+    // Held until this tab closes; then the next waiting tab takes over.
+    void navigator.locks.request(POLL_LOCK, () => {
+      lead()
+      return new Promise<void>(() => {})
+    })
+  } else {
+    lead()
+  }
+  // Coming back to a sleeping tab: catch up right away.
+  document.addEventListener('visibilitychange', () => {
+    if (timer != null && document.visibilityState === 'visible') tick()
+  })
+}
+
+// ---- requests ---------------------------------------------------------------------------------
+
+async function getResource(resource: keyof ObserverResource, params: unknown): Promise<unknown> {
+  return withBearer(async (bearerToken) => {
+    switch (resource) {
+      case 'notifications':
+        return call('accountAllNotifications', { bearerToken })
+      case 'characters':
+        return call('accountCharacters', { bearerToken })
+      case 'worlds':
+        return call('worlds', { bearerToken })
+      case 'mwcCatalog':
+        return call('miniWorldChangesGet', { bearerToken })
+      case 'areas':
+        return parseAreaData(await call('areaGetAreaData', { bearerToken }))
+      case 'exploredAreas':
+        return parseExploredAreas(await call('areaExploredAreas', { bearerToken }))
+      case 'skills':
+        return (await call('skill', { bearerToken }))?.skills ?? []
+      case 'boosted':
+        return parseBoosted(await call('dashboardBoostedCreature', { bearerToken }))
+      case 'invalidRuleGuids':
+        return call('accountInvalidRuleGuids', { bearerToken })
+      case 'towns': {
+        const p = params as ObserverResource['towns']['params']
+        return call('houseTownsOfWorld', { bearerToken, pathParams: { world: String(p?.world ?? '') } })
+      }
+      case 'houses': {
+        const p = params as ObserverResource['houses']['params']
+        return call('houseHousesOfTowns', {
+          bearerToken,
+          pathParams: { world: String(p?.world ?? '') },
+          query: { towns: (p?.towns ?? []).map(String) },
+        })
+      }
+      default:
+        throw new BridgeError(`Unknown resource ${String(resource)}`, 'bad')
+    }
+  })
+}
+
+async function handle(req: BridgeRequest): Promise<unknown> {
+  switch (req.type) {
+    case 'state':
+      return state()
+    case 'link': {
+      const login = await loginWithAppToken(req.appToken, { additionalTokens: req.additionalTokens, fetchImpl: viaProxy })
+      if (login.status !== 'success' || !login.bearerToken) throw new BridgeError(loginStatusMessage(login.status), 'loginFailed')
+      await saveLogin(login)
+      store.set({ seen: null })
+      await syncManaged()
+      void poll()
+      return state()
+    }
+    case 'addAccount': {
+      const value = normalizeAppToken(req.appToken)
+      const res = await withBearer((bearerToken) => call('accountAddAccountLink', { bearerToken, body: { value } }))
+      if (res?.status !== 'success') throw new BridgeError(loginStatusMessage(res?.status ?? 'unknown'), 'loginFailed')
+      await refresh()
+      await syncManaged()
+      return state()
+    }
+    case 'unlink':
+      store.remove(['session', 'cache', 'seen', 'lastPoll', 'managedRuleIds', 'watch', 'live'])
+      return state()
+    case 'refresh':
+      await refresh()
+      return state()
+    case 'saveSettings':
+      // Saved through the managed-rule pass, so an edit can't switch off what tibia100 watches.
+      await syncManaged(req.settings)
+      return state()
+    case 'syncSiteCharacters': {
+      const characters = (Array.isArray(req.characters) ? req.characters : [])
+        .filter((c) => typeof c?.name === 'string' && typeof c?.world === 'string' && c.world.trim())
+        .slice(0, 200)
+        .map((c) => ({ name: c.name.slice(0, 40), world: c.world.trim().slice(0, 40) }))
+      const s = store.get()
+      const changed = !sameCharacters(s.siteCharacters, characters)
+      if (changed) store.set({ siteCharacters: characters })
+      const stale = !s.watch?.syncedAt || Date.now() - Date.parse(s.watch.syncedAt) > RESYNC_AFTER_MS
+      if (changed || stale) await syncManaged()
+      return true
+    }
+    case 'syncWatch':
+      await syncManaged()
+      return state()
+    case 'live': {
+      const s = store.get()
+      if (!s.session || s.session.expired) return null
+      if (!s.live) await poll()
+      return store.get().live ?? null
+    }
+    case 'setAdvanced':
+      store.set({ advanced: !!req.advanced })
+      return state()
+    case 'get':
+      return getResource(req.resource, req.params)
+    case 'setDesktop': {
+      const before = desktopPrefs(store.get())
+      if (req.prefs.enabled && !before.enabled) {
+        const permission = await askPermission()
+        if (permission !== 'granted') {
+          throw new BridgeError('Your browser blocked notifications for this site. Allow them in the address bar’s site settings, then try again.', 'bad')
+        }
+        // Re-baseline when alerts come back on, so whatever piled up meanwhile doesn't burst out.
+        store.set({ seen: null })
+      }
+      store.set({ desktop: req.prefs })
+      return state()
+    }
+    case 'testNotification': {
+      if ((await askPermission()) !== 'granted') {
+        throw new BridgeError('Your browser blocked notifications for this site. Allow them in the address bar’s site settings.', 'bad')
+      }
+      notify({ key: `test-${Date.now()}`, category: 'news', title: 'tibia100 notifications work', message: 'Observer alerts will look like this.' })
+      return true
+    }
+    case 'pollNow':
+      await poll()
+      return state()
+    case 'checkUpdate':
+      return state()
+    case 'reloadExtension':
+      return true
+    case 'tibiaAchievementsPage':
+      throw new BridgeError('Fetching from tibia.com needs the tibia100 extension. Paste the page instead.', 'bad')
+    default:
+      throw new BridgeError('Unknown request', 'bad')
+  }
+}
+
+/** Same contract as the extension bridge: resolves with the data, throws {@link BridgeError}. */
+export const observerSend: BridgeSend = async (req) => {
+  try {
+    return (await handle(req)) as never
+  } catch (err) {
+    if (err instanceof BridgeError) throw err
+    if (err instanceof ObserverHttpError) throw new BridgeError(err.message, 'http')
+    if (err instanceof TypeError) throw new BridgeError('Could not reach Tibia Observer. Check your connection and try again.', 'http')
+    throw err
+  }
+}

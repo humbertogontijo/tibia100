@@ -2020,24 +2020,54 @@ details.method ul {
 }
 
 /* Character switcher (top bar) */
-.switcher-trigger {
+.account-trigger {
   gap: 8px;
-  max-width: 220px;
+  padding-left: 4px;
 }
-.switcher-count {
-  min-width: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: var(--surface-3);
-  color: var(--text-2);
-  font-size: 12px;
-  line-height: 20px;
-  text-align: center;
-}
-.switcher-trigger svg {
+.account-trigger > svg {
   width: 16px;
   height: 16px;
   flex: none;
+}
+.account-face {
+  position: relative;
+  display: inline-flex;
+}
+.account-face .avatar-sm {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.account-face .avatar-sm svg {
+  width: 14px;
+  height: 14px;
+}
+.account-obs {
+  position: absolute;
+  right: -3px;
+  bottom: -3px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.account-obs-linked {
+  background: var(--ok);
+}
+.account-obs-expired {
+  background: var(--t-legendary);
+}
+.account-obs-off {
+  background: var(--surface);
+  border: 1.5px solid var(--accent);
+}
+.account-head {
+  gap: 10px;
+  padding-top: 9px !important;
+  padding-bottom: 9px !important;
+}
+.account-head b {
+  display: block;
 }
 .switcher-name {
   display: block;
@@ -3591,4 +3621,118 @@ button.showcase-badge {
 }
 .part-boosted:not(:empty) {
   margin-bottom: 16px;
+}
+
+/* ==========================================================================
+   Tibia Observer: account menu row, home card, hints
+   ========================================================================== */
+.obs-badge-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  flex: none;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+}
+.switcher-observer-expired .obs-badge-dot {
+  border-color: var(--t-legendary);
+  background: var(--t-legendary);
+}
+.switcher-observer-dot {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+}
+.switcher-observer {
+  gap: 10px;
+}
+.switcher-observer-off,
+.switcher-observer-expired {
+  color: var(--text) !important;
+  font-weight: 600;
+}
+
+.obs-promo {
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background:
+    radial-gradient(600px 200px at 100% 0%, var(--accent-soft), transparent 70%),
+    var(--surface);
+}
+.obs-promo-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+}
+.obs-promo-head .section-title {
+  margin-top: 4px;
+}
+.obs-promo-head p {
+  margin-top: 4px;
+  max-width: 62ch;
+}
+.obs-promo-list {
+  list-style: none;
+  margin: 18px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 12px;
+  grid-template-columns: 1fr;
+}
+@media (min-width: 720px) {
+  .obs-promo-list {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 16px;
+  }
+}
+.obs-promo-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 12px;
+  border-left: 2px solid color-mix(in srgb, var(--accent) 50%, transparent);
+  font-size: 13.5px;
+}
+.obs-promo-list li span {
+  color: var(--text-2);
+}
+.obs-promo-compact {
+  margin: 0;
+}
+
+.obs-hint {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 6px 6px 12px;
+  border-radius: var(--radius);
+  border: 1px dashed color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 60%, transparent);
+  color: var(--text-2);
+  font-size: 13px;
+}
+.obs-hint a {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.char-head ~ .obs-hint {
+  margin-bottom: 20px;
+}
+
+/* Account page */
+.account-char {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.account-char .char-card {
+  flex: 1;
+}
+.account-char-flag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 4px;
+  color: var(--muted);
+  font-size: 12px;
 }

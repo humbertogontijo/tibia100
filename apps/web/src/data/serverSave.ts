@@ -1,21 +1,20 @@
 /**
- * Boot times from the server-save watcher (`data/server-save/latest.json`). The watcher's bot
- * pushes don't redeploy Pages, so this reads the file from the repo at runtime instead of
- * bundling it.
+ * Boot times from the server-save watcher: the tibia100 Worker's cron records them around each
+ * server save (apps/observer-proxy/src/serverSave.ts) and serves the current cycle.
  */
 import { useEffect, useState } from 'react'
 import { lastServerSaveMs, nextServerSaveMs, type ServerSaveData } from '../lib/creatureChecks'
+import { WORKER_URL } from '../lib/worker'
 
-const LATEST_URL = 'https://raw.githubusercontent.com/humbertogontijo/tibia100/main/data/server-save/latest.json'
+const LATEST_URL = `${WORKER_URL}/server-save/latest`
 
-/** While the current cycle is incomplete, look again this often (raw.githubusercontent caches ~5 min). */
-const REFRESH_MS = 2 * 60_000
+/** While the current cycle is incomplete, look again this often (the watcher records once a minute). */
+const REFRESH_MS = 60_000
 /** Stop looking after this long past SS: the watcher has given up by then. */
 const WATCH_WINDOW_MS = 3 * 3600_000
 
 async function fetchLatest(): Promise<ServerSaveData | null> {
-  // Minute bucket busts the CDN cache without hammering it.
-  const res = await fetch(`${LATEST_URL}?t=${Math.floor(Date.now() / 60_000)}`, { cache: 'no-store' })
+  const res = await fetch(LATEST_URL)
   if (!res.ok) return null
   const body = (await res.json()) as ServerSaveData
   return body && typeof body.serverSaveAt === 'string' && body.worlds ? body : null
