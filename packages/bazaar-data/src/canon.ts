@@ -50,6 +50,23 @@ export function achievementIdIndex(): Map<string, string> {
   return index
 }
 
+let achievementNames: Map<string, string> | null = null
+
+/**
+ * Client id → achievement title, from the wiki catalog. Only titles that resolve back to the same
+ * id are kept, so storing them in place of the id can't change what a fact holds.
+ */
+export function achievementNameById(): Map<string, string> {
+  if (achievementNames) return achievementNames
+  const out = new Map<string, string>()
+  for (const a of achievementsWiki) {
+    if (!a.achievementId || out.has(a.achievementId)) continue
+    if (resolveAchievementId(a.name) === a.achievementId) out.set(a.achievementId, a.name)
+  }
+  achievementNames = out
+  return out
+}
+
 /**
  * Achievement titles as the auction page shows them → client ids, with the current wiki catalog.
  * Facts keep the titles (`achievement_names`) and ids are worked out when facts are read, so a
@@ -104,6 +121,15 @@ export function normalizeSex(raw: string): 'male' | 'female' {
 }
 
 /** Strings the old caption parsers leaked into fact lists. */
+/**
+ * A section's empty-state row stored as if it were an entry ("No Bosstiary entries." →
+ * `nobosstiaryentries`, "No quest line finished yet." → `no_quest_line_finished…`). Older parsers
+ * kept them; they mean the list is empty, not that the page was misparsed.
+ */
+export function isPlaceholderEntry(s: string): boolean {
+  return /^no(bestiary|bosstiary)entries$/.test(s) || /^no_quest_lines?_finished/.test(s)
+}
+
 export function isJunkEntry(s: string): boolean {
   return (
     s.startsWith('(') ||

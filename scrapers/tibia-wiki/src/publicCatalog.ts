@@ -5,6 +5,7 @@ import items from '../generated/v1/items'
 import mounts from '../generated/v1/mounts'
 import outfits from '../generated/v1/outfits'
 import quests from '../generated/v1/quests'
+import updates from '../generated/v1/updates'
 
 import type { AchievementCatalogEntry, PublicWikiCatalog } from './types'
 
@@ -29,6 +30,7 @@ export function getPublicWikiCatalog(): PublicWikiCatalog {
     mounts: [...mounts],
     items: [...items],
     quests: [...quests],
+    updates: [...updates],
   }
   return cached
 }

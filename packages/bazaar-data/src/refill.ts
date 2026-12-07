@@ -1,0 +1,150 @@
+/**
+ * Upgrade stored facts that are incomplete (no `details`, or `unknown_metrics`) to the current
+ * fact format, newest auction first, for about one request each (see `refillAuction`).
+ *
+ * Cancelled auctions are refilled too (the page still shows the character). A page tibia.com no
+ * longer serves keeps its stored fact as it is.
+ *
+ * Same per-IP budget as the sync, and both write `state.json` and the fact partitions, so run one
+ * at a time. Stopping (Ctrl-C) keeps everything refilled so far; the next run picks up the rest.
+ */
+import { refillAuction } from './fetch.ts'
+import { TibiaHttp } from './http_client.ts'
+import type { AuctionFact } from './models.ts'
+import { rebuildRarityStats } from './stats.ts'
+import { loadState, rangesToSet, refillCandidates, saveState, setToRanges, writeFacts } from './store.ts'
+
+export type RefillOptions = {
+  /** Stop after asking for this many auctions. */
+  maxIds?: number | null
+  /** Request ceiling per second; the client backs off below it on 429s. */
+  rate?: number
+  /** Write facts + state every N refilled auctions. */
+  flushEvery?: number
+}
+
+export type RefillResult = {
+  asked: number
+  refilled: number
+  /** Item counts stored for the first page only (`details_partial`). */
+  items_page1: number
+  /** Of `refilled`, auctions whose page says cancelled. */
+  cancelled: number
+  /** Pages tibia.com no longer serves; stored facts kept. */
+  unavailable: number
+  running: number
+  failed: number
+  remaining: number
+  population_n: number
+}
+
+const fmtDuration = (s: number) => {
+  if (!Number.isFinite(s)) return '?'
+  const d = Math.floor(s / 86400)
+  const h = Math.floor((s % 86400) / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return d ? `${d}d${h}h` : h ? `${h}h${m}m` : `${m}m`
+}
+
+export async function refill(options: RefillOptions = {}): Promise<RefillResult> {
+  const state = loadState()
+  const flushEvery = options.flushEvery ?? 100
+  const maxIds = options.maxIds ?? null
+  const unavailable = rangesToSet(state.refill_unavailable)
+  const todo = refillCandidates().filter((f) => !unavailable.has(f.auction_id))
+
+  const http = new TibiaHttp({ rate: options.rate })
+  console.log(
+    `[refill] ${todo.length.toLocaleString()} incomplete facts to refill` +
+      (unavailable.size ? ` (${unavailable.size} skipped: no longer served)` : '') +
+      ` · ceiling ${http.maxRate}/s`,
+  )
+
+  let stopping = false
+  const onSignal = () => {
+    if (stopping) process.exit(130)
+    stopping = true
+    console.log('\n[refill] stopping after the current auction (Ctrl-C again to quit immediately)…')
+  }
+  process.on('SIGINT', onSignal)
+  process.on('SIGTERM', onSignal)
+
+  const pending: AuctionFact[] = []
+  const counts = { asked: 0, refilled: 0, items_page1: 0, cancelled: 0, unavailable: 0, running: 0, failed: 0 }
+  const saveProgress = () => {
+    if (pending.length) {
+      writeFacts(pending)
+      pending.length = 0
+    }
+    // Re-read so a field another command changed meanwhile isn't overwritten with a stale copy.
+    saveState({ ...loadState(), refill_unavailable: setToRanges(unavailable) })
+  }
+
+  const t0 = performance.now()
+  let lastLog = 0
+  try {
+    for (const prev of todo) {
+      if (stopping) break
+      if (maxIds !== null && counts.asked >= maxIds) break
+      counts.asked++
+      const id = prev.auction_id
+      try {
+        const out = await refillAuction(http, prev)
+        switch (out.kind) {
+          case 'fact':
+            pending.push(out.fact)
+            counts.refilled++
+            if (out.fact.details_partial?.length) counts.items_page1++
+            if (out.fact.cancelled) counts.cancelled++
+            break
+          case 'dead':
+            unavailable.add(id)
+            counts.unavailable++
+            console.log(`[refill] auction ${id}: tibia.com no longer serves it; keeping the stored fact`)
+            break
+          case 'running':
+            counts.running++
+            console.log(`[refill] auction ${id}: page says it is still running; skipped`)
+            break
+        }
+      } catch (exc) {
+        counts.failed++
+        console.log(`[refill] auction ${id} failed: ${exc}`)
+      }
+
+      if (pending.length >= flushEvery) saveProgress()
+      const elapsed = (performance.now() - t0) / 1000
+      if (elapsed - lastLog >= 30) {
+        lastLog = elapsed
+        const perS = counts.asked / elapsed
+        console.log(
+          `[refill] id ${id} · asked ${counts.asked.toLocaleString()}/${todo.length.toLocaleString()} ` +
+            `(${perS.toFixed(2)} ids/s, ${http.rate.toFixed(2)} req/s, 429s ${http.counters.rateLimited}) · ` +
+            `refilled ${counts.refilled} (items p1 ${counts.items_page1}) cancelled ${counts.cancelled} ` +
+            `unavailable ${counts.unavailable} ` +
+            `failed ${counts.failed} · ETA ${fmtDuration((todo.length - counts.asked) / perS)}`,
+        )
+      }
+    }
+  } finally {
+    process.off('SIGINT', onSignal)
+    process.off('SIGTERM', onSignal)
+    saveProgress()
+    await http.close()
+  }
+
+  console.log('[refill] rebuilding rarity stats…')
+  const rebuilt = rebuildRarityStats()
+  saveState({
+    ...loadState(),
+    population_n: rebuilt.population_n,
+    min_end_date: rebuilt.min_end,
+    max_end_date: rebuilt.max_end,
+  })
+
+  return {
+    ...counts,
+    remaining: todo.length - counts.refilled - counts.unavailable,
+    population_n: rebuilt.population_n,
+  }
+}

@@ -38,6 +38,10 @@ type Base = {
   name: string
   /** Null when the bazaar data cannot tell (see data pipeline docs). */
   holders: number | null
+  /** Released after the bazaar sample began: its release day (YYYY-MM-DD) and the characters
+   * captured since, the base of its share instead of the metric's `population` (see `entryPopulation`). */
+  since?: string
+  pop?: number
 }
 
 export type AchievementEntry = Base & {
@@ -57,8 +61,10 @@ export type BestiaryEntry = Base & {
   race?: number
   class: string | null
   difficulty: string | null
-  /** Bazaar characters with its Animus Mastery, out of `animusPopulation`. */
+  /** Bazaar characters with its Animus Mastery, out of `animusPopulation` (or `animusPop`: the
+   * auctions with details captured since the creature's release, for creatures newer than the sample). */
   animus?: number
+  animusPop?: number
   rare?: true
   loc?: string[]
   img?: string
@@ -77,6 +83,9 @@ export type TitleEntry = {
   permanent: boolean
   description?: string
   notes?: string
+  /** Released after the bazaar sample began: release day and characters captured since (see `Base`). */
+  since?: string
+  pop?: number
 }
 
 /** Bestiary and bosstiary track a step per creature; the last one completes it. */
@@ -174,22 +183,27 @@ export function loadCatalog(): Promise<Catalog> {
   return pending
 }
 
+/** The characters an entry's share is out of: those that could have it (captured since its release). */
+export function entryPopulation(catalog: Catalog, metric: Metric, entry: Base): number {
+  return entry.pop ?? catalog.population[metric]
+}
+
 /** Share of bazaar characters holding the entry, in percent; null when unknown. */
 export function holderPct(catalog: Catalog, metric: Metric, entry: Base): number | null {
   if (entry.holders == null) return null
-  const pop = catalog.population[metric]
+  const pop = entryPopulation(catalog, metric, entry)
   return pop > 0 ? (100 * entry.holders) / pop : null
 }
 
 /** Share of bazaar characters (percent) with the title; null when unknown. */
 export function titlePct(catalog: Catalog, t: TitleEntry): number | null {
-  const pop = catalog.titlePopulation ?? 0
+  const pop = t.pop ?? catalog.titlePopulation ?? 0
   return t.holders != null && pop > 0 ? (100 * t.holders) / pop : null
 }
 
 /** Share of bazaar characters (percent) with the creature's Animus Mastery; null when unknown. */
 export function animusPct(catalog: Catalog, e: BestiaryEntry): number | null {
-  const pop = catalog.animusPopulation ?? 0
+  const pop = e.animusPop ?? catalog.animusPopulation ?? 0
   return e.animus != null && pop > 0 ? (100 * e.animus) / pop : null
 }
 

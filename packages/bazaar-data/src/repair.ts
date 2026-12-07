@@ -2,18 +2,27 @@
  * One-shot cleanup of facts written by the caption-based parsers (Nov 2026 onward), which leaked
  * pagination footers, whole-table strings and the bestiary "Step" column into the lists.
  *
+ * Also stores achievement titles (`achievement_names`, the schema 3 form) on facts
+ * that only have ids, from the wiki catalog, so every fact resolves achievements the same way on
+ * read. Only when every id maps to a title; the schema is left alone, since such facts still lack
+ * `details` (that takes `refill`).
+ *
  * Recoverable lists are re-keyed to canonical form (see `canon.ts`). Lists that cannot be
  * recovered (bestiary/bosstiary captured as step numbers, outfit/mount lists cut at page 1) are
  * emptied and recorded in `unknown_metrics`, so stats exclude those auctions from that metric's
  * population instead of treating them as "has none".
+ *
+ * Empty-state rows older parsers stored as entries (`nobosstiaryentries` …) are dropped.
  *
  * Idempotent: running it on clean facts is a no-op.
  */
 import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { gunzipSync, gzipSync } from 'node:zlib'
 import {
+  achievementNameById,
   creatureKey,
   isJunkEntry,
+  isPlaceholderEntry,
   normalizeSex,
   normalizeVocation,
   questKey,
@@ -37,6 +46,10 @@ export type RepairReport = {
   changed: number
   unmatchedAchievements: Map<string, number>
   unknownByMetric: Record<string, number>
+  /** Facts that got `achievement_names` from their ids. */
+  achievementNamesAdded: number
+  /** Facts left with ids only because some id isn't in the catalog. */
+  achievementNamesUnmapped: number
 }
 
 export function repairFact(fact: AuctionFact, report: RepairReport): AuctionFact {
@@ -60,7 +73,9 @@ export function repairFact(fact: AuctionFact, report: RepairReport): AuctionFact
       unknown.add(metric)
       return []
     }
-    return sortedUnique(list.filter((s) => !isJunkEntry(s)).map(creatureKey).filter(Boolean))
+    return sortedUnique(
+      list.filter((s) => !isJunkEntry(s) && !isPlaceholderEntry(s)).map(creatureKey).filter(Boolean),
+    )
   }
 
   const truncated = (list: string[], metric: string): string[] => {
@@ -79,10 +94,23 @@ export function repairFact(fact: AuctionFact, report: RepairReport): AuctionFact
     bestiary_slugs: creatures(fact.bestiary_slugs, 'bestiary'),
     bosstiary_slugs: creatures(fact.bosstiary_slugs, 'bosstiary'),
     quest_keys: sortedUnique(
-      fact.quest_keys.filter((q) => !isJunkEntry(q)).map(questKey).filter(Boolean),
+      fact.quest_keys
+        .filter((q) => !isJunkEntry(q) && !isPlaceholderEntry(q))
+        .map(questKey)
+        .filter(Boolean),
     ),
     outfit_slugs: truncated(fact.outfit_slugs, 'outfit'),
     mount_ids: truncated(fact.mount_ids, 'mount'),
+  }
+  if (!next.achievement_names && next.achievement_ids.length) {
+    const byId = achievementNameById()
+    const names = next.achievement_ids.map((id) => byId.get(id))
+    if (names.every((n) => n !== undefined)) {
+      next.achievement_names = [...new Set(names as string[])].sort()
+      report.achievementNamesAdded += 1
+    } else {
+      report.achievementNamesUnmapped += 1
+    }
   }
   if (unknown.size) next.unknown_metrics = [...unknown].sort()
   else delete next.unknown_metrics
@@ -96,6 +124,8 @@ export function repairAllFacts(options: { dryRun?: boolean } = {}): RepairReport
     changed: 0,
     unmatchedAchievements: new Map(),
     unknownByMetric: {},
+    achievementNamesAdded: 0,
+    achievementNamesUnmapped: 0,
   }
   if (!existsSync(FACTS_DIR)) return report
   for (const dir of readdirSync(FACTS_DIR).filter((d) => d.startsWith('date=')).sort()) {

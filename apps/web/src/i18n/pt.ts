@@ -379,6 +379,7 @@ export const pt: Messages = {
   'details.noneMastery': 'Nenhum personagem da amostra do bazaar tem em Mastery.',
   'details.noneCompleted': 'Nenhum personagem da amostra do bazaar tem completo.',
   'details.none': 'Nenhum personagem da amostra do bazaar tem.',
+  'details.since': 'Novo desde {date}: entre os {n} personagens listados após o lançamento.',
   'details.holders': { one: '{n} personagem', other: '{n} personagens' },
   'details.holdersMastery': { one: '{n} personagem em Mastery', other: '{n} personagens em Mastery' },
   'details.holdersCompleted': { one: '{n} personagem completou', other: '{n} personagens completaram' },
@@ -722,7 +723,7 @@ export const pt: Messages = {
   'about.achText':
     'O Tibia.com informa os pontos de conquista e o número de títulos, então eles se preenchem sozinhos. Ele não diz quais títulos, então você os marca. Quando seus próprios dados comprovam um título (todas as entradas de Demon completas, 30 montarias, 20 outfits, todas as Animus Masteries, o Golden Outfit completo, Mastery em Morshabaal, level 300…), o planejador sugere.',
   'about.rarityText':
-    '"N% dos personagens" conta os leilões encerrados do Char Bazaar que têm o item. Os leilões listam títulos e Animus Masteries, então eles também têm raridade. Eles não listam Echo Wardens, e nenhuma outra fonte pública lista, então Echo Wardens não têm.',
+    '"N% dos personagens" conta os leilões encerrados do Char Bazaar que têm o item. Os leilões listam títulos e Animus Masteries, então eles também têm raridade. Eles não listam Echo Wardens, e nenhuma outra fonte pública lista, então Echo Wardens não têm. O que uma atualização adiciona só conta os leilões listados depois que ela saiu (datas do TibiaWiki), já que personagens anteriores ainda não podiam ter.',
   'about.planTitle': 'Como o plano é ordenado',
   'about.plan1':
     '{b} são ordenados por pontos por hora, com velocidades de kill aproximadas para cada dificuldade e classe de boss. É uma ordem inicial, não uma promessa: sua vocação, level e time mudam muito isso.',

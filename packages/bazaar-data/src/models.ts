@@ -34,10 +34,25 @@ export type AuctionFact = {
    * lists are a snapshot, not the final sale. The sync fetches it again once it has ended.
    */
   live?: boolean
-  /** Fact format version; facts below {@link FACT_SCHEMA} are fetched again by the sync. */
+  /**
+   * The seller cancelled the auction: the character on the page is real (it counts for rarity), but
+   * there was no sale, so `bid_value` means nothing and `has_been_bidded` is false.
+   */
+  cancelled?: boolean
+  /**
+   * Fact format version. Facts without `details` (schema 1) are brought up to date by `refill`,
+   * not the sync.
+   */
   schema?: number
   /** Everything else the auction page shows (from {@link FACT_SCHEMA} 2). */
   details?: AuctionDetails
+  /**
+   * `details` fields that hold only the auction page's first page of a paged section. `refill`
+   * skips later item pages (nothing reads per-item counts, and they are most of the requests), so
+   * `"items"` here means `details.items` is page 1 only; `item_keys` still has the full list from
+   * the earlier fetch.
+   */
+  details_partial?: string[]
   scraped_at: string
 }
 
@@ -137,9 +152,13 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
       ? { unknown_metrics: stringArray(row.unknown_metrics) }
       : {}),
     ...(row.live === true ? { live: true } : {}),
+    ...(row.cancelled === true ? { cancelled: true } : {}),
     ...(row.schema != null ? { schema: Number(row.schema) } : {}),
     ...(row.details && typeof row.details === 'object'
       ? { details: row.details as AuctionDetails }
+      : {}),
+    ...(Array.isArray(row.details_partial) && row.details_partial.length
+      ? { details_partial: stringArray(row.details_partial) }
       : {}),
     scraped_at: String(row.scraped_at ?? utcIsoNow()),
   }

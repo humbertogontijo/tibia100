@@ -1,10 +1,12 @@
 /**
  * Bazaar scan by auction id, newest first, down to `epoch`.
  *
- * Every id between the newest auction on the bazaar and the epoch is asked for once (facts the old
- * parser left incomplete are asked for again and replaced). Finished
- * auctions become facts; cancelled and dead ids are recorded in `state.json` so they are never
- * asked for again; auctions still running are remembered with their end time and revisited on
+ * Every id between the newest auction on the bazaar and the epoch is asked for once; ids that already
+ * have a fact are skipped, even an incomplete one (`refill` upgrades those for fewer requests).
+ * Finished and cancelled auctions become facts (a cancelled page still shows the whole character);
+ * dead ids are recorded in `state.json` so they are never asked for again. Ids an earlier version
+ * recorded as cancelled without a fact are asked for again and dropped from that list once
+ * stored. Auctions still running are remembered with their end time and revisited on
  * the first run after they end. Stopping (Ctrl-C) at any point keeps everything fetched so far.
  *
  * Throughput is bounded by tibia.com's per-IP rate limit (see `TibiaHttp`), so the loop is
@@ -41,6 +43,7 @@ export type SyncOptions = {
 export type SyncResult = {
   asked: number
   facts: number
+  /** Of `facts`, auctions the seller cancelled. */
   cancelled: number
   dead: number
   running: number
@@ -78,14 +81,13 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
 
   const isSettled = (id: number) =>
     known.has(id) ||
-    cancelled.has(id) ||
     (!recheckDead && dead.has(id)) ||
     (running.get(id) ?? 0) > nowS()
   let todo = 0
   for (let id = newest; id >= state.epoch; id--) if (!isSettled(id)) todo++
   console.log(
     `[scan] ids ${state.epoch}..${newest} · have ${known.size} facts` +
-      (incomplete ? ` (+${incomplete} incomplete or older format, re-fetching)` : '') +
+      (incomplete ? ` (${incomplete} of them incomplete: run refill)` : '') +
       ' · ' +
       `${todo.toLocaleString()} ids to ask · ceiling ${http.maxRate}/s`,
   )
@@ -126,15 +128,11 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
           case 'fact':
             pending.push(out.fact)
             known.add(id)
+            cancelled.delete(id)
             running.delete(id)
             dead.delete(id)
             counts.facts++
-            break
-          case 'cancelled':
-            cancelled.add(id)
-            running.delete(id)
-            dead.delete(id)
-            counts.cancelled++
+            if (out.fact.cancelled) counts.cancelled++
             break
           case 'dead':
             dead.add(id)

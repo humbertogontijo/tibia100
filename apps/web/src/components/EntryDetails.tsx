@@ -4,6 +4,7 @@
  */
 import { createContext, useContext, useDeferredValue, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import {
+  entryPopulation,
   holderPct,
   isCreatureMetric,
   METRIC_SINGULAR,
@@ -146,6 +147,9 @@ export function EntryDetailsDialog({
                   { n: holders },
                 )}${odds ? ` · ${odds}` : ''}`}
           </p>
+          {entry.since && entry.pop != null && (
+            <p className="muted small">{t('details.since', { n: fmt(entry.pop), date: fmtDay(entry.since) })}</p>
+          )}
           {outfit && outfit.holders != null && outfit.addonRule !== 'none' && (
             <p className="muted small">
               {t('details.addonCounts', { outfit: outfit.holders, a1: outfit.addons[0], a2: outfit.addons[1] })}
@@ -196,7 +200,7 @@ export function EntryDetailsDialog({
       </div>
 
       {creature && steps && stepTotal > 0 && (
-        <StepReach metric={creature} steps={steps} population={catalog.population[creature]} />
+        <StepReach metric={creature} steps={steps} population={entryPopulation(catalog, creature, entry)} />
       )}
 
       {ach && (ach.description || ach.spoiler || ach.points != null) && (

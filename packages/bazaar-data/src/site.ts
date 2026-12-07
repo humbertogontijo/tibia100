@@ -18,6 +18,7 @@ import mountsWiki from '../../../scrapers/tibia-wiki/generated/v1/mounts.ts'
 import outfitsWiki from '../../../scrapers/tibia-wiki/generated/v1/outfits.ts'
 import questsWiki from '../../../scrapers/tibia-wiki/generated/v1/quests.ts'
 import titlesWiki from '../../../scrapers/tibia-wiki/generated/v1/titles.ts'
+import updatesWiki from '../../../scrapers/tibia-wiki/generated/v1/updates.ts'
 import {
   COMPLETION_PARTS,
   bossPointsAt,
@@ -28,6 +29,7 @@ import { CREATURE_IMAGES_PATH } from './creature_images.ts'
 import { achievementIdsFromNames, creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
+import { countSince, fillVersionsById, snapshotDay, versionDates } from './releases.ts'
 import { iterAllFactRows } from './store.ts'
 
 export const SHARD_COUNT = 256
@@ -111,8 +113,12 @@ const METRICS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'out
 /**
  * `holders` is null when the bazaar data cannot say: store outfits/mounts were not captured by
  * the historic scrapers, so "nobody has it" would be a lie.
+ *
+ * `since` / `pop`: entries released after the sample began (see `releases.ts`). `since` is the
+ * release day and `pop` the characters captured on or after it, the base of the entry's share
+ * instead of the metric's `population` (its `addons` counts and creature `steps` too).
  */
-type Base = { key: string; name: string; holders: number | null }
+type Base = { key: string; name: string; holders: number | null; since?: string; pop?: number }
 
 export type SiteCatalog = {
   version: string
@@ -134,7 +140,8 @@ export type SiteCatalog = {
    * counts to place a character among them.
    */
   scoreSample: number[][]
-  /** Character titles. `holders` / `titlePopulation`: auctions that list their titles. */
+  /** Character titles. `holders` / `titlePopulation`: auctions that list their titles (`since` /
+   * `pop` as for other entries, for titles released after the sample began). */
   title: (Base & {
     female?: string
     permanent: boolean
@@ -159,13 +166,15 @@ export type SiteCatalog = {
    * step. `steps[s]`: characters at exactly step `s` (bestiary 0-4, 4 = completed; bosstiary 0-3:
    * killed, Prowess, Expertise, Mastery). */
   /** `rare`: TibiaWiki "Very Rare" occurrence (double charm points, 5 kills). `loc`: places it lives. */
-  /** `animus`: characters with the creature's Animus Mastery (out of `animusPopulation`). */
+  /** `animus`: characters with the creature's Animus Mastery (out of `animusPopulation`, or `animusPop`
+   * for creatures released after the sample began: the auctions with details captured since). */
   /** `race`: the game's creature id; the Cyclopedia lists a class by it. */
   bestiary: (Base & {
     race?: number
     class: string | null
     difficulty: string | null
     animus?: number
+    animusPop?: number
     rare?: true
     loc?: string[]
     img?: string
@@ -266,9 +275,27 @@ export function buildSiteData(options: { outDir?: string } = {}) {
 
   // ---- catalog skeleton from the wiki -------------------------------------------------------
   const { outfitUnlock, mountUnlock } = achievementUnlocks()
+  // Each entry's game version (see `releases.ts`): the wiki's, else its id neighbour's. Entries whose
+  // wiki row has no `implemented` are listed in the build output (`noImplemented`).
+  const wikiVersion = new Map<Base, string | null>()
+  const noImplemented = new Set<Base>()
+  const tag = <T extends Base>(entry: T, version: string | null | undefined, implemented: string | null | undefined): T => {
+    wikiVersion.set(entry, version ?? null)
+    if (!implemented?.trim()) noImplemented.add(entry)
+    return entry
+  }
+  const versionsById = <W extends { implemented?: string | null }>(rows: readonly W[], id: (w: W) => unknown) => {
+    const filled = fillVersionsById(rows.map((w) => ({ id: Number(id(w)) || null, version: w.implemented })))
+    return new Map(rows.map((w, i) => [w, filled[i]]))
+  }
+  const achievementVersion = versionsById(achievementsWiki, (a) => a.achievementId)
+  const bestiaryVersion = versionsById(bestiaryWiki, (b) => b.raceId)
+  const bosstiaryVersion = versionsById(bosstiaryWiki, (b) => b.raceId)
+  const outfitVersion = versionsById(outfitsWiki, (o) => o.male_id)
+  const mountVersion = versionsById(mountsWiki, (m) => m.mount_id)
   const achievement: SiteCatalog['achievement'] = achievementsWiki
     .filter((a) => a.achievementId)
-    .map((a) => ({
+    .map((a) => tag({
       key: String(a.achievementId),
       name: a.name,
       holders: 0,
@@ -278,7 +305,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       category: a.category ?? 'misc',
       description: wikiText(a.description),
       spoiler: wikiText(a.spoiler),
-    }))
+    }, achievementVersion.get(a), a.implemented))
   const creatureImages: Record<string, string> = existsSync(CREATURE_IMAGES_PATH)
     ? JSON.parse(readFileSync(CREATURE_IMAGES_PATH, 'utf8'))
     : {}
@@ -296,7 +323,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     ...(t.description ? { description: t.description } : {}),
     ...(t.notes ? { notes: t.notes } : {}),
   }))
-  const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => ({
+  const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => tag({
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
@@ -307,8 +334,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     ...placesOf(b.location),
     ...img(creatureKey(b.name)),
     steps: new Array(STEP_MAX.bestiary + 1).fill(0),
-  }))
-  const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => ({
+  }, bestiaryVersion.get(b), b.implemented))
+  const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => tag({
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
@@ -316,13 +343,13 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     ...placesOf(b.location),
     ...img(creatureKey(b.name)),
     steps: new Array(STEP_MAX.bosstiary + 1).fill(0),
-  }))
+  }, bosstiaryVersion.get(b), b.implemented))
   // Store (purchasable) outfits and mounts aren't tracked: anyone can buy them, so their rarity
   // says nothing about the character.
   // (Bought with something earned in game, like Lion of War's Tibiadrome points, still counts.)
   const outfit: SiteCatalog['outfit'] = outfitsWiki
     .filter((o) => (o.male_id || o.female_id) && (o.bought !== true || o.store === false))
-    .map((o) => ({
+    .map((o) => tag({
       key: questKey(o.name),
       name: o.name,
       holders: 0,
@@ -332,17 +359,17 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       addons: [0, 0, 0],
       ...outfitUnlock(o.name, o.achievement, o.primarytype),
       ...(o.has_addons === false ? { addonRule: 'none' as const } : ONE_ADDON_ONLY.has(o.name) ? { addonRule: 'one' as const } : {}),
-    }))
+    }, outfitVersion.get(o), o.implemented))
   const mount: SiteCatalog['mount'] = mountsWiki
     .filter((m) => (m.mount_client_ids?.length || m.mount_id || MOUNT_ID_FIXES[m.name]) && m.bought !== true)
-    .map((m) => ({
+    .map((m) => tag({
       key: String(m.mount_id ?? m.mount_client_ids[0] ?? MOUNT_ID_FIXES[m.name]![0]),
       name: m.name,
       holders: 0,
       // Corrected ids first: the sprite uses ids[0]. The key stays the wiki id (saved characters use it).
       ids: [...new Set([...(MOUNT_ID_FIXES[m.name] ?? []), ...(m.mount_client_ids ?? []), ...(m.mount_id ? [m.mount_id] : [])])],
       ...mountUnlock(m.achievement ?? MOUNT_ACHIEVEMENT_FIXES[m.name]),
-    }))
+    }, mountVersion.get(m), m.implemented))
 
   const byKey = <T extends Base>(list: T[]) => {
     const map = new Map<string, number>()
@@ -389,7 +416,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     .filter(([key, n]) => n >= 5 && !key.startsWith('no_'))
     .map(([key]) => {
       const wiki = wikiQuest.get(`${key}_quest`) ?? wikiQuest.get(key)
-      return {
+      return tag({
         key,
         name: wiki
           ? keepQuestSuffix.has(key)
@@ -400,7 +427,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
         premium: wiki?.premium ?? null,
         level: wiki?.lvl != null ? String(wiki.lvl) : null,
         ...(wiki ? { wiki: wiki.name } : {}),
-      }
+      }, wiki?.implemented, wiki?.implemented)
     })
   const questIdx = byKey(quest)
   // Static proofs, checked against the bazaar as we go (see QUEST_PROOFS).
@@ -447,6 +474,16 @@ export function buildSiteData(options: { outDir?: string } = {}) {
 
   // ---- holder counts, distributions, snapshots ----------------------------------------------
   const population = Object.fromEntries(METRICS.map((m) => [m, 0])) as Record<Metric, number>
+  // The same, per snapshot day (see `releases.ts`).
+  const populationByDay = Object.fromEntries(METRICS.map((m) => [m, new Map<string, number>()])) as Record<
+    Metric,
+    Map<string, number>
+  >
+  let day = ''
+  const counted = (metric: Metric) => {
+    population[metric] += 1
+    populationByDay[metric].set(day, (populationByDay[metric].get(day) ?? 0) + 1)
+  }
   const counts = Object.fromEntries(METRICS.map((m) => [m, [] as number[]])) as Record<
     Metric,
     number[]
@@ -459,6 +496,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   })
   let titlePopulation = 0
   let animusPopulation = 0
+  const titlePopulationByDay = new Map<string, number>()
+  const animusPopulationByDay = new Map<string, number>()
   const animusCount = new Array<number>(bestiary.length).fill(0)
   const unmatchedTitles = new Map<string, number>()
   const scoreSample: number[][] = []
@@ -498,6 +537,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     if (!minEnd || f.auction_end_date < minEnd) minEnd = f.auction_end_date
     if (!maxEnd || f.auction_end_date > maxEnd) maxEnd = f.auction_end_date
     const unknown = new Set(f.unknown_metrics ?? [])
+    day = snapshotDay(f)
     row -= 1
     auctionRows[row] = [
       f.auction_id,
@@ -556,7 +596,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
         byIndex.set(i, Math.max(0, Math.min(STEP_MAX[metric], step)))
       }
       steps[metric] = byIndex
-      population[metric] += 1
+      counted(metric)
       let complete = 0
       for (const [i, step] of byIndex) {
         const e = list[i]!
@@ -574,6 +614,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     if (f.details?.titles) {
       titleSet = new Set()
       titlePopulation += 1
+      titlePopulationByDay.set(day, (titlePopulationByDay.get(day) ?? 0) + 1)
       for (const name of f.details.titles) {
         const i = titleIdx.get(titleLookupKey(name))
         if (i == null) unmatchedTitles.set(name, (unmatchedTitles.get(name) ?? 0) + 1)
@@ -585,6 +626,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     if (f.details?.bestiary && !unknown.has('bestiary')) {
       animusSet = new Set()
       animusPopulation += 1
+      animusPopulationByDay.set(day, (animusPopulationByDay.get(day) ?? 0) + 1)
       for (const [key, row] of Object.entries(f.details.bestiary)) {
         const i = bestiaryIdx.get(creatureKey(key))
         if (i != null && row[2]) animusSet.add(i)
@@ -609,7 +651,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     }
     for (const [metric, list, set] of lists) {
       if (unknown.has(metric)) continue
-      population[metric] += 1
+      counted(metric)
       counts[metric].push(set.size)
       for (const i of set) {
         list[i]!.holders! += 1
@@ -617,7 +659,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       }
     }
     if (!unknown.has('outfit')) {
-      population.outfit += 1
+      counted('outfit')
       counts.outfit.push(outfitAddons.size)
       for (const [i, addons] of outfitAddons) {
         const o = outfit[i]!
@@ -666,6 +708,48 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   for (const list of [achievement, bestiary, bosstiary, quest, outfit, mount] as Base[][]) {
     for (const e of list) if (e.holders === 0) e.holders = null
   }
+  // Entries released after the sample began: their share counts only the characters captured
+  // since (see `releases.ts`).
+  const dayOf = versionDates(updatesWiki)
+  const undatedVersions = new Map<string, number>()
+  const releasedOn = (version: string | null | undefined) => {
+    const released = dayOf(version)
+    if (version && !released) undatedVersions.set(version, (undatedVersions.get(version) ?? 0) + 1)
+    return released
+  }
+  /** Characters captured since a release, or null when the release predates the sample. */
+  const capturedSince = (perDay: Map<string, number>) => {
+    const count = countSince(perDay)
+    const firstDay = [...perDay.keys()].sort()[0]
+    return (released: string | null) => {
+      if (!released || !firstDay || released <= firstDay) return null
+      return count(released) || null
+    }
+  }
+  const lists = { achievement, bestiary, bosstiary, quest, outfit, mount } as Record<Metric, Base[]>
+  const bestiaryReleased: (string | null)[] = []
+  for (const metric of METRICS) {
+    const since = capturedSince(populationByDay[metric])
+    lists[metric].forEach((e, i) => {
+      const released = releasedOn(wikiVersion.get(e))
+      if (metric === 'bestiary') bestiaryReleased[i] = released
+      const pop = since(released)
+      if (pop) Object.assign(e, { since: released, pop })
+    })
+  }
+  // Titles the same way, by the update their wiki row names; Animus Masteries by their creature's release.
+  const titleSince = capturedSince(titlePopulationByDay)
+  title.forEach((t, i) => {
+    const released = releasedOn(titlesWiki[i]!.implemented)
+    const pop = titleSince(released)
+    if (pop) Object.assign(t, { since: released, pop })
+  })
+  const animusSince = capturedSince(animusPopulationByDay)
+  bestiary.forEach((e, i) => {
+    const pop = animusSince(bestiaryReleased[i] ?? null)
+    if (pop) e.animusPop = pop
+  })
+
   // Titles and animus come from auctions that kept every section, where the list is complete, so
   // zero there does mean nobody (unless no auction had the section at all).
   if (!titlePopulation) for (const t of title) t.holders = null
@@ -741,7 +825,6 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       JSON.stringify(auctionRows.slice(c * AUCTION_CHUNK, (c + 1) * AUCTION_CHUNK)),
     )
   }
-  const lists = { achievement, bestiary, bosstiary, quest, outfit, mount } as Record<Metric, Base[]>
   const bitsetChars = Math.ceil((bitBytes * 4) / 3)
   for (const metric of METRICS) {
     mkdirSync(join(holdersDir, metric), { recursive: true })
@@ -812,6 +895,23 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       [...questProof]
         .filter(([, c]) => c.finished < c.holders)
         .map(([a, c]) => [a, `${c.holders - c.finished} of ${c.holders} holders lack ${c.quest}`]),
+    ),
+    /** Entries counted among the characters captured since their release, per metric. */
+    released: {
+      ...Object.fromEntries(METRICS.map((m) => [m, lists[m].filter((e) => e.pop != null).length])),
+      title: title.filter((t) => t.pop != null).length,
+      animus: bestiary.filter((e) => e.animusPop != null).length,
+    },
+    /** Wiki versions the update pages don't list (→ how many entries): those entries count every
+     * character. Run `bun run wiki:build`, or check the version on the wiki. */
+    undatedVersions: Object.fromEntries([...undatedVersions].sort((a, b) => b[1] - a[1]).slice(0, 15)),
+    /** Tracked entries whose wiki row has no `implemented` (quest lines: none, or no wiki page), per
+     * category. They are dated by their id neighbour where they have an id, else count every character:
+     * add the version on TibiaWiki. */
+    noImplemented: Object.fromEntries(
+      [...Object.entries(lists), ['title', title] as const]
+        .map(([m, list]) => [m, (list as Base[]).filter((e, i) => (m === 'title' ? !titlesWiki[i]!.implemented : noImplemented.has(e))).map((e) => e.name)] as const)
+        .filter(([, names]) => names.length),
     ),
     /** Ids seen on auctions → how many, for ids no wiki entry has (check them on an auction page). */
     unmatched: {

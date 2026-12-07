@@ -379,6 +379,7 @@ export const es: Messages = {
   'details.noneMastery': 'Ningún personaje de la muestra del bazar lo tiene en Mastery.',
   'details.noneCompleted': 'Ningún personaje de la muestra del bazar lo tiene completo.',
   'details.none': 'Ningún personaje de la muestra del bazar lo tiene.',
+  'details.since': 'Nuevo desde el {date}: sobre los {n} personajes listados después de su lanzamiento.',
   'details.holders': { one: '{n} personaje', other: '{n} personajes' },
   'details.holdersMastery': { one: '{n} personaje en Mastery', other: '{n} personajes en Mastery' },
   'details.holdersCompleted': { one: '{n} personaje lo completó', other: '{n} personajes lo completaron' },
@@ -722,7 +723,7 @@ export const es: Messages = {
   'about.achText':
     'Tibia.com da los puntos de logro y el número de títulos, así que se completan solos. No dice qué títulos, así que los marcas tú. Cuando tus propios datos prueban un título (todas las entradas de Demon terminadas, 30 monturas, 20 outfits, todas las Animus Masteries, el Golden Outfit completo, Mastery en Morshabaal, nivel 300…), el planificador lo sugiere.',
   'about.rarityText':
-    '"N% de los personajes" cuenta las subastas terminadas del Char Bazaar que tienen esa cosa. Las subastas listan títulos y Animus Masteries, así que también tienen rareza. No listan los Echo Wardens, y nada público lo hace, así que los Echo Wardens no tienen.',
+    '"N% de los personajes" cuenta las subastas terminadas del Char Bazaar que tienen esa cosa. Las subastas listan títulos y Animus Masteries, así que también tienen rareza. No listan los Echo Wardens, y nada público lo hace, así que los Echo Wardens no tienen. Lo que agrega una actualización solo cuenta las subastas listadas después de que salió (fechas de TibiaWiki), porque los personajes anteriores aún no podían tenerlo.',
   'about.planTitle': 'Cómo se ordena el plan',
   'about.plan1':
     '{b} se ordenan por puntos por hora, con velocidades de kill aproximadas para cada dificultad y clase de boss. Es un orden de partida, no una promesa: tu vocación, nivel y equipo lo cambian mucho.',

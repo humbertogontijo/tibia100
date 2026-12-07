@@ -20,6 +20,7 @@ type GeneratedModuleName =
   | 'mounts'
   | 'items'
   | 'quests'
+  | 'updates'
   | 'titles'
 
 function moduleBody(data: unknown): string {
@@ -42,6 +43,7 @@ export async function writeGeneratedV1Modules(
     mounts: catalog.mounts,
     items: catalog.items,
     quests: catalog.quests,
+    updates: catalog.updates,
     titles,
   }
 

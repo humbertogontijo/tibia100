@@ -4,6 +4,7 @@ import { repairAllFacts } from './repair.ts'
 import { buildSiteData } from './site.ts'
 import { rebuildRarityStats } from './stats.ts'
 import { loadState, saveState } from './store.ts'
+import { refill } from './refill.ts'
 import { sync } from './sync.ts'
 import { fetchAuctionById } from './fetch.ts'
 import { TibiaHttp } from './http_client.ts'
@@ -15,12 +16,17 @@ function printHelp(): void {
 Commands:
   sync              Ask tibia.com for every auction id from the newest down to the epoch
                     (skipping ids already settled), then rebuild stats. Safe to stop with Ctrl-C.
+  refill            Upgrade stored facts that are incomplete (older format without the detail
+                    sections, or lists a page failed to load) for ~1 request each, newest first;
+                    later item pages are skipped. Takes --rate, --max-ids, --flush-every.
+                    Don't run it alongside sync (same IP budget, same files).
   fetch ID [ID…]    Fetch these auctions now and store them (replacing what's stored); then run
                     rebuild-stats / build-site to see them. Doesn't touch the sync state.
                     --include-running also stores auctions that haven't ended (marked live, so
                     the sync fetches them again after they end; until then they count in stats).
   rebuild-stats     Rebuild rarity stats from local facts only
-  repair            Clean facts written by the old caption parser (idempotent; --dry-run)
+  repair            Clean facts written by the old caption parser and store achievement titles on
+                    facts that only have ids (offline, idempotent; --dry-run)
   creature-images   Refresh data/wiki/creature-images.json from TibiaData v5
   build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR)
 
@@ -61,6 +67,17 @@ async function main(argv: string[]): Promise<number> {
       rate: rate === undefined ? undefined : Number(rate),
       flushEvery: readIntFlag(args, '--flush-every'),
       recheckDead: args.includes('--recheck-dead'),
+    })
+    console.log(JSON.stringify(result, null, 2))
+    return 0
+  }
+
+  if (cmd === 'refill') {
+    const rate = readFlag(args, '--rate')
+    const result = await refill({
+      maxIds: readIntFlag(args, '--max-ids') ?? null,
+      rate: rate === undefined ? undefined : Number(rate),
+      flushEvery: readIntFlag(args, '--flush-every'),
     })
     console.log(JSON.stringify(result, null, 2))
     return 0
@@ -136,6 +153,8 @@ async function main(argv: string[]): Promise<number> {
           facts: report.facts,
           changed: report.changed,
           unknown_by_metric: report.unknownByMetric,
+          achievement_names_added: report.achievementNamesAdded,
+          achievement_names_unmapped: report.achievementNamesUnmapped,
           unmatched_achievements: unmatched.length,
           unmatched_top: unmatched.slice(0, 15),
         },

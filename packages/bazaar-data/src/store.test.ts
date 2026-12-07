@@ -6,7 +6,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { gunzipSync } from 'node:zlib'
-import { keepEarlierLists, writeFacts } from './store.ts'
+import { keepEarlierLists, needsRefill, writeFacts } from './store.ts'
+import { repairFact, type RepairReport } from './repair.ts'
 
 const fact = (over: Partial<AuctionFact>): AuctionFact => ({
   auction_id: 1,
@@ -49,6 +50,76 @@ describe('keepEarlierLists', () => {
     const next = fact({ achievement_ids: ['3'] })
     expect(keepEarlierLists(next, undefined)).toBe(next)
     expect(keepEarlierLists(next, fact({ achievement_ids: ['1'] })).achievement_ids).toEqual(['3'])
+  })
+})
+
+describe('placeholder entries', () => {
+  test('an earlier list holding only an empty-state row is not kept', () => {
+    const prev = fact({ bosstiary_slugs: ['nobosstiaryentries'], quest_keys: ['no_quest_line_finished_yet'] })
+    const out = keepEarlierLists(fact({}), prev)
+    expect(out.bosstiary_slugs).toEqual([])
+    expect(out.quest_keys).toEqual([])
+  })
+
+  test('repair drops them without treating the fact as misparsed', () => {
+    const outfits = Array.from({ length: 30 }, (_, i) => `${100 + i}:0`)
+    const out = repairFact(
+      fact({
+        bosstiary_slugs: ['nobosstiaryentries'],
+        quest_keys: ['no_quest_line_finished', 'no_rest_for_the_wicked'],
+        outfit_slugs: outfits,
+      }),
+      emptyReport(),
+    )
+    expect(out.bosstiary_slugs).toEqual([])
+    expect(out.quest_keys).toEqual(['no_rest_for_the_wicked'])
+    expect(out.outfit_slugs).toEqual(outfits)
+    expect(out.unknown_metrics).toBeUndefined()
+  })
+})
+
+const emptyReport = (): RepairReport => ({
+  facts: 0,
+  changed: 0,
+  unmatchedAchievements: new Map(),
+  unknownByMetric: {},
+  achievementNamesAdded: 0,
+  achievementNamesUnmapped: 0,
+})
+
+describe('repair: achievement titles from ids', () => {
+  test('ids-only facts get titles that resolve back to the same ids', () => {
+    const report = emptyReport()
+    const out = repairFact(fact({ achievement_ids: ['584', '616'] }), report)
+    expect(out.achievement_names).toEqual(['Principled', 'Sail Away!'])
+    expect(achievementIdsFromNames(out.achievement_names!).ids).toEqual(['584', '616'])
+    expect(report.achievementNamesAdded).toBe(1)
+  })
+
+  test('an id missing from the catalog leaves the fact with ids only', () => {
+    const report = emptyReport()
+    const out = repairFact(fact({ achievement_ids: ['584', '999999'] }), report)
+    expect(out.achievement_names).toBeUndefined()
+    expect(out.achievement_ids).toEqual(['584', '999999'])
+    expect(report.achievementNamesUnmapped).toBe(1)
+  })
+})
+
+describe('cancelled auctions', () => {
+  test('the flag survives a store round trip, and only when set', () => {
+    const row = (f: AuctionFact) => JSON.parse(JSON.stringify(f)) as Record<string, unknown>
+    expect(rowToAuctionFact(row(fact({ cancelled: true }))).cancelled).toBe(true)
+    expect('cancelled' in rowToAuctionFact(row(fact({})))).toBe(false)
+  })
+})
+
+describe('needsRefill', () => {
+  const details = {} as AuctionFact['details']
+  test('facts without details or with unknown metrics; never live snapshots', () => {
+    expect(needsRefill(fact({}))).toBe(true)
+    expect(needsRefill(fact({ schema: 3, details }))).toBe(false)
+    expect(needsRefill(fact({ schema: 3, details, unknown_metrics: ['outfit'] }))).toBe(true)
+    expect(needsRefill(fact({ live: true }))).toBe(false)
   })
 })
 

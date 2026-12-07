@@ -16,6 +16,7 @@ import type {
   OutfitCatalogEntry,
   QuestCatalogEntry,
   PublicWikiCatalog,
+  UpdateCatalogEntry,
   WikiCatalog,
 } from './types'
 
@@ -27,6 +28,11 @@ function strOrNull(v: unknown): string | null {
   if (v == null) return null
   const s = String(v).trim()
   return s ? s : null
+}
+
+/** TibiaWiki `implemented`; a few pages misspell it `implementation` (Landsailer). */
+export function implementedOf(raw: Record<string, unknown>): string | null {
+  return strOrNull(raw.implemented) ?? strOrNull(raw.implementation)
 }
 
 function parseAchievement(raw: Record<string, unknown>): AchievementCatalogEntry | null {
@@ -69,6 +75,7 @@ function parseAchievement(raw: Record<string, unknown>): AchievementCatalogEntry
     spoiler,
     relatedpages,
     category,
+    implemented: implementedOf(raw),
   }
 }
 
@@ -90,6 +97,7 @@ function parseOutfit(raw: Record<string, unknown>): OutfitCatalogEntry | null {
     bought: bought === 'yes' || raw.store === 'yes' ? true : bought === 'no' ? false : null,
     store: raw.store === 'yes' ? true : raw.store === 'no' ? false : null,
     has_addons: raw.addons != null && String(raw.addons).trim() !== '' && !/unavailable/i.test(String(raw.addons)),
+    implemented: implementedOf(raw),
   }
 }
 
@@ -114,7 +122,7 @@ function parseQuest(raw: Record<string, unknown>): QuestCatalogEntry | null {
     reward: strOrNull(raw.reward),
     type: strOrNull(raw.type),
     aka: strOrNull(raw.aka),
-    implemented: strOrNull(raw.implemented),
+    implemented: implementedOf(raw),
     time: strOrNull(raw.time),
     timealloc: strOrNull(raw.timealloc),
   }
@@ -193,7 +201,32 @@ function parseMount(raw: Record<string, unknown>): MountCatalogEntry | null {
         ? String(raw.achievement).trim()
         : null,
     bought: bought === 'yes' ? true : bought === 'no' ? false : null,
+    implemented: implementedOf(raw),
   }
+}
+
+const MONTHS = [
+  'january', 'february', 'march', 'april', 'may', 'june',
+  'july', 'august', 'september', 'october', 'november', 'december',
+]
+
+/** TibiaWiki update dates: `November 30, 2026`, `May 14, 2024 17:45`, `January 27, 2026, 16:00`. */
+export function parseWikiDate(raw: unknown): string | null {
+  const m = /^\s*([A-Za-z]+)\s+(\d{1,2}),?\s+(\d{4})/.exec(String(raw ?? ''))
+  if (!m) return null
+  const month = MONTHS.indexOf(m[1]!.toLowerCase())
+  if (month < 0) return null
+  return `${m[3]}-${String(month + 1).padStart(2, '0')}-${m[2]!.padStart(2, '0')}`
+}
+
+/** One build from an `Update` page (`Updates/15.40.bc14e9`); the version without a `(2)` suffix. */
+export function parseUpdate(raw: Record<string, unknown>): UpdateCatalogEntry | null {
+  if (raw.templateType !== 'Update') return null
+  const version = strOrNull(raw.implemented)?.replace(/\s*\(\d+\)$/, '')
+  const date = parseWikiDate(raw.date)
+  if (!version || !date) return null
+  const name = strOrNull(String(raw.name ?? '').replace(/<[^>]+>/g, ''))
+  return name ? { version, date, name } : { version, date }
 }
 
 function dedupeBySlug<T extends { slug: string }>(rows: T[], getSlug: (r: T) => string): T[] {
@@ -242,6 +275,8 @@ export type WikiCatalogSourceSlices = {
   /** Pickupable `Object` rows with a client `itemid` (TibiaWiki `/api/items?expand=true`). */
   items: unknown
   quests: unknown
+  /** `Update` pages (one per game build), for when each version went live. */
+  updates: unknown
 }
 
 /**
@@ -256,6 +291,7 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
     mounts: mountsRaw,
     items: itemsRaw,
     quests: questsRaw,
+    updates: updatesRaw,
   } = sources
   if (!Array.isArray(achievementsRaw)) throw new Error('achievements must be an array')
   if (!Array.isArray(bestiaryRaw)) throw new Error('bestiary must be an array')
@@ -264,6 +300,7 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
   if (!Array.isArray(mountsRaw)) throw new Error('mounts must be an array')
   if (!Array.isArray(itemsRaw)) throw new Error('items must be an array')
   if (!Array.isArray(questsRaw)) throw new Error('quests must be an array')
+  if (!Array.isArray(updatesRaw)) throw new Error('updates must be an array')
 
   const achievements: AchievementCatalogEntry[] = []
   for (const row of achievementsRaw) {
@@ -329,6 +366,23 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
     a.name.localeCompare(b.name),
   )
 
+  // One row per build (a build can have several pages): its earliest day and any name, oldest first.
+  const byBuild = new Map<string, UpdateCatalogEntry>()
+  for (const row of updatesRaw) {
+    if (!row || typeof row !== 'object') continue
+    const u = parseUpdate(row as Record<string, unknown>)
+    if (!u) continue
+    const prev = byBuild.get(u.version)
+    byBuild.set(u.version, {
+      version: u.version,
+      date: prev && prev.date < u.date ? prev.date : u.date,
+      ...((prev?.name ?? u.name) ? { name: prev?.name ?? u.name } : {}),
+    })
+  }
+  const updates: UpdateCatalogEntry[] = [...byBuild.values()].sort(
+    (a, b) => a.date.localeCompare(b.date) || a.version.localeCompare(b.version),
+  )
+
   const questLinkMaps = buildAchievementQuestLinkMaps({ achievements, quests })
   for (const ach of achievements) {
     const id = ach.achievementId?.trim()
@@ -364,6 +418,7 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
     mounts,
     items,
     quests,
+    updates,
     achievementBySlug,
     bestiaryByName,
     bosstiaryByName,
@@ -390,5 +445,6 @@ export function toPublicCatalog(c: WikiCatalog): PublicWikiCatalog {
     mounts: [...c.mounts],
     items: [...c.items],
     quests: [...c.quests],
+    updates: [...c.updates],
   }
 }

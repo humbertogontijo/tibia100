@@ -1,4 +1,4 @@
-import { holderPct, isCreatureMetric, METRICS, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
+import { entryPopulation, holderPct, isCreatureMetric, METRICS, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
 import { hasComplete, type Character } from '../data/characters'
 
 export type Owned = { metric: Metric; entry: AnyEntry; pct: number | null; addons?: number }
@@ -29,7 +29,7 @@ export function outfitCompleteHolders(o: OutfitEntry): number | null {
 /** Share of characters with the outfit complete: how outfits are ranked. */
 export function outfitFullPct(catalog: Catalog, o: OutfitEntry): number | null {
   const n = outfitCompleteHolders(o)
-  const pop = catalog.population.outfit
+  const pop = entryPopulation(catalog, 'outfit', o)
   return n == null || !pop ? null : (100 * n) / pop
 }
 
@@ -37,7 +37,7 @@ export function outfitFullPct(catalog: Catalog, o: OutfitEntry): number | null {
 export function outfitPct(catalog: Catalog, o: OutfitEntry, addons: number | undefined): number | null {
   if (addons == null) return outfitFullPct(catalog, o)
   if (outfitComplete(o, addons)) return outfitFullPct(catalog, o)
-  const pop = catalog.population.outfit
+  const pop = entryPopulation(catalog, 'outfit', o)
   if (addons && o.holders != null && pop) return (100 * o.addons[addons === 1 ? 0 : 1]) / pop
   return holderPct(catalog, 'outfit', o)
 }

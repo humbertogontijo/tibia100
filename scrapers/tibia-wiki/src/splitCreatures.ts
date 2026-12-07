@@ -46,6 +46,8 @@ export function splitExpandedCreatures(creaturesRaw: unknown): {
     const bosstiaryClass = strField(raw, 'bosstiaryclass')
     const creatureclass = strField(raw, 'creatureclass')
     const location = strField(raw, 'location')
+    const raceId = intField(raw, 'race_id')
+    const implemented = strField(raw, 'implemented') ?? strField(raw, 'implementation')
 
     if (bestiaryClass) {
       bestiary.push({
@@ -56,7 +58,8 @@ export function splitExpandedCreatures(creaturesRaw: unknown): {
         occurrence: strField(raw, 'occurrence'),
         creatureclass,
         location,
-        raceId: intField(raw, 'race_id'),
+        raceId,
+        implemented,
       })
     }
 
@@ -67,6 +70,8 @@ export function splitExpandedCreatures(creaturesRaw: unknown): {
         bosstiaryClass,
         creatureclass,
         location,
+        raceId,
+        implemented,
       })
     }
   }

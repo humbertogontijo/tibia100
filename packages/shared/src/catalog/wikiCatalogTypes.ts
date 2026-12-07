@@ -18,6 +18,8 @@ export type AchievementCatalogEntry = {
   relatedpages: string | null
   /** Inferred from wiki text; heuristic only. */
   category: AchievementCategory
+  /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
+  implemented?: string | null
 }
 
 export type BestiaryCatalogEntry = {
@@ -32,6 +34,8 @@ export type BestiaryCatalogEntry = {
   location: string | null
   /** TibiaWiki `race_id`: the game's creature id, which the Cyclopedia lists a class in. */
   raceId?: number | null
+  /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
+  implemented?: string | null
 }
 
 export type BosstiaryCatalogEntry = {
@@ -40,6 +44,10 @@ export type BosstiaryCatalogEntry = {
   bosstiaryClass: string | null
   creatureclass: string | null
   location: string | null
+  /** TibiaWiki `race_id`: the game's creature id. */
+  raceId?: number | null
+  /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
+  implemented?: string | null
 }
 
 export type OutfitCatalogEntry = {
@@ -56,6 +64,8 @@ export type OutfitCatalogEntry = {
   store?: boolean | null
   /** Whether the outfit has addons at all (the wiki `addons` field is missing or "unavailable" when not). */
   has_addons?: boolean
+  /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
+  implemented?: string | null
 }
 
 export type MountCatalogEntry = {
@@ -71,6 +81,18 @@ export type MountCatalogEntry = {
   speed: number | null
   achievement: string | null
   bought: boolean | null
+  /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
+  implemented?: string | null
+}
+
+/** One game build from TibiaWiki's update pages: when a version went live. */
+export type UpdateCatalogEntry = {
+  /** As TibiaWiki writes it: `15.40.bc14e9`, `13.30.14423`, `7.8`. */
+  version: string
+  /** Release day, `YYYY-MM-DD`. */
+  date: string
+  /** The update's name when its page has one (`Summer Update 2026`): titles are dated by it. */
+  name?: string
 }
 
 /** TibiaWiki quest (`templateType` Quest). */
@@ -165,4 +187,6 @@ export type PublicWikiCatalog = {
   mounts: MountCatalogEntry[]
   items: ItemCatalogEntry[]
   quests: QuestCatalogEntry[]
+  /** Game builds and their release days, oldest first. */
+  updates: UpdateCatalogEntry[]
 }

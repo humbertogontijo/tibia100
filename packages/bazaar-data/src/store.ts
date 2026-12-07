@@ -8,6 +8,7 @@ import {
 } from 'node:fs'
 import { dirname } from 'node:path'
 import { gzipSync, gunzipSync } from 'node:zlib'
+import { isPlaceholderEntry } from './canon.ts'
 import type { AuctionFact } from './models.ts'
 import { FACT_SCHEMA, rowToAuctionFact, utcIsoNow } from './models.ts'
 import {
@@ -28,12 +29,20 @@ export type IdRanges = [number, number][]
 export type BazaarState = {
   /** Lowest auction id the scan goes down to. */
   epoch: number
-  /** Cancelled auctions (nothing to keep). */
+  /**
+   * Cancelled auctions an earlier sync recorded without storing them. The sync now stores them as
+   * facts (`cancelled: true`), asks for these again, and drops each id once it is stored.
+   */
   cancelled: IdRanges
   /** Ids tibia.com answers with its error page (unused ids or auctions it no longer serves). */
   dead: IdRanges
   /** Auctions still open at the last scan: `[id, end unix seconds]`; skipped until they end. */
   running: [number, number][]
+  /**
+   * Stored facts `refill` found tibia.com no longer serves (its error page): the stored fact stays
+   * as it is and refill doesn't ask again.
+   */
+  refill_unavailable: IdRanges
   /** Newest auction id seen on the bazaar at the last scan. */
   newest_seen: number | null
   max_end_date: string | null
@@ -49,6 +58,7 @@ export function loadState(): BazaarState {
     cancelled: [],
     dead: [],
     running: [],
+    refill_unavailable: [],
     newest_seen: null,
     max_end_date: null,
     min_end_date: null,
@@ -74,7 +84,8 @@ export function saveState(state: BazaarState): void {
     `  "population_n": ${state.population_n},`,
     `  "cancelled": ${JSON.stringify(state.cancelled)},`,
     `  "running": ${JSON.stringify(state.running)},`,
-    `  "dead": ${JSON.stringify(state.dead)}`,
+    `  "dead": ${JSON.stringify(state.dead)},`,
+    `  "refill_unavailable": ${JSON.stringify(state.refill_unavailable)}`,
     '}',
   ]
   writeFileSync(STATE_PATH, `${lines.join('\n')}\n`)
@@ -98,22 +109,34 @@ export function setToRanges(ids: Iterable<number>): IdRanges {
 }
 
 /**
- * Auction ids we already have complete facts for. Facts with `unknown_metrics`, or written in an
- * older format than {@link FACT_SCHEMA}, are left out so the scan fetches them again and
- * replaces them.
+ * Auction ids the sync has nothing more to fetch for: every stored fact except live snapshots
+ * (replaced by the final sale once the auction ends). Facts that are stored but incomplete (no
+ * `details`, or `unknown_metrics`) are counted in `incomplete` and left to `refill`, which
+ * upgrades them for fewer requests than a fresh fetch.
  */
 export function knownAuctionIds(): { complete: Set<number>; incomplete: number } {
   const complete = new Set<number>()
   let incomplete = 0
   for (const row of iterAllFactRows()) {
-    const partial = Array.isArray(row.unknown_metrics) && row.unknown_metrics.length > 0
-    const outdated = Number(row.schema ?? 1) < FACT_SCHEMA
-    // A live snapshot is replaced by the final sale once the auction has ended.
-    const live = row.live === true
-    if (partial || outdated || live) incomplete++
-    else complete.add(Number(row.auction_id))
+    if (row.live === true) continue
+    complete.add(Number(row.auction_id))
+    if (needsRefill(row)) incomplete++
   }
   return { complete, incomplete }
+}
+
+/** A stored, ended auction that `refill` should upgrade: no `details` yet, or lists it lost. */
+export function needsRefill(row: Record<string, unknown> | AuctionFact): boolean {
+  if (row.live === true) return false
+  const partial = Array.isArray(row.unknown_metrics) && row.unknown_metrics.length > 0
+  return partial || !row.details || Number(row.schema ?? 1) < FACT_SCHEMA
+}
+
+/** Facts {@link needsRefill} picks, newest auction first (newer pages are likelier still served). */
+export function refillCandidates(): AuctionFact[] {
+  const out: AuctionFact[] = []
+  for (const row of iterAllFactRows()) if (needsRefill(row)) out.push(row as unknown as AuctionFact)
+  return out.sort((a, b) => b.auction_id - a.auction_id)
 }
 
 function readJsonlGz(path: string): AuctionFact[] {
@@ -155,8 +178,10 @@ export function keepEarlierLists(next: AuctionFact, prev: AuctionFact | undefine
   const out: AuctionFact = { ...next }
   const kept: string[] = []
   for (const field of LIST_FIELDS) {
-    if (next[field].length === 0 && prev[field].length > 0) {
-      out[field] = prev[field]
+    // An earlier list holding only an empty-state row ("No Bosstiary entries.") had nothing.
+    const earlier = prev[field].filter((s) => !isPlaceholderEntry(s))
+    if (next[field].length === 0 && earlier.length > 0) {
+      out[field] = earlier
       kept.push(field)
     }
   }

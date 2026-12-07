@@ -8,6 +8,7 @@
     "build": "bun run --cwd apps/web build",
     "preview": "bun run --cwd apps/web preview",
     "bazaar:sync": "bun run --cwd packages/bazaar-data sync",
+    "bazaar:refill": "bun run --cwd packages/bazaar-data src/cli.ts refill",
     "bazaar:fetch": "bun run --cwd packages/bazaar-data src/cli.ts fetch",
     "bazaar:rebuild-stats": "bun run --cwd packages/bazaar-data rebuild-stats",
     "bazaar:repair": "bun run --cwd packages/bazaar-data src/cli.ts repair",

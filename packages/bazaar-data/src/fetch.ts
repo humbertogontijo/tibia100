@@ -81,17 +81,19 @@ const SECTION_METRIC: Record<PagedSection, string> = {
 }
 
 /**
- * Fetch pages 2..N of every paginated section into `details.paged`, then rebuild the lists.
- * Returns the metrics whose lists stayed partial because a page failed.
+ * Fetch pages 2..N of every paginated section (except `skip`) into `details.paged`, then rebuild
+ * the lists. Returns the metrics whose lists stayed partial because a page failed.
  */
 async function fetchPagedExtras(
   http: TibiaHttp,
   auctionId: number,
   details: ParsedDetails,
   referer: string,
+  skip: ReadonlySet<PagedSection> = new Set(),
 ): Promise<string[]> {
   const partial = new Set<string>()
   for (const section of Object.keys(PAGED_SECTION_TYPES) as PagedSection[]) {
+    if (skip.has(section)) continue
     for (let page = 2; page <= details.pages[section]; page++) {
       try {
         const json = await http.postFormJson<{ AjaxObjects?: { Data?: string }[] }>(
@@ -115,17 +117,21 @@ async function fetchPagedExtras(
   return [...partial]
 }
 
+/** The auction page's status block says the seller cancelled it. */
+function isCancelledPage(html: string): boolean {
+  return /class="AuctionInfo"\s*>(?:\s*<[^>]+>)*\s*cancelled/i.test(html)
+}
+
 /**
  * What an auction id turned out to be:
- * - `fact`      — a finished auction (sold or not), parsed
- * - `running`   — still open; ask again on a later run
- * - `cancelled` — never ran to completion; nothing to keep
- * - `dead`      — tibia.com shows its "internal error" page (unused id, or an auction it no longer serves)
+ * - `fact`    — a finished or cancelled auction, parsed (a cancelled one is marked `cancelled`:
+ *               the page still shows the whole character, which is what rarity counts)
+ * - `running` — still open; ask again on a later run
+ * - `dead`    — tibia.com shows its "internal error" page (unused id, or an auction it no longer serves)
  */
 export type AuctionOutcome =
   | { kind: 'fact'; fact: AuctionFact }
   | { kind: 'running'; end: Date | null }
-  | { kind: 'cancelled' }
   | { kind: 'dead' }
 
 /**
@@ -141,8 +147,9 @@ export async function fetchAuctionById(
   const html = await http.getText(url, { referer: PAST_TRADES_URL })
   const header = parseAuctionHeaderFromHtml(html, auctionId)
   if (!header) return { kind: 'dead' }
-  if (/class="AuctionInfo"\s*>(?:\s*<[^>]+>)*\s*cancelled/i.test(html)) return { kind: 'cancelled' }
-  const running = !header.auction_end || header.auction_end.getTime() > Date.now()
+  // A cancelled auction is over whatever its end date says.
+  const cancelled = isCancelledPage(html)
+  const running = !cancelled && (!header.auction_end || header.auction_end.getTime() > Date.now())
   if (running && !(includeRunning && header.auction_end)) {
     return { kind: 'running', end: header.auction_end }
   }
@@ -150,5 +157,55 @@ export async function fetchAuctionById(
   const partial = await fetchPagedExtras(http, auctionId, details, url)
   const fact = headerAndDetailsToFact(header, details, partial)
   if (!fact) return { kind: 'dead' }
+  if (cancelled) fact.cancelled = true
   return { kind: 'fact', fact: running ? { ...fact, live: true } : fact }
+}
+
+/**
+ * What refilling a stored fact turned up: the upgraded fact, or why the page can't supply one
+ * (`running` would mean the stored fact was wrong about the auction having ended).
+ */
+export type RefillOutcome =
+  | { kind: 'fact'; fact: AuctionFact }
+  | { kind: 'running' }
+  | { kind: 'dead' }
+
+/**
+ * Bring a stored fact up to {@link FACT_SCHEMA} for as few requests as the page allows: the
+ * auction page itself (header, lists, every detail section), plus later pages of outfits, mounts,
+ * store items and familiars, which rarely need one. Later item pages are skipped (they are most
+ * of a full fetch's requests and nothing reads per-item counts): `item_keys` keeps the full list
+ * the earlier fetch stored, and `details_partial` records that `details.items` is page 1 only.
+ * Items are fetched in full when the stored fact had lost them (`unknown_metrics` has `item`).
+ *
+ * A cancelled auction is refilled like any other: the page still shows the whole character,
+ * which is what rarity counts.
+ */
+export async function refillAuction(http: TibiaHttp, prev: AuctionFact): Promise<RefillOutcome> {
+  const auctionId = prev.auction_id
+  const url = auctionDetailUrl(auctionId)
+  const html = await http.getText(url, { referer: PAST_TRADES_URL })
+  const header = parseAuctionHeaderFromHtml(html, auctionId)
+  if (!header?.auction_end) return { kind: 'dead' }
+  const cancelled = isCancelledPage(html)
+  if (!cancelled && header.auction_end.getTime() > Date.now()) return { kind: 'running' }
+
+  const details = parseDetailsHtml(html)
+  const itemsKnown = !prev.unknown_metrics?.includes('item') && prev.item_keys.length > 0
+  const skipItems = itemsKnown && details.pages.ItemSummary > 1
+  const partial = await fetchPagedExtras(
+    http,
+    auctionId,
+    details,
+    url,
+    skipItems ? new Set<PagedSection>(['ItemSummary']) : new Set(),
+  )
+  const fact = headerAndDetailsToFact(header, details, partial)
+  if (!fact) return { kind: 'dead' }
+  if (skipItems) {
+    fact.item_keys = [...new Set([...prev.item_keys, ...fact.item_keys])].sort()
+    fact.details_partial = ['items']
+  }
+  if (cancelled) fact.cancelled = true
+  return { kind: 'fact', fact }
 }

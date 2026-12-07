@@ -380,6 +380,7 @@ export const en = {
   'details.noneMastery': 'No character in the bazaar sample has it at Mastery.',
   'details.noneCompleted': 'No character in the bazaar sample has it completed.',
   'details.none': 'No character in the bazaar sample has it.',
+  'details.since': 'New since {date}: out of the {n} characters listed after its release.',
   'details.holders': { one: '{n} character', other: '{n} characters' },
   'details.holdersMastery': { one: '{n} character at Mastery', other: '{n} characters at Mastery' },
   'details.holdersCompleted': { one: '{n} character completed', other: '{n} characters completed' },
@@ -723,7 +724,7 @@ export const en = {
   'about.achText':
     "Tibia.com gives the achievement points and the number of titles, so those fill in on their own. It doesn't say which titles, so you tick them. Where your own data proves a title (every Demon entry finished, 30 mounts, 20 outfits, all Animus Masteries, the full Golden Outfit, Mastery on Morshabaal, level 300…), the planner suggests it.",
   'about.rarityText':
-    '"N% of characters" counts finished Char Bazaar auctions that have the thing. Auctions list titles and Animus Masteries, so those have rarity too. They don\'t list Echo Wardens, and nothing else public does, so Echo Wardens have none.',
+    '"N% of characters" counts finished Char Bazaar auctions that have the thing. Auctions list titles and Animus Masteries, so those have rarity too. They don\'t list Echo Wardens, and nothing else public does, so Echo Wardens have none. Things added by an update count only the auctions listed after that update came out (dates from TibiaWiki), since older characters could not have them yet.',
   'about.planTitle': 'How the plan is ranked',
   'about.plan1':
     "{b} are ranked by points per hour, using rough kill speeds for each difficulty and boss class. It's a starting order, not a promise: your vocation, level and team change it a lot.",
