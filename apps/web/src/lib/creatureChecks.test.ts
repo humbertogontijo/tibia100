@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { bootAnchorMs, detectedBoot, nextServerSaveMs, schedule, serverWallToMs, CREATURE_CHECKS, nextCheckMs, type ServerSaveData } from './creatureChecks'
+import { bootAnchorMs, detectedBoot, isEventInSeason, nextServerSaveMs, schedule, serverWallToMs, CREATURE_CHECKS, nextCheckMs, type ServerSaveData } from './creatureChecks'
 test('CET/CEST wall clock', () => {
   expect(new Date(serverWallToMs({ year: 2026, month: 12, day: 4 }, { hour: 10, minute: 0, second: 0 })).toISOString()).toBe('2026-12-04T09:00:00.000Z')
   expect(new Date(serverWallToMs({ year: 2026, month: 7, day: 4 }, { hour: 10, minute: 0, second: 0 })).toISOString()).toBe('2026-07-04T08:00:00.000Z')
@@ -39,4 +39,14 @@ test('detectedBoot uses the current cycle only', () => {
   // Next day after SS: yesterday's data is stale. Before SS it's still the current cycle.
   expect(detectedBoot(data, 'Antica', Date.parse('2026-12-05T09:30:00Z'))).toBeNull()
   expect(detectedBoot(data, 'Antica', Date.parse('2026-12-05T08:30:00Z'))).not.toBeNull()
+})
+
+test('Bewitched season: SS June 21 to SS June 26 (CEST, 08:00Z)', () => {
+  const at = (iso: string) => isEventInSeason('bewitched', Date.parse(iso))
+  expect(at('2027-06-21T07:59:59Z')).toBe(false)
+  expect(at('2027-06-21T08:00:00Z')).toBe(true)
+  expect(at('2027-06-25T23:00:00Z')).toBe(true)
+  expect(at('2027-06-26T07:59:59Z')).toBe(true)
+  expect(at('2027-06-26T08:00:00Z')).toBe(false)
+  expect(at('2026-12-07T12:00:00Z')).toBe(false)
 })

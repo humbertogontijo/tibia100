@@ -192,3 +192,25 @@ export function detectedBoot(data: ServerSaveData | null, world: string, nowMs: 
   const { hour, minute, second } = serverParts(toMs)
   return { boot: { hour, minute, second }, toMs }
 }
+
+// ---- seasonal events ------------------------------------------------------------------------
+
+export type CheckEvent = NonNullable<CreatureCheck['event']>
+
+/**
+ * Yearly windows of the events checks depend on, server save to server save (TibiaWiki:
+ * Bewitched runs "June 21st–25th", i.e. SS June 21 until SS June 26). CipSoft can move an
+ * event; Observer and the manual switch cover that.
+ */
+export const EVENT_SEASONS: Record<CheckEvent, { from: { month: number; day: number }; days: number }> = {
+  bewitched: { from: { month: 6, day: 21 }, days: 5 },
+}
+
+/** Whether `event` is in its yearly window at `nowMs`. */
+export function isEventInSeason(event: CheckEvent, nowMs: number): boolean {
+  const { from, days } = EVENT_SEASONS[event]
+  const { year } = serverParts(nowMs)
+  const start = serverWallToMs({ year, month: from.month, day: from.day }, DEFAULT_BOOT)
+  const end = serverWallToMs(addDays({ year, month: from.month, day: from.day }, days), DEFAULT_BOOT)
+  return nowMs >= start && nowMs < end
+}

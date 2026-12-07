@@ -2347,7 +2347,7 @@ a > svg,
   flex-direction: column;
   gap: 4px;
 }
-.checker-card.soonest {
+.checker-card.alarmed {
   border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
 }
 .checker-head {
@@ -2382,7 +2382,7 @@ a > svg,
   letter-spacing: -0.02em;
   font-variant-numeric: tabular-nums;
 }
-.checker-card.soonest .checker-count {
+.checker-card.alarmed .checker-count {
   color: var(--accent);
 }
 .checker-upcoming {
@@ -2419,6 +2419,9 @@ a > svg,
 .alarm-live {
   border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
   color: var(--ok);
+}
+.alarm-head-status {
+  min-height: 32px; /* .btn-sm height */
 }
 .alarm-status {
   display: inline-flex;

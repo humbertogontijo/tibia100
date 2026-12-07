@@ -23,6 +23,7 @@ import {
   DEFAULT_BOOT,
   detectedBoot,
   formatBootTime,
+  isEventInSeason,
   lastServerSaveMs,
   parseBootTime,
   schedule,
@@ -188,9 +189,12 @@ function CreatureChecker() {
   const boot: BootTime = auto ? (detected?.boot ?? DEFAULT_BOOT) : (parseBootTime(prefs.boot) ?? DEFAULT_BOOT)
   const bootText = formatBootTime(boot)
   const setManualBoot = (t: BootTime) => update({ boot: formatBootTime(t), bootMode: 'manual' })
-  // Observer (once linked) knows when Bewitched is on; the switch is for everyone else.
+  // Bewitched turns on by itself in its yearly window (June 21–25) or when Observer (once linked)
+  // reports it; the switch covers CipSoft moving it.
   const observerBewitched = isEventActive(useObserverLive().all, 'bewitched')
-  const bewitched = prefs.bewitched || observerBewitched
+  const seasonBewitched = isEventInSeason('bewitched', now)
+  const autoBewitched = observerBewitched || seasonBewitched
+  const bewitched = prefs.bewitched || autoBewitched
   const events = useMemo(() => new Set(bewitched ? ['bewitched'] : []), [bewitched])
   const plan = schedule(boot, now, { events })
   const alarms = new Set(prefs.alarms)
@@ -310,12 +314,16 @@ function CreatureChecker() {
             <input
               type="checkbox"
               checked={bewitched}
-              disabled={observerBewitched}
+              disabled={autoBewitched}
               onChange={(e) => update({ bewitched: e.target.checked })}
             />
             <span>
               Bewitched event is on{' '}
-              <span className="muted">{observerBewitched ? '(Observer says so; adds Bane Lord)' : '(adds Bane Lord)'}</span>
+              <span className="muted">{observerBewitched
+                  ? '(Observer says so; adds Bane Lord)'
+                  : seasonBewitched
+                    ? '(runs June 21–25; adds Bane Lord)'
+                    : '(adds Bane Lord)'}</span>
             </span>
           </label>
           <ObserverHint id="checker-bewitched">With Observer linked, events like Bewitched switch on by themselves.</ObserverHint>
@@ -324,18 +332,23 @@ function CreatureChecker() {
         <section className="card card-pad stack gap-12">
           <div className="checker-alarm-head">
             <h2 className="section-title">Alarm</h2>
-            {alarmOn ? (
-              <div className="row gap-8">
-                <span className="alarm-status alarm-live" role="status">
-                  <span className="live-dot" aria-hidden /> On for {alarmCount} {alarmCount === 1 ? 'creature' : 'creatures'}
-                </span>
+            {/* Fixed height (a small button's) so nothing shifts when the button comes and goes. */}
+            <div className="row gap-8 alarm-head-status">
+              <span className={`alarm-status ${alarmOn ? 'alarm-live' : 'muted'}`} role="status">
+                {alarmOn ? (
+                  <>
+                    <span className="live-dot" aria-hidden /> On for {alarmCount} {alarmCount === 1 ? 'creature' : 'creatures'}
+                  </>
+                ) : (
+                  'Off'
+                )}
+              </span>
+              {alarmOn && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => update({ alarms: [] })}>
                   Turn all off
                 </button>
-              </div>
-            ) : (
-              <span className="alarm-status muted">Off</span>
-            )}
+              )}
+            </div>
           </div>
           <div className="checker-alarm-grid">
             <label className="field">
@@ -396,10 +409,10 @@ function CreatureChecker() {
       </div>
 
       <ul className="checker-grid">
-        {plan.checks.map(({ check, nextMs, upcoming }, i) => {
+        {plan.checks.map(({ check, nextMs, upcoming }) => {
           const soundOn = alarms.has(check.id)
           return (
-            <li key={check.id} className={`card checker-card${i === 0 ? ' soonest' : ''}`}>
+            <li key={check.id} className={`card checker-card${soundOn ? ' alarmed' : ''}`}>
               <div className="checker-head">
                 <CheckSprite check={check} />
                 <div className="grow" style={{ minWidth: 0 }}>
