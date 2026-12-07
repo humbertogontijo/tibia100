@@ -2,7 +2,11 @@ import { describe, expect, test } from 'bun:test'
 import type { AuctionFact } from './models.ts'
 import { achievementIdsFromNames } from './canon.ts'
 import { rowToAuctionFact } from './models.ts'
-import { keepEarlierLists } from './store.ts'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
+import { keepEarlierLists, writeFacts } from './store.ts'
 
 const fact = (over: Partial<AuctionFact>): AuctionFact => ({
   auction_id: 1,
@@ -66,5 +70,51 @@ describe('achievement titles', () => {
     const out = keepEarlierLists(fact({ achievement_names: [] }), prev)
     expect(out.achievement_ids).toEqual(['616'])
     expect(out.achievement_names).toEqual(['Sail Away!'])
+  })
+})
+
+describe('writeFacts', () => {
+  const setup = () => {
+    const dir = mkdtempSync(join(tmpdir(), 'facts-'))
+    const path = (day: string) => join(dir, `date=${day}`, 'auctions.jsonl.gz')
+    const ids = (day: string) =>
+      existsSync(path(day))
+        ? gunzipSync(readFileSync(path(day)))
+            .toString('utf8')
+            .split('\n')
+            .filter(Boolean)
+            .map((l) => JSON.parse(l) as AuctionFact)
+        : []
+    return { dir, path, ids }
+  }
+
+  test('a re-fetch filed under the next day (UTC vs CET) replaces the old row', () => {
+    const { dir, path, ids } = setup()
+    try {
+      const end = '2026-09-27T22:30:00+00:00'
+      writeFacts([fact({ auction_id: 7, auction_end: end, auction_end_date: '2026-09-27', mount_ids: ['1'] }), fact({ auction_id: 8, auction_end_date: '2026-09-27' })], path)
+      writeFacts([fact({ auction_id: 7, auction_end: end, auction_end_date: '2026-09-28', achievement_ids: ['616'], schema: 3 })], path)
+      expect(ids('2026-09-27').map((f) => f.auction_id)).toEqual([8])
+      const [moved] = ids('2026-09-28')
+      expect(moved.auction_id).toBe(7)
+      expect(moved.achievement_ids).toEqual(['616'])
+      // The earlier row is still used for lists the new page blanked.
+      expect(moved.mount_ids).toEqual(['1'])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('a partition left empty by a move is removed; same-day re-fetches replace in place', () => {
+    const { dir, path, ids } = setup()
+    try {
+      writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-27' })], path)
+      writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-28' })], path)
+      expect(existsSync(join(dir, 'date=2026-09-27'))).toBe(false)
+      writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-28', level: 200 })], path)
+      expect(ids('2026-09-28').map((f) => [f.auction_id, f.level])).toEqual([[7, 200]])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

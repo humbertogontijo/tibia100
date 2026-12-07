@@ -1,15 +1,21 @@
 import { useState, type JSX, type KeyboardEvent } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  AXES,
+  AXIS_LABEL,
+  AXIS_PARTS,
+  axisShare,
   COMPLETION_PARTS,
   formatCompletion,
   PART_LABEL,
   PART_UNIT,
-  partShare,
-  PARTS,
+  SCORE_PARTS,
+  type Axis,
   type Completion,
   type PartKey,
+  type ScorePart,
 } from '../lib/completion'
+import { completionRatio } from '@tibia100/shared/completion'
 import type { PartSource, SourceStatus } from '../lib/partSources'
 import { IconAlert, IconCheck, IconInfo, IconSliders } from './icons'
 import { fmt, labels, t, tr, useLang } from '../i18n'
@@ -86,29 +92,17 @@ export function SourceBanner({ source }: { source: PartSource }) {
   )
 }
 
-/** Short names for the radar's spokes. */
-const RADAR_LABEL: Record<PartKey, string> = labels({
-  charm: 'radar.charm',
-  boss: 'radar.boss',
-  achievements: 'radar.achievements',
-  titles: 'radar.titles',
-  quests: 'radar.quests',
-  outfits: 'radar.outfits',
-  mounts: 'radar.mounts',
-  animus: 'radar.animus',
-})
-
-/** How complete each category is (0..1), or null when the player leaves it out. */
-export type RadarShares = Record<PartKey, number | null>
+/** How complete each score area is (0..1), or null when the player counts none of its categories. */
+export type RadarShares = Record<Axis, number | null>
 
 export function radarShares(c: Completion): RadarShares {
-  return Object.fromEntries(PARTS.map((k) => [k, c.parts.includes(k) ? partShare(c, k) : null])) as RadarShares
+  return Object.fromEntries(AXES.map((a) => [a, axisShare(c, a)])) as RadarShares
 }
 
 /**
- * The character drawn as the logo: a frame (100%) with one spoke per counted category, clockwise
- * from the top in `PARTS` order, and the filled shape showing how far each one is. All eight make
- * the octagon of the brand mark. `labels` adds names and percentages around it.
+ * The character drawn as a radar: a frame (100%) with one spoke per score area, clockwise from the
+ * top in `AXES` order, and the filled shape showing how far each one is. Areas left out sit at the
+ * centre. `labels` adds names and percentages around it.
  */
 export function CompletionRadar({ completion, size, labels }: { completion: Completion; size?: number; labels?: boolean }) {
   return <Radar shares={radarShares(completion)} size={size} labels={labels} />
@@ -133,9 +127,7 @@ export function Radar({
   const h = 2 * (R + padY)
   const cx = R + padX
   const cy = R + padY
-  // One spoke per counted category; with fewer than three there is no shape, so draw them all.
-  const counted = PARTS.filter((k) => shares[k] != null)
-  const keys = counted.length >= 3 ? counted : PARTS
+  const keys = AXES
   const n = keys.length
   const dir = (i: number): [number, number] => {
     const t = (2 * Math.PI * i) / n
@@ -155,7 +147,7 @@ export function Radar({
       height={(size * h) / w}
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label={`${title ?? t('radar.title')}: ${PARTS.map((k) => `${PART_LABEL[k]} ${shares[k] == null ? t('radar.notCounted') : pct(shares[k])}`).join(', ')}`}
+      aria-label={`${title ?? t('radar.title')}: ${keys.map((k) => `${AXIS_LABEL[k]} ${shares[k] == null ? t('radar.notCounted') : pct(shares[k])}`).join(', ')}`}
     >
       <polygon points={ring(0.5)} className="radar-ring" />
       <path d={keys.map((_, i) => `M${cx} ${cy}L${at(i, R)}`).join('')} className="radar-axis" />
@@ -174,7 +166,7 @@ export function Radar({
           return (
             <text key={k} x={tx} y={ty + top} textAnchor={anchor} className={off ? 'radar-label off' : 'radar-label'}>
               <tspan x={tx} dy="0.75em" className="radar-name">
-                {RADAR_LABEL[k]}
+                {AXIS_LABEL[k]}
               </tspan>
               <tspan x={tx} dy="1.15em" className="radar-pct">
                 {pct(shares[k])}
@@ -186,11 +178,96 @@ export function Radar({
   )
 }
 
+/**
+ * A row inside an area card: a category, or one of the two halves of the charm points (bestiary
+ * entries, Echo Wardens), which the score pools but the card shows apart.
+ */
+type RowKey = PartKey | 'echo'
+
+/** The bestiary area shows its charm points as entries and Echo Wardens. */
+const axisRows = (a: Axis): RowKey[] => (a === 'bestiary' ? ['charm', 'echo', 'animus'] : AXIS_PARTS[a])
+
+/** What a row shows: its name, how far it is, what it counts and the line under the count. */
+function rowData(c: Completion, k: RowKey) {
+  if (k === 'charm')
+    return {
+      label: t('card.subEntries'),
+      have: c.entryPoints,
+      max: c.entryPointsMax,
+      unit: PART_UNIT.charm,
+      on: c.scoreParts.includes('charm'),
+      detail: t('detail.creatures', { n: c.counts.bestiary, total: c.counts.bestiaryTotal }),
+    }
+  if (k === 'echo')
+    return {
+      label: t('section.echo'),
+      have: c.echoPoints,
+      max: c.echoPointsMax,
+      unit: PART_UNIT.charm,
+      on: c.scoreParts.includes('echo'),
+      detail: t('detail.echoOf', { n: c.counts.echo, total: c.counts.echoTotal }),
+    }
+  return {
+    label: PART_LABEL[k],
+    have: c.have[k],
+    max: c.max[k],
+    unit: PART_UNIT[k],
+    on: c.parts.includes(k),
+    detail: PART_DETAIL[k]?.(c),
+  }
+}
+
+/**
+ * One row inside an area card: its share, count and source. With `toggle` it gets a switch to
+ * leave it out of the score.
+ */
+function CategoryRow({
+  k,
+  completion,
+  toggle,
+  source,
+}: {
+  k: RowKey
+  completion: Completion
+  toggle?: (k: ScorePart) => void
+  source?: PartSource
+}) {
+  const { scoreParts } = completion
+  const { label, have, max, unit, on, detail } = rowData(completion, k)
+  const f = max > 0 ? Math.min(1, have / max) : 0
+  const checked = scoreParts.includes(k)
+  return (
+    <div className={`axis-cat cat-${k}${on ? '' : ' part-off'}`}>
+      <div className="row between gap-8">
+        <span className="axis-cat-label">{label}</span>
+        <span className="row gap-8">
+          <span className="axis-cat-pct">{fmt(Math.floor(f * 1000) / 10)}%</span>
+          {toggle && (
+            <label className="part-toggle" title={on ? t('card.counts') : t('card.leftOut')} onClick={(e) => e.stopPropagation()}>
+              <input
+                type="checkbox"
+                checked={checked}
+                disabled={checked && scoreParts.length === 1}
+                onChange={() => toggle(k)}
+                aria-label={t('card.countPart', { part: label })}
+              />
+            </label>
+          )}
+        </span>
+      </div>
+      <div className="part-foot">
+        <span className="num">
+          {have.toLocaleString()} / {max.toLocaleString()} {unit}
+        </span>
+        <span>{on ? detail : t('tabs.notCounted')}</span>
+      </div>
+      {source && on && <SourceLine source={source} />}
+    </div>
+  )
+}
+
 /** A second line under each category's count, where there's more to say. */
 const PART_DETAIL: Partial<Record<PartKey, (c: Completion) => string>> = {
-  charm: (c) =>
-    t('detail.creatures', { n: c.counts.bestiary, total: c.counts.bestiaryTotal }) +
-    (c.counts.echo ? ` · ${t('detail.echo', { n: c.counts.echo })}` : ''),
   boss: (c) => t('detail.bosses', { n: c.counts.bosses, total: c.counts.bossTotal, mastered: c.counts.bossesMastered }),
   achievements: (c) => (c.fromProfile.achievements ? t('detail.fromTibia') : ''),
   titles: (c) => (c.fromProfile.titles ? t('detail.fromTibia') : ''),
@@ -198,14 +275,14 @@ const PART_DETAIL: Partial<Record<PartKey, (c: Completion) => string>> = {
 }
 
 /**
- * The headline of a character page: the score, the radar and the categories. With `onPart` the
- * category tiles are the page's tabs; with `onToggle` the card has its own edit button that gives
- * each tile a switch to leave it out of the score.
+ * The headline of a character page: the score, the radar and the four areas with their
+ * categories. With `onAxis` the area cards pick what the page shows below; with `onToggle` the card
+ * has its own edit button that gives each category a switch to leave it out of the score.
  */
 export function CompletionCard({
   completion,
   name,
-  onPart,
+  onAxis,
   onToggle,
   onReset,
   sources,
@@ -213,16 +290,17 @@ export function CompletionCard({
 }: {
   completion: Completion
   name: string
-  onPart?: (k: PartKey) => void
-  onToggle?: (k: PartKey) => void
+  onAxis?: (a: Axis) => void
+  onToggle?: (k: ScorePart) => void
   onReset?: () => void
   /** Where each category's number comes from, with what the player can do about it. */
   sources?: Record<PartKey, PartSource>
-  /** The category open below the card. */
-  selected?: PartKey
+  /** The area open below the card. */
+  selected?: Axis
 }) {
-  const { parts } = completion
-  const custom = parts.length < COMPLETION_PARTS.length
+  const { parts, scoreParts } = completion
+  const custom = scoreParts.length < SCORE_PARTS.length
+  const areas = AXES.filter((a) => AXIS_PARTS[a].some((k) => parts.includes(k))).length
   const needs = sources ? parts.filter((k) => sources[k].status === 'todo').length : 0
   const [choosing, setChoosing] = useState(false)
   useLang()
@@ -233,7 +311,11 @@ export function CompletionCard({
         <CompletionRadar completion={completion} size={248} labels />
         <div className="completion-score">
           <div className="completion-head">
-            <span className="eyebrow">{custom ? t('card.completedOf', { n: parts.length, total: COMPLETION_PARTS.length }) : t('card.completed')}</span>
+            <span className="eyebrow">{!custom
+                ? t('card.completed')
+                : parts.length < COMPLETION_PARTS.length
+                  ? t('card.completedOf', { n: parts.length, total: COMPLETION_PARTS.length })
+                  : t('card.completedNoEcho')}</span>
             {onToggle && (
               <button
                 type="button"
@@ -255,7 +337,7 @@ export function CompletionCard({
           </div>
           <div className="completion-pct">{formatCompletion(completion.ratio)}</div>
           <div className="completion-sub">
-            {t('card.averageOf', { n: parts.length })}
+            {t('card.averageOf', { n: areas })}
             {completion.percentile != null && (
               <>
                 {' · '}
@@ -266,65 +348,51 @@ export function CompletionCard({
           <div className="completion-bar" aria-hidden>
             <span style={{ width: `${completion.ratio * 100}%` }} />
           </div>
-          <div className="completion-sub muted small">
-            GuildStats “Tibia Completed”: <b>{formatCompletion(completion.guildstats)}</b>
-          </div>
         </div>
       </div>
-      <div className="completion-parts" role={onPart ? 'tablist' : undefined} aria-label={onPart ? t('tabs.categories') : undefined}>
-        {PARTS.map((k) => {
-          const f = partShare(completion, k)
-          const on = parts.includes(k)
-          const tab = onPart
-            ? {
-                role: 'tab',
-                tabIndex: 0,
-                'aria-selected': selected === k,
-                onClick: () => onPart(k),
-                onKeyDown: (e: KeyboardEvent) => {
-                  if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
-                  e.preventDefault()
-                  onPart(k)
-                },
-              }
-            : {}
+      <div className="completion-parts" role={onAxis ? 'tablist' : undefined} aria-label={onAxis ? t('tabs.areas') : undefined}>
+        {AXES.map((a) => {
+          const share = axisShare(completion, a)
+          const on = share != null
+          // A left-out area still shows how far it is, as if all of it counted.
+          const f = share ?? completionRatio(completion.have, completion.max, AXIS_PARTS[a])
+          const ks = axisRows(a)
           return (
             <div
-              key={k}
-              className={`part part-${k}${on ? '' : ' part-off'}${onPart ? ' part-tab' : ''}${selected === k ? ' part-selected' : ''}`}
-              {...tab}
+              key={a}
+              className={`part axis axis-${a}${on ? '' : ' part-off'}${onAxis ? ' part-tab' : ''}${selected === a ? ' part-selected' : ''}`}
+              {...(onAxis
+                ? {
+                    role: 'tab',
+                    tabIndex: 0,
+                    'aria-selected': selected === a,
+                    onClick: () => onAxis(a),
+                    onKeyDown: (e: KeyboardEvent) => {
+                      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
+                      e.preventDefault()
+                      onAxis(a)
+                    },
+                  }
+                : {})}
             >
               <div className="row between gap-8">
-                <span className="part-label">{PART_LABEL[k]}</span>
-                <span className="row gap-8">
-                  <span className="part-pct">{fmt(Math.floor(f * 1000) / 10)}%</span>
-                  {toggle && (
-                    <label
-                      className="part-toggle"
-                      title={on ? t('card.counts') : t('card.leftOut')}
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={on}
-                        disabled={on && parts.length === 1}
-                        onChange={() => toggle(k)}
-                        aria-label={t('card.countPart', { part: PART_LABEL[k] })}
-                      />
-                    </label>
-                  )}
-                </span>
+                <span className="part-label">{AXIS_LABEL[a]}</span>
+                <span className="part-pct">{fmt(Math.floor(f * 1000) / 10)}%</span>
               </div>
               <div className="part-bar" aria-hidden>
                 <span style={{ width: `${Math.min(100, f * 100)}%` }} />
               </div>
-              <div className="part-foot">
-                <span className="num">
-                  {completion.have[k].toLocaleString()} / {completion.max[k].toLocaleString()} {PART_UNIT[k]}
-                </span>
-                <span>{on ? PART_DETAIL[k]?.(completion) : t('tabs.notCounted')}</span>
+              <div className="axis-cats">
+                {ks.map((k) => (
+                  <CategoryRow
+                    key={k}
+                    k={k}
+                    completion={completion}
+                    toggle={toggle}
+                    source={k === 'echo' ? undefined : sources?.[k]}
+                  />
+                ))}
               </div>
-              {on && sources && <SourceLine source={sources[k]} />}
             </div>
           )
         })}
@@ -336,7 +404,7 @@ export function CompletionCard({
           </>
         )}
         {toggle ? `${t('card.untickHint')} ` : ''}
-        {onPart && !toggle ? `${t('card.pickHint')} ` : ''}
+        {onAxis && !toggle ? `${t('card.pickHint')} ` : ''}
         {custom && onReset && (
           <>
             <button type="button" className="linkish" onClick={onReset}>

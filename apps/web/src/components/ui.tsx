@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from 'react'
 import { STEP_LABEL, STEP_MAX, type CreatureMetric } from '../data/catalog'
@@ -22,6 +23,17 @@ export function TierBadge({ pct, tier }: { pct?: number | null; tier?: Tier }) {
   return <span className={`badge tier-${tr}`}>{TIER_LABEL[tr]}</span>
 }
 
+/** An empty slot tinted like the tier's, then the tier's name. */
+export function TierKey({ tier }: { tier: Tier }) {
+  useLang()
+  return (
+    <span className={`tier-key tier-${tier}`}>
+      <span className="slot" style={{ '--slot': '16px' } as CSSProperties} aria-hidden />
+      {TIER_LABEL[tier]}
+    </span>
+  )
+}
+
 export function RarityCell({ pct, count }: { pct: number | null; count?: number | null }) {
   const t = useT()
   const tr = tierOf(pct)
@@ -29,7 +41,7 @@ export function RarityCell({ pct, count }: { pct: number | null; count?: number 
     <div className={`right tier-${tr}`}>
       <span
         className="pct small"
-        title={pct == null ? t('ui.noneInSample') : t('ui.pctOfChars', { pct: fmt(pct, { maximumFractionDigits: 3 }) })}
+        title={`${TIER_LABEL[tr]} · ${pct == null ? t('ui.noneInSample') : t('ui.pctOfChars', { pct: fmt(pct, { maximumFractionDigits: 3 }) })}`}
       >
         {count != null && (
           <span className="count-chars">{t('ui.chars', { n: count })} · </span>
@@ -413,3 +425,4 @@ export function Segmented<T extends string>({
     </div>
   )
 }
+

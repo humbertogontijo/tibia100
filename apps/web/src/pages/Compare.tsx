@@ -6,7 +6,8 @@ import { CompletionRadar } from '../components/Completion'
 import { IconAlert, IconChevronDown, IconPaste, IconPlus, IconSearch, IconShare, IconSwap } from '../components/icons'
 import { EntryDetailsProvider, openRowProps, useOpenEntry } from '../components/EntryDetails'
 import { PasteCharacterDialog, ShareDialog } from '../components/ShareCharacter'
-import { Menu, RarityCell, Segmented, TierBadge } from '../components/ui'
+import { Menu, RarityCell, Segmented } from '../components/ui'
+import { EntryArt, Slot } from '../components/Slot'
 import { holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ownedCount, useCharacters, type Character } from '../data/characters'
@@ -703,8 +704,10 @@ function Column({
                 {...openRowProps(openEntry ? () => openEntry({ metric, key: entry.key }) : null)}
               >
                 <div className="title" style={{ minWidth: 0 }}>
+                  <Slot tier={tier}>
+                    <EntryArt metric={metric} entry={entry} />
+                  </Slot>
                   <span className="nm">{entry.name}</span>
-                  {tier !== 'common' && <TierBadge tier={tier} />}
                 </div>
                 <RarityCell pct={pct} />
               </div>

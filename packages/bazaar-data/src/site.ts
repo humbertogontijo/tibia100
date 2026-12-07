@@ -160,7 +160,9 @@ export type SiteCatalog = {
    * killed, Prowess, Expertise, Mastery). */
   /** `rare`: TibiaWiki "Very Rare" occurrence (double charm points, 5 kills). `loc`: places it lives. */
   /** `animus`: characters with the creature's Animus Mastery (out of `animusPopulation`). */
+  /** `race`: the game's creature id; the Cyclopedia lists a class by it. */
   bestiary: (Base & {
+    race?: number
     class: string | null
     difficulty: string | null
     animus?: number
@@ -298,6 +300,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
+    ...(b.raceId ? { race: b.raceId } : {}),
     class: b.bestiaryClass ?? null,
     difficulty: b.bestiaryLevel ?? null,
     ...(b.occurrence === 'Very Rare' ? { rare: true as const } : {}),

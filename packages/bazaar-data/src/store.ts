@@ -3,6 +3,7 @@ import {
   mkdirSync,
   readFileSync,
   readdirSync,
+  rmSync,
   writeFileSync,
 } from 'node:fs'
 import { dirname } from 'node:path'
@@ -178,29 +179,76 @@ export function keepEarlierLists(next: AuctionFact, prev: AuctionFact | undefine
   return out
 }
 
-export function writeFacts(facts: Iterable<AuctionFact>): number {
-  const byDay = new Map<string, AuctionFact[]>()
-  for (const fact of facts) {
-    const bucket = byDay.get(fact.auction_end_date) ?? []
-    bucket.push(fact)
-    byDay.set(fact.auction_end_date, bucket)
+/** `YYYY-MM-DD` shifted by `days`. */
+function shiftDay(day: string, days: number): string {
+  const d = new Date(`${day}T00:00:00Z`)
+  d.setUTCDate(d.getUTCDate() + days)
+  return d.toISOString().slice(0, 10)
+}
+
+/**
+ * Store facts in their end-date partitions, replacing any stored row for the same auction. Facts
+ * older than {@link FACT_SCHEMA} 3 were filed under the UTC end date, current ones under the CET
+ * date, so an auction ending 22:00–24:00 UTC moves one day: the stored row is looked up in the
+ * neighbouring days too and removed from there, else both copies would count (and readers keep
+ * the first one, the stale one).
+ */
+export function writeFacts(
+  facts: Iterable<AuctionFact>,
+  partitionPath: (day: string) => string = factsPartitionPath,
+): number {
+  const incoming = new Map<number, AuctionFact>()
+  for (const fact of facts) incoming.set(fact.auction_id, fact)
+  if (!incoming.size) return 0
+
+  const days = new Set<string>()
+  for (const f of incoming.values()) {
+    for (const shift of [-1, 0, 1]) days.add(shiftDay(f.auction_end_date, shift))
+  }
+  // Stored rows of these auctions (preferring the one already in the right day), and the
+  // partitions to rewrite.
+  const previous = new Map<number, AuctionFact>()
+  const partitions = new Map<string, AuctionFact[]>()
+  for (const day of [...days].sort()) {
+    const path = partitionPath(day)
+    if (!existsSync(path)) continue
+    const rows = readJsonlGz(path)
+    let touched = false
+    for (const row of rows) {
+      const next = incoming.get(row.auction_id)
+      if (!next) continue
+      touched = true
+      if (!previous.has(row.auction_id) || day === next.auction_end_date) {
+        previous.set(row.auction_id, row)
+      }
+    }
+    if (touched || [...incoming.values()].some((f) => f.auction_end_date === day)) {
+      partitions.set(day, rows)
+    }
   }
 
   let written = 0
-  for (const day of [...byDay.keys()].sort()) {
-    const rows = byDay.get(day)!
-    const path = factsPartitionPath(day)
-    let merged = rows
-    if (existsSync(path)) {
-      const existing = readJsonlGz(path)
-      const before = new Map(existing.map((r) => [r.auction_id, r]))
-      const newIds = new Set(rows.map((r) => r.auction_id))
-      const kept = existing.filter((r) => !newIds.has(r.auction_id))
-      merged = [...kept, ...rows.map((r) => keepEarlierLists(r, before.get(r.auction_id)))]
+  const targetDays = new Set([...incoming.values()].map((f) => f.auction_end_date))
+  for (const day of new Set([...partitions.keys(), ...targetDays])) {
+    const path = partitionPath(day)
+    const existing = partitions.get(day) ?? []
+    const kept = existing.filter((r) => !incoming.has(r.auction_id))
+    const moved = existing.filter((r) => {
+      const target = incoming.get(r.auction_id)?.auction_end_date
+      return target != null && target !== day
+    }).length
+    const rows = [...incoming.values()]
+      .filter((f) => f.auction_end_date === day)
+      .map((f) => keepEarlierLists(f, previous.get(f.auction_id)))
+    if (!rows.length && !moved) continue
+    if (moved) console.log(`[facts] moved ${moved} rows out of ${path} (filed under another end date)`)
+    if (kept.length + rows.length === 0) {
+      rmSync(dirname(path), { recursive: true, force: true })
+      continue
     }
-    writeJsonlGz(path, merged)
+    writeJsonlGz(path, [...kept, ...rows])
     written += rows.length
-    console.log(`[facts] wrote ${rows.length} rows → ${path}`)
+    if (rows.length) console.log(`[facts] wrote ${rows.length} rows → ${path}`)
   }
   return written
 }

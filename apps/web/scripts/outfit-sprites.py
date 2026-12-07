@@ -1,0 +1,211 @@
+#!/usr/bin/env python3
+"""Pack outfit and mount frames into one atlas per looktype for the outfit editor.
+
+Reads the rendered frames tibiajs's qtclient extracts from the game assets
+(`tools/extract/outfits.py`: `<looktype>/<phase>_<mount>_<addon>_<direction>[_template].png`, south
+direction only) and writes, for every looktype the site catalog lists (outfits for both sexes, and
+mounts):
+
+  public/outfits/<looktype>.png   columns: walk phases, then idle phases (outfits that animate
+                                  while standing, e.g. Battle Mage); rows (outfits): for mount state
+                                  1, 2 and addon layer 1, 2, 3, the frame then its colour template
+                                  (12 rows); rows (mounts): the frame, then its template (2 rows)
+                                  rows (creatures): addon layer 1, 2, 3, frame then template (6 rows)
+  public/outfits/index.json       {"<looktype>": [walk frames, size, "o" | "m" | "c", idle frames, idle ms]}
+  public/outfits/creatures.json   {"bestiary" | "bosstiary": {"<key>": [looktype, head, body, legs, feet, addons]}}
+
+Creatures (bestiary and bosstiary) get their looks from crystalserver's monster files
+(`monster.outfit = { lookType = …, lookHead = … }`, matched to the catalog by name) when the
+crystalserver folder is given; creatures shown as an item (`lookTypeEx`) keep their GIF.
+
+The extracted frames are the walk animation only. The idle animation is read straight from the CIP
+assets next to them (`<qtclient>/data/assets`, via `<qtclient>/tools/extract/cip_sprites.py`);
+without those, looktypes get no idle frames.
+
+Usage (from apps/web, after `bun run site:data` so the catalog exists):
+  python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
+    [../../../tibiajs/apps/crystalserver]
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+from PIL import Image
+
+WEB = Path(__file__).resolve().parent.parent
+CATALOG = WEB / "public/data/catalog.json"
+DEST = WEB / "public/outfits"
+
+
+SOUTH = 2  # pattern_x index (N, E, S, W)
+
+
+class IdleSource:
+    """The idle frame group of each outfit appearance, from the CIP assets."""
+
+    def __init__(self, src_root: Path):
+        qtclient = src_root.parents[2]
+        tools = qtclient / "tools/extract"
+        assets = qtclient / "data/assets"
+        self.ok = (tools / "cip_sprites.py").exists() and (assets / "catalog-content.json").exists()
+        if not self.ok:
+            print(f"no CIP assets under {assets}: packing without idle animations")
+            return
+        sys.path.insert(0, str(tools))
+        import cip_sprites as cip  # type: ignore[import-not-found]
+
+        self.store = cip.SpriteStore(assets)
+        apps = cip.load_appearances(self.store.appearances, cip.APPEARANCES_OUTFIT)
+        self.groups = {
+            look: app.groups[cip.FRAME_GROUP_IDLE]
+            for look, app in apps.items()
+            if cip.FRAME_GROUP_IDLE in app.groups and app.groups[cip.FRAME_GROUP_IDLE].phases > 1
+        }
+
+    def frames(self, look: int, layers: list[tuple[int, int]]):
+        """{(phase, mount, addon, template): image} and the phase duration in ms, or None."""
+        info = self.groups.get(look) if self.ok else None
+        if info is None:
+            return None
+        x = SOUTH if info.pattern_x > SOUTH else 0
+        out: dict[tuple[int, int, int, int], Image.Image] = {}
+        for phase in range(info.phases):
+            for mount, addon in layers:
+                z, y = mount - 1, addon - 1
+                if z >= info.pattern_z or y >= info.pattern_y:
+                    continue
+                for t in range(min(info.layers, 2)):
+                    sprite = self.store.sprite(info.sprite_id(phase, x, y, z, t))
+                    if sprite is not None:
+                        w, h, rgba = sprite
+                        out[(phase, mount, addon, t)] = Image.frombytes("RGBA", (w, h), rgba)
+        if not out:
+            return None
+        ms = round(sum(info.durations) / len(info.durations)) or 100
+        return info.phases, out, ms
+
+
+def fit(img: Image.Image, size: int) -> Image.Image:
+    # Frames are bottom-right anchored (the creature stands on the bottom-right tile).
+    if img.size == (size, size):
+        return img
+    canvas = Image.new("RGBA", (size, size))
+    canvas.paste(img, (size - img.width, size - img.height))
+    return canvas
+
+
+def frame(src: Path, size: int) -> Image.Image | None:
+    if not src.exists():
+        return None
+    return fit(Image.open(src).convert("RGBA"), size)
+
+
+def pack(src_root: Path, idle_src: IdleSource, look: int, kind: str) -> tuple[int, int, int, int] | None:
+    folder = src_root / str(look)
+    meta_path = folder / "outfit.data.json"
+    if not meta_path.exists():
+        return None
+    frames = int(json.loads(meta_path.read_text())["framesNumber"]) or 1
+    layers = {
+        "o": [(m, a) for m in (1, 2) for a in (1, 2, 3)],
+        "c": [(1, a) for a in (1, 2, 3)],
+        "m": [(1, 1)],
+    }[kind]
+    idle = idle_src.frames(look, layers)
+    sizes = [Image.open(p).size for p in folder.glob("*.png")]
+    if idle:
+        sizes += [img.size for img in idle[1].values()]
+    size = max(max(w, h) for w, h in sizes) if sizes else 64
+    idle_n = idle[0] if idle else 0
+    atlas = Image.new("RGBA", ((frames + idle_n) * size, len(layers) * 2 * size))
+    for row, (mount, addon) in enumerate(layers):
+        for phase in range(1, frames + 1):
+            for t, suffix in enumerate(("", "_template")):
+                img = frame(folder / f"{phase}_{mount}_{addon}_3{suffix}.png", size)
+                if img is not None:
+                    atlas.paste(img, ((phase - 1) * size, (row * 2 + t) * size))
+        if idle:
+            for phase in range(idle_n):
+                for t in (0, 1):
+                    img = idle[1].get((phase, mount, addon, t))
+                    if img is not None:
+                        atlas.paste(fit(img, size), ((frames + phase) * size, (row * 2 + t) * size))
+    atlas.save(DEST / f"{look}.png", optimize=True)
+    return frames, size, idle_n, idle[2] if idle else 0
+
+
+LOOK_FIELDS = ("lookType", "lookHead", "lookBody", "lookLegs", "lookFeet", "lookAddons")
+
+
+def norm(name: str) -> str:
+    return re.sub(r"[^a-z0-9]", "", name.lower())
+
+
+def monster_looks(server: Path) -> dict[str, list[int]]:
+    """Normalized monster name → [looktype, head, body, legs, feet, addons] (outfit looks only)."""
+    out: dict[str, list[int]] = {}
+    files = sorted(server.glob("data-*/monster/**/*.lua"))
+    for f in files:
+        text = f.read_text(errors="replace")
+        name = re.search(r'Game\.createMonsterType\("([^"]+)"\)', text)
+        block = re.search(r"monster\.outfit\s*=\s*\{(.*?)\}", text, re.S)
+        if not name or not block:
+            continue
+        fields = dict(re.findall(r"(\w+)\s*=\s*(\d+)", block.group(1)))
+        look = int(fields.get("lookType", 0))
+        if not look:
+            continue
+        out.setdefault(norm(name.group(1)), [int(fields.get(k, 0)) for k in LOOK_FIELDS])
+    return out
+
+
+def main() -> None:
+    if len(sys.argv) not in (2, 3):
+        sys.exit(__doc__)
+    src_root = Path(sys.argv[1]).resolve()
+    catalog = json.loads(CATALOG.read_text())
+    creatures: dict[str, dict[str, list[int]]] = {}
+    if len(sys.argv) == 3:
+        by_name = monster_looks(Path(sys.argv[2]).resolve())
+        for metric in ("bestiary", "bosstiary"):
+            found = {e["key"]: by_name[norm(e["name"])] for e in catalog[metric] if norm(e["name"]) in by_name}
+            creatures[metric] = found
+            print(f"{metric}: {len(found)} of {len(catalog[metric])} matched to a monster outfit")
+    looks: dict[int, str] = {}
+    for o in catalog["outfit"]:
+        for sex in ("male", "female"):
+            if o.get(sex):
+                looks[int(o[sex])] = "o"
+    for m in catalog["mount"]:
+        for i in m.get("ids") or [m["key"]]:
+            if str(i).isdigit():
+                looks[int(i)] = "m"
+    for found in creatures.values():
+        for look in found.values():
+            looks.setdefault(look[0], "c")
+    DEST.mkdir(parents=True, exist_ok=True)
+    idle_src = IdleSource(src_root)
+    index: dict[str, list] = {}
+    missing = []
+    for look, kind in sorted(looks.items()):
+        packed = pack(src_root, idle_src, look, kind)
+        if packed is None:
+            missing.append(look)
+            continue
+        index[str(look)] = [packed[0], packed[1], kind] + ([packed[2], packed[3]] if packed[2] else [])
+    (DEST / "index.json").write_text(json.dumps(index, separators=(",", ":")) + "\n")
+    if creatures:
+        packed_creatures = {
+            metric: {k: v for k, v in sorted(found.items()) if str(v[0]) in index} for metric, found in creatures.items()
+        }
+        (DEST / "creatures.json").write_text(json.dumps(packed_creatures, separators=(",", ":")) + "\n")
+    print(f"{len(index)} looktypes packed into {DEST}")
+    if missing:
+        print(f"missing frames for: {missing}")
+
+
+if __name__ == "__main__":
+    main()

@@ -8,6 +8,7 @@ import {
   charmPointsFor,
   completionRatio,
   echoPointsFor,
+  partWeights,
 } from './completion'
 
 describe('completion rules', () => {
@@ -39,6 +40,20 @@ describe('completion rules', () => {
     expect(completionRatio(have, max)).toBeCloseTo((0.5 + 1 + 0.1) / 3, 6)
     expect(completionRatio(have, max, ['charm', 'titles'])).toBeCloseTo(0.3, 6)
     expect(completionRatio(have, max, ['mounts'])).toBe(0)
+  })
+
+  test('the score averages each area, then the areas', () => {
+    const zero = { charm: 0, boss: 0, achievements: 0, titles: 0, quests: 0, outfits: 0, mounts: 0, animus: 0 }
+    const max = { charm: 100, boss: 100, achievements: 100, titles: 10, quests: 10, outfits: 10, mounts: 10, animus: 10 }
+    const have = { ...zero, charm: 100, quests: 10 }
+    // Bestiary (charm 1, animus 0) ½ · bosses 0 · feats (achievements, titles, quests) ⅓ · collection 0.
+    expect(completionRatio(have, max)).toBeCloseTo((1 / 2 + 0 + 1 / 3 + 0) / 4, 6)
+    // Every area is a quarter, split between its categories.
+    const w = partWeights()
+    expect([w.charm, w.animus, w.boss, w.achievements, w.quests, w.outfits]).toEqual([1 / 8, 1 / 8, 1 / 4, 1 / 12, 1 / 12, 1 / 8])
+    expect(Object.values(w).reduce((a, b) => a + b, 0)).toBeCloseTo(1, 9)
+    // Leaving animus out makes charm the whole bestiary area.
+    expect(partWeights(['charm', 'boss']).charm).toBe(1 / 2)
   })
 
   test('the GuildStats formula reproduces its breakdown', () => {

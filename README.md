@@ -9,14 +9,16 @@ visitor's browser.
 
 ## The score
 
-The average of eight categories (bestiary, bosstiary, achievements, titles, quest lines, outfits
-and addons, mounts, Animus Masteries), each as "what you have ÷ everything there is". Every category
-counts in its own unit: charm points (Echo Warden bonus included), boss points and achievement
-points where the game has them, plain counts elsewhere. There are no cross-category weights, and
-visitors can leave categories out. GuildStats' "Tibia Completed" (achievement points × 10, titles ×
-100) is shown alongside for reference. The rules live in
-[`packages/shared/src/completion.ts`](packages/shared/src/completion.ts); the maxima are summed over
-the catalog, so they follow game updates. The character score, the planner and the title
+Eight categories (bestiary, bosstiary, achievements, titles, quest lines, outfits and addons,
+mounts, Animus Masteries), each as "what you have ÷ everything there is", grouped into four areas
+(the radar's axes): bestiary (charm points, Animus Masteries), bosses, feats (achievements, titles,
+quest lines) and collection (outfits, mounts). The score averages each area's categories, then the
+areas, so every area is a quarter. Every category counts in its own unit: charm points (Echo Warden
+bonus included), boss points and achievement points where the game has them, plain counts
+elsewhere. Visitors can leave categories out, and Echo Wardens on their own. GuildStats' "Tibia
+Completed" (achievement points × 10, titles × 100) is shown alongside for reference. The rules live
+in [`packages/shared/src/completion.ts`](packages/shared/src/completion.ts); the maxima are summed
+over the catalog, so they follow game updates. The character score, the planner and the title
 suggestions are in [`apps/web/src/lib/completion.ts`](apps/web/src/lib/completion.ts). Bazaar
 percentiles leave Echo Wardens out, which auctions don't show.
 
@@ -64,6 +66,17 @@ bun run dev
 catalog or `packages/bazaar-data/src`), and the dev server keeps watching those while it runs, so
 a `bazaar:sync` in another terminal shows up after a reload it triggers itself. `SITE_DATA=skip`
 turns this off; CI builds the data explicitly.
+
+`apps/web/public/outfits` (committed) holds the sprite atlases every outfit, mount and creature
+picture is drawn from: one PNG per looktype, with each frame and its colour template, plus
+`creatures.json` (bestiary / bosstiary key → monster looktype and colours). They are packed from
+the frames tibiajs's qtclient extracts from the game assets, and creature looks come from
+crystalserver's monster files; rerun after outfits, mounts or creatures are added to the catalog:
+
+```bash
+cd apps/web && python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
+  ../../../tibiajs/apps/crystalserver
+```
 
 ## Data jobs
 

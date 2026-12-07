@@ -8,6 +8,11 @@ function strField(raw: Record<string, unknown>, key: string): string | null {
   return s === '' ? null : s
 }
 
+function intField(raw: Record<string, unknown>, key: string): number | null {
+  const n = Number(strField(raw, key))
+  return Number.isInteger(n) && n > 0 ? n : null
+}
+
 /**
  * Maps TibiaWiki expanded `creatures` API rows into bestiary / bosstiary catalog rows.
  *
@@ -51,6 +56,7 @@ export function splitExpandedCreatures(creaturesRaw: unknown): {
         occurrence: strField(raw, 'occurrence'),
         creatureclass,
         location,
+        raceId: intField(raw, 'race_id'),
       })
     }
 

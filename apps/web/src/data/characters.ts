@@ -5,6 +5,7 @@
 import { useSyncExternalStore } from 'react'
 import { isCreatureMetric, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
 import { outfitSides, questChoices, wornSide } from '../lib/questChoices'
+import { coerceLook, type CharacterLook } from '../lib/outfitLook'
 
 export type Sex = 'male' | 'female'
 
@@ -30,6 +31,8 @@ export type Character = {
   outfit: Record<string, number>
   /** Title keys (see `Catalog.title`). Older records lack it. */
   title?: string[]
+  /** Titles the data proves (see `provenTitles`) that the player says the character doesn't have. */
+  titleOff?: string[]
   /** Bestiary keys whose Echo Warden the character has defeated (one-time charm point bonus). */
   echo?: string[]
   /** Bestiary keys whose Animus Mastery the character has unlocked. */
@@ -39,6 +42,8 @@ export type Character = {
    * rarest ones are shown.
    */
   showcase?: string[]
+  /** The look picked in the outfit editor. Unset: the rarest owned outfit is shown. */
+  look?: CharacterLook
   profile?: TibiaProfile
   /**
    * Bestiary / bosstiary key → step (see `STEP_MAX`), for keys in those lists. A key without a
@@ -349,9 +354,11 @@ function coerce(v: unknown): Character | null {
     mount: strList(o.mount),
     outfit,
     title: strList(o.title),
+    ...(strList(o.titleOff).length ? { titleOff: strList(o.titleOff) } : {}),
     echo: strList(o.echo),
     animus: strList(o.animus),
     ...(coerceProfile(o.profile) ? { profile: coerceProfile(o.profile) } : {}),
+    ...(coerceLook(o.look) ? { look: coerceLook(o.look) } : {}),
     steps: coerceSteps(o.steps),
     ...(o.added && typeof o.added === 'object' ? { added: o.added as Character['added'] } : {}),
     createdAt: typeof o.createdAt === 'string' ? o.createdAt : now,

@@ -8,7 +8,7 @@ import {
   PartTabs,
 } from "../components/PartTabs";
 import { TitlesPanel } from "../components/TitlesPanel";
-import { TierBadge } from "../components/ui";
+import { TierKey } from "../components/ui";
 import { useCatalogState } from "../data/CatalogProvider";
 import { useCharacters } from "../data/characters";
 import { PARTS } from "../lib/completion";
@@ -116,7 +116,6 @@ export function ExplorePage() {
             <TitlesPanel
               key={`${part}:${charId}`}
               catalog={catalog}
-              kind={part === "titles" ? "titles" : "animus"}
               character={character}
             />
           )}
@@ -128,12 +127,12 @@ export function ExplorePage() {
             <li>{t("explore.m1")}</li>
             <li>
               {tr("explore.m2", {
-                mythic: <TierBadge tier="mythic" />,
-                legendary: <TierBadge tier="legendary" />,
-                epic: <TierBadge tier="epic" />,
-                rare: <TierBadge tier="rare" />,
-                uncommon: <TierBadge tier="uncommon" />,
-                common: <TierBadge tier="common" />,
+                mythic: <TierKey tier="mythic" />,
+                legendary: <TierKey tier="legendary" />,
+                epic: <TierKey tier="epic" />,
+                rare: <TierKey tier="rare" />,
+                uncommon: <TierKey tier="uncommon" />,
+                common: <TierKey tier="common" />,
                 pLegendary: `${fmt(TIER_MAX_PCT.legendary)}%`,
                 pEpic: `${fmt(TIER_MAX_PCT.epic)}%`,
                 pRare: `${fmt(TIER_MAX_PCT.rare)}%`,

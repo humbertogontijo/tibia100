@@ -7,39 +7,62 @@ import { useCountResets, useScoreParts } from '../data/prefs'
 import { rarestOwned, type Owned } from '../lib/insights'
 import { formatPct, tierOf } from '../lib/rarity'
 import { outfitSprite } from '../lib/sprites'
+import { defaultLook, lookForSex, type CharacterLook } from '../lib/outfitLook'
+import { LookSprite } from './LookSprite'
+import { IconShirt } from './icons'
 import { ScoreBadge } from './Completion'
 import { useOpenEntry } from './EntryDetails'
-import { CheckButton, Dialog, Sprite, TierBadge } from './ui'
+import { CheckButton, Dialog, Sprite } from './ui'
+import { EntryArt, Slot } from './Slot'
 import { t, useLang } from '../i18n'
 
-/** The character's look: their rarest owned outfit, else a monogram. */
+/** The character's look: the one picked in the outfit editor, else their rarest owned outfit, else a monogram. */
 export function Avatar({
   catalog,
   character,
   large,
   small,
+  onCustomize,
 }: {
   catalog: Catalog | null
   character: Character
   large?: boolean
   small?: boolean
+  /** Makes the avatar a button that opens the outfit editor. */
+  onCustomize?: () => void
 }) {
-  let src: string | null = null
+  let look: CharacterLook | null = null
+  let fallback: string | null = null
   if (catalog) {
-    const best = Object.entries(character.outfit)
-      .map(([k, a]) => ({ o: catalog.index.outfit.get(k), a }))
-      .filter((x) => x.o && x.o.holders != null)
-      .sort((x, y) => x.o!.holders! - y.o!.holders!)[0]
-    if (best?.o) {
-      const look = character.sex === 'female' ? (best.o.female ?? best.o.male) : (best.o.male ?? best.o.female)
-      src = outfitSprite(look, best.a)
+    if (character.look) look = { ...character.look, outfit: lookForSex(catalog, character.look.outfit, character.sex) }
+    else {
+      // The automatic look: drawn like a picked one (so it animates), the static sprite until then.
+      look = defaultLook(catalog, character)
+      if (look) fallback = outfitSprite(look.outfit, look.addons)
     }
   }
-  return (
-    <span className={large ? 'avatar avatar-lg' : small ? 'avatar avatar-sm' : 'avatar'}>
-      <Sprite src={src} alt={character.name} />
-    </span>
+  const className = large ? 'avatar avatar-lg' : small ? 'avatar avatar-sm' : 'avatar'
+  const art = look ? (
+    <LookSprite look={look} fallback={fallback} alt={character.name} />
+  ) : (
+    <Sprite src={null} alt={character.name} />
   )
+  if (onCustomize)
+    return (
+      <button
+        type="button"
+        className={`${className} avatar-edit`}
+        onClick={onCustomize}
+        title={t('look.customize')}
+        aria-label={t('look.customize')}
+      >
+        {art}
+        <span className="avatar-edit-badge" aria-hidden>
+          <IconShirt />
+        </span>
+      </button>
+    )
+  return <span className={className}>{art}</span>
 }
 
 export function characterMeta(c: Character): string[] {
@@ -91,6 +114,9 @@ export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
   const tier = tierOf(item.pct)
   return (
     <div className={`rare-tile tier-${tier}`}>
+      <Slot tier={tier} size={40}>
+        <EntryArt metric={item.metric} entry={item.entry} addons={item.addons} />
+      </Slot>
       <div className="grow">
         <div className="name" title={item.entry.name}>
           {item.entry.name}
@@ -99,7 +125,6 @@ export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
           {sub ?? METRIC_LABEL[item.metric]} · {item.pct == null ? t('card.noneSeen') : formatPct(item.pct)}
         </div>
       </div>
-      <TierBadge tier={tier} />
     </div>
   )
 }
@@ -207,10 +232,12 @@ export function Showcase({
                       setChoice((c) => (on ? c.filter((x) => x !== id) : c.length < SHOWCASE_MAX ? [...c, id] : c))
                     }
                   />
+                  <Slot pct={o.pct}>
+                    <EntryArt metric={o.metric} entry={o.entry} addons={o.addons} />
+                  </Slot>
                   <div className="grow" style={{ minWidth: 0 }}>
                     <div className="plan-name">
                       <b>{o.entry.name}</b>
-                      <TierBadge pct={o.pct} />
                     </div>
                     <div className="plan-meta">
                       {METRIC_LABEL[o.metric]} · {o.pct == null ? t('card.noneSeen') : t('card.pctOfChars', { pct: formatPct(o.pct) })}

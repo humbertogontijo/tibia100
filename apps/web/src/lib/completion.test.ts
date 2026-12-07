@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Catalog, SiteCatalog } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { bestiaryPlan, bossPlan, completionOf, huntingAreas, likelyTitles, maxParts, outfitPlan, titleName } from './completion'
+import { bestiaryPlan, bossPlan, completionOf, huntingAreas, maxParts, ownedTitles, provenTitles, titlePlan, outfitPlan, titleName } from './completion'
 
 function catalog(): Catalog {
   const raw = {
@@ -103,8 +103,9 @@ describe('completion', () => {
     expect(r.have).toEqual({ charm: 1 + 5, boss: 20, achievements: 3, titles: 1, quests: 0, outfits: 0, mounts: 0, animus: 0 })
     expect(r.counts.bestiary).toBe(1)
     expect(r.counts.titles).toBe(1)
-    // The average of the eight categories.
-    expect(r.ratio).toBeCloseTo((6 / 82 + 20 / 150 + 3 / 8 + 1 / 5) / 8, 6)
+    // Averaged per area (bestiary: charm, animus · bosses · feats: achievements, titles, quests ·
+    // collection: outfits, mounts), then over the four areas.
+    expect(r.ratio).toBeCloseTo(((6 / 82 + 0) / 2 + 20 / 150 + (3 / 8 + 1 / 5 + 0) / 3 + 0) / 4, 6)
     // GuildStats: (charm + boss + achievement points × 10 + titles × 100) ÷ the same maxima.
     expect(r.guildstats).toBeCloseTo((6 + 20 + 30 + 100) / (82 + 150 + 80 + 500), 6)
     // Leaving Echo Wardens out (auctions don't show them): about 9%, which only beats the empty
@@ -124,11 +125,39 @@ describe('completion', () => {
     const c = character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } }, bosstiary: ['zug'] })
     const withBoss = completionOf(cat, { ...c, steps: { bestiary: { rat: 4 }, bosstiary: { zug: 2 } } }, ['charm', 'boss'])
     expect(withBoss.parts).toEqual(['charm', 'boss'])
-    expect(withBoss.ratio).toBeCloseTo((1 / 82 + 20 / 150) / 2, 6)
+    // Echo Wardens not ticked: charm points are bestiary entries only (1 + 15 + 50).
+    expect(withBoss.ratio).toBeCloseTo((1 / 66 + 20 / 150) / 2, 6)
     // Only charm: 1 point beats the one sample with 0.
     expect(completionOf(cat, c, ['charm']).percentile).toBe(25)
     // An empty selection counts everything.
     expect(completionOf(cat, c, []).parts.length).toBe(8)
+  })
+
+  test('a left-out category makes the rest of its area a bigger share, not the other areas', () => {
+    const c = character({ quest: ['q1', 'q2'], mount: ['horse'] })
+    // Feats (achievements, titles, quests) and collection (outfits, mounts) each count half.
+    expect(completionOf(cat, c, ['quests', 'mounts', 'outfits']).ratio).toBeCloseTo((1 + (0 + 1) / 2) / 2, 6)
+    // With outfits out, mounts are the whole collection area.
+    expect(completionOf(cat, c, ['quests', 'mounts']).ratio).toBeCloseTo((1 + 1) / 2, 6)
+    // Quests sit with achievements and titles: all three are one area (level 60 proves 1 of 5 titles).
+    expect(completionOf(cat, c, ['quests', 'achievements', 'titles']).ratio).toBeCloseTo((1 + 0 + 1 / 5) / 3, 6)
+  })
+
+  test('Echo Wardens can be counted or left out of the charm points on their own', () => {
+    const c = character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } }, echo: ['wolf'] })
+    const all = completionOf(cat, c)
+    expect(all.have.charm).toBe(1 + 5)
+    expect(all.max.charm).toBe(82)
+    const noEcho = completionOf(cat, c, ['charm'])
+    expect([noEcho.have.charm, noEcho.max.charm]).toEqual([1, 66])
+    const echoOnly = completionOf(cat, c, ['echo'])
+    expect(echoOnly.parts).toEqual(['charm'])
+    expect([echoOnly.have.charm, echoOnly.max.charm]).toEqual([5, 16])
+    // Titles and GuildStats go by every charm point earned, whatever counts.
+    expect(noEcho.charmPoints).toBe(6)
+    expect(noEcho.guildstats).toBeCloseTo(all.guildstats, 9)
+    // Auctions don't show Echo Wardens, so with charm points only from them there is no comparison.
+    expect(echoOnly.percentile).toBeNull()
   })
 
   test('outfit plan lists what each outfit still needs', () => {
@@ -145,7 +174,8 @@ describe('completion', () => {
     const r = completionOf(cat, c)
     expect(r.have.achievements).toBe(7)
     expect(r.have.titles).toBe(2)
-    expect(r.counts.titlesTicked).toBe(1)
+    // Huntsman ticked, Trolltrasher proven by the level.
+    expect(r.counts.titlesOwned).toBe(2)
     expect(r.fromProfile).toEqual({ achievements: true, titles: true })
     // An older profile never lowers what the lists prove.
     const behind = completionOf(cat, character({ achievement: ['1', '2'], profile: { achievementPoints: 3, titles: null, checkedAt: '' } }))
@@ -184,12 +214,26 @@ describe('completion', () => {
     expect(areas.map((a) => [a.place, a.items.length, a.gain])).toEqual([['Thais', 2, 16]])
   })
 
-  test('likely titles come from the character data', () => {
+  test('proven titles come from the character data', () => {
     const c = character({ bestiary: ['rat', 'wolf'], steps: { bestiary: { rat: 4, wolf: 4 } } })
-    expect(likelyTitles(cat, c).sort()).toEqual(['huntsman', 'trolltrasher'])
+    expect(provenTitles(cat, c).sort()).toEqual(['huntsman', 'trolltrasher'])
     expect(titleName(cat.title[0]!, c)).toBe('Huntress')
     const collector = character({ animus: ['rat', 'wolf', 'panther'], outfit: { golden: 3 } })
-    expect(likelyTitles(cat, collector)).toEqual(expect.arrayContaining(['masterofsouls', 'bigspender']))
-    expect(likelyTitles(cat, character({ outfit: { golden: 1 } }))).not.toContain('bigspender')
+    expect(provenTitles(cat, collector)).toEqual(expect.arrayContaining(['masterofsouls', 'bigspender']))
+    expect(provenTitles(cat, character({ outfit: { golden: 1 } }))).not.toContain('bigspender')
+  })
+
+  test('proven titles count without a tick, unless taken off', () => {
+    const c = character({ bestiary: ['rat', 'wolf'], steps: { bestiary: { rat: 4, wolf: 4 } } })
+    expect([...ownedTitles(cat, c)].sort()).toEqual(['huntsman', 'trolltrasher'])
+    const r = completionOf(cat, c)
+    expect(r.have.titles).toBe(2)
+    expect(r.counts.titlesFromData).toBe(2)
+    expect(titlePlan(cat, c, r).map((i) => i.key)).not.toContain('huntsman')
+    const off = character({ ...c, titleOff: ['huntsman'] })
+    expect([...ownedTitles(cat, off)]).toEqual(['trolltrasher'])
+    expect(completionOf(cat, off).have.titles).toBe(1)
+    // A title the data stops proving goes away (it was never stored).
+    expect(ownedTitles(cat, character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } } })).has('huntsman')).toBe(false)
   })
 })

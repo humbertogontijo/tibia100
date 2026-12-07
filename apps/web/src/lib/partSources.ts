@@ -1,7 +1,7 @@
 import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { auctionPath } from '../data/lookup'
-import { bestiaryDone, likelyTitles, type Completion, type PartKey } from './completion'
+import { bestiaryDone, type Completion, type PartKey } from './completion'
 import { fmt, t } from '../i18n'
 
 /** auto: tibia.com keeps it current · done: filled in · check: may be stale · todo: needs the player. */
@@ -94,13 +94,13 @@ export function partSources(
           action: { label: t('src.paste'), run: on.paste },
         }
 
-  const ticked = completion.counts.titlesTicked
-  const likely = likelyTitles(catalog, c, completion).filter((k) => !(c.title ?? []).includes(k)).length
-  const likelyNote = likely > 0 ? ` ${t('src.likelyNote', { n: likely })}` : ''
+  const ticked = completion.counts.titlesOwned
+  const fromData = completion.counts.titlesFromData
+  const likelyNote = fromData > 0 ? ` ${t('src.fromDataNote', { n: fromData })}` : ''
   const titles: PartSource =
     p?.titles != null
       ? ticked >= p.titles
-        ? { status: 'auto', source: tibia, detail: t('src.titlesAll', { n: p.titles }) }
+        ? { status: 'auto', source: tibia, detail: t('src.titlesAll', { n: p.titles }) + likelyNote }
         : {
             status: 'check',
             source: tibia,

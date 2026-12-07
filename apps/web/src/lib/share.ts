@@ -7,6 +7,7 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import { getCharacters, newCharacter, saveCharacter, type Character } from '../data/characters'
 import { normalizeName } from '../data/lookup'
 import { appUrl } from './paths'
+import { coerceLook, type CharacterLook } from './outfitLook'
 
 type Payload = {
   v: 1
@@ -26,11 +27,15 @@ type Payload = {
   xs?: Record<string, number>
   /** Titles and Echo Wardens (added later). */
   t?: string[]
+  /** Proven titles taken off (`titleOff`). */
+  to?: string[]
   e?: string[]
   /** Animus Masteries. */
   am?: string[]
   /** Showcased rare things (`metric:key`). */
   sc?: string[]
+  /** The look picked in the outfit editor. */
+  lk?: CharacterLook
   /** tibia.com profile totals: achievement points, titles, when checked. */
   p?: [number | null, number | null, string]
 }
@@ -63,9 +68,11 @@ export function shareLink(c: Character): string {
     bs: c.steps?.bestiary,
     xs: c.steps?.bosstiary,
     t: c.title?.length ? [...c.title].sort() : undefined,
+    to: c.titleOff?.length ? [...c.titleOff].sort() : undefined,
     e: c.echo?.length ? [...c.echo].sort() : undefined,
     am: c.animus?.length ? [...c.animus].sort() : undefined,
     sc: c.showcase?.length ? c.showcase : undefined,
+    lk: c.look,
     p: c.profile ? [c.profile.achievementPoints, c.profile.titles, c.profile.checkedAt] : undefined,
   }
   const packed = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 })
@@ -91,9 +98,11 @@ export function decodeShare(fragment: string): Character | null {
       outfit: p.o ?? {},
       steps: { bestiary: p.bs ?? {}, bosstiary: p.xs ?? {} },
       title: p.t ?? [],
+      ...(p.to?.length ? { titleOff: p.to } : {}),
       echo: p.e ?? [],
       animus: p.am ?? [],
       ...(Array.isArray(p.sc) ? { showcase: p.sc.filter((x) => typeof x === 'string').slice(0, 3) } : {}),
+      ...(coerceLook(p.lk) ? { look: coerceLook(p.lk) } : {}),
       ...(Array.isArray(p.p) && typeof p.p[2] === 'string'
         ? { profile: { achievementPoints: p.p[0] ?? null, titles: p.p[1] ?? null, checkedAt: p.p[2] } }
         : {}),

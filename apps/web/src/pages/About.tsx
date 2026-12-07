@@ -10,7 +10,8 @@ import {
 } from '@tibia100/shared/completion'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCountResets } from '../data/prefs'
-import { maxParts, PART_LABEL, PART_RULE, PART_UNIT, PARTS } from '../lib/completion'
+import { partWeights } from '@tibia100/shared/completion'
+import { AXIS_LABEL, axisOf, maxParts, PART_LABEL, PART_RULE, PART_UNIT, PARTS } from '../lib/completion'
 import { fmt, tr, useT } from '../i18n'
 
 export function AboutPage() {
@@ -20,6 +21,7 @@ export function AboutPage() {
   const rare = catalog?.bestiary.filter((b) => b.rare).length ?? 0
   const t = useT()
   const n = (x: number | undefined) => (x == null ? '…' : fmt(x))
+  const weights = partWeights()
 
   return (
     <article className="prose">
@@ -42,16 +44,21 @@ export function AboutPage() {
                 <th>{t('about.thCategory')}</th>
                 <th>{t('about.thCounted')}</th>
                 <th className="num">{t('about.thInGame')}</th>
+                <th className="num">{t('about.thShare')}</th>
               </tr>
             </thead>
             <tbody>
               {PARTS.map((k) => (
                 <tr key={k}>
-                  <td>{PART_LABEL[k]}</td>
+                  <td>
+                    {PART_LABEL[k]}
+                    <div className="muted small">{AXIS_LABEL[axisOf(k)]}</div>
+                  </td>
                   <td className="muted small">{PART_RULE[k]}</td>
                   <td className="num">
                     {fmt(max[k])} <span className="muted small">{PART_UNIT[k]}</span>
                   </td>
+                  <td className="num">{fmt(Math.round(weights[k] * 1000) / 10)}%</td>
                 </tr>
               ))}
             </tbody>

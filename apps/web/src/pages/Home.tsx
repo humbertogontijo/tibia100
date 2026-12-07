@@ -1,6 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { partRatio, type CompletionParts } from '@tibia100/shared/completion'
+import { partRatio, weightedScore, type CompletionParts } from '@tibia100/shared/completion'
 import { RareTile } from '../components/CharacterBits'
 import { Radar, type RadarShares } from '../components/Completion'
 import { IconArrowRight, IconSearch } from '../components/icons'
@@ -8,7 +8,7 @@ import { BoostedToday } from '../components/Planner'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ObserverPromo } from '../observer/ObserverPromo'
-import { COMPLETION_PARTS, formatCompletion, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
+import { AXES, AXIS_PARTS, COMPLETION_PARTS, formatCompletion, maxEchoPoints, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
 import type { Owned } from '../lib/insights'
 import { fmt, labels, tr, useT } from '../i18n'
 
@@ -38,14 +38,18 @@ function useBazaarAverage(catalog: Catalog | null) {
     const sample = catalog?.scoreSample
     if (!catalog || !sample?.length) return null
     const max = maxParts(catalog)
+    // Auctions don't show Echo Wardens, so the sample's charm points are bestiary entries only.
+    const sampleMax = { ...max, charm: max.charm - maxEchoPoints(catalog) }
     const sum = Object.fromEntries(COMPLETION_PARTS.map((k) => [k, 0])) as Record<PartKey, number>
     for (const row of sample) {
       const have = Object.fromEntries(COMPLETION_PARTS.map((k, i) => [k, row[i] ?? 0])) as CompletionParts
-      for (const k of COMPLETION_PARTS) sum[k] += partRatio(have, max, k)
+      for (const k of COMPLETION_PARTS) sum[k] += partRatio(have, sampleMax, k)
     }
     const share = Object.fromEntries(COMPLETION_PARTS.map((k) => [k, sum[k] / sample.length])) as Record<PartKey, number>
-    const shares: RadarShares = share
-    const ratio = PARTS.reduce((n, k) => n + share[k], 0) / PARTS.length
+    const shares = Object.fromEntries(
+      AXES.map((a) => [a, AXIS_PARTS[a].reduce((n, k) => n + share[k], 0) / AXIS_PARTS[a].length]),
+    ) as RadarShares
+    const ratio = weightedScore((k) => share[k])
     return { share, shares, ratio, size: sample.length, max }
   }, [catalog])
 }

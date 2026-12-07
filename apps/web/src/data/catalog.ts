@@ -53,6 +53,8 @@ export type AchievementEntry = Base & {
  * completed ones only, among auctions that recorded steps. Older data files lack `steps`. */
 /** `rare`: "Very Rare" creature (double charm points, 5 kills). `loc`: places it lives (wiki links). */
 export type BestiaryEntry = Base & {
+  /** The game's creature id (TibiaWiki `race_id`); the Cyclopedia lists a class by it. */
+  race?: number
   class: string | null
   difficulty: string | null
   /** Bazaar characters with its Animus Mastery, out of `animusPopulation`. */

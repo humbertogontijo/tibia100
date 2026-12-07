@@ -154,6 +154,12 @@ export const IconMount = () => (
     <path d="M6 7h2M6 11h2M16 7h2M16 11h2" />
   </Svg>
 )
+/** A crown: titles. */
+export const IconCrown = () => (
+  <Svg>
+    <path d="M3 8l4 4 5-7 5 7 4-4-2 11H5L3 8Z" />
+  </Svg>
+)
 /** A scroll: quest lines. */
 export const IconScroll = () => (
   <Svg>
@@ -184,13 +190,15 @@ export const IconCompare = () => (
 )
 
 /**
- * Brand mark: the completion radar. One spoke per score category inside the octagon frame; the
- * filled shape is a character on the way to 100%, so a full octagon means done.
+ * Brand mark: the completion radar. One spoke per score area (bestiary, bosses, achievements,
+ * collection) inside the diamond frame; the filled shape is a character on the way to 100%, so a
+ * full diamond means done.
  */
 export const BrandMark = () => (
   <svg className="brand-mark" viewBox="0 0 48 48" aria-hidden>
-    <path d="M24.0 3.0 L38.8 9.2 L45.0 24.0 L38.8 38.8 L24.0 45.0 L9.2 38.8 L3.0 24.0 L9.2 9.2Z" fill="none" stroke="currentColor" strokeOpacity=".5" strokeWidth="2.4" strokeLinejoin="round" />
-    <path d="M24 24L24.0 3.0M24 24L38.8 9.2M24 24L45.0 24.0M24 24L38.8 38.8M24 24L24.0 45.0M24 24L9.2 38.8M24 24L3.0 24.0M24 24L9.2 9.2" stroke="currentColor" strokeOpacity=".2" strokeWidth="1.4" />
-    <path d="M24.0 5.5 L33.2 14.8 L40.8 24.0 L31.4 31.4 L24.0 39.1 L15.7 32.3 L6.4 24.0 L15.1 15.1Z" fill="var(--accent)" stroke="var(--accent)" strokeWidth="2.4" strokeLinejoin="round" />
+    <path d="M24 3L45 24L24 45L3 24Z" fill="none" stroke="currentColor" strokeOpacity=".5" strokeWidth="2.4" strokeLinejoin="round" />
+    <path d="M24 3V45M3 24H45" stroke="currentColor" strokeOpacity=".2" strokeWidth="1.4" />
+    <path d="M24 5.1L36.6 24L24 40.8L9.3 24Z" fill="var(--accent)" stroke="var(--accent)" strokeWidth="2.4" strokeLinejoin="round" />
   </svg>
 )
+

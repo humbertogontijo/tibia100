@@ -155,10 +155,17 @@ export function EntryDetailsDialog({
           {owners && (
             <ul className="details-owners">
               {owners.map((o, i) => (
-                <li key={i} className={o.owned ? 'has' : undefined}>
+                <li key={i} className={ownerComplete(o, creature != null, metric) ? 'has' : undefined}>
                   <span>
-                    {o.owned ? '✓ ' : '✗ '}
-                    {t(o.owned ? 'details.ownerHas' : 'details.ownerLacks', { name: o.name })}
+                    {ownerComplete(o, creature != null, metric) ? '✓ ' : o.owned ? '' : '✗ '}
+                    {t(
+                      ownerComplete(o, creature != null, metric)
+                        ? 'details.ownerHas'
+                        : o.owned
+                          ? 'details.ownerStarted'
+                          : 'details.ownerLacks',
+                      { name: o.name },
+                    )}
                   </span>
                   {creature && o.owned &&
                     (o.step != null && o.step >= 0 ? (
@@ -382,8 +389,13 @@ function StepReach({ metric, steps, population }: { metric: CreatureMetric; step
   )
 }
 
-/** One compared character's hold on an entry. */
+/** One compared character's hold on an entry (`owned`: listed, so for creatures maybe only started). */
 export type EntryOwner = { name: string; owned: boolean; step?: number }
+
+/** Has it outright: creatures and bosses only at their last step. */
+function ownerComplete(o: EntryOwner, creature: boolean, metric: Metric): boolean {
+  return o.owned && (!creature || o.step === STEP_MAX[metric as 'bestiary' | 'bosstiary'])
+}
 
 function ownerOf(c: Character, target: EntryTarget): EntryOwner {
   const m = target.metric

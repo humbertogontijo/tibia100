@@ -19,7 +19,7 @@ import {
   type ListMetric,
 } from "../data/characters";
 import { auctionPath } from "../data/lookup";
-import { completionOf, PART_LABEL, type PartKey } from "../lib/completion";
+import { completionOf, PART_LABEL, provenTitles, type PartKey } from "../lib/completion";
 import { partSources } from "../lib/partSources";
 import { useCountResets, useScoreParts } from "../data/prefs";
 import { Avatar, characterMeta, Showcase } from "./CharacterBits";
@@ -27,15 +27,14 @@ import { CategoryPanel } from "./CategoryPanel";
 import { CompletionCard, SourceBanner } from "./Completion";
 import { IconCheck, IconEdit, IconPlus, IconTrophy } from "./icons";
 import { AchievementImportDialog, AddItemsDialog } from "./ImportDialogs";
-import { PART_METRIC, parsePart } from "./PartTabs";
-import { BoostedToday, Planner } from "./Planner";
+import { AXIS_TABS, axisOfTab, CategoryNav, PART_METRIC, parsePart } from "./PartTabs";
+import { BoostedToday } from "./Planner";
 import { TitlesPanel } from "./TitlesPanel";
-import { Segmented, useToast } from "./ui";
+import { OutfitEditor } from "./OutfitEditor";
+import { useToast } from "./ui";
 import { WorldNow } from "../observer/WorldNow";
 import { t, tr, useLang } from '../i18n'
 
-/** Inside a category: what's left, ranked (the default), or the whole list to tick. */
-type ListMode = "todo" | "all";
 
 /**
  * Everything about one character. Editable for your own characters; read-only for shared ones.
@@ -60,29 +59,33 @@ export function CharacterView({
   const [parts, togglePart, resetParts] = useScoreParts();
   const [resets] = useCountResets();
   const lang = useLang();
-  const part = parsePart(params.get("tab"), parts[0] ?? "charm");
-  const list: ListMode = params.get("list") === "all" ? "all" : "todo";
-  const echoList = params.get("sub") === "echo";
+  const part = parsePart(params.get("tab"), parts.find((k): k is PartKey => k !== "echo") ?? "charm");
   const tabsRef = useRef<HTMLDivElement>(null);
-  const go = (next: PartKey, mode?: ListMode, scroll = false) => {
+  const go = (next: PartKey, scroll = false) => {
     const p = new URLSearchParams(params);
-    p.set("tab", next);
-    if (mode) p.set("list", mode);
+    // Animus Masteries show on the bestiary tab's rows.
+    p.set("tab", next === "animus" ? "charm" : next);
+    // Older links opened Echo Wardens or Animus Masteries as their own list.
+    p.delete("sub");
+    // Older links carried the To do / All view, now one list.
+    p.delete("list");
     setParams(p, { replace: true });
     if (scroll)
-      requestAnimationFrame(() =>
-        tabsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }),
-      );
-  };
-  const setParam = (k: string, v: string | null) => {
-    const p = new URLSearchParams(params);
-    if (v) p.set(k, v);
-    else p.delete(k);
-    setParams(p, { replace: true });
+      requestAnimationFrame(() => {
+        const section = tabsRef.current;
+        if (!section) return;
+        // Land just under the sticky header (and the top bar above it).
+        const head = document.querySelector<HTMLElement>(".char-head-sticky");
+        const over = head ? parseFloat(getComputedStyle(head).top) + head.offsetHeight : 0;
+        const top = section.getBoundingClientRect().top + window.scrollY - over - 12;
+        window.scrollTo({ top, behavior: "smooth" });
+      });
   };
   const metric = PART_METRIC[part];
   const toast = useToast();
   const [dialog, setDialog] = useState<"achievements" | "add" | null>(null);
+  const [lookOpen, setLookOpen] = useState(false);
+  const { sentinelRef, stuck } = useStickyHead();
   // Edits go to a draft that only reaches the saved character on Apply.
   const [draft, setDraft] = useState<Character | null>(null);
   const editing = draft != null;
@@ -108,13 +111,13 @@ export function CharacterView({
   const startEditing = () => setDraft((d) => d ?? saved);
   /** The Tibia.com import: its result lands in the edit draft, on the achievements list, to review and apply. */
   const openImport = () => {
-    go("achievements", "all", true);
+    go("achievements", true);
     startEditing();
     setDialog("achievements");
   };
   /** Open a category's full list in edit mode. */
   const openList = (k: PartKey) => {
-    go(k, "all", true);
+    go(k, true);
     startEditing();
   };
   const sources = useMemo(
@@ -131,8 +134,15 @@ export function CharacterView({
   );
   function apply() {
     if (draft && changes && onChange) {
-      // The profile may have been refreshed from tibia.com while editing; keep the newer one.
-      onChange({ ...draft, profile: saved.profile, level: saved.level });
+      // The profile and details may have been refreshed from TibiaData while editing; keep the newer ones.
+      onChange({
+        ...draft,
+        profile: saved.profile,
+        world: saved.world,
+        vocation: saved.vocation,
+        level: saved.level,
+        sex: saved.sex,
+      });
       toast(t("view.saved", { n: changes }), {
         label: t("view.undo"),
         run: () => onChange(saved),
@@ -179,7 +189,7 @@ export function CharacterView({
   }
 
   function toggleList(
-    field: "title" | "echo" | "animus",
+    field: "echo" | "animus",
     key: string,
     on: boolean,
   ) {
@@ -189,13 +199,15 @@ export function CharacterView({
     });
   }
 
-  function addTitles(keys: string[]) {
-    const next = [...new Set([...(character.title ?? []), ...keys])];
-    const added = next.length - (character.title?.length ?? 0);
-    commit(
-      { ...character, title: next },
-      t("view.addedTitles", { n: added }),
-    );
+  /** A proven title (see `provenTitles`) is taken off with `titleOff`; the rest are ticks. */
+  function toggleTitle(key: string, on: boolean) {
+    const proven = provenTitles(catalog, character).includes(key);
+    const title = toggleKey(character.title ?? [], key, on && !proven);
+    const titleOff = toggleKey(character.titleOff ?? [], key, !on && proven);
+    const next: Character = { ...character, title };
+    if (titleOff.length) next.titleOff = titleOff;
+    else delete next.titleOff;
+    commit(next);
   }
 
   function setOutfit(key: string, addons: number | null) {
@@ -240,8 +252,27 @@ export function CharacterView({
     <EntryDetailsProvider catalog={catalog} character={character}>
       <div>
         {banner}
-        <header className="char-head">
-          <Avatar catalog={catalog} character={character} large />
+        <div ref={sentinelRef} aria-hidden />
+        <header className={stuck ? "char-head char-head-sticky stuck" : "char-head char-head-sticky"}>
+          <Avatar
+            catalog={catalog}
+            character={character}
+            large
+            onCustomize={editable && onChange ? () => setLookOpen(true) : undefined}
+          />
+          {editable && onChange && (
+            <OutfitEditor
+              open={lookOpen}
+              onClose={() => setLookOpen(false)}
+              catalog={catalog}
+              character={character}
+              onSave={(look) => {
+                // A display choice, not an edit: save it straight away (and keep any draft in step).
+                onChange(withLook(saved, look));
+                setDraft((d) => d && withLook(d, look));
+              }}
+            />
+          )}
           <div className="grow">
             <h1>{character.name}</h1>
             <div className="meta">
@@ -286,14 +317,9 @@ export function CharacterView({
                   <IconEdit /> {t("view.editing")}
                 </span>
               ) : (
-                <>
-                  <button type="button" className="btn btn-primary" onClick={openImport}>
-                    <IconTrophy /> {t("view.import")}
-                  </button>
-                  <button type="button" className="btn" onClick={startEditing}>
-                    <IconEdit /> {t("view.edit")}
-                  </button>
-                </>
+                <button type="button" className="btn" onClick={startEditing}>
+                  <IconEdit /> {t("view.edit")}
+                </button>
               ))}
             {headerActions}
           </div>
@@ -317,11 +343,14 @@ export function CharacterView({
         <CompletionCard
           completion={completion}
           name={character.name}
-          onPart={(k) => go(k)}
+          onAxis={(a) => {
+            // An area opens on its first category; picking the open one keeps its category.
+            if (axisOfTab(part) !== a) go(AXIS_TABS[a][0]);
+          }}
           onToggle={togglePart}
           onReset={resetParts}
           sources={sources}
-          selected={part}
+          selected={axisOfTab(part)}
         />
 
         <section
@@ -330,7 +359,16 @@ export function CharacterView({
           role="tabpanel"
           aria-label={PART_LABEL[part]}
         >
+          <CategoryNav
+            catalog={catalog}
+            completion={completion}
+            selected={part}
+            onSelect={(k) => go(k)}
+          />
           {sources && <SourceBanner source={sources[part]} />}
+          {sources && part === "charm" && completion.parts.includes("animus") && (
+            <SourceBanner source={sources.animus} />
+          )}
 
           {(part === "charm" || part === "boss") && (
             <div className="part-boosted">
@@ -342,65 +380,13 @@ export function CharacterView({
             </div>
           )}
 
-          <div className="row between wrap gap-8 part-mode">
-            <Segmented
-              label={t("filter.show")}
-              value={list}
-              onChange={(m) => setParam("list", m === "all" ? "all" : null)}
-              options={[
-                { value: "todo", label: t("view.todo") },
-                {
-                  value: "all",
-                  label: t("view.allOf", { what: PART_LABEL[part].toLowerCase() }),
-                },
-              ]}
-            />
-            {list === "all" && part === "charm" && (
-              <Segmented
-                label={t("planner.list")}
-                value={echoList ? "echo" : "bestiary"}
-                onChange={(v) => setParam("sub", v === "echo" ? "echo" : null)}
-                options={[
-                  { value: "bestiary", label: t("view.creatures") },
-                  {
-                    value: "echo",
-                    label: `${t("section.echo")} · ${character.echo?.length ?? 0}`,
-                  },
-                ]}
-              />
-            )}
-          </div>
-
-          {list === "todo" ? (
-            <Planner
-              key={part}
-              catalog={catalog}
-              character={character}
-              completion={completion}
-              part={part}
-              editable={editable}
-              onAddTitles={editable ? addTitles : undefined}
-            />
-          ) : part === "titles" ||
-            part === "animus" ||
-            (part === "charm" && echoList) ? (
+          {part === "titles" ? (
             <TitlesPanel
               key={part}
               catalog={catalog}
-              kind={part === "charm" ? "echo" : part}
               character={character}
               editable={editing}
-              onToggle={(key, on) =>
-                toggleList(
-                  part === "titles"
-                    ? "title"
-                    : part === "animus"
-                      ? "animus"
-                      : "echo",
-                  key,
-                  on,
-                )
-              }
+              onToggle={toggleTitle}
             />
           ) : (
             metric && (
@@ -417,8 +403,9 @@ export function CharacterView({
                 onStep={(key, step) =>
                   isCreatureMetric(metric) && changeStep(metric, key, step)
                 }
+                onExtra={(key, field, on) => toggleList(field, key, on)}
                 actions={tabActions}
-              />
+                />
             )
           )}
         </section>
@@ -439,7 +426,7 @@ export function CharacterView({
             </span>
             <button
               type="button"
-              className="btn btn-ghost edit-bar-import"
+              className="btn btn-accent edit-bar-import"
               onClick={() => setDialog("achievements")}
             >
               <IconTrophy /> <span>{t("view.import")}</span>
@@ -500,7 +487,7 @@ export function CharacterView({
                 onAdd={(keys) => addKeys(metric, keys)}
                 character={character}
                 onTibiaPage={() => {
-                  go("achievements", "all");
+                  go("achievements");
                   setDialog("achievements");
                 }}
               />
@@ -510,6 +497,12 @@ export function CharacterView({
       </div>
     </EntryDetailsProvider>
   );
+}
+
+function withLook(c: Character, look: Character["look"]): Character {
+  const next = { ...c, look };
+  if (!look) delete next.look;
+  return next;
 }
 
 /** How many entries differ between the saved character and the draft (an addon change counts once). */
@@ -532,11 +525,32 @@ function countChanges(a: Character, b: Character): number {
       for (const k of x)
         if (y.has(k) && stepOf(a, m, k) !== stepOf(b, m, k)) n++;
   }
-  for (const f of ["title", "echo", "animus"] as const) {
+  for (const f of ["title", "titleOff", "echo", "animus"] as const) {
     const x = new Set(a[f] ?? []);
     const y = new Set(b[f] ?? []);
     for (const k of x) if (!y.has(k)) n++;
     for (const k of y) if (!x.has(k)) n++;
   }
   return n;
+}
+
+/**
+ * The character header sticks under the top bar; `stuck` says when it's pinned, for the line under
+ * it. It never changes size, so pinning can't move the page.
+ */
+function useStickyHead() {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const sentinel = sentinelRef.current;
+    if (!sentinel) return;
+    const top = document.querySelector<HTMLElement>(".topbar")?.offsetHeight ?? 0;
+    const io = new IntersectionObserver(
+      ([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < top),
+      { rootMargin: `-${top}px 0px 0px 0px` },
+    );
+    io.observe(sentinel);
+    return () => io.disconnect();
+  }, []);
+  return { sentinelRef, stuck };
 }

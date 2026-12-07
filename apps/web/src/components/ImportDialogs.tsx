@@ -4,6 +4,7 @@ import {
   METRIC_LABEL,
   METRIC_SINGULAR,
   normalizeLookup,
+  titlePct,
   type AnyEntry,
   type Catalog,
   type Metric,
@@ -11,6 +12,7 @@ import {
   type OutfitEntry,
 } from '../data/catalog'
 import { withAchievementUnlocks, type Character } from '../data/characters'
+import { ownedTitles, titleName } from '../lib/completion'
 import {
   htmlFromClipboard,
   isTibiaAchievementPageText,
@@ -22,9 +24,10 @@ import {
 import { outfitFullPct } from '../lib/insights'
 import { choiceCollisions, outfitChoices, wornSide, type OutfitChoice, type QuestChoice } from '../lib/questChoices'
 import { formatPct, tierOf } from '../lib/rarity'
-import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
-import { IconAlert, IconCheck, IconExternal, IconMount, IconPaste, IconPlus, IconScroll, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
-import { Dialog, Sprite, TierBadge } from './ui'
+import { mountSprite, outfitSprite } from '../lib/sprites'
+import { IconAlert, IconCheck, IconCrown, IconExternal, IconMount, IconPaste, IconPlus, IconScroll, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
+import { Dialog, Sprite } from './ui'
+import { EntryArt, Slot } from './Slot'
 import { fmt, t, tr, useT } from '../i18n'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
@@ -152,6 +155,12 @@ export function AchievementImportDialog({
   )
   const choices = useMemo(() => mountChoices(catalog, character, merged), [catalog, character, merged])
   const mountCount = unlocks.mounts + chosen.size
+  // Titles the import makes the data prove (more mounts, a full outfit…), or stop proving.
+  const titleChange = useMemo(() => {
+    const before = ownedTitles(catalog, character)
+    const after = ownedTitles(catalog, { ...unlocks.next, mount: [...new Set([...unlocks.next.mount, ...chosen])] })
+    return { added: [...after].filter((k) => !before.has(k)), removed: [...before].filter((k) => !after.has(k)) }
+  }, [catalog, character, unlocks, chosen])
   const summary = [
     fresh.length ? t('imp.nAch', { n: fresh.length }) : null,
     unlocks.outfits || unlocks.removedOutfits.length
@@ -159,6 +168,7 @@ export function AchievementImportDialog({
       : null,
     mountCount ? t('view.nMounts', { n: mountCount }) : null,
     unlocks.quests ? t('view.nQuests', { n: unlocks.quests }) : null,
+    titleChange.added.length ? t('planner.titlesN', { n: titleChange.added.length }) : null,
   ].filter(Boolean)
   const stalePoints = stale.reduce((n, id) => n + (catalog.index.achievement.get(id)?.points ?? 0), 0)
   const nothingNew = result != null && summary.length === 0 && stale.length === 0
@@ -341,6 +351,7 @@ export function AchievementImportDialog({
               })
             }
           />
+          <TitleSection catalog={catalog} character={character} added={titleChange.added} removed={titleChange.removed} />
         </div>
       )}
 
@@ -567,6 +578,39 @@ function UnlockSections({
   )
 }
 
+/** Titles the imported data proves (they count without a tick), and any it stops proving. */
+function TitleSection({
+  catalog,
+  character,
+  added,
+  removed,
+}: {
+  catalog: Catalog
+  character: Character
+  added: string[]
+  removed: string[]
+}) {
+  const t = useT()
+  const chips = (keys: string[], off: boolean): Chip[] =>
+    keys.map((k) => {
+      const e = catalog.titleIndex.get(k)!
+      return { key: off ? `${k}-off` : k, name: titleName(e, character), pct: titlePct(catalog, e), detail: off ? t('imp.takenOff') : undefined }
+    })
+  const byRarity = (a: Chip, b: Chip) => (a.pct ?? -1) - (b.pct ?? -1)
+  return (
+    <ImportSection
+      icon={<IconCrown />}
+      title={t('part.titles')}
+      added={added.length || removed.length}
+      removed={added.length === 0}
+      note={t('imp.titlesNote')}
+      empty={t('imp.titlesEmpty')}
+    >
+      <ChipList items={[...chips(added, false).sort(byRarity), ...chips(removed, true)]} />
+    </ImportSection>
+  )
+}
+
 /** The quest-reset picks at the foot of a section: a heading and note, then one group per quest. */
 function QuestSides({ note, children }: { note: string; children: ReactNode }) {
   const t = useT()
@@ -749,23 +793,6 @@ const PICK_LIMIT = 8
 
 type Pick = { key: string; name: string; pct: number | null }
 
-function thumbOf(metric: Metric, entry: AnyEntry): string | string[] | null {
-  switch (metric) {
-    case 'bestiary':
-    case 'bosstiary':
-      return creatureSprites(entry)
-    case 'outfit': {
-      const o = entry as OutfitEntry
-      return outfitSprite(o.male ?? o.female, 0)
-    }
-    case 'mount': {
-      const m = entry as MountEntry
-      return mountSprite(m.ids[0] ?? m.key)
-    }
-    default:
-      return null
-  }
-}
 
 /**
  * Pick several entries by name: type to get suggestions (arrow keys + Enter, or click), picked
@@ -967,7 +994,6 @@ export function AddItemsDialog({
               suggestions.map((x, i) => {
                 const mine = owned.has(x.entry.key)
                 const chosen = pickedKeys.has(x.entry.key)
-                const thumb = thumbOf(metric, x.entry)
                 return (
                   <li
                     key={x.entry.key}
@@ -980,11 +1006,9 @@ export function AddItemsDialog({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(x.entry.key)}
                   >
-                    {thumb && (
-                      <span className="thumb">
-                        <Sprite src={thumb} alt="" />
-                      </span>
-                    )}
+                    <Slot pct={x.pct}>
+                      <EntryArt metric={metric} entry={x.entry} />
+                    </Slot>
                     <span className="grow nm">{x.entry.name}</span>
                     {mine ? (
                       <span className="muted small">{t('imp.alreadyYoursCap')}</span>
@@ -992,7 +1016,6 @@ export function AddItemsDialog({
                       <span className="muted small">{t('imp.picked')}</span>
                     ) : (
                       <>
-                        <TierBadge pct={x.pct} />
                         <span className="muted small num">{x.pct == null ? '' : formatPct(x.pct)}</span>
                       </>
                     )}

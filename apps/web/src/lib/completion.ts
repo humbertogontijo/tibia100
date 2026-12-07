@@ -2,12 +2,15 @@
  * The character's road to 100%: the completion score (rules in `@tibia100/shared/completion`)
  * worked out from what the character has, plus the planner that ranks what to do next.
  *
- * Every category is counted in its own unit (charm points, titles, mounts…) and the score is the
- * average of the categories' percentages. Maxima are summed over the catalog, so they follow game
- * updates. Players can leave categories out (`parts`); the score and the bazaar percentile then
- * average only the rest.
+ * Every category is counted in its own unit (charm points, titles, mounts…); the score averages
+ * the categories' percentages per area, then the areas (see `@tibia100/shared/completion`).
+ * Maxima are summed over the catalog, so they follow game updates. Players can leave categories
+ * (and Echo Wardens) out (`ScorePart`); the score and the bazaar percentile then cover only the
+ * rest.
  */
 import {
+  AXES,
+  AXIS_PARTS,
   BESTIARY_KILLS,
   BOSS_KILLS,
   BOSS_STEP_POINTS,
@@ -24,10 +27,13 @@ import {
   guildstatsRatio,
   outfitItems,
   partRatio,
+  SCORE_PARTS,
+  type Axis,
   type BestiaryDifficulty,
   type BossClass,
   type CompletionParts,
   type PartKey,
+  type ScorePart,
 } from '@tibia100/shared/completion'
 import {
   STEP_MAX,
@@ -45,8 +51,8 @@ import { fmt, labels, t as msg } from '../i18n'
 import { outfitPct } from './insights'
 import { blockedAchievements, openChoices, pointsBeyondOneSide, resetOnlyPoints } from './questChoices'
 
-export type { CompletionParts, PartKey }
-export { COMPLETION_PARTS, GUILDSTATS_PARTS }
+export type { Axis, CompletionParts, PartKey, ScorePart }
+export { AXES, AXIS_PARTS, COMPLETION_PARTS, GUILDSTATS_PARTS, SCORE_PARTS }
 
 export const PART_LABEL: Record<PartKey, string> = labels({
   charm: 'part.charm',
@@ -83,21 +89,21 @@ export const PART_RULE: Record<PartKey, string> = labels({
   animus: 'partRule.animus',
 })
 
-/** Display order. */
-export const PARTS: PartKey[] = COMPLETION_PARTS
+/** Display order: by area, so Animus Masteries sit next to the charm points they share it with. */
+export const PARTS: PartKey[] = AXES.flatMap((a) => AXIS_PARTS[a])
 
 /**
- * The four axes of the radar (and the brand mark), clockwise from the top: each groups parts.
- * Echo Wardens live inside `charm`.
+ * The score card's tiles and the category tabs. Animus Masteries live in the bestiary one, next to
+ * Echo Wardens: one tile for the whole bestiary area, with its parts ticked on or off inside it.
  */
-export type Axis = 'bestiary' | 'bosses' | 'feats' | 'collection'
-export const AXES: Axis[] = ['bestiary', 'bosses', 'feats', 'collection']
-export const AXIS_PARTS: Record<Axis, PartKey[]> = {
-  bestiary: ['charm', 'animus'],
-  bosses: ['boss'],
-  feats: ['achievements', 'titles'],
-  collection: ['quests', 'outfits', 'mounts'],
+export const TABS: PartKey[] = PARTS.filter((k) => k !== 'animus')
+
+/** The score area a category belongs to. */
+export function axisOf(k: PartKey): Axis {
+  return AXES.find((a) => AXIS_PARTS[a].includes(k))!
 }
+
+/** The score's areas are the radar's (and the brand mark's) four axes. */
 export const AXIS_LABEL: Record<Axis, string> = labels({
   bestiary: 'axis.bestiary',
   bosses: 'axis.bosses',
@@ -111,9 +117,21 @@ export function outfitWorth(o: OutfitEntry, addons: number | null | undefined): 
 }
 
 const maxCache = { one: new WeakMap<Catalog, CompletionParts>(), all: new WeakMap<Catalog, CompletionParts>() }
+const echoCache = new WeakMap<Catalog, number>()
+
+/** Every Echo Warden bonus there is (the part of `maxParts().charm` that Echo Wardens make up). */
+export function maxEchoPoints(catalog: Catalog): number {
+  let n = echoCache.get(catalog)
+  if (n == null) {
+    n = catalog.bestiary.reduce((s, b) => s + echoPointsFor(b.difficulty), 0)
+    echoCache.set(catalog, n)
+  }
+  return n
+}
 
 /**
- * Everything there is in each category, as the catalog knows it. Quests where the player picks a
+ * Everything there is in each category, as the catalog knows it (charm points with every Echo
+ * Warden bonus). Quests where the player picks a
  * side (see `questChoices`) count one side unless `resets`: the others need a paid quest reset.
  */
 export function maxParts(catalog: Catalog, resets = false): CompletionParts {
@@ -142,11 +160,13 @@ export function maxParts(catalog: Catalog, resets = false): CompletionParts {
 export type Completion = {
   have: CompletionParts
   max: CompletionParts
-  /** Parts the player counts. */
+  /** Categories the player counts (`charm` when bestiary entries or Echo Wardens count). */
   parts: PartKey[]
+  /** What the player chose to count: `parts` plus whether Echo Wardens count. */
+  scoreParts: ScorePart[]
   /** Whether achievements behind a quest reset count (see `maxParts`). */
   resets: boolean
-  /** 0..1: the average of the `parts` categories. */
+  /** 0..1: the score over the `parts` categories (averaged per area, then over areas). */
   ratio: number
   /** 0..1: GuildStats' "Tibia Completed" formula, for reference (whatever `parts` is). */
   guildstats: number
@@ -154,6 +174,8 @@ export type Completion = {
     bestiary: number
     bestiaryTotal: number
     echo: number
+    /** Creatures that have an Echo Warden. */
+    echoTotal: number
     bosses: number
     bossesMastered: number
     bossTotal: number
@@ -161,8 +183,11 @@ export type Completion = {
     achievementPointsTotal: number
     titles: number
     titlesTotal: number
-    /** Titles ticked in the list (which ones), as opposed to `titles` (how many count). */
-    titlesTicked: number
+    /** Titles known by name (ticked or proven by the data, see `ownedTitles`), as opposed to
+     * `titles` (how many count, which can come from the tibia.com total). */
+    titlesOwned: number
+    /** Of `titlesOwned`, the ones the data proves without a tick. */
+    titlesFromData: number
     quests: number
     questsTotal: number
     outfits: number
@@ -174,8 +199,16 @@ export type Completion = {
   }
   /** Which totals came from the tibia.com profile rather than the lists. */
   fromProfile: { achievements: boolean; titles: boolean }
-  /** Echo Warden bonus inside `have.charm`. */
+  /** Echo Warden bonus the character has (inside `have.charm` when Echo Wardens count). */
   echoPoints: number
+  /** Every Echo Warden bonus there is. */
+  echoPointsMax: number
+  /** Charm points from completed bestiary entries (inside `have.charm` when entries count). */
+  entryPoints: number
+  /** Every charm point bestiary entries give, Echo Wardens left out. */
+  entryPointsMax: number
+  /** Every charm point earned, Echo Wardens included, whatever counts (titles go by this). */
+  charmPoints: number
   /** Share of bazaar characters (0..100) with a lower score over the same categories, Echo Wardens
    * left out on both sides (auctions don't show them). Null without data. */
   percentile: number | null
@@ -197,15 +230,28 @@ export const PROFILE_TRUST_MS = 24 * 3600_000
 export function completionOf(
   catalog: Catalog,
   c: Character,
-  parts: PartKey[] = COMPLETION_PARTS,
+  parts: ScorePart[] = SCORE_PARTS,
   resets = false,
   now = Date.now(),
 ): Completion {
+  const chosen = parts.length ? parts : SCORE_PARTS
+  const entriesOn = chosen.includes('charm')
+  const echoOn = chosen.includes('echo')
+  // The charm category pools bestiary entries and Echo Wardens; with both left out it still shows
+  // the full pool, just not counted.
+  const poolEntries = entriesOn || !echoOn
+  const poolEcho = echoOn || !entriesOn
+  const counted = COMPLETION_PARTS.filter((k) => (k === 'charm' ? entriesOn || echoOn : chosen.includes(k)))
   const base = maxParts(catalog, resets)
+  const maxEcho = maxEchoPoints(catalog)
+  const maxEntries = base.charm - maxEcho
   // A character holding more than one side of a choice raises their own maximum.
   const beyond = resets ? 0 : pointsBeyondOneSide(catalog, c.achievement)
-  const max = beyond ? { ...base, achievements: base.achievements + beyond } : base
-  const counted = parts.length ? parts : COMPLETION_PARTS
+  const max = {
+    ...base,
+    achievements: base.achievements + beyond,
+    charm: (poolEntries ? maxEntries : 0) + (poolEcho ? maxEcho : 0),
+  }
   let charm = 0
   let bestiary = 0
   for (const key of new Set(c.bestiary)) {
@@ -237,7 +283,8 @@ export function completionOf(
   }
   let listedPoints = 0
   for (const key of new Set(c.achievement)) listedPoints += catalog.index.achievement.get(key)?.points ?? 0
-  const titlesTicked = new Set((c.title ?? []).filter((k) => catalog.titleIndex.has(k))).size
+  const titlesOwned = ownedTitles(catalog, c, charm + echoPoints)
+  const titlesFromData = [...titlesOwned].filter((k) => !(c.title ?? []).includes(k)).length
   // Tibia.com's total is this character's own number. The list can run past it: tibia.com's
   // achievements page covers the whole account, and points can stop counting (after a quest reset)
   // while the achievement stays listed. So a recent profile wins outright; only an old one (a shared
@@ -247,7 +294,7 @@ export function completionOf(
   const profileFresh = c.profile != null && now - (Date.parse(c.profile.checkedAt) || 0) <= PROFILE_TRUST_MS
   const useProfilePoints = profilePoints != null && profilePoints > 0 && (profileFresh || profilePoints >= listedPoints)
   const achievementPoints = useProfilePoints ? profilePoints : listedPoints
-  const titles = Math.min(catalog.title.length, Math.max(titlesTicked, profileTitles ?? 0))
+  const titles = Math.min(catalog.title.length, Math.max(titlesOwned.size, profileTitles ?? 0))
   const quests = new Set(c.quest.filter((k) => catalog.index.quest.has(k))).size
   const mounts = new Set(c.mount.filter((k) => catalog.index.mount.has(k))).size
   let outfitPts = 0
@@ -263,7 +310,7 @@ export function completionOf(
   }
 
   const have: CompletionParts = {
-    charm: charm + echoPoints,
+    charm: (poolEntries ? charm : 0) + (poolEcho ? echoPoints : 0),
     boss,
     achievements: achievementPoints,
     titles,
@@ -276,13 +323,16 @@ export function completionOf(
     have,
     max,
     parts: counted,
+    scoreParts: SCORE_PARTS.filter((k) => chosen.includes(k)),
     resets,
     ratio: completionRatio(have, max, counted),
-    guildstats: guildstatsRatio(have, maxParts(catalog, true)),
+    // GuildStats counts every charm point, Echo Wardens included, whatever the player counts.
+    guildstats: guildstatsRatio({ ...have, charm: charm + echoPoints }, maxParts(catalog, true)),
     counts: {
       bestiary,
       bestiaryTotal: catalog.bestiary.length,
       echo,
+      echoTotal: catalog.bestiary.filter((b) => echoPointsFor(b.difficulty) > 0).length,
       bosses,
       bossesMastered,
       bossTotal: catalog.bosstiary.length,
@@ -290,7 +340,8 @@ export function completionOf(
       achievementPointsTotal: max.achievements,
       titles,
       titlesTotal: catalog.title.length,
-      titlesTicked,
+      titlesOwned: titlesOwned.size,
+      titlesFromData,
       quests,
       questsTotal: catalog.quest.length,
       outfits,
@@ -302,18 +353,31 @@ export function completionOf(
     },
     fromProfile: {
       achievements: useProfilePoints,
-      titles: profileTitles != null && profileTitles >= titlesTicked && profileTitles > 0,
+      titles: profileTitles != null && profileTitles >= titlesOwned.size && profileTitles > 0,
     },
     echoPoints,
-    percentile: scorePercentile(catalog, { ...have, charm }, counted, resets),
+    echoPointsMax: maxEcho,
+    entryPoints: charm,
+    entryPointsMax: maxEntries,
+    charmPoints: charm + echoPoints,
+    percentile: scorePercentile(
+      catalog,
+      { ...have, charm },
+      counted.filter((k) => k !== 'charm' || entriesOn),
+      resets,
+    ),
   }
 }
 
-/** Where the character's score (Echo Wardens left out) falls among bazaar characters' over `parts`. */
+/**
+ * Where the character's score falls among bazaar characters' over `parts`. Echo Wardens are left
+ * out on both sides (auctions don't show them), so charm counts bestiary entries only.
+ */
 function scorePercentile(catalog: Catalog, have: CompletionParts, parts: PartKey[], resets: boolean): number | null {
   const sample = catalog.scoreSample
-  if (!sample?.length) return null
-  const max = maxParts(catalog, resets)
+  if (!sample?.length || !parts.length) return null
+  const all = maxParts(catalog, resets)
+  const max = { ...all, charm: all.charm - maxEchoPoints(catalog) }
   const score = completionRatio(have, max, parts)
   if (score <= 0) return null
   let below = 0
@@ -329,10 +393,24 @@ export function partShare(c: Completion, k: PartKey): number {
   return partRatio(c.have, c.max, k)
 }
 
-/** A radar axis: the average of its categories the player counts; null when none of them count. */
+/** A score area (radar axis): the average of its categories the player counts; null when none do. */
 export function axisShare(c: Completion, a: Axis): number | null {
   const ks = AXIS_PARTS[a].filter((k) => c.parts.includes(k))
   return ks.length ? completionRatio(c.have, c.max, ks) : null
+}
+
+/**
+ * A tile's share (0..1): the category's, or for the bestiary tile the bestiary area's (charm points
+ * and Animus Masteries averaged over what counts, both when neither does).
+ */
+export function tileShare(c: Completion, k: PartKey): number {
+  if (k !== 'charm') return partShare(c, k)
+  return axisShare(c, 'bestiary') ?? (partShare(c, 'charm') + partShare(c, 'animus')) / 2
+}
+
+/** Whether a tile counts towards the score (the bestiary one: any of its parts). */
+export function tileCounted(c: Completion, k: PartKey): boolean {
+  return k === 'charm' ? AXIS_PARTS.bestiary.some((p) => c.parts.includes(p)) : c.parts.includes(k)
 }
 
 /** "47.3%": one decimal, never rounding up to 100 before it's done. */
@@ -493,10 +571,9 @@ export function achievementPlan(catalog: Catalog, c: Character, resets = false):
   return out
 }
 
-/** Unearned titles; `likely` when the character's own data says they qualify. */
-export function titlePlan(catalog: Catalog, c: Character, completion: Completion): (PlanItem & { likely: boolean })[] {
-  const have = new Set(c.title ?? [])
-  const likely = new Set(likelyTitles(catalog, c, completion))
+/** Titles the character doesn't have (ticked or proven by its data). */
+export function titlePlan(catalog: Catalog, c: Character, completion: Completion): PlanItem[] {
+  const have = ownedTitles(catalog, c, completion.charmPoints)
   return catalog.title
     .filter((t) => !have.has(t.key))
     .map((t) => ({
@@ -508,9 +585,8 @@ export function titlePlan(catalog: Catalog, c: Character, completion: Completion
       effort: t.description ?? t.notes ?? '',
       pct: titlePct(catalog, t),
       note: t.permanent ? undefined : msg('plan.canBeLost'),
-      likely: likely.has(t.key),
     }))
-    .sort((a, b) => Number(b.likely) - Number(a.likely) || a.name.localeCompare(b.name))
+    .sort((a, b) => a.name.localeCompare(b.name))
 }
 
 /** Echo Wardens not yet defeated, biggest bonus first (completed entries spawn them more often). */
@@ -637,6 +713,49 @@ export function byValue(a: PlanItem, b: PlanItem): number {
 
 export type HuntingArea = { place: string; items: PlanItem[]; gain: number; hours: number }
 
+/** A place and the listed creatures that live there, with what's left to gain on one trip. */
+export type AreaGroup<R> = {
+  place: string
+  rows: R[]
+  /** What's left to gain there (0 when nothing is). */
+  gain: number
+  /** Rough hours for one trip finishing what's left; null when nothing is. */
+  hours: number | null
+}
+
+/**
+ * Rows grouped by every place TibiaWiki lists for them (a creature can show up under several),
+ * keeping their order; places with fewer than `min` rows are left out. Gain and hours count what's
+ * left there as one trip; very rare creatures don't count, you can't plan a trip around them.
+ */
+export function groupByArea<R>(
+  rows: R[],
+  locOf: (r: R) => string[] | undefined,
+  planOf: (r: R) => PlanItem | undefined,
+  min = 2,
+): AreaGroup<R>[] {
+  const by = new Map<string, R[]>()
+  for (const r of rows)
+    for (const place of locOf(r) ?? []) {
+      const list = by.get(place) ?? []
+      list.push(r)
+      by.set(place, list)
+    }
+  return [...by]
+    .filter(([, list]) => list.length >= min)
+    .map(([place, list]) => {
+      const left = list.map(planOf).filter((i): i is PlanItem => i != null && !i.veryRare)
+      return {
+        place,
+        rows: list,
+        gain: left.reduce((n, i) => n + i.gain, 0),
+        hours: left.length
+          ? TRAVEL_HOURS + left.reduce((n, i) => n + Math.max(0, (i.hours ?? 0) - TRAVEL_HOURS), 0)
+          : null,
+      }
+    })
+}
+
 /**
  * "If I go to X, what can I finish there?": unfinished creatures grouped by every place TibiaWiki
  * lists for them (a creature can show up under several places), one trip per place, best points per
@@ -695,11 +814,26 @@ const OUTFIT_TITLES: Record<string, string> = {
   admirerofthecrown: 'royal_costume',
 }
 
+/** Charm points from finished bestiary entries and Echo Wardens. */
+export function charmPointsOf(catalog: Catalog, c: Character): number {
+  let n = 0
+  for (const key of new Set(c.bestiary)) {
+    const e = catalog.index.bestiary.get(key)
+    if (e && bestiaryDone(c, key)) n += charmPointsFor(e.difficulty, e.rare)
+  }
+  for (const key of new Set(c.echo ?? [])) {
+    const e = catalog.index.bestiary.get(key)
+    if (e) n += echoPointsFor(e.difficulty)
+  }
+  return n
+}
+
 /**
- * Titles the character's own data says they qualify for (all Demon bestiary entries complete,
- * 30 mounts, level 300, …). A suggestion: the player confirms before they count.
+ * Titles the character's own data proves (all Demon bestiary entries complete, 30 mounts, level
+ * 300, …). The game grants these by itself once the condition holds, so they count without a tick;
+ * worked out each time, so a title that can be lost goes when the data stops proving it.
  */
-export function likelyTitles(catalog: Catalog, c: Character, completion = completionOf(catalog, c)): string[] {
+export function provenTitles(catalog: Catalog, c: Character, charm = charmPointsOf(catalog, c)): string[] {
   const doneBestiary = (filter: (e: BestiaryEntry) => boolean) => {
     const list = catalog.bestiary.filter(filter)
     return list.length > 0 && list.every((e) => bestiaryDone(c, e.key))
@@ -707,7 +841,7 @@ export function likelyTitles(catalog: Catalog, c: Character, completion = comple
   const bossesOf = (cls: string | null) => catalog.bosstiary.filter((e: BosstiaryEntry) => cls == null || e.class === cls)
   const mounts = c.mount.filter((k) => catalog.index.mount.has(k)).length
   const outfits = Object.keys(c.outfit).filter((k) => catalog.index.outfit.has(k)).length
-  const charmPoints = completion.have.charm
+  const charmPoints = charm
   const animus = new Set(c.animus ?? [])
   const out: string[] = []
   for (const t of catalog.title) {
@@ -734,5 +868,16 @@ export function likelyTitles(catalog: Catalog, c: Character, completion = comple
     else if ((m = d.match(LEVEL))) ok = (c.level ?? 0) >= Number(m[1])
     if (ok) out.push(t.key)
   }
+  return out
+}
+
+/**
+ * The titles the character has: the ones ticked, plus the ones its data proves unless the player
+ * took them off (`titleOff`: our data can be wrong, e.g. a creature the catalog lacks).
+ */
+export function ownedTitles(catalog: Catalog, c: Character, charm = charmPointsOf(catalog, c)): Set<string> {
+  const off = new Set(c.titleOff ?? [])
+  const out = new Set((c.title ?? []).filter((k) => catalog.titleIndex.has(k)))
+  for (const k of provenTitles(catalog, c, charm)) if (!off.has(k)) out.add(k)
   return out
 }

@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CharacterView } from '../components/CharacterView'
 import { localRef } from '../data/lookedUp'
-import { IconCompare, IconEdit, IconMore, IconShare, IconTrash } from '../components/icons'
-import { Combobox, Dialog, Menu, Segmented, useToast } from '../components/ui'
+import { IconCompare, IconMore, IconShare, IconTrash } from '../components/icons'
+import { Dialog, Menu, useToast } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import {
   deleteCharacter,
@@ -17,9 +17,10 @@ import {
 import { findOnTibia, normalizeName } from '../data/lookup'
 
 /**
- * Keep a character's tibia.com totals (achievement points, unlocked titles) and level fresh: refetch
- * from TibiaData when they are missing or older than `PROFILE_MAX_AGE_MS`. Failures are quiet; the
- * score just keeps using what it had.
+ * Keep a character's details (world, vocation, level, sex) and tibia.com totals (achievement points,
+ * unlocked titles) in step with TibiaData: refetch when they are missing or older than
+ * `PROFILE_MAX_AGE_MS`. The details are never typed in; TibiaData is their source. Failures are
+ * quiet; the character just keeps what it had.
  */
 function useProfileRefresh(character: Character | undefined) {
   const id = character?.id
@@ -36,7 +37,10 @@ function useProfileRefresh(character: Character | undefined) {
         if (!live || !t || normalizeName(t.name) !== normalizeName(name)) return
         updateCharacter(id, (c) => ({
           ...c,
+          world: t.world || c.world,
+          vocation: t.vocation || c.vocation,
           level: t.level || c.level,
+          sex: t.sex,
           profile: { achievementPoints: t.achievementPoints, titles: t.unlockedTitles, checkedAt: new Date().toISOString() },
         }))
       },
@@ -57,7 +61,7 @@ export function CharacterPage() {
   const { catalog } = useCatalogState()
   const navigate = useNavigate()
   const toast = useToast()
-  const [dialog, setDialog] = useState<'share' | 'edit' | 'delete' | null>(null)
+  const [dialog, setDialog] = useState<'share' | 'delete' | null>(null)
   const t = useT()
   useProfileRefresh(character)
 
@@ -107,11 +111,6 @@ export function CharacterPage() {
                 </button>
               )}
             >
-              {editable && (
-                <button type="button" role="menuitem" onClick={() => setDialog('edit')}>
-                  <IconEdit /> {t('char.editDetails')}
-                </button>
-              )}
               <button type="button" role="menuitem" className="danger" onClick={() => setDialog('delete')}>
                 <IconTrash /> {editable ? t('char.delete') : t('char.removeFromList')}
               </button>
@@ -121,16 +120,6 @@ export function CharacterPage() {
       />
 
       <ShareDialog open={dialog === 'share'} onClose={() => setDialog(null)} character={character} />
-      <EditDetailsDialog
-        open={dialog === 'edit'}
-        onClose={() => setDialog(null)}
-        character={character}
-        worlds={catalog.worlds}
-        onSave={(c) => {
-          saveCharacter(c)
-          toast(t('char.detailsSaved'))
-        }}
-      />
       <Dialog
         open={dialog === 'delete'}
         onClose={() => setDialog(null)}
@@ -217,93 +206,6 @@ export function SharedCharacterPage() {
         </div>
       }
     />
-  )
-}
-
-function EditDetailsDialog({
-  open,
-  onClose,
-  character,
-  worlds,
-  onSave,
-}: {
-  open: boolean
-  onClose: () => void
-  character: Character
-  worlds: string[]
-  onSave: (c: Character) => void
-}) {
-  const [draft, setDraft] = useState(character)
-  const [lastOpen, setLastOpen] = useState(false)
-  const t = useT()
-  if (open && !lastOpen) {
-    setDraft(character)
-    setLastOpen(true)
-  } else if (!open && lastOpen) {
-    setLastOpen(false)
-  }
-  function submit(e: FormEvent) {
-    e.preventDefault()
-    if (!draft.name.trim()) return
-    onSave({ ...draft, name: draft.name.trim(), world: draft.world.trim() })
-    onClose()
-  }
-  return (
-    <Dialog open={open} onClose={onClose} title={t('char.editDetails')}>
-      <form id="edit-details" className="form-grid" onSubmit={submit}>
-        <div className="field">
-          <label className="field-label" htmlFor="e-name">
-            {t('char.name')}
-          </label>
-          <input id="e-name" className="input" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
-        </div>
-        <div className="field">
-          <label className="field-label" htmlFor="e-world">
-            {t('char.world')}
-          </label>
-          <Combobox id="e-world" value={draft.world} onChange={(world) => setDraft({ ...draft, world })} options={worlds} />
-        </div>
-        <div className="field">
-          <label className="field-label" htmlFor="e-voc">
-            {t('char.vocation')}
-          </label>
-          <input id="e-voc" className="input" value={draft.vocation} onChange={(e) => setDraft({ ...draft, vocation: e.target.value })} />
-        </div>
-        <div className="field">
-          <label className="field-label" htmlFor="e-level">
-            {t('char.level')}
-          </label>
-          <input
-            id="e-level"
-            className="input num"
-            type="number"
-            min={1}
-            value={draft.level ?? ''}
-            onChange={(e) => setDraft({ ...draft, level: e.target.value ? Number(e.target.value) : null })}
-          />
-        </div>
-        <div className="field">
-          <span className="field-label">{t('char.sex')}</span>
-          <Segmented
-            label={t('char.sex')}
-            value={draft.sex}
-            onChange={(sex) => setDraft({ ...draft, sex })}
-            options={[
-              { value: 'male', label: t('char.male') },
-              { value: 'female', label: t('char.female') },
-            ]}
-          />
-        </div>
-      </form>
-      <div className="row gap-8" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
-        <button type="button" className="btn btn-ghost" onClick={onClose}>
-          {t('common.cancel')}
-        </button>
-        <button type="submit" form="edit-details" className="btn btn-primary">
-          {t('common.save')}
-        </button>
-      </div>
-    </Dialog>
   )
 }
 

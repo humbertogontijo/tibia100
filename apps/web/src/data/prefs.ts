@@ -2,33 +2,42 @@
  * Per-browser preferences. Only conveniences live here: losing them (private window, cleared site
  * data) just falls back to the defaults.
  */
-import { useSyncExternalStore } from 'react'
-import { COMPLETION_PARTS, type PartKey } from '@tibia100/shared/completion'
+import { useReducer, useSyncExternalStore } from 'react'
+import { SCORE_PARTS, type ScorePart } from '@tibia100/shared/completion'
 
-const PARTS_KEY = 'tibia100.parts'
+const PARTS_KEY = 'tibia100.score'
+/** Before Echo Wardens could be left out on their own: a list of categories, Echo inside charm. */
+const LEGACY_PARTS_KEY = 'tibia100.parts'
 const listeners = new Set<() => void>()
 
-function readParts(): PartKey[] {
+function pick(list: unknown): ScorePart[] | null {
+  if (!Array.isArray(list)) return null
+  const picked = SCORE_PARTS.filter((k) => list.includes(k))
+  return picked.length ? picked : null
+}
+
+function readParts(): ScorePart[] {
   try {
     const raw = localStorage.getItem(PARTS_KEY)
-    if (!raw) return COMPLETION_PARTS
-    const list = JSON.parse(raw)
-    if (!Array.isArray(list)) return COMPLETION_PARTS
-    const picked = COMPLETION_PARTS.filter((k) => list.includes(k))
-    return picked.length ? picked : COMPLETION_PARTS
+    if (raw) return pick(JSON.parse(raw)) ?? SCORE_PARTS
+    const legacy = localStorage.getItem(LEGACY_PARTS_KEY)
+    if (!legacy) return SCORE_PARTS
+    const list = JSON.parse(legacy)
+    // Echo Wardens counted wherever charm points did.
+    return pick(Array.isArray(list) && list.includes('charm') ? [...list, 'echo'] : list) ?? SCORE_PARTS
   } catch {
-    return COMPLETION_PARTS
+    return SCORE_PARTS
   }
 }
 
 let current = readParts()
 
-function setParts(next: PartKey[]) {
-  const picked = COMPLETION_PARTS.filter((k) => next.includes(k))
-  current = picked.length ? picked : COMPLETION_PARTS
+function setParts(next: ScorePart[]) {
+  current = pick(next) ?? SCORE_PARTS
   try {
-    if (current.length === COMPLETION_PARTS.length) localStorage.removeItem(PARTS_KEY)
+    if (current.length === SCORE_PARTS.length) localStorage.removeItem(PARTS_KEY)
     else localStorage.setItem(PARTS_KEY, JSON.stringify(current))
+    localStorage.removeItem(LEGACY_PARTS_KEY)
   } catch {
     // Not saved; it still applies until the page reloads.
   }
@@ -38,7 +47,7 @@ function setParts(next: PartKey[]) {
 function subscribe(l: () => void) {
   listeners.add(l)
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== PARTS_KEY) return
+    if (e.key !== PARTS_KEY && e.key !== LEGACY_PARTS_KEY) return
     current = readParts()
     l()
   }
@@ -50,17 +59,17 @@ function subscribe(l: () => void) {
 }
 
 /**
- * The categories the player counts towards their score (all by default). At least one always
- * stays on: turning off the last one is ignored.
+ * What the player counts towards their score: categories, plus Echo Wardens on their own (all by
+ * default). At least one always stays on: turning off the last one is ignored.
  */
-export function useScoreParts(): [PartKey[], (k: PartKey) => void, () => void] {
-  const parts = useSyncExternalStore(subscribe, () => current, () => COMPLETION_PARTS)
-  const toggle = (k: PartKey) => {
+export function useScoreParts(): [ScorePart[], (k: ScorePart) => void, () => void] {
+  const parts = useSyncExternalStore(subscribe, () => current, () => SCORE_PARTS)
+  const toggle = (k: ScorePart) => {
     if (parts.includes(k)) {
       if (parts.length > 1) setParts(parts.filter((p) => p !== k))
     } else setParts([...parts, k])
   }
-  return [parts, toggle, () => setParts(COMPLETION_PARTS)]
+  return [parts, toggle, () => setParts(SCORE_PARTS)]
 }
 
 const RESETS_KEY = 'tibia100.resets'
@@ -107,4 +116,37 @@ export function useCountResets(): [boolean, (on: boolean) => void] {
     for (const l of resetListeners) l()
   }
   return [on, set]
+}
+
+const SORT_PREFIX = 'tibia100.sort.'
+/** Picks made this session, for when storage is unavailable. */
+const sortMemory = new Map<string, string>()
+
+/**
+ * A list's sort, remembered per `scope` (e.g. "char.achievement"). A remembered sort that isn't in
+ * `allowed` (any more) falls back to `fallback`.
+ */
+export function useSortPref<T extends string>(scope: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
+  const [, bump] = useReducer((n: number) => n + 1, 0)
+  const key = SORT_PREFIX + scope
+  let stored = sortMemory.get(key)
+  if (stored == null) {
+    try {
+      stored = localStorage.getItem(key) ?? undefined
+    } catch {
+      // Unavailable: the default applies.
+    }
+  }
+  const value = stored != null && (allowed as readonly string[]).includes(stored) ? (stored as T) : fallback
+  const set = (next: T) => {
+    sortMemory.set(key, next)
+    try {
+      if (next === fallback) localStorage.removeItem(key)
+      else localStorage.setItem(key, next)
+    } catch {
+      // Not saved; it still applies until the page reloads.
+    }
+    bump()
+  }
+  return [value, set]
 }

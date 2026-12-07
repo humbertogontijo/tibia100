@@ -30,6 +30,8 @@ export type BestiaryCatalogEntry = {
   occurrence?: string | null
   creatureclass: string | null
   location: string | null
+  /** TibiaWiki `race_id`: the game's creature id, which the Cyclopedia lists a class in. */
+  raceId?: number | null
 }
 
 export type BosstiaryCatalogEntry = {

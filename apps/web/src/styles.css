@@ -394,6 +394,16 @@ main {
 .btn-ghost:hover {
   background: var(--surface-2);
 }
+/* Accent-tinted: stands out next to a primary button without competing with it. */
+.btn-accent {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface-2));
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border-strong));
+  color: var(--accent);
+}
+.btn-accent:hover {
+  background: color-mix(in srgb, var(--accent) 24%, var(--surface-2));
+  color: var(--accent);
+}
 .btn-danger {
   color: var(--danger);
 }
@@ -707,6 +717,53 @@ main {
 .tier-mythic {
   --tier: var(--t-mythic);
 }
+/* `--tier-mark`: the corner colour, none for common (like the game's lowest loot value). */
+.tier-legendary,
+.tier-epic,
+.tier-rare,
+.tier-uncommon,
+.tier-mythic {
+  --tier-mark: var(--tier);
+}
+.tier-common {
+  --tier-mark: transparent;
+}
+/* An item slot (see Slot.tsx). Rarity as the game marks loot value: the slot tinted, its border in
+   the tier colour and glowing inwards. Common (and unrated) stays a plain slot. */
+.slot {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--slot, 32px);
+  height: var(--slot, 32px);
+  border-radius: 4px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--tier-mark, transparent) 14%, var(--surface-2));
+  border: 1px solid color-mix(in srgb, var(--tier-mark, transparent) 75%, var(--border));
+  box-shadow: inset 0 0 calc(var(--slot, 32px) / 4) color-mix(in srgb, var(--tier-mark, transparent) 35%, transparent);
+}
+.slot img {
+  max-width: calc(var(--slot, 32px) - 4px);
+  max-height: calc(var(--slot, 32px) - 4px);
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.slot > svg {
+  width: 55%;
+  height: 55%;
+}
+.slot:not(.tier-common) > svg {
+  color: var(--tier-mark, var(--muted));
+}
+/* The tier key (Explore's method note): an empty slot with its corner, then the name. */
+.tier-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 650;
+  white-space: nowrap;
+}
 .badge {
   display: inline-flex;
   align-items: center;
@@ -993,6 +1050,31 @@ main {
 .char-points b.pct {
   color: var(--ok);
 }
+/* The header's avatar fills the height of the name, meta and showcase beside it. */
+.char-head > .avatar-lg {
+  width: 104px;
+  height: 104px;
+}
+@media (max-width: 719px) {
+  .char-head > .avatar-lg {
+    width: 80px;
+    height: 80px;
+  }
+}
+/* Pinned under the top bar while scrolling. Same size pinned or not, so the page never moves. */
+.char-head-sticky {
+  position: sticky;
+  top: 60px;
+  z-index: 15;
+  padding-block: 10px;
+  background: var(--bg);
+  /* Full-bleed background past the container's padding; a rule under it once pinned. */
+  box-shadow: 0 0 0 100vmax var(--bg);
+  clip-path: inset(0 -100vmax -1px);
+}
+.char-head-sticky.stuck {
+  box-shadow: 0 1px 0 var(--border), 0 0 0 100vmax var(--bg);
+}
 .char-head-actions {
   margin-left: auto;
   display: flex;
@@ -1237,9 +1319,6 @@ main {
   outline: 2px solid var(--accent);
   outline-offset: -2px;
 }
-.entry.owned {
-  background: color-mix(in srgb, var(--tier) 6%, transparent);
-}
 .entry .title {
   display: flex;
   align-items: center;
@@ -1262,14 +1341,16 @@ main {
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
-.entry .right {
+.entry .right,
+.list-row .right {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
   gap: 5px;
   min-width: 92px;
 }
-.entry .right .meter {
+.entry .right .meter,
+.list-row .right .meter {
   width: 92px;
 }
 .entry .grade {
@@ -1286,24 +1367,6 @@ main {
   color: var(--text-2);
   text-transform: uppercase;
   letter-spacing: 0.05em;
-}
-.entry .thumb {
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: 32px;
-  height: 32px;
-}
-.entry .thumb img {
-  max-width: 32px;
-  max-height: 32px;
-  object-fit: contain;
-  image-rendering: pixelated;
-}
-.entry .thumb .mono {
-  font-size: 13px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
 }
 .check {
   display: grid;
@@ -1345,62 +1408,6 @@ main {
   margin-bottom: 6px;
 }
 
-/* Sprite grids (outfits & mounts) */
-.sprite-grid {
-  display: grid;
-  gap: 10px;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-}
-.sprite-card {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  padding: 12px 10px 10px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  text-align: center;
-  cursor: pointer;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 190px;
-  transition: border-color 0.12s, background 0.12s;
-}
-.sprite-card:hover {
-  border-color: var(--border-strong);
-}
-.sprite-card.owned {
-  border-color: color-mix(in srgb, var(--tier) 55%, var(--border));
-  background: color-mix(in srgb, var(--tier) 6%, var(--surface));
-}
-.sprite-card.readonly {
-  cursor: default;
-}
-.sprite-card .art {
-  display: grid;
-  place-items: center;
-  width: 80px;
-  height: 80px;
-}
-.sprite-card .art img {
-  max-width: 80px;
-  max-height: 80px;
-  image-rendering: pixelated;
-}
-.sprite-card:not(.owned) .art img {
-  filter: grayscale(0.85) opacity(0.55);
-}
-.sprite-card .nm {
-  font-weight: 600;
-  font-size: 13.5px;
-  line-height: 1.25;
-}
-.sprite-card .check {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-}
 .addon-pips {
   display: flex;
   gap: 4px;
@@ -1528,16 +1535,6 @@ main {
   cursor: not-allowed;
 }
 
-.store-tag {
-  position: absolute;
-  top: 8px;
-  right: 8px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
 
 /* Monogram fallback for sprites */
 .mono {
@@ -2276,7 +2273,8 @@ a > svg,
 }
 
 /* ---- entry details ------------------------------------------------------------------- */
-.entry .right .count-chars {
+.entry .right .count-chars,
+.list-row .right .count-chars {
   color: var(--muted);
   font-weight: 500;
 }
@@ -2362,20 +2360,20 @@ a > svg,
   grid-row: 1 / span 2;
   align-self: center;
 }
-.sprite-card[role='button'] {
-  cursor: pointer;
-}
-.entry .right .count-below {
+.entry .right .count-below,
+.list-row .right .count-below {
   display: none;
   color: var(--muted);
   font-size: 12px;
   line-height: 1;
 }
 @media (max-width: 600px) {
-  .entry .right .count-chars {
+  .entry .right .count-chars,
+  .list-row .right .count-chars {
     display: none;
   }
-  .entry .right .count-below {
+  .entry .right .count-below,
+  .list-row .right .count-below {
     display: block;
   }
 }
@@ -2591,9 +2589,6 @@ a > svg,
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-.sprite-card .check-btn {
-  z-index: 1;
-}
 
 /* ---- filters ------------------------------------------------------------------------- */
 .filters {
@@ -2637,6 +2632,27 @@ a > svg,
 }
 .filters-count {
   margin-left: auto;
+}
+.filter-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-2);
+  cursor: pointer;
+}
+.filter-check input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+}
+/* The view switch (To do / All …) and the sort dropdown, kept together. */
+.sort-control {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
 }
 @media (max-width: 600px) {
   .filters-show .seg {
@@ -2967,7 +2983,158 @@ a > svg,
   }
 }
 
-.sprite-card .incomplete {
+/* The one list row (ListRow.tsx), the same in every list: a checkbox (editing) or rank, the slot
+   (big enough for outfit and mount sprites at their natural size), the text, the right cell. */
+.list-row {
+  display: grid;
+  grid-template-columns: auto auto minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  padding: 8px 14px;
+  border-top: 1px solid var(--border);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 82px;
+  transition: background 0.1s;
+}
+.list-row:first-child {
+  border-top: 0;
+}
+.list-row.no-lead {
+  grid-template-columns: auto minmax(0, 1fr) auto;
+}
+.list-row.ranked {
+  grid-template-columns: 34px auto minmax(0, 1fr) auto;
+}
+.list-row[data-openable] {
+  cursor: pointer;
+}
+.list-row[data-openable]:hover {
+  background: var(--surface-2);
+}
+.list-row[data-openable]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.list-row-body {
+  min-width: 0;
+}
+.list-row-name {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  font-size: 14.5px;
+}
+.list-row-name b {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.list-row-meta {
+  margin-top: 2px;
+  font-size: 13px;
+  color: var(--muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.list-row-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  justify-content: center;
+}
+.list-row-right:empty {
+  display: none;
+}
+.list-row .grade {
+  color: var(--accent);
+  font-size: 11px;
+  letter-spacing: 1px;
+}
+.slot .look-canvas {
+  max-width: var(--slot);
+  max-height: var(--slot);
+  image-rendering: pixelated;
+}
+.slot-big img {
+  max-width: var(--slot);
+  max-height: var(--slot);
+}
+.list-row.missing .slot img,
+.list-row.missing .slot .look-canvas {
+  filter: grayscale(0.85) opacity(0.55);
+}
+.list-row.missing .slot .slot-badge img {
+  filter: none;
+}
+.slot-owned {
+  position: absolute;
+  right: -5px;
+  bottom: -5px;
+  display: grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--ok);
+  color: var(--surface);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.slot-owned svg {
+  width: 10px;
+  height: 10px;
+}
+.list-row .addon-pips {
+  margin-top: 6px;
+}
+/* Bestiary: Animus Mastery and Echo Warden in the slot's top corners, as in the Cyclopedia. Each
+ * sits over the slot's 1px border with its outer corner rounded like the slot's, so it reads as
+ * part of the frame. */
+.slot-badge {
+  position: absolute;
+  top: -1px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  background: none;
+  overflow: hidden;
+}
+.slot .slot-badge img {
+  width: 20px;
+  height: 20px;
+  max-width: none;
+  max-height: none;
+  image-rendering: pixelated;
+}
+.slot-badge-animus {
+  left: -1px;
+  border-radius: 4px 0 3px 0;
+}
+.slot-badge-echo {
+  right: -1px;
+  border-radius: 0 4px 0 3px;
+}
+button.slot-badge {
+  cursor: pointer;
+}
+button.slot-badge[aria-pressed='false'] {
+  opacity: 0.35;
+  filter: grayscale(1);
+}
+/* Hover only hints at a faded badge; it stays grey until it's on, so toggling shows at once. */
+button.slot-badge[aria-pressed='false']:hover {
+  opacity: 0.6;
+}
+button.slot-badge:focus-visible {
+  box-shadow: var(--focus);
+}
+.list-row .incomplete {
   color: var(--accent);
 }
 
@@ -3287,6 +3454,10 @@ button.part-link:focus-visible {
 .part-tab-off {
   opacity: 0.55;
 }
+/* Character page, area picker: the categories of the area picked in the score card. */
+.part-subtabs {
+  margin-bottom: 16px;
+}
 @media (max-width: 719px) {
   .part-tabs {
     display: flex;
@@ -3327,6 +3498,46 @@ button.part-link:focus-visible {
   background: color-mix(in srgb, var(--accent) 8%, var(--surface-2));
   box-shadow: inset 0 0 0 1px var(--accent);
 }
+.axis-cats {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+.axis-cat {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px;
+  border-radius: calc(var(--radius) - 2px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+.axis-cat .part-foot {
+  margin-top: 4px;
+}
+.axis-cat .part-source {
+  margin-top: 8px;
+  padding-top: 6px;
+}
+.axis-cat-label {
+  font-weight: 600;
+  font-size: 13px;
+}
+.axis-cat-pct {
+  font-weight: 600;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+.axis-cat.part-selected .axis-cat-pct {
+  color: var(--accent);
+}
+.axis-selected {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.part-off .axis-cat.part-off {
+  opacity: 1;
+}
 .part-source {
   display: flex;
   align-items: center;
@@ -3338,7 +3549,7 @@ button.part-link:focus-visible {
   font-size: 12px;
   min-width: 0;
 }
-.part:has(.part-source) .part-foot {
+.axis-cat:has(.part-source) .part-foot {
   margin-bottom: 10px;
 }
 .part-source .source-link {
@@ -3436,6 +3647,11 @@ button.part-link:focus-visible {
 .tag-ok {
   background: color-mix(in srgb, var(--ok) 16%, transparent);
   color: var(--ok);
+}
+/* What a row still gives (bestiary / bosstiary), at the start of its line. */
+.gain-inline {
+  color: var(--ok);
+  font-weight: 650;
 }
 .gain {
   flex: none;
@@ -3597,11 +3813,17 @@ button.part-link:focus-visible {
   color: var(--t-legendary);
 }
 
-.area-row {
-  display: block;
-  padding: 0;
+/* Bestiary "Hunting areas" view: one collapsible card per place, its creatures' rows inside. */
+.area-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
-.area-row summary {
+.area-group {
+  padding: 0;
+  overflow: hidden;
+}
+.area-group summary {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -3609,12 +3831,15 @@ button.part-link:focus-visible {
   cursor: pointer;
   list-style: none;
 }
-.area-row summary::-webkit-details-marker {
+.area-group summary::-webkit-details-marker {
   display: none;
 }
-.area-items {
-  background: var(--surface-2);
-  border-top: 1px solid var(--border);
+.area-group[open] summary {
+  border-bottom: 1px solid var(--border);
+}
+.area-group > .list {
+  border: 0;
+  border-radius: 0;
 }
 
 /* List rows that open the entry's details. */
@@ -3871,3 +4096,254 @@ button.showcase-badge {
   color: var(--muted);
   font-size: 12px;
 }
+
+/* ==========================================================================
+   Outfit editor (Customise character)
+   ========================================================================== */
+.avatar .look-canvas {
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
+}
+.avatar-edit {
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+.avatar-edit:hover,
+.avatar-edit:focus-visible {
+  border-color: var(--accent);
+}
+.avatar-edit-badge {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  color: var(--text-2);
+  opacity: 0;
+  transition: opacity 0.12s;
+}
+.avatar-edit-badge svg {
+  width: 13px;
+  height: 13px;
+}
+.avatar-edit:hover .avatar-edit-badge,
+.avatar-edit:focus-visible .avatar-edit-badge {
+  opacity: 1;
+}
+@media (hover: none) {
+  .avatar-edit-badge {
+    opacity: 1;
+  }
+}
+.look-editor {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 20px;
+}
+.look-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.look-stage {
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  background:
+    repeating-conic-gradient(var(--surface-2) 0 25%, var(--surface-3) 0 50%) 0 0 / 32px 32px;
+}
+.look-stage .look-canvas,
+.look-stage img {
+  width: 75%;
+  height: 75%;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.look-caption {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 2px;
+}
+.look-toggles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 10px;
+  font-size: 13px;
+}
+.look-toggles label,
+.look-only {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+.look-toggles label.disabled {
+  color: var(--muted);
+  cursor: default;
+}
+.look-only {
+  font-size: 13px;
+  white-space: nowrap;
+}
+.look-clip {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 6px;
+}
+.look-clip .btn {
+  justify-content: center;
+  padding-inline: 6px;
+  white-space: nowrap;
+}
+.look-clip .btn svg {
+  width: 14px;
+  height: 14px;
+}
+.look-paste .input {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+.look-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.look-list-head {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.look-list-head .search {
+  min-width: 0;
+}
+.look-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(92px, 1fr));
+  gap: 6px;
+  max-height: 232px;
+  overflow: auto;
+  padding: 2px;
+}
+.look-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 4px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 11.5px;
+  line-height: 1.2;
+  text-align: center;
+  cursor: pointer;
+}
+.look-item:hover {
+  border-color: var(--border-strong);
+  color: var(--text);
+}
+.look-item.on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+.look-item img,
+.look-item .look-canvas,
+.look-item .mono,
+.look-none {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.look-item.unowned img,
+.look-item.unowned .look-canvas {
+  filter: grayscale(0.85) opacity(0.55);
+}
+.look-empty {
+  grid-column: 1 / -1;
+  padding: 8px;
+}
+.look-colors {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.look-parts {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.look-parts button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.look-parts button.on {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--accent-soft);
+}
+.look-parts .swatch {
+  width: 14px;
+  height: 14px;
+  border-radius: 2px;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+}
+.palette {
+  display: grid;
+  gap: 2px;
+}
+.palette button {
+  aspect-ratio: 1;
+  min-width: 0;
+  padding: 0;
+  border: 1px solid rgba(0, 0, 0, 0.3);
+  border-radius: 2px;
+  cursor: pointer;
+}
+.palette button:hover {
+  outline: 1px solid var(--text);
+  outline-offset: 0;
+}
+.palette button.on {
+  outline: 2px solid var(--text);
+  outline-offset: 1px;
+  position: relative;
+  z-index: 1;
+}
+@media (max-width: 640px) {
+  .look-editor {
+    grid-template-columns: 1fr;
+  }
+  .look-stage {
+    max-width: 200px;
+    width: 100%;
+    margin: 0 auto;
+  }
+}
+
