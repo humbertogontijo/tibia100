@@ -8,7 +8,15 @@ import { EntryDetailsProvider, openRowProps, useOpenEntry } from '../components/
 import { PasteCharacterDialog, ShareDialog } from '../components/ShareCharacter'
 import { Menu, RarityCell, Segmented } from '../components/ui'
 import { EntryArt, Slot } from '../components/Slot'
-import { holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
+import {
+  holderPct,
+  METRIC_LABEL,
+  METRICS,
+  type AnyEntry,
+  type Catalog,
+  type Metric,
+  type OutfitEntry,
+} from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ownedCount, useCharacters, type Character } from '../data/characters'
 import { auctionRef, formatRef, localRef, parseRef, searchBazaar, useLookedUp, type CompareRef, type LookedUp } from '../data/lookedUp'
@@ -22,8 +30,9 @@ import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { PageSkeleton } from './Character'
 import { fmt, fmtDate, useLang, useT } from '../i18n'
 
-type Item = { entry: AnyEntry; pct: number | null }
+type Item = { entry: AnyEntry; pct: number | null; addons?: number }
 const COLUMN_LIMIT = 60
+const COMPARE_SLOT = 52
 
 type Slot = 'a' | 'b'
 
@@ -628,17 +637,19 @@ function Diff({
       if (!entry) return null
       const pct =
         metric === 'outfit' ? outfitPct(catalog, entry as never, addons) : holderPct(catalog, metric, entry)
-      return { entry, pct }
+      return { entry, pct, ...(addons != null ? { addons } : {}) }
     }
-    const build = (keys: string[], src?: Character) =>
+    const outfitAddons = (c: Character, key: string) => c.outfit[key]
+    const build = (keys: string[], addonsOf?: (key: string) => number | undefined) =>
       keys
-        .map((k) => item(k, metric === 'outfit' && src ? src.outfit[k] : undefined))
+        .map((k) => item(k, metric === 'outfit' && addonsOf ? addonsOf(k) : undefined))
         .filter((x): x is Item => x != null)
         .sort(byRarity)
     return {
-      onlyA: build([...sa].filter((k) => !sb.has(k)), a),
-      both: build([...sa].filter((k) => sb.has(k))),
-      onlyB: build([...sb].filter((k) => !sa.has(k)), b),
+      onlyA: build([...sa].filter((k) => !sb.has(k)), (k) => outfitAddons(a, k)),
+      // Shared outfits: bar shows addons both characters have.
+      both: build([...sa].filter((k) => sb.has(k)), (k) => (outfitAddons(a, k) ?? 0) & (outfitAddons(b, k) ?? 0)),
+      onlyB: build([...sb].filter((k) => !sa.has(k)), (k) => outfitAddons(b, k)),
     }
   }, [catalog, metric, a, b])
 
@@ -671,6 +682,27 @@ function Diff({
   )
 }
 
+/** Two halves under an outfit: left = addon 1, right = addon 2. */
+function AddonBar({ addons }: { addons: number }) {
+  const t = useT()
+  return (
+    <span
+      className="cmp-addon-bar"
+      role="img"
+      aria-label={
+        addons === 3
+          ? t('cmp.addonsBoth')
+          : addons === 0
+            ? t('cmp.addonsNone')
+            : t('cmp.addonN', { n: addons === 1 ? 1 : 2 })
+      }
+    >
+      <span className={(addons & 1) ? 'on' : undefined} />
+      <span className={(addons & 2) ? 'on' : undefined} />
+    </span>
+  )
+}
+
 function Column({
   metric,
   title,
@@ -695,18 +727,27 @@ function Column({
         {items.length === 0 ? (
           <div className="empty small">{t('cmp.nothing')}</div>
         ) : (
-          shown.map(({ entry, pct }) => {
+          shown.map(({ entry, pct, addons }) => {
             const tier = tierOf(pct)
+            const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
+            const showAddons = outfit != null && outfit.addonRule !== 'none' && addons != null
             return (
               <div
                 key={entry.key}
-                className={`entry readonly tier-${tier}`}
+                className={`entry readonly tier-${tier}${metric === 'outfit' ? ' cmp-outfit' : ''}`}
                 {...openRowProps(openEntry ? () => openEntry({ metric, key: entry.key }) : null)}
               >
                 <div className="title" style={{ minWidth: 0 }}>
-                  <Slot tier={tier}>
-                    <EntryArt metric={metric} entry={entry} />
-                  </Slot>
+                  <span className="cmp-art">
+                    <Slot tier={tier} size={COMPARE_SLOT}>
+                      <EntryArt
+                        metric={metric}
+                        entry={entry}
+                        addons={outfit ? (addons ?? 0) : undefined}
+                      />
+                    </Slot>
+                    {showAddons && <AddonBar addons={addons} />}
+                  </span>
                   <span className="nm">{entry.name}</span>
                 </div>
                 <RarityCell pct={pct} />

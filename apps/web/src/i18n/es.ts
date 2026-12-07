@@ -412,7 +412,7 @@ export const es: Messages = {
   'details.rangeMatches': '{from}–{to} de {n} coincidencias',
   'details.newer': 'Más recientes',
   'details.older': 'Más antiguas',
-  'details.newestFirst': 'Subasta más reciente primero. Los nombres abren la subasta terminada en tibia.com.',
+  'details.newestFirst': 'Listado más reciente primero. Los nombres abren la subasta en tibia.com.',
   'details.progressAmong': 'Progreso entre {n} personajes del bazar',
 
   // ---- sharing
@@ -649,6 +649,9 @@ export const es: Messages = {
   'cmp.column': 'Columna',
   'cmp.both': 'Ambos',
   'cmp.nothing': 'Nada',
+  'cmp.addonsNone': 'Sin addons',
+  'cmp.addonN': 'Addon {n}',
+  'cmp.addonsBoth': 'Ambos addons',
 
   // ---- explore
   'explore.title': 'Explorar rareza',

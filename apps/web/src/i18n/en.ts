@@ -413,7 +413,7 @@ export const en = {
   'details.rangeMatches': '{from}–{to} of {n} matches',
   'details.newer': 'Newer',
   'details.older': 'Older',
-  'details.newestFirst': 'Newest auction first. Names open the finished auction on tibia.com.',
+  'details.newestFirst': 'Newest listing first. Names open the auction on tibia.com.',
   'details.progressAmong': 'Progress among {n} bazaar characters',
 
   // ---- sharing
@@ -650,6 +650,9 @@ export const en = {
   'cmp.column': 'Column',
   'cmp.both': 'Both',
   'cmp.nothing': 'Nothing',
+  'cmp.addonsNone': 'No addons',
+  'cmp.addonN': 'Addon {n}',
+  'cmp.addonsBoth': 'Both addons',
 
   // ---- explore
   'explore.title': 'Explore rarity',

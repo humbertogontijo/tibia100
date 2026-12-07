@@ -412,7 +412,7 @@ export const pt: Messages = {
   'details.rangeMatches': '{from}–{to} de {n} resultados',
   'details.newer': 'Mais novos',
   'details.older': 'Mais antigos',
-  'details.newestFirst': 'Leilões mais recentes primeiro. Os nomes abrem o leilão encerrado no tibia.com.',
+  'details.newestFirst': 'Listagens mais recentes primeiro. Os nomes abrem o leilão no tibia.com.',
   'details.progressAmong': 'Progresso entre {n} personagens do bazaar',
 
   // ---- sharing
@@ -649,6 +649,9 @@ export const pt: Messages = {
   'cmp.column': 'Coluna',
   'cmp.both': 'Os dois',
   'cmp.nothing': 'Nada',
+  'cmp.addonsNone': 'Sem addons',
+  'cmp.addonN': 'Addon {n}',
+  'cmp.addonsBoth': 'Os dois addons',
 
   // ---- explore
   'explore.title': 'Explorar raridade',

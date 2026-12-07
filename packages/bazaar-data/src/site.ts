@@ -30,7 +30,7 @@ import { achievementIdsFromNames, creatureKey, isJunkEntry, normalizeSex, normal
 import { canonicalizeCreatureKey } from './creatureResolve.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
-import { countSince, fillVersionsById, snapshotDay, versionDates } from './releases.ts'
+import { auctionStartDay, countSince, fillVersionsById, versionDates } from './releases.ts'
 import { iterAllFactRows } from './store.ts'
 
 export const SHARD_COUNT = 256
@@ -116,7 +116,7 @@ const METRICS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'out
  * the historic scrapers, so "nobody has it" would be a lie.
  *
  * `since` / `pop`: entries released after the sample began (see `releases.ts`). `since` is the
- * release day and `pop` the characters captured on or after it, the base of the entry's share
+ * release day and `pop` the auctions listed on or after it, the base of the entry's share
  * instead of the metric's `population` (its `addons` counts and creature `steps` too).
  */
 type Base = { key: string; name: string; holders: number | null; since?: string; pop?: number }
@@ -221,7 +221,7 @@ export type BazaarSnapshot = {
   v: string
   l: number
   s: 'm' | 'f'
-  /** Auction end date (YYYY-MM-DD). */
+  /** Auction start date (YYYY-MM-DD); falls back to end when start was not captured. */
   d: string
   a?: string
   b?: string
@@ -407,9 +407,11 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     .filter((f) =>
       seenAuctions.has(f.auction_id) ? false : (seenAuctions.add(f.auction_id), true),
     )
-    .sort((a, b) =>
-      a.auction_end_date < b.auction_end_date ? -1 : a.auction_end_date > b.auction_end_date ? 1 : 0,
-    )
+    .sort((a, b) => {
+      const da = auctionStartDay(a)
+      const db = auctionStartDay(b)
+      return da < db ? -1 : da > db ? 1 : 0
+    })
 
   const questCounts = new Map<string, number>()
   for (const f of uniqueFacts) {
@@ -482,7 +484,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
 
   // ---- holder counts, distributions, snapshots ----------------------------------------------
   const population = Object.fromEntries(METRICS.map((m) => [m, 0])) as Record<Metric, number>
-  // The same, per snapshot day (see `releases.ts`).
+  // The same, per auction start day (see `auctionStartDay`).
   const populationByDay = Object.fromEntries(METRICS.map((m) => [m, new Map<string, number>()])) as Record<
     Metric,
     Map<string, number>
@@ -542,10 +544,10 @@ export function buildSiteData(options: { outDir?: string } = {}) {
 
   for (const f of uniqueFacts) {
     if (f.world) worlds.add(f.world)
-    if (!minEnd || f.auction_end_date < minEnd) minEnd = f.auction_end_date
-    if (!maxEnd || f.auction_end_date > maxEnd) maxEnd = f.auction_end_date
     const unknown = new Set(f.unknown_metrics ?? [])
-    day = snapshotDay(f)
+    day = auctionStartDay(f)
+    if (!minEnd || day < minEnd) minEnd = day
+    if (!maxEnd || day > maxEnd) maxEnd = day
     row -= 1
     auctionRows[row] = [
       f.auction_id,
@@ -553,7 +555,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       f.level,
       normalizeVocation(f.vocation),
       f.world,
-      f.auction_end_date,
+      day,
     ]
 
     if (!unknown.has('achievement') && !unknown.has('quest')) {
@@ -698,7 +700,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       v: normalizeVocation(f.vocation),
       l: f.level,
       s: normalizeSex(f.sex) === 'female' ? 'f' : 'm',
-      d: f.auction_end_date,
+      d: day,
       a: encodeBits(sets.achievement, achievement.length),
       b: encodeBits(sets.bestiary, bestiary.length),
       x: encodeBits(sets.bosstiary, bosstiary.length),
@@ -714,7 +716,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     byAuctionId.set(f.auction_id, snap)
     const nameKey = normalizeName(f.character_name)
     const prev = latestByName.get(nameKey)
-    if (!prev || prev.d < f.auction_end_date) latestByName.set(nameKey, snap)
+    if (!prev || prev.d < day) latestByName.set(nameKey, snap)
   }
 
   // Zero holders among tens of thousands of characters almost always means "not captured"

@@ -73,12 +73,12 @@ export function fillVersionsById(entries: readonly { id: number | null | undefin
   return out
 }
 
-/** The day an auction's character was captured: the bazaar freezes it when the auction starts. */
-export function snapshotDay(f: Pick<AuctionFact, 'auction_end_date' | 'details'>): string {
+/** Calendar day the auction was listed (`details.auction_start`); end date if start was never stored. */
+export function auctionStartDay(f: Pick<AuctionFact, 'auction_end_date' | 'details'>): string {
   return f.details?.auction_start?.slice(0, 10) || f.auction_end_date
 }
 
-/** Auctions per snapshot day → how many were captured on or after a given day. */
+/** Auctions per listing day → how many were listed on or after a given day. */
 export function countSince(perDay: ReadonlyMap<string, number>): (day: string) => number {
   const days = [...perDay.keys()].sort()
   const suffix = new Array<number>(days.length + 1).fill(0)
