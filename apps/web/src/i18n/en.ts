@@ -440,6 +440,10 @@ export const en = {
   'share.shareName': 'Share {name}',
   'share.sub':
     'Anyone with this link can view the character and compare it with theirs. They can open the link, or paste it on the Compare page. The data is inside the link itself, so nothing is uploaded.',
+  'share.subAuction': 'Anyone with this link can open {name}\'s Char Bazaar auction and compare it with their characters. It points to the auction, so it stays short and never goes out of date.',
+  'share.auctionLink': 'A Char Bazaar auction (#{id}). It isn\'t saved: it\'s compared as it was sold.',
+  'share.useAuction': 'Compare it',
+  'share.openAuction': 'Open it',
   'share.copyLink': 'Copy link',
   'share.snapshotNote': 'The link is a snapshot. If you update {name}, share a new link.',
   'share.share': 'Share',

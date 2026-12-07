@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
-import { Link, useParams } from 'react-router-dom'
+import { Link, useLocation } from 'react-router-dom'
 import { CharacterView } from '../components/CharacterView'
-import { IconPlus } from '../components/icons'
+import { IconCompare, IconPlus } from '../components/icons'
 import { useCatalogState } from '../data/CatalogProvider'
+import { auctionRef } from '../data/lookedUp'
 import { characterFromBazaar, findAuction, type BazaarMatch } from '../data/lookup'
 import { PageSkeleton } from './Character'
 import { fmtDate, useT } from '../i18n'
@@ -18,8 +19,8 @@ type Status =
  * Same layout as a saved character, without edit / share / delete.
  */
 export function SnapshotPage() {
-  const { auctionId: raw } = useParams()
-  const auctionId = Number(raw)
+  // `/snapshot/auction#<id>`, the same shape as a saved character's `/snapshot/local#<packed>`.
+  const auctionId = Number(useLocation().hash.slice(1))
   const valid = Number.isInteger(auctionId) && auctionId > 0
   const { catalog } = useCatalogState()
   const [status, setStatus] = useState<Status>({ state: 'loading' })
@@ -83,6 +84,9 @@ export function SnapshotPage() {
           <span className="grow">
             {t('snap.banner', { name: match.name, date, id: String(match.auctionId) })}
           </span>
+          <Link to={`/compare?b=${auctionRef(match.auctionId)}`} className="btn btn-sm">
+            <IconCompare /> {t('char.compareMine')}
+          </Link>
           <Link
             to={`/add?name=${encodeURIComponent(match.name)}&auction=${match.auctionId}`}
             className="btn btn-sm btn-primary"

@@ -439,6 +439,10 @@ export const pt: Messages = {
   'share.shareName': 'Compartilhar {name}',
   'share.sub':
     'Qualquer pessoa com este link pode ver o personagem e comparar com os dela. Ela pode abrir o link ou colá-lo na página Comparar. Os dados ficam dentro do próprio link, então nada é enviado.',
+  'share.subAuction': 'Qualquer pessoa com este link pode abrir o leilão de {name} no Char Bazaar e comparar com seus personagens. Ele aponta para o leilão, então é curto e nunca fica desatualizado.',
+  'share.auctionLink': 'Um leilão do Char Bazaar (#{id}). Não é salvo: é comparado como foi vendido.',
+  'share.useAuction': 'Comparar',
+  'share.openAuction': 'Abrir',
   'share.copyLink': 'Copiar link',
   'share.snapshotNote': 'O link é um retrato do momento. Se você atualizar {name}, compartilhe um link novo.',
   'share.share': 'Compartilhar',

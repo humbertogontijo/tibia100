@@ -1,6 +1,6 @@
 /**
  * Share a character without a backend: the whole record, deflated, in the URL fragment
- * (`/s#<payload>`). Fragments never reach a server, and catalog keys are stable across data
+ * (`/snapshot/local#<payload>`). Fragments never reach a server, and catalog keys are stable across data
  * updates, so links keep working.
  */
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
@@ -69,7 +69,7 @@ export function shareLink(c: Character): string {
     p: c.profile ? [c.profile.achievementPoints, c.profile.titles, c.profile.checkedAt] : undefined,
   }
   const packed = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 })
-  return `${appUrl('s')}#${toB64Url(packed)}`
+  return `${appUrl('snapshot/local')}#${toB64Url(packed)}`
 }
 
 export function decodeShare(fragment: string): Character | null {

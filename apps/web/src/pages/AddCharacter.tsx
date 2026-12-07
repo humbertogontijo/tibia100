@@ -11,7 +11,7 @@ import {
   findInBazaar,
   findOnTibia,
   normalizeName,
-  snapshotPath,
+  auctionPath,
   type BazaarMatch,
   type TibiaDataCharacter,
 } from '../data/lookup'
@@ -363,7 +363,7 @@ function SnapshotCard({
         </h2>
         <p className="muted small" style={{ marginTop: 4 }}>
           {t('add.snapText', { level: match.level ?? '', vocation: match.vocation, world: match.world })}{' '}
-          {match.auctionId > 0 ? <Link to={snapshotPath(match.auctionId)}>{t('add.viewSnap')}</Link> : null}
+          {match.auctionId > 0 ? <Link to={auctionPath(match.auctionId)}>{t('add.viewSnap')}</Link> : null}
         </p>
       </div>
       <div className="found-stats">

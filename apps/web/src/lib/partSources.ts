@@ -1,6 +1,6 @@
 import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { snapshotPath } from '../data/lookup'
+import { auctionPath } from '../data/lookup'
 import { bestiaryDone, likelyTitles, type Completion, type PartKey } from './completion'
 import { fmt, t } from '../i18n'
 
@@ -43,7 +43,7 @@ export function partSources(
   const tibia = p ? `Tibia.com · ${ago(p.checkedAt)}` : 'Tibia.com'
   const snapshot =
     c.source.kind === 'bazaar'
-      ? { date: c.source.auctionDate, source: t('src.snapshot'), to: snapshotPath(c.source.auctionId) }
+      ? { date: c.source.auctionDate, source: t('src.snapshot'), to: auctionPath(c.source.auctionId) }
       : null
   const open = (k: PartKey, label: string) => ({ label, run: () => on.open(k) })
 

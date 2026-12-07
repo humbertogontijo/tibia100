@@ -42,7 +42,7 @@ percentiles leave Echo Wardens out, which auctions don't show.
    - `bazaar/<xx>.json`: the latest snapshot per character name, sharded by name hash, which powers
      "find my character" one-click import
    - `auctions/<xx>.json`: every auction snapshot, sharded by auction id, which powers the read-only
-     `/snapshot/:auctionId` page
+     `/snapshot/auction#<id>` page
 3. Pages builds the SPA with that data baked in.
 
 Character data entry in the app:
@@ -50,7 +50,7 @@ Character data entry in the app:
 - **Achievements**: copy the character's edit page on tibia.com and paste it. Earned achievements are read
   from the page's checkboxes.
 - **Everything else**: searchable checklists / sprite grids over the full catalog, or paste a list of names.
-- **Sharing**: a character is encoded into the link fragment (`/s#…`), so no backend is needed.
+- **Sharing**: a character is encoded into the link fragment (`/snapshot/local#…`), so no backend is needed.
 
 ## Develop
 

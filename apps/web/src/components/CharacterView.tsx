@@ -18,7 +18,7 @@ import {
   type Character,
   type ListMetric,
 } from "../data/characters";
-import { snapshotPath } from "../data/lookup";
+import { auctionPath } from "../data/lookup";
 import { completionOf, PART_LABEL, type PartKey } from "../lib/completion";
 import { partSources } from "../lib/partSources";
 import { useCountResets, useScoreParts } from "../data/prefs";
@@ -254,7 +254,7 @@ export function CharacterView({
                   <span className="dot">· </span>
                   {tr("view.forkedLink", {
                     snapshot: (
-                      <Link to={snapshotPath(character.source.auctionId)}>
+                      <Link to={auctionPath(character.source.auctionId)}>
                         {t("view.snapshot")}
                       </Link>
                     ),

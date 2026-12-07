@@ -33,8 +33,8 @@ export default function App() {
               <Route index element={<HomePage />} />
               <Route path="add" element={<AddCharacterPage />} />
               <Route path="c/:id" element={<CharacterPage />} />
-              <Route path="snapshot/:auctionId" element={<SnapshotPage />} />
-              <Route path="s" element={<SharedCharacterPage />} />
+              <Route path="snapshot/local" element={<SharedCharacterPage />} />
+              <Route path="snapshot/auction" element={<SnapshotPage />} />
               <Route path="compare" element={<ComparePage />} />
               <Route path="explore" element={<ExplorePage />} />
               <Route path="account" element={<AccountPage />} />

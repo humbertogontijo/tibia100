@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CharacterView } from '../components/CharacterView'
+import { localRef } from '../data/lookedUp'
 import { IconCompare, IconEdit, IconMore, IconShare, IconTrash } from '../components/icons'
 import { Combobox, Dialog, Menu, Segmented, useToast } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -91,7 +92,7 @@ export function CharacterPage() {
         }
         headerActions={
           <>
-            <Link to={`/compare?a=${character.id}`} className="btn">
+            <Link to={`/compare?a=${localRef(character.id)}`} className="btn">
               <IconCompare /> {t('nav.compare')}
             </Link>
             {editable && (
@@ -210,7 +211,7 @@ export function SharedCharacterPage() {
           <button type="button" className="btn btn-sm" onClick={() => navigate(`/c/${save().id}`)}>
             {existing ? t('share.updateCopy') : t('common.save')}
           </button>
-          <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate(`/compare?b=${save().id}`)}>
+          <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate(`/compare?b=${localRef(save().id)}`)}>
             {t('char.compareMine')}
           </button>
         </div>

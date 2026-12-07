@@ -423,8 +423,18 @@ function CompareSlot({
           </button>
         )}
       </div>
-      <PasteCharacterDialog open={pasting} onClose={() => setPasting(false)} onAdded={(c) => onPick(localRef(c.id))} />
-      {character && <ShareDialog open={sharing} onClose={() => setSharing(false)} character={character} />}
+      <PasteCharacterDialog
+        open={pasting}
+        onClose={() => setPasting(false)}
+        onAdded={(c) => onPick(localRef(c.id))}
+        onAuction={(id) => onPick(auctionRef(id))}
+      />
+      {character && <ShareDialog
+          open={sharing}
+          onClose={() => setSharing(false)}
+          character={character}
+          auctionId={match?.auctionId}
+        />}
     </div>
   )
 }
