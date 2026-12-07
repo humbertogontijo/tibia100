@@ -8,6 +8,7 @@ import { creatureSprites } from '../lib/sprites'
 import { openRowProps, useOpenEntry } from './EntryDetails'
 import { IconSearch } from './icons'
 import { Check, CheckButton, Segmented, Sprite, TierBadge } from './ui'
+import { tr, useT } from '../i18n'
 
 export type ExtraKind = 'titles' | 'echo' | 'animus'
 type Filter = 'all' | 'have' | 'missing'
@@ -43,17 +44,18 @@ export function TitlesPanel({
   const q = normalizeLookup(query)
   const openEntry = useOpenEntry()
   const sex = { sex: character?.sex ?? 'male' }
+  const t = useT()
 
   const rows =
     kind === 'titles'
-      ? catalog.title.map((t) => ({
-          key: t.key,
-          name: titleName(t, sex),
-          on: owned.has(t.key),
-          text: t.description ?? t.notes ?? '',
-          tags: [t.permanent ? null : 'Can be lost', likely.has(t.key) && !owned.has(t.key) ? 'Likely yours' : null],
+      ? catalog.title.map((e) => ({
+          key: e.key,
+          name: titleName(e, sex),
+          on: owned.has(e.key),
+          text: e.description ?? e.notes ?? '',
+          tags: [e.permanent ? null : t('plan.canBeLost'), likely.has(e.key) && !owned.has(e.key) ? t('planner.likelyYours') : null],
           gain: null as number | null,
-          pct: titlePct(catalog, t),
+          pct: titlePct(catalog, e),
           sprite: null as string[] | null,
         }))
       : kind === 'animus'
@@ -61,7 +63,7 @@ export function TitlesPanel({
             key: e.key,
             name: e.name,
             on: owned.has(e.key),
-            text: `${e.difficulty}${e.rare ? ', very rare' : ''}${character && bestiaryDone(character, e.key) ? ' · entry complete' : ''}`,
+            text: `${e.difficulty}${e.rare ? t('plan.veryRareSuffix') : ''}${character && bestiaryDone(character, e.key) ? ` · ${t('titles.entryComplete')}` : ''}`,
             tags: [null, null] as (string | null)[],
             gain: null as number | null,
             pct: animusPct(catalog, e),
@@ -73,7 +75,7 @@ export function TitlesPanel({
               key: e.key,
               name: e.name,
               on: owned.has(e.key),
-              text: `${e.difficulty}${character && bestiaryDone(character, e.key) ? ' · entry complete' : ''}`,
+              text: `${e.difficulty}${character && bestiaryDone(character, e.key) ? ` · ${t('titles.entryComplete')}` : ''}`,
               tags: [null, null] as (string | null)[],
               gain: echoPointsFor(e.difficulty) as number | null,
               pct: null as number | null,
@@ -104,7 +106,7 @@ export function TitlesPanel({
 
   const countLabel = (
     <span className="filters-count muted small num">
-      {visible.length.toLocaleString()} {kind === 'titles' ? (visible.length === 1 ? 'title' : 'titles') : visible.length === 1 ? 'creature' : 'creatures'}
+      {kind === 'titles' ? t('planner.titlesN', { n: visible.length }) : t('titles.creaturesN', { n: visible.length })}
     </span>
   )
 
@@ -117,7 +119,7 @@ export function TitlesPanel({
             <input
               className="input"
               type="search"
-              placeholder={kind === 'titles' ? `Search ${rows.length} titles or how to get them` : `Search ${rows.length} creatures`}
+              placeholder={kind === 'titles' ? t('titles.searchTitles', { n: rows.length }) : t('titles.searchCreatures', { n: rows.length })}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
@@ -129,16 +131,16 @@ export function TitlesPanel({
         {character && (
           <div className="filters-show">
             <Segmented
-              label="Show"
+              label={t('filter.show')}
               value={filter}
               onChange={(f) => {
                 setFilter(f)
                 setLimit(PAGE)
               }}
               options={[
-                { value: 'all', label: 'All' },
-                { value: 'have', label: `Have (${have})` },
-                { value: 'missing', label: `Missing (${rows.length - have})` },
+                { value: 'all', label: t('filter.all') },
+                { value: 'have', label: t('filter.have', { n: have }) },
+                { value: 'missing', label: t('filter.missing', { n: rows.length - have }) },
               ]}
             />
             {countLabel}
@@ -147,7 +149,7 @@ export function TitlesPanel({
         {rated ? (
           <div className="filters-bar">
             <label className="filter-select">
-              <span>Rarity</span>
+              <span>{t('filter.rarity')}</span>
               <select
                 className="select"
                 value={tier ?? ''}
@@ -156,20 +158,20 @@ export function TitlesPanel({
                   setLimit(PAGE)
                 }}
               >
-                <option value="">Any</option>
-                {TIERS.map((t) => (
-                  <option key={t} value={t} disabled={!tierCounts[t]}>
-                    {TIER_LABEL[t]} ({tierCounts[t] ?? 0})
+                <option value="">{t('filter.any')}</option>
+                {TIERS.map((x) => (
+                  <option key={x} value={x} disabled={!tierCounts[x]}>
+                    {TIER_LABEL[x]} ({tierCounts[x] ?? 0})
                   </option>
                 ))}
               </select>
             </label>
             <label className="filter-select">
-              <span>Sort</span>
+              <span>{t('planner.sort')}</span>
               <select className="select" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-                <option value="rarest">Rarest first</option>
-                <option value="common">Most common first</option>
-                <option value="name">A–Z</option>
+                <option value="rarest">{t('filter.rarest')}</option>
+                <option value="common">{t('filter.common')}</option>
+                <option value="name">{t('filter.az')}</option>
               </select>
             </label>
             {!character && countLabel}
@@ -180,17 +182,17 @@ export function TitlesPanel({
       </div>
       {kind === 'titles' && character?.profile?.titles != null && (
         <p className="small">
-          Tibia.com shows <b>{character.profile.titles}</b> unlocked titles, and that number is what your score uses.
-          Mark which ones they are{owned.size ? ` (${owned.size} so far)` : ''} so the plan knows what's still missing.
+          {tr('titles.profileNote', { n: <b>{character.profile.titles}</b> })}{' '}
+          {owned.size ? t('titles.markSoFar', { n: owned.size }) : t('titles.mark')}
         </p>
       )}
       {character && !editable && (
         <p className="muted small">
           {kind === 'titles'
-            ? 'Tibia.com shows how many titles a character has, not which. Tick the ones your character has (press Edit).'
+            ? t('titles.readonlyTitles')
             : kind === 'animus'
-              ? 'An Animus Mastery drops from creatures whose bestiary entry is complete. Char Bazaar snapshots fill these in; tick new ones (press Edit).'
-              : 'Defeating a creature’s first Echo Warden gives bonus charm points. Nothing public records them, so tick the ones you have (press Edit). No rarity: auctions don’t show them.'}
+              ? t('titles.readonlyAnimus')
+              : t('titles.readonlyEcho')}
         </p>
       )}
       <ul className="plan-list card">
@@ -217,32 +219,32 @@ export function TitlesPanel({
                 <b>{r.name}</b>
                 {rated && <TierBadge pct={r.pct} />}
                 {r.tags.map(
-                  (t) =>
-                    t && (
-                      <span key={t} className={t === 'Likely yours' ? 'tag tag-ok' : 'tag'}>
-                        {t}
+                  (tag, ti) =>
+                    tag && (
+                      <span key={tag} className={ti === 1 ? 'tag tag-ok' : 'tag'}>
+                        {tag}
                       </span>
                     ),
                 )}
               </div>
               <div className="plan-meta">
                 {r.text}
-                {rated && ` · ${r.pct == null ? 'none seen' : `${formatPct(r.pct)} of characters`}`}
+                {rated && ` · ${r.pct == null ? t('card.noneSeen') : t('card.pctOfChars', { pct: formatPct(r.pct) })}`}
               </div>
             </div>
             {r.gain != null && (
-              <span className={r.on ? 'gain gain-have' : 'gain'} title="Charm points">
+              <span className={r.on ? 'gain gain-have' : 'gain'} title={t('titles.charmPoints')}>
                 {r.on ? '' : '+'}
                 {r.gain}
               </span>
             )}
           </li>
         ))}
-        {!visible.length && <li className="plan-row muted">Nothing matches.</li>}
+        {!visible.length && <li className="plan-row muted">{t('filter.nothingMatches')}</li>}
       </ul>
       {visible.length > limit && (
         <button type="button" className="btn btn-sm" style={{ alignSelf: 'center' }} onClick={() => setLimit((l) => l + PAGE * 2)}>
-          Show more ({(visible.length - limit).toLocaleString()} left)
+          {t('planner.showMore', { n: visible.length - limit })}
         </button>
       )}
     </div>

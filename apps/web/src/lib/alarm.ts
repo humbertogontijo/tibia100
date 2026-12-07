@@ -1,3 +1,5 @@
+import { labels } from '../i18n'
+
 /**
  * Synthesized alarm sounds and a scheduler that queues them on the Web Audio clock.
  *
@@ -11,13 +13,13 @@
  * would play late), so callers should `unlockAudio()` from a click and show `audioLocked()`.
  */
 
-export const ALARM_SOUNDS = {
-  pulse: 'Triple beep',
-  chime: 'Soft chime',
-  bell: 'Rising alert',
-  horn: 'Two-tone siren',
-} as const
-export type AlarmSound = keyof typeof ALARM_SOUNDS
+export type AlarmSound = 'pulse' | 'chime' | 'bell' | 'horn'
+export const ALARM_SOUNDS: Record<AlarmSound, string> = labels({
+  pulse: 'sound.pulse',
+  chime: 'sound.chime',
+  bell: 'sound.bell',
+  horn: 'sound.horn',
+})
 
 export type AlarmSettings = { sound: AlarmSound; volume: number; repeats: number }
 

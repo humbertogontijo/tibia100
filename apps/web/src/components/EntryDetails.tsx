@@ -25,6 +25,7 @@ import { outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { Dialog, Sprite, StepBar, TierBadge } from './ui'
+import { fmt, fmtDate, t, useLang, useT } from '../i18n'
 
 const WIKI = 'https://tibia.fandom.com/wiki/'
 
@@ -48,10 +49,9 @@ export function auctionUrl(auctionId: number): string {
   return `https://www.tibia.com/charactertrade/?subtopic=pastcharactertrades&page=details&auctionid=${auctionId}`
 }
 
-const dateFmt = new Intl.DateTimeFormat(undefined, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
-const fmtDate = (d: string) => {
-  const t = Date.parse(`${d}T00:00:00Z`)
-  return Number.isNaN(t) ? d : dateFmt.format(t)
+const fmtDay = (d: string) => {
+  const ms = Date.parse(`${d}T00:00:00Z`)
+  return Number.isNaN(ms) ? d : fmtDate(ms, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
 function art(metric: Metric, entry: AnyEntry): string | string[] | null {
@@ -89,6 +89,7 @@ export function EntryDetailsDialog({
   /** Bestiary / bosstiary: the character's step (-1 or undefined: unknown). */
   ownedStep?: number
 }) {
+  useLang()
   if (!entry) return null
 
   const outfitEntry = metric === 'outfit' ? (entry as OutfitEntry) : null
@@ -119,27 +120,33 @@ export function EntryDetailsDialog({
         )}
         <div className="grow" style={{ minWidth: 0 }}>
           <div className="details-stats">
-            <span className={`details-pct tier-${tier}`}>{pct == null ? 'None seen' : formatPct(pct)}</span>
+            <span className={`details-pct tier-${tier}`}>{pct == null ? t('ui.noneSeen') : formatPct(pct)}</span>
             <TierBadge tier={tier} />
           </div>
           <p className="muted small" style={{ marginTop: 4 }}>
             {holders == null
               ? creature
-                ? `No character in the bazaar sample has it ${creature === 'bosstiary' ? 'at Mastery' : 'completed'}.`
-                : 'No character in the bazaar sample has it.'
-              : `${holders.toLocaleString()} ${holders === 1 ? 'character' : 'characters'}${
-                  creature ? (creature === 'bosstiary' ? ' at Mastery' : ' completed') : ''
-                }${
-                  outfit && outfit.addonRule !== 'none'
-                    ? ` with ${outfit.addonRule === 'one' ? 'an addon' : 'both addons'}`
-                    : ''
-                }${odds ? ` · ${odds}` : ''}`}
+                ? creature === 'bosstiary'
+                  ? t('details.noneMastery')
+                  : t('details.noneCompleted')
+                : t('details.none')
+              : `${t(
+                  creature
+                    ? creature === 'bosstiary'
+                      ? 'details.holdersMastery'
+                      : 'details.holdersCompleted'
+                    : outfit && outfit.addonRule !== 'none'
+                      ? outfit.addonRule === 'one'
+                        ? 'details.holdersOneAddon'
+                        : 'details.holdersBoth'
+                      : 'details.holders',
+                  { n: holders },
+                )}${odds ? ` · ${odds}` : ''}`}
           </p>
           {outfit && outfit.holders != null && outfit.addonRule !== 'none' && (
             <p className="muted small">
-              Outfit: {outfit.holders.toLocaleString()} · Addon 1: {outfit.addons[0].toLocaleString()} · Addon 2:{' '}
-              {outfit.addons[1].toLocaleString()}
-              {outfit.addonRule === 'one' ? ' (only one can be had)' : ` · Both: ${outfit.addons[2].toLocaleString()}`}
+              {t('details.addonCounts', { outfit: outfit.holders, a1: outfit.addons[0], a2: outfit.addons[1] })}
+              {outfit.addonRule === 'one' ? ` ${t('details.onlyOne')}` : ` · ${t('details.both', { n: outfit.addons[2] })}`}
             </p>
           )}
           {creature && owned && (
@@ -147,14 +154,14 @@ export function EntryDetailsDialog({
               {ownedStep != null && ownedStep >= 0 ? (
                 <StepBar metric={creature} step={ownedStep} />
               ) : (
-                <span className="step-unknown">This character: step unknown</span>
+                <span className="step-unknown">{t('details.stepUnknown')}</span>
               )}
             </div>
           )}
           <div className="details-actions">
-            {owned && !creature && <span className="details-owned-tag">✓ This character has it</span>}
+            {owned && !creature && <span className="details-owned-tag">✓ {t('details.hasIt')}</span>}
             <a className="btn btn-sm" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
-              Open on TibiaWiki ↗
+              {t('details.wiki')}
             </a>
           </div>
         </div>
@@ -168,13 +175,17 @@ export function EntryDetailsDialog({
         <div className="details-text">
           {ach.description && <p>{ach.description}</p>}
           <p className="muted small">
-            {[ach.points != null ? `${ach.points} points` : null, ach.grade != null ? `Grade ${ach.grade}` : null, ach.secret ? 'Secret' : null]
+            {[
+              ach.points != null ? t('details.points', { n: ach.points }) : null,
+              ach.grade != null ? t('cat.grade', { n: ach.grade }) : null,
+              ach.secret ? t('plan.secret') : null,
+            ]
               .filter(Boolean)
               .join(' · ')}
           </p>
           {ach.spoiler && (
             <details className="spoiler">
-              <summary>How to get it (spoiler)</summary>
+              <summary>{t('details.spoiler')}</summary>
               <p>{ach.spoiler}</p>
             </details>
           )}
@@ -210,6 +221,7 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
   const [query, setQuery] = useState('')
   const q = fold(useDeferredValue(query))
   const [rows, setRows] = useState<Load<{ rows: AuctionRow[]; total: number }>>({ status: 'loading' })
+  const t = useT()
 
   useEffect(() => {
     let live = true
@@ -249,14 +261,14 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
   return (
     <section>
       <h3 className="details-h">
-        Characters sold with it <span className="muted">· {n.toLocaleString()}</span>
+        {t('details.soldWith')} <span className="muted">· {fmt(n)}</span>
       </h3>
       {n > 5 && (
         <input
           className="input holder-search"
           type="search"
-          placeholder="Find a character, world or vocation…"
-          aria-label="Find a character, world or vocation"
+          placeholder={t('details.findPh')}
+          aria-label={t('details.find')}
           value={query}
           onChange={(e) => {
             setQuery(e.target.value)
@@ -265,18 +277,18 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
         />
       )}
       {set.status === 'error' || rows.status === 'error' ? (
-        <p className="muted small">Couldn’t load the list. Check your connection and try again.</p>
+        <p className="muted small">{t('details.loadError')}</p>
       ) : rows.status === 'loading' ? (
-        <p className="muted small holder-status">{q ? `Searching ${n.toLocaleString()} auctions…` : 'Loading…'}</p>
+        <p className="muted small holder-status">{q ? t('details.searching', { n }) : t('details.loading')}</p>
       ) : rows.value.total === 0 ? (
         <p className="muted small holder-status">
           {q ? (
-            <>
-              No sold character matching “{query.trim()}” had this. Only characters sold on the Char Bazaar since{' '}
-              {catalog.window.from ? fmtDate(catalog.window.from) : 'tracking began'} are included.
-            </>
+            t('details.noMatch', {
+              query: query.trim(),
+              since: catalog.window.from ? fmtDay(catalog.window.from) : t('details.trackingBegan'),
+            })
           ) : (
-            'No bazaar characters recorded with this.'
+            t('details.noneRecorded')
           )}
         </p>
       ) : (
@@ -288,31 +300,33 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
                   {name}
                 </a>
                 <span className="muted small">
-                  Level {level} {vocation} · {world}
+                  {t('details.levelVoc', { level, vocation })} · {world}
                 </span>
-                <span className="muted small num holder-date">{fmtDate(date)}</span>
+                <span className="muted small num holder-date">{fmtDay(date)}</span>
               </li>
             ))}
           </ul>
           <div className="holder-pager">
             <span className="muted small num">
-              {(page * PAGE_SIZE + 1).toLocaleString()}–{Math.min(total!, (page + 1) * PAGE_SIZE).toLocaleString()} of{' '}
-              {total!.toLocaleString()}
-              {q ? ' matches' : ''}
+              {t(q ? 'details.rangeMatches' : 'details.range', {
+                from: page * PAGE_SIZE + 1,
+                to: Math.min(total!, (page + 1) * PAGE_SIZE),
+                n: total!,
+              })}
             </span>
             {pages > 1 && (
               <span className="holder-pager-btns">
                 <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                  Newer
+                  {t('details.newer')}
                 </button>
                 <button type="button" className="btn btn-sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
-                  Older
+                  {t('details.older')}
                 </button>
               </span>
             )}
           </div>
           <p className="muted small" style={{ marginTop: 6 }}>
-            Newest auction first. Names open the finished auction on tibia.com.
+            {t('details.newestFirst')}
           </p>
         </>
       )}
@@ -327,9 +341,10 @@ function StepReach({ metric, steps, population }: { metric: CreatureMetric; step
     return { s, n, pct: population ? (100 * n) / population : 0 }
   })
   const top = Math.max(...rows.map((r) => r.pct), 0.0001)
+  const t = useT()
   return (
     <div className="step-reach">
-      <h4 className="small">Progress among {population.toLocaleString()} bazaar characters</h4>
+      <h4 className="small">{t('details.progressAmong', { n: population })}</h4>
       {rows.map(({ s, n, pct }) => (
         <div key={s} className={`step-reach-row${s === STEP_MAX[metric] ? ' done' : ''}`}>
           <StepBar metric={metric} step={s} showLabel={false} />
@@ -338,7 +353,7 @@ function StepReach({ metric, steps, population }: { metric: CreatureMetric; step
             <span style={{ width: `${(100 * pct) / top}%` }} />
           </span>
           <span className="num small">
-            {formatPct(pct)} <span className="muted">· {n.toLocaleString()}</span>
+            {formatPct(pct)} <span className="muted">· {fmt(n)}</span>
           </span>
         </div>
       ))}

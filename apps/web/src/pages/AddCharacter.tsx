@@ -14,6 +14,7 @@ import {
   type BazaarMatch,
   type TibiaDataCharacter,
 } from '../data/lookup'
+import { fmt, fmtDate, tr, useT } from '../i18n'
 
 const VOCATIONS = [
   'None',
@@ -37,6 +38,7 @@ export function AddCharacterPage() {
   const characters = useCharacters()
   const navigate = useNavigate()
   const toast = useToast()
+  const t = useT()
 
   const searched = params.get('name')?.trim() ?? ''
   const auctionParam = Number(params.get('auction'))
@@ -68,7 +70,7 @@ export function AddCharacterPage() {
     if (tibiaName) {
       findOnTibia(tibiaName).then(
         (c) => live && setTibia(c ? { state: 'found', value: c } : { state: 'missing' }),
-        () => live && setTibia({ state: 'error', message: 'TibiaData is unavailable right now, so fill in the details below' }),
+        () => live && setTibia({ state: 'error', message: t('add.tibiaDown') }),
       )
     } else {
       setTibia({ state: 'idle' })
@@ -81,14 +83,14 @@ export function AddCharacterPage() {
   // Prefill: live TibiaData beats the (older) auction snapshot.
   useEffect(() => {
     const b = bazaar.state === 'found' ? bazaar.value : null
-    const t = tibia.state === 'found' ? tibia.value : null
-    if (!b && !t) return
+    const d = tibia.state === 'found' ? tibia.value : null
+    if (!b && !d) return
     setForm((f) => ({
-      name: t?.name ?? b?.name ?? f.name,
-      world: t?.world || b?.world || f.world,
-      vocation: t?.vocation || b?.vocation || f.vocation,
-      level: String(t?.level || b?.level || f.level || ''),
-      sex: t?.sex ?? b?.sex ?? f.sex,
+      name: d?.name ?? b?.name ?? f.name,
+      world: d?.world || b?.world || f.world,
+      vocation: d?.vocation || b?.vocation || f.vocation,
+      level: String(d?.level || b?.level || f.level || ''),
+      sex: d?.sex ?? b?.sex ?? f.sex,
     }))
   }, [bazaar, tibia])
 
@@ -144,7 +146,7 @@ export function AddCharacterPage() {
           : {}),
       }),
     )
-    toast(snap ? `${c.name} added with the Char Bazaar snapshot` : `${c.name} added`)
+    toast(snap ? t('add.addedSnap', { name: c.name }) : t('add.added', { name: c.name }))
     navigate(`/c/${c.id}`)
   }
 
@@ -152,14 +154,14 @@ export function AddCharacterPage() {
     <div className="add-layout">
       <div className="page-head">
         <div>
-          <h1>Add a character</h1>
-          <p>Type the exact in-game name. We check our Char Bazaar archive and TibiaData, then fill in what we can.</p>
+          <h1>{t('add.title')}</h1>
+          <p>{t('add.sub')}</p>
         </div>
       </div>
 
       <form className="card card-pad stack gap-12" onSubmit={search} role="search">
         <label className="field-label" htmlFor="lookup-name">
-          Character name
+          {t('home.charName')}
         </label>
         <div className="row gap-8">
           <input
@@ -167,35 +169,31 @@ export function AddCharacterPage() {
             className="input"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="e.g. Zero Curse"
+            placeholder={t('add.namePh')}
             autoComplete="off"
             autoFocus={!searched}
           />
           <button type="submit" className="btn btn-primary" disabled={!query.trim() || !catalog}>
-            <IconSearch /> Look up
+            <IconSearch /> {t('add.lookUp')}
           </button>
         </div>
         {searched && (
           <div className="lookup-status">
             <StatusLine
               status={bazaar}
-              loading="Searching the Char Bazaar archive…"
+              loading={t('add.searching')}
               found={(m) =>
                 auctionId
-                  ? `Char Bazaar auction #${m.auctionId} (sold ${formatDate(m.auctionDate)})`
-                  : `Found in the Char Bazaar archive (sold ${formatDate(m.auctionDate)})`
+                  ? t('add.foundAuction', { id: String(m.auctionId), date: formatDate(m.auctionDate) })
+                  : t('add.foundArchive', { date: formatDate(m.auctionDate) })
               }
-              missing={
-                auctionId
-                  ? `Auction #${auctionId} is not in the Char Bazaar archive`
-                  : 'Not in the Char Bazaar archive (only characters that were sold are)'
-              }
+              missing={auctionId ? t('add.auctionMissing', { id: String(auctionId) }) : t('add.archiveMissing')}
             />
             <StatusLine
               status={tibia}
-              loading="Checking TibiaData…"
-              found={(t) => `Found on TibiaData: level ${t.level} ${t.vocation}, ${t.world}`}
-              missing="TibiaData has no character with this name"
+              loading={t('add.checking')}
+              found={(d) => t('add.foundTibia', { level: d.level, vocation: d.vocation, world: d.world })}
+              missing={t('add.tibiaMissing')}
             />
           </div>
         )}
@@ -209,38 +207,38 @@ export function AddCharacterPage() {
 
           <div className="card card-pad stack gap-16">
             <div>
-              <h2 className="section-title">Character details</h2>
+              <h2 className="section-title">{t('add.details')}</h2>
               <p className="muted small" style={{ marginTop: 4 }}>
                 {tibia.state === 'found' || bazaar.state === 'found'
-                  ? 'Filled in for you. Adjust anything that looks off.'
-                  : "We couldn't look this character up, so fill these in yourself. Only the name is required."}
+                  ? t('add.filled')
+                  : t('add.notFilled')}
               </p>
             </div>
             <div className="form-grid">
               <div className="field">
                 <label className="field-label" htmlFor="f-name">
-                  Name
+                  {t('char.name')}
                 </label>
                 <input id="f-name" className="input" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </div>
               <div className="field">
                 <label className="field-label" htmlFor="f-world">
-                  World
+                  {t('char.world')}
                 </label>
                 <Combobox
                   id="f-world"
                   value={form.world}
                   onChange={(world) => setForm({ ...form, world })}
                   options={catalog?.worlds ?? []}
-                  placeholder="Start typing… e.g. Antica"
+                  placeholder={t('add.worldPh')}
                 />
               </div>
               <div className="field">
                 <label className="field-label" htmlFor="f-voc">
-                  Vocation
+                  {t('char.vocation')}
                 </label>
                 <select id="f-voc" className="select" value={form.vocation} onChange={(e) => setForm({ ...form, vocation: e.target.value })}>
-                  <option value="">Choose…</option>
+                  <option value="">{t('add.choose')}</option>
                   {VOCATIONS.map((v) => (
                     <option key={v}>{v}</option>
                   ))}
@@ -248,7 +246,7 @@ export function AddCharacterPage() {
               </div>
               <div className="field">
                 <label className="field-label" htmlFor="f-level">
-                  Level
+                  {t('char.level')}
                 </label>
                 <input
                   id="f-level"
@@ -262,17 +260,17 @@ export function AddCharacterPage() {
                 />
               </div>
               <div className="field">
-                <span className="field-label">Sex</span>
+                <span className="field-label">{t('char.sex')}</span>
                 <Segmented
-                  label="Sex"
+                  label={t('char.sex')}
                   value={form.sex}
                   onChange={(sex) => setForm({ ...form, sex })}
                   options={[
-                    { value: 'male', label: 'Male' },
-                    { value: 'female', label: 'Female' },
+                    { value: 'male', label: t('char.male') },
+                    { value: 'female', label: t('char.female') },
                   ]}
                 />
-                <span className="field-hint">Used to show the right outfit sprites.</span>
+                <span className="field-hint">{t('add.sexHint')}</span>
               </div>
             </div>
           </div>
@@ -281,20 +279,20 @@ export function AddCharacterPage() {
             <div className="banner">
               <IconInfo />
               <span className="grow">
-                You already have <b>{existing.name}</b> saved.
+                {tr('add.already', { name: <b>{existing.name}</b> })}
               </span>
               <Link to={`/c/${existing.id}`} className="btn btn-sm">
-                Open it
+                {t('add.openIt')}
               </Link>
             </div>
           )}
 
           <div className="row gap-8" style={{ justifyContent: 'flex-end' }}>
             <Link to="/" className="btn btn-ghost">
-              Cancel
+              {t('common.cancel')}
             </Link>
             <button type="submit" className="btn btn-primary btn-lg" disabled={!form.name.trim()}>
-              {bazaar.state === 'found' && useSnapshot ? 'Add with snapshot' : 'Add character'}
+              {bazaar.state === 'found' && useSnapshot ? t('add.withSnapshot') : t('acct.addCharacter')}
             </button>
           </div>
         </form>
@@ -343,17 +341,17 @@ function SnapshotCard({
   checked: boolean
   onChange: (v: boolean) => void
 }) {
+  const t = useT()
   return (
     <div className="found">
       <div>
-        <span className="eyebrow">Char Bazaar snapshot</span>
+        <span className="eyebrow">{t('src.snapshot')}</span>
         <h2 className="section-title" style={{ marginTop: 4 }}>
-          {match.name} was sold on {formatDate(match.auctionDate)}
+          {t('add.soldOn', { name: match.name, date: formatDate(match.auctionDate) })}
         </h2>
         <p className="muted small" style={{ marginTop: 4 }}>
-          Level {match.level} {match.vocation} on {match.world}. The auction page listed everything below, and it's yours to
-          import as a starting point. You can update it afterwards.{' '}
-          {match.auctionId > 0 ? <Link to={snapshotPath(match.auctionId)}>View full snapshot</Link> : null}
+          {t('add.snapText', { level: match.level ?? '', vocation: match.vocation, world: match.world })}{' '}
+          {match.auctionId > 0 ? <Link to={snapshotPath(match.auctionId)}>{t('add.viewSnap')}</Link> : null}
         </p>
       </div>
       <div className="found-stats">
@@ -365,7 +363,7 @@ function SnapshotCard({
               <div className="v">{unknown ? '—' : n}</div>
               <div className="l">
                 {METRIC_LABEL[m]}
-                {unknown ? ' (not captured)' : ` / ${catalog[m].length}`}
+                {unknown ? ` ${t('add.notCaptured')}` : ` / ${fmt(catalog[m].length)}`}
               </div>
             </div>
           )
@@ -374,9 +372,9 @@ function SnapshotCard({
       <label className="toggle">
         <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
         <span>
-          <b>Import this snapshot</b>
+          <b>{t('add.importSnap')}</b>
           <br />
-          <span className="muted small">Untick if this isn't your character (names can be reused after a sale).</span>
+          <span className="muted small">{t('add.untick')}</span>
         </span>
       </label>
     </div>
@@ -384,5 +382,5 @@ function SnapshotCard({
 }
 
 function formatDate(iso: string): string {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return fmtDate(`${iso}T12:00:00Z`, { year: 'numeric', month: 'short', day: 'numeric' })
 }

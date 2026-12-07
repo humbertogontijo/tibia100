@@ -28,36 +28,37 @@ import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { EntryDetailsDialog } from './EntryDetails'
 import { IconSearch } from './icons'
 import { CheckButton, RarityCell, Segmented, Sprite, StepBar, TierBadge } from './ui'
+import { fmt, fmtDate, labels, t, useLang, useT } from '../i18n'
 
 type Ownership = 'all' | 'owned' | 'missing'
 type Sort = 'rarest' | 'common' | 'name' | 'recent'
 
 const PAGE = 120
 
-const addedFmt = new Intl.DateTimeFormat(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+const addedFmt = (d: number) => fmtDate(d, { month: 'short', day: 'numeric', year: 'numeric' })
 
-const ACH_CATEGORY_LABEL: Record<string, string> = {
-  quest: 'Quests',
-  misc: 'Misc',
-  bestiary: 'Bestiary',
-  outfits: 'Outfits',
-  mounts: 'Mounts',
-  hive: 'Hive',
-  world_change: 'World changes',
-  mini_world_change: 'Mini world changes',
-  bigfoots_burden: "Bigfoot's Burden",
-  raid: 'Raids',
-  world_task: 'World tasks',
-  cyclopedia_map: 'Map',
-  paw_and_fur: 'Paw and Fur',
-  weapon_proficiency: 'Proficiency',
-  umbral: 'Umbral',
-}
+const ACH_CATEGORY_LABEL: Record<string, string> = labels({
+  quest: 'achCat.quest',
+  misc: 'achCat.misc',
+  bestiary: 'achCat.bestiary',
+  outfits: 'achCat.outfits',
+  mounts: 'achCat.mounts',
+  hive: 'achCat.hive',
+  world_change: 'achCat.world_change',
+  mini_world_change: 'achCat.mini_world_change',
+  bigfoots_burden: 'achCat.bigfoots_burden',
+  raid: 'achCat.raid',
+  world_task: 'achCat.world_task',
+  cyclopedia_map: 'achCat.cyclopedia_map',
+  paw_and_fur: 'achCat.paw_and_fur',
+  weapon_proficiency: 'achCat.weapon_proficiency',
+  umbral: 'achCat.umbral',
+})
 
 function facetOf(metric: Metric, e: AnyEntry): string | null {
   switch (metric) {
     case 'achievement':
-      return ACH_CATEGORY_LABEL[(e as AchievementEntry).category] ?? 'Misc'
+      return ACH_CATEGORY_LABEL[(e as AchievementEntry).category] ?? t('achCat.misc')
     case 'bestiary':
       return (e as BestiaryEntry).class
     case 'bosstiary':
@@ -69,14 +70,14 @@ function facetOf(metric: Metric, e: AnyEntry): string | null {
   }
 }
 
-const FACET_LABEL: Record<Metric, string> = {
-  achievement: 'Category',
-  bestiary: 'Class',
-  bosstiary: 'Class',
-  quest: 'Type',
-  outfit: 'Type',
-  mount: 'Type',
-}
+const FACET_LABEL: Record<Metric, string> = labels({
+  achievement: 'facet.category',
+  bestiary: 'facet.class',
+  bosstiary: 'facet.class',
+  quest: 'facet.type',
+  outfit: 'facet.type',
+  mount: 'facet.type',
+})
 
 /** `pct`: the entry's rarity (outfits: complete, i.e. with their addons). `complete`: owned and, for
  * outfits, with every addon it can have. */
@@ -123,6 +124,7 @@ export function CategoryPanel({
   const [opened, setOpened] = useState<AnyEntry | null>(null)
   // Clicking an entry always opens its details; in edit mode the checkbox marks it.
   const onOpen = (entry: AnyEntry) => setOpened(entry)
+  const lang = useLang()
 
   const owned = useMemo(() => {
     if (!character) return new Map<string, number>()
@@ -158,7 +160,8 @@ export function CategoryPanel({
       if (f) counts.set(f, (counts.get(f) ?? 0) + 1)
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([f]) => f)
-  }, [rows, metric])
+    // `lang`: achievement categories are translated.
+  }, [rows, metric, lang])
 
   const ownedCount = rows.filter((r) => r.owned).length
   // Outfits without all their addons still count as missing.
@@ -213,7 +216,7 @@ export function CategoryPanel({
   }, [rows])
   const countLabel = (
     <span className="filters-count muted small num">
-      {visible.length.toLocaleString()} {visible.length === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}
+      {fmt(visible.length)} {visible.length === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}
     </span>
   )
   const grid = metric === 'outfit' || metric === 'mount'
@@ -225,11 +228,11 @@ export function CategoryPanel({
         <div className="filters-top">
           <label className="search">
             <IconSearch />
-            <span className="sr-only">Search {METRIC_LABEL[metric]}</span>
+            <span className="sr-only">{t('cat.search', { what: METRIC_LABEL[metric] })}</span>
             <input
               className="input"
               type="search"
-              placeholder={`Search ${catalog[metric].length.toLocaleString()} ${METRIC_LABEL[metric].toLowerCase()}…`}
+              placeholder={t('cat.searchN', { n: catalog[metric].length, what: METRIC_LABEL[metric].toLowerCase() })}
               value={query}
               onChange={(e) => {
                 setQuery(e.target.value)
@@ -242,19 +245,19 @@ export function CategoryPanel({
         {character && (
           <div className="filters-show">
             <Segmented
-              label="Show"
+              label={t('filter.show')}
               value={ownership}
               onChange={(v) => {
                 setOwnership(v)
                 setLimit(PAGE)
               }}
               options={[
-                { value: 'all', label: 'All' },
+                { value: 'all', label: t('filter.all') },
                 {
                   value: 'owned',
                   label: (
                     <>
-                      {explore ? 'Has' : 'Mine'}
+                      {explore ? t('cat.has') : t('cat.mine')}
                       <span className="count">{ownedCount}</span>
                     </>
                   ),
@@ -263,7 +266,8 @@ export function CategoryPanel({
                   value: 'missing',
                   label: (
                     <>
-                      Missing<span className="count">{missingCount}</span>
+                      {t('cat.missing')}
+                      <span className="count">{missingCount}</span>
                     </>
                   ),
                 },
@@ -274,7 +278,7 @@ export function CategoryPanel({
         )}
         <div className="filters-bar">
           <label className="filter-select">
-            <span>Rarity</span>
+            <span>{t('filter.rarity')}</span>
             <select
               className="select"
               value={tier ?? ''}
@@ -283,17 +287,17 @@ export function CategoryPanel({
                 setLimit(PAGE)
               }}
             >
-              <option value="">Any</option>
-              {TIERS.map((t) => (
-                <option key={t} value={t} disabled={!tierCounts[t]}>
-                  {TIER_LABEL[t]} ({tierCounts[t] ?? 0})
+              <option value="">{t('filter.any')}</option>
+              {TIERS.map((x) => (
+                <option key={x} value={x} disabled={!tierCounts[x]}>
+                  {TIER_LABEL[x]} ({tierCounts[x] ?? 0})
                 </option>
               ))}
             </select>
           </label>
           {creatureMetric && character && (
             <label className="filter-select">
-              <span>Step</span>
+              <span>{t('cat.step')}</span>
               <select
                 className="select"
                 value={stepFilter}
@@ -302,16 +306,20 @@ export function CategoryPanel({
                   setLimit(PAGE)
                 }}
               >
-                <option value="">Any</option>
+                <option value="">{t('filter.any')}</option>
                 {[...STEP_LABEL[creatureMetric].keys()].reverse().map((st) => (
                   <option key={st} value={String(st)} disabled={!stepCounts.get(String(st))}>
                     {STEP_LABEL[creatureMetric][st]} ({stepCounts.get(String(st)) ?? 0})
                   </option>
                 ))}
                 {stepCounts.get('unknown') ? (
-                  <option value="unknown">Step unknown ({stepCounts.get('unknown')})</option>
+                  <option value="unknown">
+                    {t('cat.stepUnknown')} ({stepCounts.get('unknown')})
+                  </option>
                 ) : null}
-                <option value="none">Not started ({stepCounts.get('none') ?? 0})</option>
+                <option value="none">
+                  {t('cat.notStarted')} ({stepCounts.get('none') ?? 0})
+                </option>
               </select>
             </label>
           )}
@@ -326,7 +334,7 @@ export function CategoryPanel({
                   setLimit(PAGE)
                 }}
               >
-                <option value="">All</option>
+                <option value="">{t('filter.all')}</option>
                 {facets.map((f) => (
                   <option key={f} value={f}>
                     {f}
@@ -336,12 +344,12 @@ export function CategoryPanel({
             </label>
           )}
           <label className="filter-select">
-            <span>Sort</span>
+            <span>{t('planner.sort')}</span>
             <select className="select" value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
-              <option value="rarest">Rarest first</option>
-              <option value="common">Most common first</option>
-              <option value="name">A–Z</option>
-              {character && <option value="recent">Recently added</option>}
+              <option value="rarest">{t('filter.rarest')}</option>
+              <option value="common">{t('filter.common')}</option>
+              <option value="name">{t('filter.az')}</option>
+              {character && <option value="recent">{t('cat.recent')}</option>}
             </select>
           </label>
           {filtered && (
@@ -357,7 +365,7 @@ export function CategoryPanel({
                 setLimit(PAGE)
               }}
             >
-              Clear filters
+              {t('cat.clear')}
             </button>
           )}
           {!character && countLabel}
@@ -367,13 +375,13 @@ export function CategoryPanel({
       {visible.length === 0 ? (
         <div className="list">
           <div className="empty">
-            <h3>Nothing here</h3>
+            <h3>{t('cat.nothingHere')}</h3>
             <p>
               {ownership === 'owned' && !query
                 ? editable
-                  ? `No ${METRIC_LABEL[metric].toLowerCase()} marked yet. Switch to “All” and tick the ones you have.`
-                  : `No ${METRIC_LABEL[metric].toLowerCase()} recorded.`
-                : 'No matches for these filters.'}
+                  ? t('cat.noneMarked', { what: METRIC_LABEL[metric].toLowerCase() })
+                  : t('cat.noneRecorded', { what: METRIC_LABEL[metric].toLowerCase() })
+                : t('cat.noMatches')}
             </p>
           </div>
         </div>
@@ -411,7 +419,7 @@ export function CategoryPanel({
               rank={explore && (sort === 'rarest' || sort === 'common') ? i + 1 : undefined}
               added={
                 sort === 'recent' && character && r.owned
-                  ? addedFmt.format(addedAt(character, metric, r.entry.key))
+                  ? addedFmt(addedAt(character, metric, r.entry.key))
                   : undefined
               }
               showOwned={Boolean(character)}
@@ -427,14 +435,14 @@ export function CategoryPanel({
       {visible.length > shown.length && (
         <div className="list-more">
           <button type="button" className="btn btn-sm" onClick={() => setLimit((l) => l + PAGE * 2)}>
-            Show more ({(visible.length - shown.length).toLocaleString()} left)
+            {t('planner.showMore', { n: visible.length - shown.length })}
           </button>
         </div>
       )}
       <p className="muted small" style={{ marginTop: 10 }}>
         {editable
-          ? 'Tick the boxes to mark what you have, then Apply. Click anything for details.'
-          : 'Click anything for details and the characters that have it.'}
+          ? t('cat.editHint')
+          : t('cat.viewHint')}
       </p>
       <EntryDetailsDialog
         catalog={catalog}
@@ -474,6 +482,7 @@ function EntryRow({
   showCount?: boolean
 }) {
   const { entry, pct, owned } = row
+  const t = useT()
   const creature = isCreatureMetric(metric) ? metric : null
   const tier = tierOf(pct)
   const sub = subtitle(metric, entry)
@@ -502,7 +511,7 @@ function EntryRow({
       {rank != null ? (
         <span className="rank">{rank}</span>
       ) : editable ? (
-        <CheckButton on={owned} label={`I have ${entry.name}`} onToggle={onToggle} />
+        <CheckButton on={owned} label={t('cat.iHave', { name: entry.name })} onToggle={onToggle} />
       ) : null}
       <div style={{ minWidth: 0 }}>
         <div className="title">
@@ -513,24 +522,34 @@ function EntryRow({
           )}
           <span className="nm">{entry.name}</span>
           {metric === 'achievement' && (entry as AchievementEntry).grade != null && (
-            <span className="grade" aria-label={`Grade ${(entry as AchievementEntry).grade}`}>
+            <span className="grade" aria-label={t('cat.grade', { n: (entry as AchievementEntry).grade! })}>
               {'◆'.repeat((entry as AchievementEntry).grade!)}
             </span>
           )}
-          {metric === 'achievement' && (entry as AchievementEntry).secret && <span className="secret">Secret</span>}
+          {metric === 'achievement' && (entry as AchievementEntry).secret && <span className="secret">{t('plan.secret')}</span>}
           {tier !== 'common' && <TierBadge tier={tier} />}
         </div>
         {(sub || added || (showOwned && rank != null && owned)) && (
           <div className="desc">
-            {added && <b className="added-tag">Added {added}{sub ? ' · ' : ''}</b>}
+            {added && (
+              <b className="added-tag">
+                {t('cat.added', { date: added })}
+                {sub ? ' · ' : ''}
+              </b>
+            )}
             {sub}
-            {showOwned && rank != null && owned && <b style={{ color: 'var(--ok)' }}>{sub ? ' · ' : ''}You have this</b>}
+            {showOwned && rank != null && owned && (
+              <b style={{ color: 'var(--ok)' }}>
+                {sub ? ' · ' : ''}
+                {t('cat.youHave')}
+              </b>
+            )}
           </div>
         )}
         {creature && showOwned && (owned || editable) && (
           <div className="row-steps">
             {owned && row.step == null && !editable ? (
-              <span className="step-unknown">Step unknown</span>
+              <span className="step-unknown">{t('cat.stepUnknown')}</span>
             ) : (
               <StepBar
                 metric={creature}
@@ -556,7 +575,7 @@ function subtitle(metric: Metric, e: AnyEntry): string | null {
   switch (metric) {
     case 'achievement': {
       const a = e as AchievementEntry
-      return [a.points != null ? `${a.points} pts` : null, a.description].filter(Boolean).join(' · ') || null
+      return [a.points != null ? t('cat.pts', { n: a.points }) : null, a.description].filter(Boolean).join(' · ') || null
     }
     case 'bestiary': {
       const b = e as BestiaryEntry
@@ -566,7 +585,7 @@ function subtitle(metric: Metric, e: AnyEntry): string | null {
       return (e as BosstiaryEntry).class
     case 'quest': {
       const q = e as QuestEntry
-      return [q.premium ? 'Premium' : q.premium === false ? 'Free' : null, q.level ? `Level ${q.level}+` : null]
+      return [q.premium ? t('plan.premium') : q.premium === false ? t('cat.free') : null, q.level ? t('cat.levelPlus', { level: q.level }) : null]
         .filter(Boolean)
         .join(' · ') || null
     }
@@ -591,6 +610,7 @@ function OutfitCard({
   onOpen?: (entry: AnyEntry) => void
 }) {
   const o = row.entry as OutfitEntry
+  const t = useT()
   const look = sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female)
   const addons = row.addons ?? 0
   const tier = tierOf(row.pct)
@@ -606,8 +626,10 @@ function OutfitCard({
         onOpen ? () => onOpen(o) : null,
       )}
     >
-      {editable && <CheckButton on={row.owned} label={`I have ${o.name}`} onToggle={() => onChange(row.owned ? null : 0)} />}
-      {o.type === 'Special' && <span className="store-tag">Special</span>}
+      {editable && (
+        <CheckButton on={row.owned} label={t('cat.iHave', { name: o.name })} onToggle={() => onChange(row.owned ? null : 0)} />
+      )}
+      {o.type === 'Special' && <span className="store-tag">{t('cat.special')}</span>}
       <div className="art">
         <Sprite src={outfitSprite(look, row.owned ? addons : 3)} alt={o.name} />
       </div>
@@ -617,34 +639,39 @@ function OutfitCard({
         className="muted small num"
         title={
           hasAddons
-            ? `Share of characters with ${o.addonRule === 'one' ? 'an addon' : 'both addons'} / with the outfit`
-            : 'Share of characters with the outfit'
+            ? o.addonRule === 'one'
+              ? t('cat.shareOneAddon')
+              : t('cat.shareBoth')
+            : t('cat.shareOutfit')
         }
       >
         {o.holders == null ? (
-          'None seen'
+          t('ui.noneSeen')
         ) : hasAddons ? (
           <>
-            {o.addonRule === 'one' ? 'addon' : 'full'} {formatPct(row.pct)} · outfit {formatPct(holderPct(catalog, 'outfit', o))}
+            {o.addonRule === 'one' ? t('cat.addon') : t('cat.full')} {formatPct(row.pct)} · {t('cat.outfit')}{' '}
+            {formatPct(holderPct(catalog, 'outfit', o))}
           </>
         ) : (
-          <>{formatPct(row.pct)} · no addons</>
+          <>
+            {formatPct(row.pct)} · {t('cat.noAddons')}
+          </>
         )}
       </div>
       {editable && row.owned && hasAddons && (
         <div className="addon-pips" onClick={(e) => e.stopPropagation()}>
           <button type="button" className="pip" aria-pressed={(addons & 1) > 0} onClick={() => toggleAddon(1)}>
-            Addon 1
+            {t('cat.addonN', { n: 1 })}
           </button>
           <button type="button" className="pip" aria-pressed={(addons & 2) > 0} onClick={() => toggleAddon(2)}>
-            Addon 2
+            {t('cat.addonN', { n: 2 })}
           </button>
         </div>
       )}
       {!editable && row.owned && hasAddons && (
         <div className={`small ${row.complete ? 'muted' : 'incomplete'}`}>
-          {addons === 3 ? 'Full addons' : addons ? `Addon ${addons}` : 'No addons'}
-          {row.complete && addons !== 3 ? ' (complete)' : ''}
+          {addons === 3 ? t('cat.fullAddons') : addons ? t('cat.addonN', { n: addons }) : t('cat.noAddonsCap')}
+          {row.complete && addons !== 3 ? ` ${t('cat.completeParen')}` : ''}
         </div>
       )}
     </div>
@@ -682,6 +709,7 @@ function MountCard({
   onOpen?: (entry: AnyEntry) => void
 }) {
   const m = row.entry as MountEntry
+  const t = useT()
   const tier = tierOf(row.pct)
   return (
     <div
@@ -692,13 +720,13 @@ function MountCard({
         onOpen ? () => onOpen(m) : null,
       )}
     >
-      {editable && <CheckButton on={row.owned} label={`I have ${m.name}`} onToggle={onToggle} />}
+      {editable && <CheckButton on={row.owned} label={t('cat.iHave', { name: m.name })} onToggle={onToggle} />}
       <div className="art">
         <Sprite src={mountSprite(m.ids[0] ?? m.key)} alt={m.name} />
       </div>
       <div className="nm">{m.name}</div>
       <TierBadge pct={row.pct} />
-      <div className="muted small num">{row.pct == null ? 'None seen' : formatPct(row.pct)}</div>
+      <div className="muted small num">{row.pct == null ? t('ui.noneSeen') : formatPct(row.pct)}</div>
     </div>
   )
 }

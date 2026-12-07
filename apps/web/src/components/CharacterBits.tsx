@@ -10,6 +10,7 @@ import { outfitSprite } from '../lib/sprites'
 import { ScoreBadge } from './Completion'
 import { useOpenEntry } from './EntryDetails'
 import { CheckButton, Dialog, Sprite, TierBadge } from './ui'
+import { t, useLang } from '../i18n'
 
 /** The character's look: their rarest owned outfit, else a monogram. */
 export function Avatar({
@@ -42,7 +43,7 @@ export function Avatar({
 }
 
 export function characterMeta(c: Character): string[] {
-  return [c.level != null ? `Level ${c.level}` : null, c.vocation || null, c.world || null].filter(
+  return [c.level != null ? t('plan.level', { level: c.level }) : null, c.vocation || null, c.world || null].filter(
     (x): x is string => Boolean(x),
   )
 }
@@ -50,6 +51,7 @@ export function characterMeta(c: Character): string[] {
 export function CharacterCard({ catalog, character }: { catalog: Catalog | null; character: Character }) {
   const [parts] = useScoreParts()
   const [resets] = useCountResets()
+  useLang()
   const completion = catalog ? completionOf(catalog, character, parts, resets) : null
   return (
     <Link to={`/c/${character.id}`} className="card char-card">
@@ -57,9 +59,9 @@ export function CharacterCard({ catalog, character }: { catalog: Catalog | null;
         <Avatar catalog={catalog} character={character} />
         <div className="grow">
           <h3>{character.name}</h3>
-          <div className="meta">{characterMeta(character).join(' · ') || 'No details yet'}</div>
+          <div className="meta">{characterMeta(character).join(' · ') || t('acct.noDetails')}</div>
         </div>
-        {character.source.kind === 'shared' && <span className="badge tier-common">Friend</span>}
+        {character.source.kind === 'shared' && <span className="badge tier-common">{t('card.friend')}</span>}
       </div>
       {completion && (
         <>
@@ -78,13 +80,14 @@ export function CharacterCard({ catalog, character }: { catalog: Catalog | null;
         </>
       )}
       {completion && completion.ratio === 0 && (
-        <span className="muted small">Fill in your bestiary, bosses, achievements and collection to see your score →</span>
+        <span className="muted small">{t('card.fillIn')}</span>
       )}
     </Link>
   )
 }
 
 export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
+  useLang()
   const tier = tierOf(item.pct)
   return (
     <div className={`rare-tile tier-${tier}`}>
@@ -93,7 +96,7 @@ export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
           {item.entry.name}
         </div>
         <div className="sub">
-          {sub ?? METRIC_LABEL[item.metric]} · {item.pct == null ? 'none seen' : formatPct(item.pct)}
+          {sub ?? METRIC_LABEL[item.metric]} · {item.pct == null ? t('card.noneSeen') : formatPct(item.pct)}
         </div>
       </div>
       <TierBadge tier={tier} />
@@ -126,6 +129,7 @@ export function Showcase({
   const [open, setOpen] = useState(false)
   const openEntry = useOpenEntry()
   const [choice, setChoice] = useState<string[]>([])
+  useLang()
 
   if (!rarest.length) return null
   return (
@@ -136,10 +140,10 @@ export function Showcase({
           key={showcaseId(o)}
           onClick={() => openEntry?.({ metric: o.metric, key: o.entry.key })}
           className={`showcase-badge tier-${tierOf(o.pct)}`}
-          title={`${METRIC_LABEL[o.metric]} · ${o.pct == null ? 'none seen on the Char Bazaar' : `${formatPct(o.pct)} of characters`}`}
+          title={`${METRIC_LABEL[o.metric]} · ${o.pct == null ? t('card.noneSeenBazaar') : t('card.pctOfChars', { pct: formatPct(o.pct) })}`}
         >
           <b>{o.entry.name}</b>
-          <small>{o.pct == null ? 'none seen' : formatPct(o.pct)}</small>
+          <small>{o.pct == null ? t('card.noneSeen') : formatPct(o.pct)}</small>
         </button>
       ))}
       {onPick && (
@@ -151,15 +155,15 @@ export function Showcase({
             setOpen(true)
           }}
         >
-          Change
+          {t('card.change')}
         </button>
       )}
       {onPick && (
         <Dialog
           open={open}
           onClose={() => setOpen(false)}
-          title="Show off"
-          subtitle={`Pick up to ${SHOWCASE_MAX} of your rarest things to show next to your name.`}
+          title={t('card.showOff')}
+          subtitle={t('card.showOffSub', { n: SHOWCASE_MAX })}
           footer={
             <>
               <button
@@ -170,11 +174,11 @@ export function Showcase({
                   setOpen(false)
                 }}
               >
-                Use my rarest
+                {t('card.useRarest')}
               </button>
               <span className="grow" />
               <button type="button" className="btn btn-ghost" onClick={() => setOpen(false)}>
-                Cancel
+                {t('common.cancel')}
               </button>
               <button
                 type="button"
@@ -185,7 +189,7 @@ export function Showcase({
                   setOpen(false)
                 }}
               >
-                Save
+                {t('common.save')}
               </button>
             </>
           }
@@ -209,7 +213,7 @@ export function Showcase({
                       <TierBadge pct={o.pct} />
                     </div>
                     <div className="plan-meta">
-                      {METRIC_LABEL[o.metric]} · {o.pct == null ? 'none seen' : `${formatPct(o.pct)} of characters`}
+                      {METRIC_LABEL[o.metric]} · {o.pct == null ? t('card.noneSeen') : t('card.pctOfChars', { pct: formatPct(o.pct) })}
                     </div>
                   </div>
                 </li>
@@ -217,7 +221,8 @@ export function Showcase({
             })}
           </ul>
           <p className="muted small" style={{ marginTop: 8 }}>
-            {choice.length} of {SHOWCASE_MAX} picked{choice.length >= SHOWCASE_MAX ? '. Untick one to pick another.' : '.'}
+            {t('card.picked', { n: choice.length, max: SHOWCASE_MAX })}
+            {choice.length >= SHOWCASE_MAX ? ` ${t('card.untick')}` : ''}
           </p>
         </Dialog>
       )}

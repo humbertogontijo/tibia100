@@ -12,32 +12,36 @@ import {
 import { STEP_LABEL, STEP_MAX, type CreatureMetric } from '../data/catalog'
 import { formatPct, tierOf, TIER_LABEL, type Tier } from '../lib/rarity'
 import { IconCheck, IconX } from './icons'
+import { fmt, useLang, useT } from '../i18n'
 
 // ---- rarity ------------------------------------------------------------------------------
 
 export function TierBadge({ pct, tier }: { pct?: number | null; tier?: Tier }) {
-  const t = tier ?? tierOf(pct ?? null)
-  return <span className={`badge tier-${t}`}>{TIER_LABEL[t]}</span>
+  useLang()
+  const tr = tier ?? tierOf(pct ?? null)
+  return <span className={`badge tier-${tr}`}>{TIER_LABEL[tr]}</span>
 }
 
 export function RarityCell({ pct, count }: { pct: number | null; count?: number | null }) {
-  const t = tierOf(pct)
+  const t = useT()
+  const tr = tierOf(pct)
   return (
-    <div className={`right tier-${t}`}>
-      <span className="pct small" title={pct == null ? 'No character in the bazaar sample has it' : `${pct.toFixed(3)}% of characters`}>
+    <div className={`right tier-${tr}`}>
+      <span
+        className="pct small"
+        title={pct == null ? t('ui.noneInSample') : t('ui.pctOfChars', { pct: fmt(pct, { maximumFractionDigits: 3 }) })}
+      >
         {count != null && (
-          <span className="count-chars">
-            {count.toLocaleString()} {count === 1 ? 'char' : 'chars'} ·{' '}
-          </span>
+          <span className="count-chars">{t('ui.chars', { n: count })} · </span>
         )}
-        {pct == null ? 'None seen' : formatPct(pct)}
+        {pct == null ? t('ui.noneSeen') : formatPct(pct)}
       </span>
       <div className="meter" aria-hidden>
         <span style={{ width: `${pct == null ? 0 : Math.max(2, Math.min(100, pct))}%` }} />
       </div>
       {count != null && (
         <span className="count-below small" aria-hidden>
-          {count.toLocaleString()} {count === 1 ? 'char' : 'chars'}
+          {t('ui.chars', { n: count })}
         </span>
       )}
     </div>
@@ -62,6 +66,7 @@ export function StepBar({
   onChange?: (step: number) => void
   showLabel?: boolean
 }) {
+  const t = useT()
   const max = STEP_MAX[metric]
   const done = step === max
   const label = step == null ? null : STEP_LABEL[metric][step]
@@ -71,7 +76,7 @@ export function StepBar({
       className={`step-bar${done ? ' done' : ''}${onChange ? ' editable' : ''}`}
       onClick={onChange ? (e) => e.stopPropagation() : undefined}
       role={onChange ? 'group' : 'img'}
-      aria-label={onChange ? 'Progress' : `Progress: ${label ?? 'none'}`}
+      aria-label={onChange ? t('ui.progress') : t('ui.progressOf', { label: label ?? t('ui.none') })}
     >
       <span className="segs">
         {segs.map((s) => {
@@ -98,13 +103,14 @@ export function StepBar({
 
 /** The explicit "I have this" control on rows and cards. Clicks don't reach the row. */
 export function CheckButton({ on, label, onToggle }: { on: boolean; label: string; onToggle: () => void }) {
+  const t = useT()
   return (
     <button
       type="button"
       role="checkbox"
       aria-checked={on}
       aria-label={label}
-      title={on ? 'You have this — click to unmark' : 'Mark as yours'}
+      title={on ? t('ui.haveThis') : t('ui.markYours')}
       className={on ? 'check check-btn on' : 'check check-btn'}
       onClick={(e) => {
         e.stopPropagation()
@@ -182,6 +188,7 @@ export function Dialog({
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+  const t = useT()
   // The native "close" event also fires (asynchronously) when we close it ourselves; only report
   // closes the browser made while we still wanted it open, or it would undo a newer state.
   const openRef = useRef(open)
@@ -216,7 +223,7 @@ export function Dialog({
               <h2 id={titleId}>{title}</h2>
               {subtitle && <p>{subtitle}</p>}
             </div>
-            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label="Close">
+            <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={onClose} aria-label={t('common.close')}>
               <IconX />
             </button>
           </div>

@@ -7,6 +7,7 @@ import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { IconArrowRight, IconX } from '../components/icons'
 import { useObserverLive } from './useObserver'
+import { useT, type MessageKey } from '../i18n'
 
 export const OBSERVER_PATH = '/account'
 
@@ -19,10 +20,10 @@ export function useObserverStatus(): Status {
   return state.expired ? 'expired' : 'off'
 }
 
-const BENEFITS: [string, string][] = [
-  ['Now on your world', 'Raids, mini world changes and events on your characters’ worlds, next to what each character is still missing from them.'],
-  ['Creature checker that knows', 'Events like Bewitched are picked up by themselves, so the boss timers are right without flipping switches.'],
-  ['Alerts', 'A notification when something your characters care about starts, while tibia100 is open in a tab.'],
+const BENEFITS: [MessageKey, MessageKey][] = [
+  ['promo.b1', 'promo.b1Text'],
+  ['promo.b2', 'promo.b2Text'],
+  ['promo.b3', 'promo.b3Text'],
 ]
 
 /**
@@ -31,14 +32,15 @@ const BENEFITS: [string, string][] = [
  */
 export function ObserverPromo({ compact, className = '' }: { compact?: boolean; className?: string }) {
   const status = useObserverStatus()
+  const t = useT()
   if (status === 'loading' || status === 'linked') return null
   if (compact) {
     return (
       <ul className="obs-promo-list obs-promo-compact">
         {BENEFITS.map(([title, text]) => (
           <li key={title}>
-            <b>{title}</b>
-            <span>{text}</span>
+            <b>{t(title)}</b>
+            <span>{t(text)}</span>
           </li>
         ))}
       </ul>
@@ -48,24 +50,23 @@ export function ObserverPromo({ compact, className = '' }: { compact?: boolean; 
     <section className={`card card-pad obs-promo ${className}`} aria-labelledby="home-observer">
       <div className="obs-promo-head">
         <div className="grow">
-          <span className="eyebrow">Optional · free · about a minute</span>
+          <span className="eyebrow">{t('promo.eyebrow')}</span>
           <h2 id="home-observer" className="section-title">
-            {status === 'expired' ? 'Reconnect Tibia Observer' : 'Get more out of tibia100 with Tibia Observer'}
+            {status === 'expired' ? t('acct.tobsReconnect') : t('promo.title')}
           </h2>
           <p className="muted small">
-            Link the official Tibia companion service with an App Token from tibia.com. Nothing to install, and your session
-            stays in this browser.
+            {t('promo.text')}
           </p>
         </div>
         <Link to={OBSERVER_PATH} className="btn btn-primary">
-          {status === 'expired' ? 'Reconnect' : 'Connect Observer'} <IconArrowRight />
+          {status === 'expired' ? t('promo.reconnect') : t('promo.connect')} <IconArrowRight />
         </Link>
       </div>
       <ul className="obs-promo-list">
         {BENEFITS.map(([title, text]) => (
           <li key={title}>
-            <b>{title}</b>
-            <span>{text}</span>
+            <b>{t(title)}</b>
+            <span>{t(text)}</span>
           </li>
         ))}
       </ul>
@@ -92,6 +93,7 @@ function readDismissed(id: string): boolean {
 export function ObserverHint({ id, children }: { id: string; children: ReactNode }) {
   const status = useObserverStatus()
   const [dismissed, setDismissed] = useState(() => readDismissed(id))
+  const t = useT()
   if (dismissed || status === 'loading' || status === 'linked') return null
   const dismiss = () => {
     setDismissed(true)
@@ -106,9 +108,9 @@ export function ObserverHint({ id, children }: { id: string; children: ReactNode
       <span className="obs-badge-dot" aria-hidden />
       <span className="grow">
         {children}{' '}
-        <Link to={OBSERVER_PATH}>{status === 'expired' ? 'Reconnect Observer' : 'Connect Observer'}</Link>
+        <Link to={OBSERVER_PATH}>{status === 'expired' ? t('promo.reconnectObs') : t('promo.connect')}</Link>
       </span>
-      <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={dismiss} aria-label="Hide this tip" title="Hide this tip">
+      <button type="button" className="btn btn-ghost btn-icon btn-sm" onClick={dismiss} aria-label={t('promo.hideTip')} title={t('promo.hideTip')}>
         <IconX />
       </button>
     </div>

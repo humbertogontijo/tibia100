@@ -13,6 +13,7 @@ import { useCharacters } from '../data/characters'
 import { observerSend, onObserverChange } from '../observer/engine'
 import { ObserverApp } from '../observer/ObserverApp'
 import { ObserverPromo, useObserverStatus } from '../observer/ObserverPromo'
+import { useT } from '../i18n'
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -49,28 +50,29 @@ export function AccountPage() {
         .sort((a, b) => b.level - a.level),
     [fromObserver, characters],
   )
+  const t = useT()
   const onAccount = useMemo(() => new Set(fromObserver.map((o) => o.name.toLowerCase())), [fromObserver])
 
   return (
     <div>
       <div className="page-head">
         <div>
-          <h1>Your account</h1>
-          <p>Your characters and Tibia Observer. All of it is kept in this browser; there is no sign-up.</p>
+          <h1>{t('acct.yourAccount')}</h1>
+          <p>{t('account.sub')}</p>
         </div>
       </div>
 
       <section className="stack gap-12" aria-labelledby="account-chars">
         <div className="row between wrap gap-8">
           <h2 id="account-chars" className="section-title">
-            Characters
+            {t('account.characters')}
           </h2>
           <Link to="/add" className="btn btn-sm">
-            <IconPlus /> Add character
+            <IconPlus /> {t('acct.addCharacter')}
           </Link>
         </div>
         {mine.length === 0 && notAdded.length === 0 && (
-          <p className="muted">No characters yet. Add one to see its score and plan.</p>
+          <p className="muted">{t('account.none')}</p>
         )}
         {mine.length > 0 && (
           <div className="char-grid">
@@ -78,7 +80,7 @@ export function AccountPage() {
               <div key={c.id} className="account-char">
                 <CharacterCard catalog={catalog} character={c} />
                 {onAccount.has(c.name.toLowerCase()) && (
-                  <span className="account-char-flag" title="On your linked Tibia account: its world is watched on Observer">
+                  <span className="account-char-flag" title={t('account.flag')}>
                     <span className="live-dot" aria-hidden /> Observer
                   </span>
                 )}
@@ -89,8 +91,8 @@ export function AccountPage() {
         {notAdded.length > 0 && (
           <div className="card card-pad stack gap-8">
             <div>
-              <b>On your Tibia account, not on tibia100 yet</b>
-              <p className="muted small">From Observer. Add them to track their completion too.</p>
+              <b>{t('account.notAdded')}</b>
+              <p className="muted small">{t('account.notAddedSub')}</p>
             </div>
             <ul className="obs-list">
               {notAdded.map((o) => (
@@ -98,11 +100,11 @@ export function AccountPage() {
                   <div className="grow" style={{ minWidth: 0 }}>
                     <b>{o.name}</b>
                     <div className="muted small">
-                      Level {o.level} · {String(o.vocation).replace(/([a-z])([A-Z])/g, '$1 $2')} · {o.world}
+                      {t('plan.level', { level: o.level })} · {String(o.vocation).replace(/([a-z])([A-Z])/g, '$1 $2')} · {o.world}
                     </div>
                   </div>
                   <Link to={`/add?name=${encodeURIComponent(o.name)}`} className="btn btn-sm">
-                    <IconPlus /> Add
+                    <IconPlus /> {t('imp.add')}
                   </Link>
                 </li>
               ))}

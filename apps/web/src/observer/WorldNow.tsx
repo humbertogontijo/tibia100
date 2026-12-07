@@ -12,18 +12,20 @@ import { relatedEntries } from '../lib/observerLinks'
 import { useOpenEntry } from '../components/EntryDetails'
 import { ObserverHint, OBSERVER_PATH } from './ObserverPromo'
 import { useObserverLive } from './useObserver'
+import { locale, useT, type MessageKey } from '../i18n'
 
-const KINDS: [WorldActivity['kind'], string][] = [
-  ['raid', 'Raids'],
-  ['miniWorldChange', 'Mini world changes'],
-  ['event', 'Events'],
+const KINDS: [WorldActivity['kind'], MessageKey][] = [
+  ['raid', 'world.raids'],
+  ['miniWorldChange', 'world.mwc'],
+  ['event', 'world.events'],
 ]
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+const timeFmt = { format: (d: Date) => d.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }
 
 export function WorldNow({ catalog, character }: { catalog: Catalog; character: Character }) {
   const { linked, all, state } = useObserverLive()
   const open = useOpenEntry()
   const [shown, setShown] = useState<string | null>(null)
+  const t = useT()
   const world = character.world.trim()
   const items = useMemo(
     () =>
@@ -34,7 +36,7 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
   if (!linked) {
     return (
       <ObserverHint id="world-now">
-        See raids, mini world changes and events on {world} here, with what {character.name} is still missing from them.
+        {t('world.hint', { world, name: character.name })}
       </ObserverHint>
     )
   }
@@ -43,10 +45,10 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
   const detail = items.find((x) => x.item.key === shown)?.item
 
   return (
-    <section className="card world-now" aria-label={`Now on ${world}`}>
+    <section className="card world-now" aria-label={t('world.nowOn', { world })}>
       <div className="world-now-head">
         <span className="live-dot" aria-hidden />
-        <b className="grow">Now on {world}</b>
+        <b className="grow">{t('world.nowOn', { world })}</b>
         <Link to={OBSERVER_PATH} className="btn btn-sm btn-ghost">
           Observer
         </Link>
@@ -56,7 +58,7 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
         if (!group.length) return null
         return (
           <div key={kind} className="world-now-row">
-            <span className="world-now-kind">{label}</span>
+            <span className="world-now-kind">{t(label)}</span>
             <div className="world-now-items">
               {group.map(({ item, related }) => (
                 <span key={item.key} className="world-now-item">
@@ -65,7 +67,7 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
                     className="chip"
                     aria-pressed={shown === item.key}
                     aria-expanded={shown === item.key}
-                    title={[item.detail, item.startsAt && `Starts ${timeFmt.format(new Date(item.startsAt))}`].filter(Boolean).join(' · ')}
+                    title={[item.detail, item.startsAt && t('world.starts', { time: timeFmt.format(new Date(item.startsAt)) })].filter(Boolean).join(' · ')}
                     onClick={() => setShown((k) => (k === item.key ? null : item.key))}
                   >
                     {kind === 'raid' ? item.detail || item.title : item.title}
@@ -76,7 +78,7 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
                       key={`${r.metric}:${r.key}`}
                       type="button"
                       className="world-now-missing"
-                      title={`Still missing (${METRIC_SINGULAR[r.metric]}): ${r.name}`}
+                      title={t('world.missing', { what: METRIC_SINGULAR[r.metric], name: r.name })}
                       onClick={() => open?.({ metric: r.metric, key: r.key })}
                     >
                       {r.name}
@@ -92,12 +94,12 @@ export function WorldNow({ catalog, character }: { catalog: Catalog; character: 
         <p className="world-now-detail">
           <b>{detail.title}</b>
           {detail.detail && <> · {detail.detail}</>}
-          {detail.startsAt && <> · starts {timeFmt.format(new Date(detail.startsAt))}</>}
+          {detail.startsAt && <> · {t('world.startsLower', { time: timeFmt.format(new Date(detail.startsAt)) })}</>}
         </p>
       )}
       {unwatched && (
         <p className="world-now-detail muted">
-          Mini world changes on {world} aren't watched: no free Observer rule slot. Free one under Observer → Advanced → Rules.
+          {t('world.unwatched', { world })}
         </p>
       )}
     </section>

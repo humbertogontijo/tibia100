@@ -6,6 +6,7 @@ import { CharacterSwitcher } from './CharacterSwitcher'
 import { BrandMark, IconAlert, IconMoon, IconSun } from './icons'
 import { useToast } from './ui'
 import { useSyncSiteCharacters } from '../observer/siteSync'
+import { fmt, fmtDate, LANGS, setLang, useLang, useT, type Lang } from '../i18n'
 
 type Theme = 'light' | 'dark'
 
@@ -43,6 +44,7 @@ function useTheme(): [Theme, () => void] {
 
 export function Layout() {
   const [theme, toggleTheme] = useTheme()
+  const t = useT()
   const { catalog, error } = useCatalogState()
   const characters = useCharacters()
   useSyncSiteCharacters(characters)
@@ -62,9 +64,9 @@ export function Layout() {
   async function restore(file: File) {
     try {
       const n = importBackup(await file.text())
-      toast(`Restored ${n} character${n === 1 ? '' : 's'} from backup`)
+      toast(t('layout.restored', { n }))
     } catch {
-      toast('That file is not a tibia100 backup')
+      toast(t('layout.notBackup'))
     }
   }
 
@@ -72,28 +74,29 @@ export function Layout() {
     <div className="shell">
       <header className="topbar">
         <div className="container topbar-inner">
-          <Link to="/" className="brand" aria-label="tibia100 home">
+          <Link to="/" className="brand" aria-label={t('layout.home')}>
             <BrandMark />
             <span className="brand-name">
               tibia<span>100</span>
             </span>
           </Link>
-          <nav className="nav" aria-label="Main">
+          <nav className="nav" aria-label={t('nav.main')}>
             <NavItem to="/" end>
-              Home
+              {t('nav.home')}
             </NavItem>
-            <NavItem to="/compare">Compare</NavItem>
-            <NavItem to="/explore">Explore</NavItem>
-            <NavItem to="/tools">Tools</NavItem>
-            <NavItem to="/about">How it works</NavItem>
+            <NavItem to="/compare">{t('nav.compare')}</NavItem>
+            <NavItem to="/explore">{t('nav.explore')}</NavItem>
+            <NavItem to="/tools">{t('nav.tools')}</NavItem>
+            <NavItem to="/about">{t('nav.about')}</NavItem>
           </nav>
           <div className="topbar-actions">
+            <LanguagePicker />
             <button
               type="button"
               className="btn btn-ghost btn-icon btn-sm"
               onClick={toggleTheme}
-              aria-label={theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme'}
-              title={theme === 'dark' ? 'Light theme' : 'Dark theme'}
+              aria-label={theme === 'dark' ? t('layout.toLight') : t('layout.toDark')}
+              title={theme === 'dark' ? t('layout.light') : t('layout.dark')}
             >
               {theme === 'dark' ? <IconSun /> : <IconMoon />}
             </button>
@@ -102,13 +105,13 @@ export function Layout() {
         </div>
       </header>
 
-      <nav className="nav bottom-nav" aria-label="Main">
+      <nav className="nav bottom-nav" aria-label={t('nav.main')}>
         <NavItem to="/" end>
-          Home
+          {t('nav.home')}
         </NavItem>
-        <NavItem to="/compare">Compare</NavItem>
-        <NavItem to="/explore">Explore</NavItem>
-        <NavItem to="/tools">Tools</NavItem>
+        <NavItem to="/compare">{t('nav.compare')}</NavItem>
+        <NavItem to="/explore">{t('nav.explore')}</NavItem>
+        <NavItem to="/tools">{t('nav.tools')}</NavItem>
       </nav>
 
       <main>
@@ -116,7 +119,7 @@ export function Layout() {
           {error && (
             <div className="banner banner-danger" role="alert" style={{ marginBottom: 20 }}>
               <IconAlert />
-              <span>Couldn't load the game catalog ({error}). Check your connection and reload the page.</span>
+              <span>{t('layout.catalogError', { error })}</span>
             </div>
           )}
           <Outlet />
@@ -126,23 +129,19 @@ export function Layout() {
       <footer className="footer">
         <div className="container footer-inner">
           <span>
-            tibia100 is a fan site, not affiliated with CipSoft. Game data from TibiaWiki and TibiaData;
             {catalog
-              ? ` comparisons from ${catalog.characters.toLocaleString()} characters sold on the Char Bazaar (updated ${new Date(
-                  catalog.generatedAt,
-                ).toLocaleDateString()}).`
-              : ' comparisons from characters sold on the Char Bazaar.'}
-            {' '}Your characters are stored only in this browser.
+              ? t('layout.footerData', { n: fmt(catalog.characters), date: fmtDate(catalog.generatedAt) })
+              : t('layout.footerNoData')}
           </span>
           <span className="footer-links">
             <Link to="/about" className="linkish">
-              How the score works
+              {t('layout.howScore')}
             </Link>
             <button type="button" className="linkish" onClick={download} disabled={!characters.length}>
-              Download backup
+              {t('layout.download')}
             </button>
             <button type="button" className="linkish" onClick={() => fileRef.current?.click()}>
-              Restore backup
+              {t('layout.restore')}
             </button>
             <input
               ref={fileRef}
@@ -167,5 +166,25 @@ function NavItem({ to, end, children }: { to: string; end?: boolean; children: R
     <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'active' : undefined)}>
       {children}
     </NavLink>
+  )
+}
+
+function LanguagePicker() {
+  const lang = useLang()
+  const t = useT()
+  return (
+    <label className="lang-picker" title={t('common.language')}>
+      <span className="sr-only">{t('common.language')}</span>
+      <select className="lang-select" value={lang} onChange={(e) => setLang(e.target.value as Lang)} aria-label={t('common.language')}>
+        {LANGS.map((l) => (
+          <option key={l.code} value={l.code}>
+            {l.short} · {l.label}
+          </option>
+        ))}
+      </select>
+      <span className="lang-short" aria-hidden>
+        {LANGS.find((l) => l.code === lang)!.short}
+      </span>
+    </label>
   )
 }

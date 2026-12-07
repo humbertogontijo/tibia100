@@ -10,22 +10,23 @@ import { useCatalogState } from '../data/CatalogProvider'
 import { ObserverPromo } from '../observer/ObserverPromo'
 import { COMPLETION_PARTS, formatCompletion, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
 import type { Owned } from '../lib/insights'
+import { fmt, labels, tr, useT } from '../i18n'
 
 /** The landing page. Saved characters live in the top bar's character menu. */
 export function HomePage() {
   return <Welcome />
 }
 
-const PART_BLURB: Record<PartKey, string> = {
-  charm: 'Finish bestiary entries, plus a bonus for each Echo Warden.',
-  boss: 'Kill bosses to Prowess, Expertise and Mastery.',
-  achievements: 'Collect achievement points.',
-  titles: 'Earn every title.',
-  quests: 'Finish every quest line.',
-  outfits: 'Unlock outfits and their addons.',
-  mounts: 'Tame, buy or earn every mount.',
-  animus: 'Unlock the Animus Mastery of every creature.',
-}
+const PART_BLURB: Record<PartKey, string> = labels({
+  charm: 'blurb.charm',
+  boss: 'blurb.boss',
+  achievements: 'blurb.achievements',
+  titles: 'blurb.titles',
+  quests: 'blurb.quests',
+  outfits: 'blurb.outfits',
+  mounts: 'blurb.mounts',
+  animus: 'blurb.animus',
+})
 
 /**
  * The average Char Bazaar character, category by category: what the landing page draws in place
@@ -53,6 +54,7 @@ function Welcome() {
   const navigate = useNavigate()
   const { catalog } = useCatalogState()
   const [name, setName] = useState('')
+  const t = useT()
   const avg = useBazaarAverage(catalog)
   const max = catalog ? (avg?.max ?? maxParts(catalog)) : null
 
@@ -79,64 +81,61 @@ function Welcome() {
           <BrandMark />
         </span>
         <div className="grow">
-          <h1>The road to 100% in Tibia</h1>
+          <h1>{t('home.title')}</h1>
           <div className="meta">
-            <span>Tibia completion tracker</span>
+            <span>{t('home.tracker')}</span>
             <span>
               <span className="dot">· </span>
-              {PARTS.length} categories
+              {t('home.categories', { n: PARTS.length })}
             </span>
             <span>
               <span className="dot">· </span>
-              No account needed
+              {t('home.noAccount')}
             </span>
           </div>
         </div>
       </header>
 
-      <section className="card completion" aria-label="How complete is your character?">
+      <section className="card completion" aria-label={t('home.howComplete')}>
         <div className="completion-main">
           {avg ? (
-            <Radar shares={avg.shares} size={248} labels title="The average character on the Char Bazaar" />
+            <Radar shares={avg.shares} size={248} labels title={t('home.avgChar')} />
           ) : (
             <div className="skeleton home-radar-skeleton" aria-hidden />
           )}
           <div className="completion-score">
-            <span className="eyebrow">Char Bazaar average</span>
+            <span className="eyebrow">{t('home.avg')}</span>
             <div className="completion-pct">{avg ? formatCompletion(avg.ratio) : '–'}</div>
             <div className="completion-sub">
               {avg ? (
-                <>
-                  Tibia completed by the average character sold on the Char Bazaar (a sample of{' '}
-                  <b>{avg.size.toLocaleString()}</b>). Where does yours land?
-                </>
+                tr('home.avgSub', { n: <b>{fmt(avg.size)}</b> })
               ) : (
-                'See how complete your character is, and get a plan for the points still out there.'
+                t('home.intro')
               )}
             </div>
             <form className="finder home-finder" onSubmit={submit} role="search">
               <label className="sr-only" htmlFor="finder-name">
-                Character name
+                {t('home.charName')}
               </label>
               <input
                 id="finder-name"
                 className="input"
-                placeholder="Your character's name"
+                placeholder={t('home.yourName')}
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoComplete="off"
                 autoFocus
               />
               <button type="submit" className="btn btn-primary btn-lg">
-                <IconSearch /> <span className="hide-mobile">Find character</span>
+                <IconSearch /> <span className="hide-mobile">{t('home.find')}</span>
               </button>
             </form>
-            <div className="completion-sub muted small">Your characters are stored only in this browser.</div>
+            <div className="completion-sub muted small">{t('home.stored')}</div>
           </div>
         </div>
 
         {max && (
-          <div className="completion-parts" aria-label="Categories">
+          <div className="completion-parts" aria-label={t('tabs.categories')}>
             {PARTS.map((k) => {
               const f = avg?.share[k]
               return (
@@ -144,8 +143,8 @@ function Welcome() {
                   <div className="row between gap-8">
                     <span className="part-label">{PART_LABEL[k]}</span>
                     {f != null && (
-                      <span className="part-pct" title="Char Bazaar average">
-                        {Math.floor(f * 1000) / 10}%
+                      <span className="part-pct" title={t('home.avg')}>
+                        {fmt(Math.floor(f * 1000) / 10)}%
                       </span>
                     )}
                   </div>
@@ -154,7 +153,7 @@ function Welcome() {
                   </div>
                   <div className="part-foot">
                     <span className="num">
-                      {max[k].toLocaleString()} {PART_UNIT[k]}
+                      {fmt(max[k])} {PART_UNIT[k]}
                     </span>
                     <span>{PART_BLURB[k]}</span>
                   </div>
@@ -164,30 +163,29 @@ function Welcome() {
           </div>
         )}
         <p className="completion-formula">
-          Your score is the average of the categories, each an equal share. Don’t care about one? Leave it out.{' '}
-          <Link to="/about">How the score works</Link>
+          {t('home.scoreNote')} <Link to="/about">{t('layout.howScore')}</Link>
         </p>
       </section>
 
       <section className="part-section home-section" aria-labelledby="home-how">
         <h2 id="home-how" className="section-title">
-          How it works
+          {t('nav.about')}
         </h2>
         <div className="steps">
           <div className="card step">
             <span className="step-num">1</span>
-            <h3>Find your character</h3>
-            <p>If it was ever sold on the Char Bazaar, its bestiary, bosses and achievements come in with one click.</p>
+            <h3>{t('home.step1')}</h3>
+            <p>{t('home.step1Text')}</p>
           </div>
           <div className="card step">
             <span className="step-num">2</span>
-            <h3>Fill in what's missing</h3>
-            <p>Paste your achievements from Tibia.com, set bosstiary steps, and tick titles and Echo Wardens.</p>
+            <h3>{t('home.step2')}</h3>
+            <p>{t('home.step2Text')}</p>
           </div>
           <div className="card step">
             <span className="step-num">3</span>
-            <h3>Follow the plan</h3>
-            <p>Missing points ranked by value: where to hunt, which bosses to push, the titles you already qualify for.</p>
+            <h3>{t('home.step3')}</h3>
+            <p>{t('home.step3Text')}</p>
           </div>
         </div>
       </section>
@@ -204,10 +202,10 @@ function Welcome() {
         <section className="home-section" aria-labelledby="home-rare">
           <div className="row between wrap gap-8">
             <h2 id="home-rare" className="section-title">
-              Rarest finishes on the Char Bazaar
+              {t('home.rarest')}
             </h2>
             <Link to="/explore" className="row gap-4 small">
-              Explore everything <IconArrowRight />
+              {t('home.exploreAll')} <IconArrowRight />
             </Link>
           </div>
           <div className="home-rare-grid">

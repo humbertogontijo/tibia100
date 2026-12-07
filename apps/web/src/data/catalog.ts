@@ -1,36 +1,37 @@
+import { labels, t } from '../i18n'
 import { assetUrl } from '../lib/paths'
 
 export type Metric = 'achievement' | 'bestiary' | 'bosstiary' | 'quest' | 'outfit' | 'mount'
 
 export const METRICS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount']
 
-export const METRIC_LABEL: Record<Metric, string> = {
-  achievement: 'Achievements',
-  bestiary: 'Bestiary',
-  bosstiary: 'Bosstiary',
-  quest: 'Quest lines',
-  outfit: 'Outfits',
-  mount: 'Mounts',
-}
+export const METRIC_LABEL: Record<Metric, string> = labels({
+  achievement: 'metric.achievement',
+  bestiary: 'metric.bestiary',
+  bosstiary: 'metric.bosstiary',
+  quest: 'metric.quest',
+  outfit: 'metric.outfit',
+  mount: 'metric.mount',
+})
 
-export const METRIC_SINGULAR: Record<Metric, string> = {
-  achievement: 'achievement',
-  bestiary: 'creature',
-  bosstiary: 'boss',
-  quest: 'quest line',
-  outfit: 'outfit',
-  mount: 'mount',
-}
+export const METRIC_SINGULAR: Record<Metric, string> = labels({
+  achievement: 'metric1.achievement',
+  bestiary: 'metric1.bestiary',
+  bosstiary: 'metric1.bosstiary',
+  quest: 'metric1.quest',
+  outfit: 'metric1.outfit',
+  mount: 'metric1.mount',
+})
 
 /** What "having" an entry means, in player words. */
-export const METRIC_VERB: Record<Metric, string> = {
-  achievement: 'earned',
-  bestiary: 'unlocked in the bestiary',
-  bosstiary: 'defeated',
-  quest: 'completed',
-  outfit: 'owned',
-  mount: 'owned',
-}
+export const METRIC_VERB: Record<Metric, string> = labels({
+  achievement: 'metricVerb.achievement',
+  bestiary: 'metricVerb.bestiary',
+  bosstiary: 'metricVerb.bosstiary',
+  quest: 'metricVerb.quest',
+  outfit: 'metricVerb.outfit',
+  mount: 'metricVerb.mount',
+})
 
 type Base = {
   key: string
@@ -82,8 +83,12 @@ export const isCreatureMetric = (m: Metric): m is CreatureMetric => m === 'besti
 export const STEP_MAX: Record<CreatureMetric, number> = { bestiary: 4, bosstiary: 3 }
 /** Step names, as tibia.com's bazaar shows the step number (bestiary 0-4, bosstiary 0-3). */
 export const STEP_LABEL: Record<CreatureMetric, string[]> = {
-  bestiary: ['Started', 'Stage 1', 'Stage 2', 'Stage 3', 'Completed'],
-  bosstiary: ['Killed', 'Prowess', 'Expertise', 'Mastery'],
+  get bestiary() {
+    return [t('step.started'), t('step.stage1'), t('step.stage2'), t('step.stage3'), t('step.completed')]
+  },
+  get bosstiary() {
+    return [t('step.killed'), t('step.prowess'), t('step.expertise'), t('step.mastery')]
+  },
 }
 /** `ach`: achievements that prove the quest line finished (any one of them). */
 export type QuestEntry = Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] }

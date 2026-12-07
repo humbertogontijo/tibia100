@@ -34,24 +34,26 @@ import { assetUrl } from '../lib/paths'
 import { creatureSprites } from '../lib/sprites'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
+import { locale, useT } from '../i18n'
 
-const TOOLS = [{ id: 'creature-checker', label: 'Creature checker' }] as const
+const TOOLS = [{ id: 'creature-checker', label: 'tools.checker' }] as const
 
 export function ToolsPage() {
   const { tool } = useParams()
-  if (!TOOLS.some((t) => t.id === tool)) return <Navigate to={`/tools/${TOOLS[0].id}`} replace />
+  const t = useT()
+  if (!TOOLS.some((x) => x.id === tool)) return <Navigate to={`/tools/${TOOLS[0].id}`} replace />
   return (
     <div>
       <div className="page-head">
         <div>
-          <h1>Tools</h1>
-          <p>Little helpers for your hunts.</p>
+          <h1>{t('nav.tools')}</h1>
+          <p>{t('tools.sub')}</p>
         </div>
       </div>
-      <div className="tabs" role="tablist" aria-label="Tools">
-        {TOOLS.map((t) => (
-          <NavLink key={t.id} to={`/tools/${t.id}`} role="tab" aria-selected={tool === t.id}>
-            {t.label}
+      <div className="tabs" role="tablist" aria-label={t('nav.tools')}>
+        {TOOLS.map((x) => (
+          <NavLink key={x.id} to={`/tools/${x.id}`} role="tab" aria-selected={tool === x.id}>
+            {t(x.label)}
           </NavLink>
         ))}
       </div>
@@ -111,14 +113,18 @@ function savePrefs(p: Prefs) {
 }
 
 const LEAD_OPTIONS = [
-  [0, 'At check time'],
-  [30, '30 s before'],
-  [60, '1 min before'],
-  [120, '2 min before'],
+  [0, 'tools.lead0'],
+  [30, 'tools.lead30'],
+  [60, 'tools.lead60'],
+  [120, 'tools.lead120'],
 ] as const
 
-const timeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-const shortTimeFmt = new Intl.DateTimeFormat(undefined, { hour: '2-digit', minute: '2-digit' })
+const timeFmt = {
+  format: (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+}
+const shortTimeFmt = {
+  format: (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }),
+}
 
 function countdown(ms: number): string {
   const s = Math.max(0, Math.ceil(ms / 1000))
@@ -174,6 +180,7 @@ function CreatureChecker() {
       return next
     })
   const now = useNow()
+  const t = useT()
 
   // ---- boot time: detected from the server-save watcher, or set by hand ----
   const { data: saveData, loading: saveLoading } = useServerSave()
@@ -188,7 +195,7 @@ function CreatureChecker() {
   const auto = prefs.bootMode === 'auto'
   const boot: BootTime = auto ? (detected?.boot ?? DEFAULT_BOOT) : (parseBootTime(prefs.boot) ?? DEFAULT_BOOT)
   const bootText = formatBootTime(boot)
-  const setManualBoot = (t: BootTime) => update({ boot: formatBootTime(t), bootMode: 'manual' })
+  const setManualBoot = (b: BootTime) => update({ boot: formatBootTime(b), bootMode: 'manual' })
   // Bewitched turns on by itself in its yearly window (June 21–25) or when Observer (once linked)
   // reports it; the switch covers CipSoft moving it.
   const observerBewitched = isEventActive(useObserverLive().all, 'bewitched')
@@ -208,12 +215,12 @@ function CreatureChecker() {
   const settings: AlarmSettings = { sound: prefs.sound, volume: prefs.volume, repeats: prefs.repeats }
   // Alarm instants for the next hours, for every creature with sound on.
   const alarmTimes = () => {
-    const t = Date.now()
-    const p = schedule(boot, t, { events })
+    const ms = Date.now()
+    const p = schedule(boot, ms, { events })
     const out: number[] = []
     for (const c of p.checks) {
       if (!alarms.has(c.check.id)) continue
-      for (const at of checkTimes(p.anchorMs, c.check, t, t + 3 * 3600_000)) out.push(at - prefs.lead * 1000)
+      for (const at of checkTimes(p.anchorMs, c.check, ms, ms + 3 * 3600_000)) out.push(at - prefs.lead * 1000)
     }
     return out
   }
@@ -235,7 +242,7 @@ function CreatureChecker() {
   useEffect(() => {
     if (!soonest) return
     const prev = document.title
-    document.title = `${countdown(soonest.nextMs - now)} ${soonest.check.name} · Creature checker`
+    document.title = `${countdown(soonest.nextMs - now)} ${soonest.check.name} · ${t('tools.checker')}`
     return () => {
       document.title = prev
     }
@@ -243,29 +250,28 @@ function CreatureChecker() {
 
   const bootLocal = timeFmt.format(plan.anchorMs)
   const bootHint = (() => {
-    if (!auto) return 'Using the time you set.'
-    if (!world) return 'Pick your world to use the boot time detected after server save.'
-    if (detected)
-      return `${world} first seen online today at ${timeFmt.format(detected.toMs)} your time.`
+    if (!auto) return t('tools.usingSet')
+    if (!world) return t('tools.pickWorld')
+    if (detected) return t('tools.firstSeen', { world, time: timeFmt.format(detected.toMs) })
     const currentCycle = saveData && Date.parse(saveData.serverSaveAt) === lastServerSaveMs(now)
-    if (saveLoading) return 'Loading detected boot times…'
-    if (currentCycle && !(world in saveData.worlds)) return `No boot data for ${world}; using 10:00.`
-    if (currentCycle) return `Waiting for ${world} to come back online; using 10:00 until then.`
-    return 'No boot data for this server save yet (it shows up a few minutes after worlds come back); using 10:00.'
+    if (saveLoading) return t('tools.loadingBoot')
+    if (currentCycle && !(world in saveData.worlds)) return t('tools.noBootWorld', { world })
+    if (currentCycle) return t('tools.waiting', { world })
+    return t('tools.noBoot')
   })()
 
   return (
     <div className="stack gap-16">
       <div className="checker-controls">
         <section className="card card-pad stack gap-12">
-          <h2 className="section-title">Server boot</h2>
+          <h2 className="section-title">{t('tools.serverBoot')}</h2>
           <div className="row gap-8 wrap" style={{ alignItems: 'flex-end' }}>
             <label className="field" style={{ flex: '1 1 140px' }}>
-              <span className="field-label">World</span>
+              <span className="field-label">{t('char.world')}</span>
               <select className="select" value={world} onChange={(e) => update({ world: e.target.value, bootMode: 'auto' })}>
-                {!world && <option value="">Choose a world…</option>}
+                {!world && <option value="">{t('tools.chooseWorld')}</option>}
                 {myWorlds.length > 0 && (
-                  <optgroup label="Your characters">
+                  <optgroup label={t('tools.yourChars')}>
                     {myWorlds.map((w) => (
                       <option key={w} value={w}>
                         {w}
@@ -273,7 +279,7 @@ function CreatureChecker() {
                     ))}
                   </optgroup>
                 )}
-                <optgroup label="All worlds">
+                <optgroup label={t('tools.allWorlds')}>
                   {allWorlds
                     .filter((w) => !myWorlds.includes(w))
                     .map((w) => (
@@ -286,15 +292,15 @@ function CreatureChecker() {
               </select>
             </label>
             <label className="field" style={{ flex: '1 1 140px' }}>
-              <span className="field-label">Boot time (CET/CEST)</span>
+              <span className="field-label">{t('tools.bootTime')}</span>
               <input
                 className="input num"
                 type="time"
                 step={1}
                 value={bootText}
                 onChange={(e) => {
-                  const t = e.target.value && parseBootTime(e.target.value)
-                  if (t) setManualBoot(t)
+                  const b = e.target.value && parseBootTime(e.target.value)
+                  if (b) setManualBoot(b)
                 }}
               />
             </label>
@@ -302,13 +308,13 @@ function CreatureChecker() {
           {!auto && (
             <div className="row gap-8 wrap">
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => update({ bootMode: 'auto' })}>
-                Use detected boot
+                {t('tools.useDetected')}
               </button>
             </div>
           )}
           <p className="field-hint">
             {bootHint}
-            {!(auto && detected) && ` Last boot ${bootLocal} your time.`}
+            {!(auto && detected) && ` ${t('tools.lastBoot', { time: bootLocal })}`}
           </p>
           <label className="toggle">
             <input
@@ -318,41 +324,43 @@ function CreatureChecker() {
               onChange={(e) => update({ bewitched: e.target.checked })}
             />
             <span>
-              Bewitched event is on{' '}
-              <span className="muted">{observerBewitched
-                  ? '(Observer says so; adds Bane Lord)'
+              {t('tools.bewitched')}{' '}
+              <span className="muted">
+                {observerBewitched
+                  ? t('tools.bewObserver')
                   : seasonBewitched
-                    ? '(runs June 21–25; adds Bane Lord)'
-                    : '(adds Bane Lord)'}</span>
+                    ? t('tools.bewSeason')
+                    : t('tools.bewAdds')}
+              </span>
             </span>
           </label>
-          <ObserverHint id="checker-bewitched">With Observer linked, events like Bewitched switch on by themselves.</ObserverHint>
+          <ObserverHint id="checker-bewitched">{t('tools.bewHint')}</ObserverHint>
         </section>
 
         <section className="card card-pad stack gap-12">
           <div className="checker-alarm-head">
-            <h2 className="section-title">Alarm</h2>
+            <h2 className="section-title">{t('tools.alarm')}</h2>
             {/* Fixed height (a small button's) so nothing shifts when the button comes and goes. */}
             <div className="row gap-8 alarm-head-status">
               <span className={`alarm-status ${alarmOn ? 'alarm-live' : 'muted'}`} role="status">
                 {alarmOn ? (
                   <>
-                    <span className="live-dot" aria-hidden /> On for {alarmCount} {alarmCount === 1 ? 'creature' : 'creatures'}
+                    <span className="live-dot" aria-hidden /> {t('tools.onFor', { n: alarmCount })}
                   </>
                 ) : (
-                  'Off'
+                  t('tools.off')
                 )}
               </span>
               {alarmOn && (
                 <button type="button" className="btn btn-sm btn-ghost" onClick={() => update({ alarms: [] })}>
-                  Turn all off
+                  {t('tools.allOff')}
                 </button>
               )}
             </div>
           </div>
           <div className="checker-alarm-grid">
             <label className="field">
-              <span className="field-label">Sound</span>
+              <span className="field-label">{t('tools.sound')}</span>
               <select className="select" value={prefs.sound} onChange={(e) => update({ sound: e.target.value as AlarmSound })}>
                 {Object.entries(ALARM_SOUNDS).map(([k, v]) => (
                   <option key={k} value={k}>
@@ -362,27 +370,27 @@ function CreatureChecker() {
               </select>
             </label>
             <label className="field">
-              <span className="field-label">When</span>
+              <span className="field-label">{t('tools.when')}</span>
               <select className="select" value={prefs.lead} onChange={(e) => update({ lead: Number(e.target.value) })}>
                 {LEAD_OPTIONS.map(([v, l]) => (
                   <option key={v} value={v}>
-                    {l}
+                    {t(l)}
                   </option>
                 ))}
               </select>
             </label>
             <label className="field">
-              <span className="field-label">Repeat</span>
+              <span className="field-label">{t('tools.repeat')}</span>
               <select className="select" value={prefs.repeats} onChange={(e) => update({ repeats: Number(e.target.value) })}>
                 {[1, 2, 3, 4, 5].map((n) => (
                   <option key={n} value={n}>
-                    {n === 1 ? 'Once' : `${n} times`}
+                    {n === 1 ? t('tools.once') : t('tools.times', { n })}
                   </option>
                 ))}
               </select>
             </label>
             <label className="field">
-              <span className="field-label num">Volume {prefs.volume}%</span>
+              <span className="field-label num">{t('tools.volume', { n: prefs.volume })}</span>
               <input
                 type="range"
                 min={0}
@@ -396,13 +404,13 @@ function CreatureChecker() {
           <div className="checker-alarm-foot">
             <p className="field-hint">
               {!alarmOn
-                ? 'Turn on the bell on a creature below to get an alarm for its checks.'
+                ? t('tools.hintOff')
                 : locked
-                  ? 'Click anywhere on the page to let alarms play: your browser blocks sound until you do.'
-                  : 'Keep this tab open; alarms play even while it is in the background.'}
+                  ? t('tools.hintLocked')
+                  : t('tools.hintOn')}
             </p>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => previewAlarm(settings)}>
-              Preview
+              {t('tools.preview')}
             </button>
           </div>
         </section>
@@ -417,27 +425,27 @@ function CreatureChecker() {
                 <CheckSprite check={check} />
                 <div className="grow" style={{ minWidth: 0 }}>
                   <div className="checker-name">{check.name}</div>
-                  <div className="muted small">Every {check.intervalMinutes} min</div>
+                  <div className="muted small">{t('tools.every', { n: check.intervalMinutes })}</div>
                 </div>
                 <button
                   type="button"
                   className={`btn btn-icon btn-sm bell-btn${soundOn ? ' bell-on' : ''}`}
                   aria-pressed={soundOn}
-                  aria-label={`Alarm for ${check.name}`}
-                  title={soundOn ? 'Click to turn the alarm off' : 'Click to sound an alarm at each check'}
+                  aria-label={t('tools.alarmFor', { name: check.name })}
+                  title={soundOn ? t('tools.bellOff') : t('tools.bellOn')}
                   onClick={() => toggleCreatureAlarm(check.id)}
                 >
                   {soundOn ? <IconBell /> : <IconBellOff />}
                 </button>
               </div>
               <div className="checker-count num">{countdown(nextMs - now)}</div>
-              <div className="muted small">Next at {timeFmt.format(nextMs)}</div>
+              <div className="muted small">{t('tools.nextAt', { time: timeFmt.format(nextMs) })}</div>
               {upcoming.length > 1 && (
                 <details className="checker-upcoming">
-                  <summary>All checks until server save ({upcoming.length - 1} more)</summary>
+                  <summary>{t('tools.allChecks', { n: upcoming.length - 1 })}</summary>
                   <ul className="num">
-                    {upcoming.slice(1).map((t) => (
-                      <li key={t}>{shortTimeFmt.format(t)}</li>
+                    {upcoming.slice(1).map((ms) => (
+                      <li key={ms}>{shortTimeFmt.format(ms)}</li>
                     ))}
                   </ul>
                 </details>
@@ -448,8 +456,7 @@ function CreatureChecker() {
       </ul>
 
       <p className="muted small">
-        These creatures can only appear at set intervals after the server boots, so being there at the check time is what
-        counts. Times are shown in your timezone; checks are listed until the next server save.
+        {t('tools.footer')}
       </p>
     </div>
   )

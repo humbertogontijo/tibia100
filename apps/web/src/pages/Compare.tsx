@@ -13,6 +13,7 @@ import { useCountResets, useScoreParts } from '../data/prefs'
 import { byRarity, outfitPct, ownedSet } from '../lib/insights'
 import { tierOf } from '../lib/rarity'
 import { PageSkeleton } from './Character'
+import { fmt, useLang, useT } from '../i18n'
 
 type Item = { entry: AnyEntry; pct: number | null }
 const COLUMN_LIMIT = 60
@@ -23,6 +24,7 @@ export function ComparePage() {
   const [params, setParams] = useSearchParams()
   const [metric, setMetric] = useState<Metric>('achievement')
   const [mobileCol, setMobileCol] = useState<'a' | 'both' | 'b'>('a')
+  const t = useT()
 
   const idA = params.get('a') ?? characters[0]?.id ?? ''
   const idB = params.get('b') ?? characters.find((c) => c.id !== idA)?.id ?? ''
@@ -36,19 +38,19 @@ export function ComparePage() {
       <div>
         <div className="page-head">
           <div>
-            <h1>Compare</h1>
-            <p>Put two characters side by side and see who is closer to 100%.</p>
+            <h1>{t('nav.compare')}</h1>
+            <p>{t('cmp.intro')}</p>
           </div>
         </div>
         <div className="card empty">
-          <h3>You need two characters to compare</h3>
+          <h3>{t('cmp.needTwo')}</h3>
           <p>
-            Add another of your own, or paste a character a friend shared with you.
-            {characters.length === 1 && ` You have ${characters[0]!.name} so far.`}
+            {t('cmp.needTwoText')}
+            {characters.length === 1 && ` ${t('cmp.soFar', { name: characters[0]!.name })}`}
           </p>
           <div className="row gap-8 wrap" style={{ marginTop: 14, justifyContent: 'center' }}>
             <Link to="/add" className="btn btn-primary">
-              <IconPlus /> Add character
+              <IconPlus /> {t('acct.addCharacter')}
             </Link>
             <PasteCharacterButton
               onAdded={(c) => characters.length === 1 && setPair(characters[0]!.id, c.id)}
@@ -65,37 +67,34 @@ export function ComparePage() {
     <div>
       <div className="page-head">
         <div>
-          <h1>Compare</h1>
-          <p>
-            Who is closer to 100%, and where? Click a category to see exactly what differs. Share a character with a
-            friend, or paste one they sent you.
-          </p>
+          <h1>{t('nav.compare')}</h1>
+          <p>{t('cmp.sub')}</p>
         </div>
         <div className="row gap-8">
           <ShareCharacterButton characters={characters} />
-          <PasteCharacterButton label="Paste" onAdded={(c) => setPair(c.id === idA ? idB : idA, c.id)} />
+          <PasteCharacterButton label={t('src.paste')} onAdded={(c) => setPair(c.id === idA ? idB : idA, c.id)} />
         </div>
       </div>
 
       <div className="vs">
         <Picker
-          label="Character A"
+          label={t('cmp.charA')}
           value={idA}
           characters={characters}
           onChange={(v) => setPair(v, idB)}
         />
-        <button type="button" className="btn btn-icon vs-swap" aria-label="Swap characters" onClick={() => setPair(idB, idA)}>
+        <button type="button" className="btn btn-icon vs-swap" aria-label={t('cmp.swap')} onClick={() => setPair(idB, idA)}>
           <IconSwap />
         </button>
         <Picker
-          label="Character B"
+          label={t('cmp.charB')}
           value={idB}
           characters={characters}
           onChange={(v) => setPair(idA, v)}
         />
       </div>
 
-      {a && b && a.id === b.id && <div className="banner">Pick two different characters.</div>}
+      {a && b && a.id === b.id && <div className="banner">{t('cmp.different')}</div>}
 
       {a && b && a.id !== b.id && (
         <>
@@ -136,6 +135,7 @@ export function ComparePage() {
 function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; b: Character }) {
   const [parts] = useScoreParts()
   const [resets] = useCountResets()
+  useLang()
   const ca = completionOf(catalog, a, parts, resets)
   const cb = completionOf(catalog, b, parts, resets)
   const pct = (c: typeof ca, k: (typeof PARTS)[number]) => (c.max[k] ? Math.floor((1000 * c.have[k]) / c.max[k]) / 10 : 0)
@@ -164,9 +164,9 @@ function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; 
           const y = pct(cb, k)
           return (
             <div key={k} className="cc-part">
-              <span className={x > y ? 'lead' : undefined}>{x}%</span>
+              <span className={x > y ? 'lead' : undefined}>{fmt(x)}%</span>
               <span className="muted">{PART_LABEL[k]}</span>
-              <span className={y > x ? 'lead' : undefined}>{y}%</span>
+              <span className={y > x ? 'lead' : undefined}>{fmt(y)}%</span>
             </div>
           )
         })}
@@ -186,6 +186,7 @@ function Picker({
   characters: Character[]
   onChange: (id: string) => void
 }) {
+  const t = useT()
   return (
     <label className="field">
       <span className="field-label">{label}</span>
@@ -193,7 +194,7 @@ function Picker({
         {characters.map((c) => (
           <option key={c.id} value={c.id}>
             {c.name}
-            {c.source.kind === 'shared' ? ' (shared)' : ''}
+            {c.source.kind === 'shared' ? ` ${t('share.sharedParen')}` : ''}
           </option>
         ))}
       </select>
@@ -219,6 +220,7 @@ function ScoreRow({
   const na = ownedCount(a, metric, catalog)
   const nb = ownedCount(b, metric, catalog)
   const max = Math.max(na, nb, 1)
+  useLang()
   return (
     <div className="score-row" role="button" tabIndex={0} aria-current={active} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
       <span className={`score-val${na > nb ? ' win' : ''}`}>{na}</span>
@@ -274,10 +276,11 @@ function Diff({
     }
   }, [catalog, metric, a, b])
 
+  const t = useT()
   const cols = [
-    { id: 'a' as const, title: `Only ${a.name}`, items: onlyA },
-    { id: 'both' as const, title: 'Both have', items: both },
-    { id: 'b' as const, title: `Only ${b.name}`, items: onlyB },
+    { id: 'a' as const, title: t('cmp.only', { name: a.name }), items: onlyA },
+    { id: 'both' as const, title: t('cmp.bothHave'), items: both },
+    { id: 'b' as const, title: t('cmp.only', { name: b.name }), items: onlyB },
   ]
 
   return (
@@ -286,10 +289,10 @@ function Diff({
         <h2 className="section-title">{METRIC_LABEL[metric]}</h2>
         <div className="show-mobile-only">
           <Segmented
-            label="Column"
+            label={t('cmp.column')}
             value={mobileCol}
             onChange={setMobileCol}
-            options={cols.map((c) => ({ value: c.id, label: `${c.id === 'both' ? 'Both' : c.id.toUpperCase()} · ${c.items.length}` }))}
+            options={cols.map((c) => ({ value: c.id, label: `${c.id === 'both' ? t('cmp.both') : c.id.toUpperCase()} · ${c.items.length}` }))}
           />
         </div>
       </div>
@@ -305,6 +308,7 @@ function Diff({
 function Column({ title, items, hiddenOnMobile }: { title: string; items: Item[]; hiddenOnMobile: boolean }) {
   const [all, setAll] = useState(false)
   const shown = all ? items : items.slice(0, COLUMN_LIMIT)
+  const t = useT()
   return (
     <div className={`venn-col${hiddenOnMobile ? ' hide-on-mobile' : ''}`}>
       <h3>
@@ -312,15 +316,15 @@ function Column({ title, items, hiddenOnMobile }: { title: string; items: Item[]
       </h3>
       <div className="list">
         {items.length === 0 ? (
-          <div className="empty small">Nothing</div>
+          <div className="empty small">{t('cmp.nothing')}</div>
         ) : (
           shown.map(({ entry, pct }) => {
-            const t = tierOf(pct)
+            const tier = tierOf(pct)
             return (
-              <div key={entry.key} className={`entry readonly tier-${t}`}>
+              <div key={entry.key} className={`entry readonly tier-${tier}`}>
                 <div className="title" style={{ minWidth: 0 }}>
                   <span className="nm">{entry.name}</span>
-                  {t !== 'common' && <TierBadge tier={t} />}
+                  {tier !== 'common' && <TierBadge tier={tier} />}
                 </div>
                 <RarityCell pct={pct} />
               </div>
@@ -330,7 +334,7 @@ function Column({ title, items, hiddenOnMobile }: { title: string; items: Item[]
         {items.length > shown.length && (
           <div className="list-more">
             <button type="button" className="btn btn-sm" onClick={() => setAll(true)}>
-              Show all {items.length}
+              {t('imp.showAll', { n: items.length })}
             </button>
           </div>
         )}

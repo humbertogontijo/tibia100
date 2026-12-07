@@ -32,6 +32,7 @@ import { BoostedToday, Planner } from "./Planner";
 import { TitlesPanel } from "./TitlesPanel";
 import { Segmented, useToast } from "./ui";
 import { WorldNow } from "../observer/WorldNow";
+import { t, tr, useLang } from '../i18n'
 
 /** Inside a category: what's left, ranked (the default), or the whole list to tick. */
 type ListMode = "todo" | "all";
@@ -58,6 +59,7 @@ export function CharacterView({
   const [params, setParams] = useSearchParams();
   const [parts, togglePart, resetParts] = useScoreParts();
   const [resets] = useCountResets();
+  const lang = useLang();
   // Older links: `?view=titles`, and `?tab=` with a list name (bestiary, achievement…).
   const part = parsePart(
     params.get("tab") ?? (params.get("view") === "titles" ? "titles" : null),
@@ -128,14 +130,14 @@ export function CharacterView({
         : undefined,
     // The callbacks only read the URL params at call time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editable, editing, catalog, character, completion, params],
+    [editable, editing, catalog, character, completion, params, lang],
   );
   function apply() {
     if (draft && changes && onChange) {
       // The profile may have been refreshed from tibia.com while editing; keep the newer one.
       onChange({ ...draft, profile: saved.profile, level: saved.level });
-      toast(`Saved ${changes} ${changes === 1 ? "change" : "changes"}`, {
-        label: "Undo",
+      toast(t("view.saved", { n: changes }), {
+        label: t("view.undo"),
         run: () => onChange(saved),
       });
     }
@@ -151,18 +153,14 @@ export function CharacterView({
   function commitAchievements(next: Character, message: string) {
     const u = withAchievementUnlocks(catalog, next);
     const extra = [
-      u.outfits
-        ? `${u.outfits} ${u.outfits === 1 ? "outfit" : "outfits"}`
-        : null,
-      u.mounts ? `${u.mounts} ${u.mounts === 1 ? "mount" : "mounts"}` : null,
-      u.quests
-        ? `${u.quests} ${u.quests === 1 ? "quest line" : "quest lines"}`
-        : null,
+      u.outfits ? t("view.nOutfits", { n: u.outfits }) : null,
+      u.mounts ? t("view.nMounts", { n: u.mounts }) : null,
+      u.quests ? t("view.nQuests", { n: u.quests }) : null,
     ].filter(Boolean);
     commit(
       u.next,
       extra.length
-        ? `${message}, plus ${extra.join(" and ")} they unlock`
+        ? t("view.plusUnlock", { message, extra: extra.join(t("common.and")) })
         : message,
     );
   }
@@ -199,7 +197,7 @@ export function CharacterView({
     const added = next.length - (character.title?.length ?? 0);
     commit(
       { ...character, title: next },
-      `Added ${added} ${added === 1 ? "title" : "titles"}. Apply to save.`,
+      t("view.addedTitles", { n: added }),
     );
   }
 
@@ -219,7 +217,7 @@ export function CharacterView({
           outfit[k] = 0;
           added++;
         }
-      commit({ ...character, outfit }, `Added ${added} outfits`);
+      commit({ ...character, outfit }, t("view.addedOutfits", { n: added }));
       return;
     }
     const before = new Set(character[metric]);
@@ -229,7 +227,7 @@ export function CharacterView({
     if (isCreatureMetric(metric))
       for (const k of keys)
         if (!before.has(k)) next = setStep(next, metric, k, STEP_MAX[metric]);
-    const message = `Added ${merged.length - before.size} ${METRIC_LABEL[metric].toLowerCase()}`;
+    const message = t("view.addedN", { n: merged.length - before.size, what: METRIC_LABEL[metric].toLowerCase() });
     if (metric === "achievement") commitAchievements(next, message);
     else commit(next, message);
   }
@@ -237,7 +235,7 @@ export function CharacterView({
   const tabActions =
     editing && metric ? (
       <button type="button" className="btn" onClick={() => setDialog("add")}>
-        <IconPlus /> Add {METRIC_LABEL[metric].toLowerCase()}
+        <IconPlus /> {t("view.add", { what: METRIC_LABEL[metric].toLowerCase() })}
       </button>
     ) : null;
 
@@ -260,15 +258,16 @@ export function CharacterView({
                 <span className="muted">
                   <span className="dot">· </span>
                   {character.source.auctionId > 0 ? (
-                    <>
-                      Forked from{" "}
-                      <Link to={snapshotPath(character.source.auctionId)}>
-                        snapshot
-                      </Link>{" "}
-                      of {character.source.auctionDate}
-                    </>
+                    tr("view.forkedLink", {
+                      snapshot: (
+                        <Link to={snapshotPath(character.source.auctionId)}>
+                          {t("view.snapshot")}
+                        </Link>
+                      ),
+                      date: character.source.auctionDate,
+                    })
                   ) : (
-                    <>Forked from snapshot of {character.source.auctionDate}</>
+                    t("view.forked", { date: character.source.auctionDate })
                   )}
                 </span>
               )}
@@ -291,7 +290,7 @@ export function CharacterView({
             {editable &&
               (editing ? (
                 <span className="editing-tag">
-                  <IconEdit /> Editing
+                  <IconEdit /> {t("view.editing")}
                 </span>
               ) : (
                 <button
@@ -299,7 +298,7 @@ export function CharacterView({
                   className="btn btn-primary"
                   onClick={startEditing}
                 >
-                  <IconEdit /> Edit
+                  <IconEdit /> {t("view.edit")}
                 </button>
               ))}
             {headerActions}
@@ -338,27 +337,27 @@ export function CharacterView({
 
           <div className="row between wrap gap-8 part-mode">
             <Segmented
-              label="Show"
+              label={t("filter.show")}
               value={list}
               onChange={(m) => setParam("list", m === "all" ? "all" : null)}
               options={[
-                { value: "todo", label: "To do" },
+                { value: "todo", label: t("view.todo") },
                 {
                   value: "all",
-                  label: `All ${PART_LABEL[part].toLowerCase()}`,
+                  label: t("view.allOf", { what: PART_LABEL[part].toLowerCase() }),
                 },
               ]}
             />
             {list === "all" && part === "charm" && (
               <Segmented
-                label="List"
+                label={t("planner.list")}
                 value={echoList ? "echo" : "bestiary"}
                 onChange={(v) => setParam("sub", v === "echo" ? "echo" : null)}
                 options={[
-                  { value: "bestiary", label: "Creatures" },
+                  { value: "bestiary", label: t("view.creatures") },
                   {
                     value: "echo",
-                    label: `Echo Wardens · ${character.echo?.length ?? 0}`,
+                    label: `${t("section.echo")} · ${character.echo?.length ?? 0}`,
                   },
                 ]}
               />
@@ -418,17 +417,16 @@ export function CharacterView({
         </section>
 
         {editing && (
-          <div className="edit-bar" role="region" aria-label="Editing">
+          <div className="edit-bar" role="region" aria-label={t("view.editing")}>
             <span className="grow">
-              <b>Editing</b>
+              <b>{t("view.editing")}</b>
               <span className="muted">
                 {" "}
                 ·{" "}
-                {changes
-                  ? `${changes} ${changes === 1 ? "change" : "changes"}`
-                  : "no changes"}
+                {changes ? t("view.changes", { n: changes }) : t("view.noChanges")}
                 <span className="edit-bar-detail">
-                  {changes ? " not saved yet" : " yet"}
+                  {" "}
+                  {changes ? t("view.notSavedYet") : t("view.yet")}
                 </span>
               </span>
             </span>
@@ -437,17 +435,17 @@ export function CharacterView({
               className="btn btn-ghost edit-bar-import"
               onClick={() => setDialog("achievements")}
             >
-              <IconTrophy /> <span>Import from Tibia.com</span>
+              <IconTrophy /> <span>{t("view.import")}</span>
             </button>
             <button
               type="button"
               className="btn btn-ghost"
               onClick={() => setDraft(null)}
             >
-              Cancel
+              {t("common.cancel")}
             </button>
             <button type="button" className="btn btn-primary" onClick={apply}>
-              <IconCheck /> Apply
+              <IconCheck /> {t("view.apply")}
             </button>
           </div>
         )}
@@ -470,8 +468,8 @@ export function CharacterView({
                     mount: [...new Set([...character.mount, ...mounts])],
                   },
                   [
-                    `Added ${added.length} ${added.length === 1 ? "achievement" : "achievements"}`,
-                    remove.length ? `removed ${remove.length}` : null,
+                    t("view.addedAch", { n: added.length }),
+                    remove.length ? t("view.removed", { n: remove.length }) : null,
                   ]
                     .filter(Boolean)
                     .join(", "),

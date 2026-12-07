@@ -2,6 +2,7 @@ import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { snapshotPath } from '../data/lookup'
 import { bestiaryDone, likelyTitles, type Completion, type PartKey } from './completion'
+import { fmt, t } from '../i18n'
 
 /** auto: tibia.com keeps it current · done: filled in · check: may be stale · todo: needs the player. */
 export type SourceStatus = 'auto' | 'done' | 'check' | 'todo'
@@ -23,9 +24,9 @@ function ago(iso: string): string {
   const ms = Date.now() - Date.parse(iso)
   if (!Number.isFinite(ms)) return ''
   const h = Math.round(ms / 3600_000)
-  if (h < 1) return 'just now'
-  if (h < 48) return `${h} h ago`
-  return `${Math.round(h / 24)} days ago`
+  if (h < 1) return t('src.justNow')
+  if (h < 48) return t('src.hoursAgo', { n: h })
+  return t('src.daysAgo', { n: Math.round(h / 24) })
 }
 
 /**
@@ -44,7 +45,7 @@ export function partSources(
   // The auction the snapshot came from; older saves only know the date.
   const auction =
     c.source.kind === 'bazaar' && c.source.auctionId > 0
-      ? { source: 'Char Bazaar snapshot', to: snapshotPath(c.source.auctionId) }
+      ? { source: t('src.snapshot'), to: snapshotPath(c.source.auctionId) }
       : { source: `Char Bazaar · ${snapshot}` }
   const open = (k: PartKey, label: string) => ({ label, run: () => on.open(k) })
 
@@ -52,18 +53,18 @@ export function partSources(
     count === 0
       ? {
           status: 'todo',
-          source: 'Needs you',
-          detail: `Tibia.com doesn't show ${label}, so fill them in here.`,
-          action: open(k, 'Fill in'),
+          source: t('status.todo'),
+          detail: t('src.notShown', { label }),
+          action: open(k, t('src.fillIn')),
         }
       : snapshot
         ? {
             status: 'check',
             ...auction,
-            detail: `${count} ${unit} from the Char Bazaar snapshot of ${snapshot}. Anything since then needs updating here.`,
-            action: open(k, 'Update'),
+            detail: t('src.fromSnapshot', { count: `${fmt(count)} ${unit}`, date: snapshot }),
+            action: open(k, t('src.update')),
           }
-        : { status: 'done', source: 'You', detail: `${count} ${unit}, filled in by you.`, action: open(k, 'Update') }
+        : { status: 'done', source: t('src.you'), detail: t('src.byYou', { count: `${fmt(count)} ${unit}` }), action: open(k, t('src.update')) }
 
   let points = 0
   for (const k of new Set(c.achievement)) points += catalog.index.achievement.get(k)?.points ?? 0
@@ -73,74 +74,74 @@ export function partSources(
         ? {
             status: 'auto',
             source: tibia,
-            detail: `${p.achievementPoints.toLocaleString()} points from Tibia.com count in the score. Your list adds up to ${points.toLocaleString()}: tibia.com's achievements page covers the whole account, and some achievements stop counting points (after a quest reset), so Tibia.com's own number wins.`,
+            detail: t('src.achOver', { n: p.achievementPoints, list: points }),
           }
         : points >= p.achievementPoints
         ? {
             status: 'auto',
             source: tibia,
-            detail: `${p.achievementPoints.toLocaleString()} points from Tibia.com, and your list covers all of them.`,
+            detail: t('src.achAll', { n: p.achievementPoints }),
           }
         : {
             status: 'check',
             source: tibia,
-            detail: `${p.achievementPoints.toLocaleString()} points from Tibia.com count in the score. Your list covers ${points.toLocaleString()} of them: paste your achievements page so the plan knows which are missing.`,
-            action: { label: 'Paste', run: on.paste },
+            detail: t('src.achSome', { n: p.achievementPoints, list: points }),
+            action: { label: t('src.paste'), run: on.paste },
           }
       : {
           status: 'todo',
-          source: 'Needs you',
-          detail: `Tibia.com didn’t answer for this character yet, so the score adds up the ${c.achievement.length} achievements listed here.`,
-          action: { label: 'Paste', run: on.paste },
+          source: t('status.todo'),
+          detail: t('src.achNoAnswer', { n: c.achievement.length }),
+          action: { label: t('src.paste'), run: on.paste },
         }
 
   const ticked = completion.counts.titlesTicked
   const likely = likelyTitles(catalog, c, completion).filter((k) => !(c.title ?? []).includes(k)).length
-  const likelyNote = likely > 0 ? ` Your data points to ${likely} you haven’t marked.` : ''
+  const likelyNote = likely > 0 ? ` ${t('src.likelyNote', { n: likely })}` : ''
   const titles: PartSource =
     p?.titles != null
       ? ticked >= p.titles
-        ? { status: 'auto', source: tibia, detail: `${p.titles} titles from Tibia.com, all marked.` }
+        ? { status: 'auto', source: tibia, detail: t('src.titlesAll', { n: p.titles }) }
         : {
             status: 'check',
             source: tibia,
-            detail: `${p.titles} titles from Tibia.com count in the score. It doesn’t say which, so mark them (${ticked} so far) to see what’s left.${likelyNote}`,
-            action: open('titles', 'Mark'),
+            detail: t('src.titlesSome', { n: p.titles, ticked }) + likelyNote,
+            action: open('titles', t('src.mark')),
           }
       : {
           status: ticked ? 'done' : 'todo',
-          source: ticked ? 'You' : 'Needs you',
-          detail: `Tibia.com didn’t answer for this character yet, so the score counts the ${ticked} titles you marked.${likelyNote}`,
-          action: open('titles', 'Mark'),
+          source: ticked ? t('src.you') : t('status.todo'),
+          detail: t('src.titlesNoAnswer', { n: ticked }) + likelyNote,
+          action: open('titles', t('src.mark')),
         }
 
   const finished = c.bestiary.filter((k) => bestiaryDone(c, k)).length
-  const bestiary = listed('charm', 'the bestiary', finished, 'finished creatures')
+  const bestiary = listed('charm', t('src.lblBestiary'), finished, t('src.unitFinished'))
   const echo = c.echo?.length ?? 0
   // Echo Wardens: nothing public records them, but having none is normal, so it's only a hint.
   const charm: PartSource = {
     ...bestiary,
     status: RANK[bestiary.status] >= RANK.check || echo ? bestiary.status : 'check',
-    detail: `${bestiary.detail} ${echo ? `${echo} Echo Wardens marked` : 'No Echo Wardens marked'}: nothing public records them, so only you can.`,
+    detail: `${bestiary.detail} ${echo ? t('src.echoMarked', { n: echo }) : t('src.noEcho')}`,
   }
 
   const animusCount = c.animus?.length ?? 0
   return {
     charm,
-    boss: listed('boss', 'the bosstiary', c.bosstiary.length, 'bosses'),
+    boss: listed('boss', t('src.lblBosstiary'), c.bosstiary.length, t('src.unitBosses')),
     achievements,
     titles,
-    quests: listed('quests', 'quest lines', c.quest.length, 'quest lines'),
-    outfits: listed('outfits', 'outfits', Object.keys(c.outfit).length, 'outfits'),
-    mounts: listed('mounts', 'mounts', c.mount.length, 'mounts'),
+    quests: listed('quests', t('src.lblQuests'), c.quest.length, t('src.lblQuests')),
+    outfits: listed('outfits', t('src.lblOutfits'), Object.keys(c.outfit).length, t('src.lblOutfits')),
+    mounts: listed('mounts', t('src.lblMounts'), c.mount.length, t('src.lblMounts')),
     animus:
       animusCount === 0
         ? {
             status: 'todo',
-            source: 'Needs you',
-            detail: 'Tibia.com doesn’t show Animus Masteries. A Char Bazaar snapshot fills them in; otherwise tick them here.',
-            action: open('animus', 'Tick'),
+            source: t('status.todo'),
+            detail: t('src.animusNone'),
+            action: open('animus', t('src.tick')),
           }
-        : listed('animus', 'Animus Masteries', animusCount, 'masteries'),
+        : listed('animus', t('src.lblAnimus'), animusCount, t('partUnit.animus')),
   }
 }

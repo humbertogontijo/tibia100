@@ -8,12 +8,10 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
   DESKTOP_CATEGORIES,
-  DESKTOP_CATEGORY_LABEL,
   EVENT_FIELDS,
   FORUM_FIELDS,
   NEWS_FIELDS,
   NOTIFICATION_SETTINGS,
-  NOTIFICATION_SETTING_LABEL,
   OBSERVER_WEBSITE_CONNECT_URL,
   RAID_FIELDS,
   TRAINING_FIELDS,
@@ -46,6 +44,7 @@ import {
 } from '@tibia100/tibia-observer'
 import { IconAlert, IconCheck, IconDownload, IconExternal, IconPlus, IconTrash } from '../components/icons'
 import './observer.css'
+import { labels, locale, t, tr, useLang, type MessageKey } from '../i18n'
 
 export type ObserverSurface = 'site' | 'extension' | 'popup'
 
@@ -72,17 +71,34 @@ type Props = {
 }
 
 const TABS = [
-  ['home', 'Watching'],
-  ['overview', 'Characters'],
-  ['notifications', 'All notifications'],
-  ['rules', 'Rules'],
-  ['alerts', 'Desktop alerts'],
-  ['accounts', 'Accounts'],
+  ['home', 'obs.tabHome'],
+  ['overview', 'obs.tabOverview'],
+  ['notifications', 'obs.tabNotifications'],
+  ['rules', 'obs.tabRules'],
+  ['alerts', 'obs.tabAlerts'],
+  ['accounts', 'obs.tabAccounts'],
 ] as const
 type Tab = (typeof TABS)[number][0]
 
-const dateTime = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-const fmt = (iso: string | null | undefined) => (iso ? dateTime.format(new Date(iso)) : '—')
+const fmt = (iso: string | null | undefined) =>
+  iso ? new Date(iso).toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }) : '—'
+const CATEGORY_LABEL: Record<DesktopCategory, string> = labels({
+  raid: 'world.raids',
+  miniWorldChange: 'world.mwc',
+  bazaar: 'obs.catBazaar',
+  offlineTraining: 'obs.training',
+  house: 'obs.catHouses',
+  event: 'world.events',
+  forum: 'obs.catForum',
+  news: 'obs.catNews',
+})
+const SETTING_LABEL: Record<NotificationSettings, string> = labels({
+  none: 'obs.setOff',
+  appNotifications: 'obs.setApp',
+  appAndPushNotifications: 'obs.setPush',
+})
+/** Labels for the Observer rule fields (news, forum, events, raids, training), by field key. */
+const fieldLabel = (k: string) => t(`obsField.${k}` as MessageKey)
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 const titleCase = (s: string) => s.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/^./, (c) => c.toUpperCase())
 
@@ -123,6 +139,7 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
   const [state, setState] = useState<ObserverState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('home')
+  useLang() // the views below read `t` directly
 
   const refreshState = useCallback(() => send({ type: 'state' }).then(setState, (e: unknown) => setError(message(e))), [send])
   useEffect(() => void refreshState(), [refreshState])
@@ -130,7 +147,7 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
   useEffect(() => listen?.(() => void refreshState()), [listen, refreshState])
 
   if (!state) {
-    return error ? <ErrorBanner error={error} /> : <p className="muted">{surface === 'site' ? 'Loading Observer…' : 'Connecting to the extension…'}</p>
+    return error ? <ErrorBanner error={error} /> : <p className="muted">{surface === 'site' ? t('obs.loading') : t('obs.connectingExt')}</p>
   }
 
   const shell = (children: ReactNode) => (
@@ -141,7 +158,7 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
           <b className="grow">Tibia Observer</b>
           {openFullPage && (
             <button type="button" className="btn btn-sm btn-ghost" onClick={openFullPage}>
-              Open full page <IconExternal />
+              {t('obs.openFull')} <IconExternal />
             </button>
           )}
         </div>
@@ -167,7 +184,7 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
       <div className="tabs" role="tablist" aria-label="Observer">
         {TABS.map(([id, label]) => (
           <button key={id} type="button" role="tab" aria-selected={tab === id} onClick={() => setTab(id)}>
-            {label}
+            {t(label)}
           </button>
         ))}
       </div>
@@ -205,31 +222,31 @@ function UpdateBanner({ send, update, current, surface }: { send: BridgeSend; up
       <IconDownload />
       <div className="stack gap-8 grow">
         <span>
-          <b>Version {update.version} of the extension is out</b> <span className="muted">(you have {current}).</span>{' '}
+          <b>{t('obs.updateOut', { v: update.version })}</b> <span className="muted">{t('obs.youHave', { v: current })}</span>{' '}
           <a href={update.url} target="_blank" rel="noreferrer">
-            What's new
+            {t('obs.whatsNew')}
           </a>
         </span>
         {step === 'idle' && (
           <a className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} href={download} target="_blank" rel="noreferrer" onClick={() => setStep('downloaded')}>
-            <IconDownload /> Update
+            <IconDownload /> {t('obs.update')}
           </a>
         )}
         {step === 'downloaded' &&
           (firefoxSigned ? (
-            <span className="small">Open the downloaded file and confirm. Firefox installs the new version over this one.</span>
+            <span className="small">{t('obs.firefox')}</span>
           ) : (
             <div className="stack gap-8">
-              <span className="small">Unzip it over the folder you loaded the extension from (replace all files), then:</span>
+              <span className="small">{t('obs.unzip')}</span>
               <button type="button" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} onClick={reload}>
-                Reload extension
+                {t('obs.reloadExt')}
               </button>
               <span className="field-hint">
-                If the extension doesn't come back, open <code>chrome://extensions</code> and click its reload icon.
+                {tr('obs.extBack', { url: <code>chrome://extensions</code> })}
               </span>
             </div>
           ))}
-        {step === 'reloading' && <span className="small">Reloading…</span>}
+        {step === 'reloading' && <span className="small">{t('obs.reloading')}</span>}
         {error && <span className="small">{error}</span>}
       </div>
     </div>
@@ -250,11 +267,9 @@ function HostAccess({
   const [error, setError] = useState<string | null>(null)
   return (
     <section className="card card-pad stack gap-12">
-      <h2 className="section-title">Allow access to Tibia</h2>
+      <h2 className="section-title">{t('obs.allowTitle')}</h2>
       <p className="muted">
-        The extension needs your permission to reach <b>observer.tibia.com</b> (your Observer data)
-        {state.hostAccess.tibia ? '' : ' and www.tibia.com (importing achievements with your login)'}. It talks to
-        nothing else.
+        {tr(state.hostAccess.tibia ? 'obs.allowText' : 'obs.allowTextBoth', { host: <b>observer.tibia.com</b> })}
       </p>
       {requestHostAccess ? (
         <button
@@ -263,15 +278,15 @@ function HostAccess({
           style={{ alignSelf: 'flex-start' }}
           onClick={() =>
             requestHostAccess().then(
-              (ok) => (ok ? onDone() : setError('Access was not granted.')),
+              (ok) => (ok ? onDone() : setError(t('obs.notGranted'))),
               (e: unknown) => setError(message(e)),
             )
           }
         >
-          Allow access
+          {t('obs.allow')}
         </button>
       ) : (
-        <p className="field-hint">Click the tibia100 extension icon in your browser's toolbar and choose “Allow access”, then reload this page.</p>
+        <p className="field-hint">{t('obs.allowHint')}</p>
       )}
       <ErrorBanner error={error} />
     </section>
@@ -293,20 +308,20 @@ function LinkCard({ send, surface, expired, onLinked }: { send: BridgeSend; surf
   return (
     <section className="card card-pad stack gap-16">
       <div>
-        <h2 className="section-title">{expired ? 'Link your account again' : 'Link your Tibia account'}</h2>
+        <h2 className="section-title">{expired ? t('obs.linkAgain') : t('obs.link')}</h2>
         <p className="muted small">
           {expired
-            ? 'Your Observer session stopped working. Create a new App Token to continue.'
-            : 'Observer is the official Tibia companion API: your characters, raids, mini world changes, Char Bazaar and house alerts.'}
+            ? t('obs.expiredText')
+            : t('obs.linkText')}
         </p>
       </div>
       <ol className="howto">
         <li>
           <div>
-            <b>Create an App Token on tibia.com</b>
-            <p>Log in, then open the Tibia Observer page of your account. It shows a 5-character token for a few minutes.</p>
+            <b>{t('obs.step1')}</b>
+            <p>{t('obs.step1Text')}</p>
             <a className="btn btn-sm" style={{ marginTop: 8 }} href={OBSERVER_WEBSITE_CONNECT_URL} target="_blank" rel="noreferrer">
-              Open tibia.com <IconExternal />
+              {t('obs.openTibia')} <IconExternal />
             </a>
           </div>
         </li>
@@ -318,7 +333,7 @@ function LinkCard({ send, surface, expired, onLinked }: { send: BridgeSend; surf
               submit()
             }}
           >
-            <b>Enter it here</b>
+            <b>{t('obs.step2')}</b>
             <div className="row gap-8">
               <input
                 className="input obs-token"
@@ -328,10 +343,10 @@ function LinkCard({ send, surface, expired, onLinked }: { send: BridgeSend; surf
                 maxLength={5}
                 autoComplete="off"
                 spellCheck={false}
-                aria-label="App Token"
+                aria-label={t('obs.appToken')}
               />
               <button type="submit" className="btn btn-primary" disabled={busy || token.length !== 5}>
-                {busy ? 'Linking…' : 'Link'}
+                {busy ? t('obs.linking') : t('obs.linkBtn')}
               </button>
             </div>
           </form>
@@ -340,8 +355,8 @@ function LinkCard({ send, surface, expired, onLinked }: { send: BridgeSend; surf
       <ErrorBanner error={error} />
       <p className="field-hint">
         {surface === 'site'
-          ? 'The session token is kept in this browser only. Observer calls pass through the tibia100 proxy (observer.tibia.com doesn’t accept calls from websites), which forwards them and stores nothing. Tibia may count this as another Observer device.'
-          : 'The session token stays inside the extension on this computer. Tibia may count this as another Observer device.'}
+          ? t('obs.privacySite')
+          : t('obs.privacyExt')}
       </p>
     </section>
   )
@@ -376,9 +391,9 @@ function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverStat
       <Notifications
         send={send}
         only={WATCHED}
-        title="Right now"
-        hint="Mini world changes, raids and events on the worlds above."
-        empty="Nothing going on right now."
+        title={t('obs.rightNow')}
+        hint={t('obs.rightNowHint')}
+        empty={t('obs.rightNowEmpty')}
       />
       <section className="card card-pad stack gap-12">
         <label className="toggle">
@@ -399,17 +414,17 @@ function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverStat
               )
             }
           />
-          <span>Desktop notifications when something starts</span>
+          <span>{t('obs.desktopToggle')}</span>
         </label>
         <p className="field-hint">
           {state.version === 'site'
-            ? 'While tibia100 is open in a tab (it can be in the background).'
-            : 'Works with tibia100 closed, as long as the browser is running.'}
+            ? t('obs.desktopSite')
+            : t('obs.desktopExt')}
         </p>
         <div className="divider" />
         <label className="toggle">
           <input type="checkbox" checked={state.advanced} disabled={busy} onChange={(e) => run(send({ type: 'setAdvanced', advanced: e.target.checked }))} />
-          <span>Advanced: edit Observer rules, alert filters and linked accounts</span>
+          <span>{t('obs.advanced')}</span>
         </label>
       </section>
       <ErrorBanner error={error} />
@@ -423,18 +438,15 @@ function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean;
     <section className="card card-pad stack gap-12">
       <div className="row gap-8">
         <div className="grow">
-          <h2 className="section-title">Watching</h2>
-          <p className="muted small">
-            Worlds of your tibia100 characters and of the linked account. Tibia100 keeps the Observer rules for them, nothing to
-            set up.
-          </p>
+          <h2 className="section-title">{t('obs.tabHome')}</h2>
+          <p className="muted small">{t('obs.watchingText')}</p>
         </div>
         <button type="button" className="btn btn-sm btn-ghost" onClick={onSync} disabled={busy}>
-          {busy ? 'Syncing…' : 'Sync now'}
+          {busy ? t('obs.syncing') : t('obs.syncNow')}
         </button>
       </div>
       {watch.worlds.length === 0 && (
-        <p className="muted">{watch.syncedAt ? 'No worlds yet. Add a character on tibia100 to start watching its world.' : 'Not synced yet.'}</p>
+        <p className="muted">{watch.syncedAt ? t('obs.noWorlds') : t('obs.notSynced')}</p>
       )}
       {watch.worlds.length > 0 && (
         <ul className="obs-list">
@@ -445,9 +457,17 @@ function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean;
                 <div className="muted small">{w.characters.join(', ')}</div>
               </div>
               <div className="chips obs-flags">
-                {watch.mwc.includes(w.world) && <span className="chip" aria-pressed>Mini world changes</span>}
-                {watch.raid.includes(w.world) && <span className="chip" aria-pressed>Raids</span>}
-                {skipped.has(w.world) && <span className="chip obs-dim">No free rule slot</span>}
+                {watch.mwc.includes(w.world) && (
+                  <span className="chip" aria-pressed>
+                    {t('world.mwc')}
+                  </span>
+                )}
+                {watch.raid.includes(w.world) && (
+                  <span className="chip" aria-pressed>
+                    {t('world.raids')}
+                  </span>
+                )}
+                {skipped.has(w.world) && <span className="chip obs-dim">{t('obs.noSlot')}</span>}
               </div>
             </li>
           ))}
@@ -455,13 +475,12 @@ function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean;
       )}
       {skipped.size > 0 && (
         <p className="field-hint">
-          Observer allows a limited number of rules per account. Worlds marked "No free rule slot" are left out; remove rules you
-          don't need under Advanced → Rules to make room.
+          {t('obs.slotsHint')}
         </p>
       )}
       <p className="field-hint">
-        Last synced {fmt(watch.syncedAt)}
-        {watch.error ? ` · failed: ${watch.error}` : ''}
+        {t('obs.lastSynced', { date: fmt(watch.syncedAt) })}
+        {watch.error ? ` · ${t('obs.failed', { error: watch.error })}` : ''}
       </p>
     </section>
   )
@@ -478,13 +497,13 @@ function Overview({ send }: { send: BridgeSend }) {
         <section className="card card-pad row gap-24 wrap">
           {boosted.data.boostedCreature && (
             <div>
-              <div className="field-label">Boosted creature</div>
+              <div className="field-label">{t('obs.boostedCreature')}</div>
               <div className="obs-big">{boosted.data.boostedCreature.name}</div>
             </div>
           )}
           {boosted.data.boostedBoss && (
             <div>
-              <div className="field-label">Boosted boss</div>
+              <div className="field-label">{t('obs.boostedBoss')}</div>
               <div className="obs-big">{boosted.data.boostedBoss.name}</div>
             </div>
           )}
@@ -492,14 +511,14 @@ function Overview({ send }: { send: BridgeSend }) {
       )}
       <section className="card card-pad stack gap-12">
         <div className="row gap-8">
-          <h2 className="section-title grow">Characters</h2>
+          <h2 className="section-title grow">{t('account.characters')}</h2>
           <button type="button" className="btn btn-sm btn-ghost" onClick={chars.reload} disabled={chars.loading}>
-            Reload
+            {t('obs.reload')}
           </button>
         </div>
         <ErrorBanner error={chars.error} />
-        {chars.loading && !chars.data && <p className="muted">Loading…</p>}
-        {chars.data?.length === 0 && <p className="muted">No characters on the linked accounts.</p>}
+        {chars.loading && !chars.data && <p className="muted">{t('details.loading')}</p>}
+        {chars.data?.length === 0 && <p className="muted">{t('obs.noChars')}</p>}
         {chars.data && chars.data.length > 0 && (
           <ul className="obs-list">
             {[...chars.data]
@@ -516,20 +535,20 @@ function Overview({ send }: { send: BridgeSend }) {
 
 function CharacterRow({ c }: { c: CharacterData }) {
   const flags: [boolean, string][] = [
-    [c.isOnline, 'Online'],
-    [c.isOnlineTrainingActive, 'Offline training'],
-    [c.isStaminaFull, 'Stamina full'],
-    [c.isDailyRewardCollected, 'Daily reward taken'],
+    [c.isOnline, t('obs.online')],
+    [c.isOnlineTrainingActive, t('obs.training')],
+    [c.isStaminaFull, t('obs.stamina')],
+    [c.isDailyRewardCollected, t('obs.dailyTaken')],
   ]
   return (
     <li className="obs-row">
       <div className="grow" style={{ minWidth: 0 }}>
         <div className="row gap-8">
-          {c.isOnline && <span className="live-dot" aria-label="Online" />}
+          {c.isOnline && <span className="live-dot" aria-label={t('obs.online')} />}
           <b>{c.name}</b>
         </div>
         <div className="muted small">
-          Level {c.level} {titleCase(String(c.vocation))} · {c.world}
+          {t('details.levelVoc', { level: c.level, vocation: titleCase(String(c.vocation)) })} · {c.world}
         </div>
       </div>
       <div className="chips obs-flags">
@@ -540,7 +559,7 @@ function CharacterRow({ c }: { c: CharacterData }) {
               {label}
             </span>
           ))}
-        {!c.isDailyRewardCollected && <span className="chip">Daily reward open</span>}
+        {!c.isDailyRewardCollected && <span className="chip">{t('obs.dailyOpen')}</span>}
       </div>
     </li>
   )
@@ -551,9 +570,9 @@ function CharacterRow({ c }: { c: CharacterData }) {
 function Notifications({
   send,
   only,
-  title = 'Active notifications',
-  hint = 'What your rules match right now. Observer only shows what is still active.',
-  empty = 'Nothing active. Add rules to get raids, mini world changes and more.',
+  title,
+  hint,
+  empty,
 }: {
   send: BridgeSend
   only?: DesktopCategory[]
@@ -584,26 +603,26 @@ function Notifications({
     <section className="card card-pad stack gap-12">
       <div className="row gap-8">
         <div className="grow">
-          <h2 className="section-title">{title}</h2>
+          <h2 className="section-title">{title ?? t('obs.activeTitle')}</h2>
           <p className="muted small">
-            {hint}
-            {all.data?.at && <> Checked {fmt(all.data.at)}.</>}
+            {hint ?? t('obs.activeHint')}
+            {all.data?.at && <> {t('obs.checked', { date: fmt(all.data.at) })}</>}
           </p>
         </div>
         <button type="button" className="btn btn-sm btn-ghost" onClick={checkNow} disabled={checking}>
-          {checking ? 'Checking…' : 'Check now'}
+          {checking ? t('obs.checking') : t('obs.checkNow')}
         </button>
       </div>
       <ErrorBanner error={all.error ?? checkError} />
-      {all.loading && !all.data && <p className="muted">Loading…</p>}
-      {all.data && items.length === 0 && <p className="muted">{empty}</p>}
+      {all.loading && !all.data && <p className="muted">{t('details.loading')}</p>}
+      {all.data && items.length === 0 && <p className="muted">{empty ?? t('obs.activeEmpty')}</p>}
       {(only ?? DESKTOP_CATEGORIES).map((cat) => {
         const list = items.filter((i) => i.category === cat)
         if (!list.length) return null
         return (
           <div key={cat} className="stack gap-8">
             <div className="field-label">
-              {DESKTOP_CATEGORY_LABEL[cat]} <span className="muted">{list.length}</span>
+              {CATEGORY_LABEL[cat]} <span className="muted">{list.length}</span>
             </div>
             <ul className="obs-list">
               {list.map((i) => (
@@ -613,7 +632,7 @@ function Notifications({
                     {i.message && <div className="muted small">{i.message}</div>}
                   </div>
                   {i.url && (
-                    <a className="btn btn-sm btn-ghost btn-icon" href={i.url} target="_blank" rel="noreferrer" aria-label="Open on tibia.com">
+                    <a className="btn btn-sm btn-ghost btn-icon" href={i.url} target="_blank" rel="noreferrer" aria-label={t('obs.openOnTibia')}>
                       <IconExternal />
                     </a>
                   )}
@@ -705,10 +724,10 @@ function Rules({ send, state, onSaved }: { send: BridgeSend; state: ObserverStat
       {r && r.invalid.size > 0 && (
         <div className="banner">
           <IconAlert />
-          <span>Observer marks {r.invalid.size === 1 ? 'one rule' : `${r.invalid.size} rules`} as invalid (highlighted). Fix or remove them.</span>
+          <span>{t('obs.invalidRules', { n: r.invalid.size })}</span>
         </div>
       )}
-      {!r && refs.loading && <p className="muted">Loading worlds and catalogs…</p>}
+      {!r && refs.loading && <p className="muted">{t('obs.loadingRefs')}</p>}
       {r && (
         <>
           <MwcRules draft={draft} setDraft={setDraft} refs={r} limits={limits} watch={state.watch} />
@@ -721,13 +740,21 @@ function Rules({ send, state, onSaved }: { send: BridgeSend; state: ObserverStat
       )}
       <div className={`obs-savebar${dirty ? ' dirty' : ''}`}>
         <span className="grow muted small">
-          {problems.length ? problems[0] : dirty ? 'Unsaved changes' : ok ? 'Saved to Observer' : 'Rules are stored on your Observer account.'}
+          {problems.length ? problems[0] : dirty ? t('obs.unsaved') : ok ? t('obs.savedObs') : t('obs.storedOn')}
         </span>
         <button type="button" className="btn btn-sm btn-ghost" disabled={!dirty || busy} onClick={() => setDraftState(saved)}>
-          Discard
+          {t('obs.discard')}
         </button>
         <button type="button" className="btn btn-sm btn-primary" disabled={!dirty || busy || problems.length > 0} onClick={save}>
-          {busy ? 'Saving…' : ok && !dirty ? <><IconCheck /> Saved</> : 'Save'}
+          {busy ? (
+            t('obs.saving')
+          ) : ok && !dirty ? (
+            <>
+              <IconCheck /> {t('obs.saved')}
+            </>
+          ) : (
+            t('common.save')
+          )}
         </button>
       </div>
       <ErrorBanner error={error} />
@@ -761,7 +788,7 @@ function Section({
           <b>{title}</b>{' '}
           <span className="muted small">
             {count}
-            {max != null ? ` of ${max}` : ''}
+            {max != null ? ` ${t('obs.ofMax', { n: max })}` : ''}
           </span>
         </span>
       </summary>
@@ -770,7 +797,7 @@ function Section({
         {children}
         {onAdd && (
           <button type="button" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={onAdd} disabled={max != null && count >= max}>
-            <IconPlus /> {addLabel ?? 'Add rule'}
+            <IconPlus /> {addLabel ?? t('obs.addRule')}
           </button>
         )}
       </div>
@@ -796,7 +823,7 @@ function SettingSelect({
       <select className="select" value={value ?? 'none'} onChange={(e) => onChange(e.target.value as NotificationSettings)}>
         {NOTIFICATION_SETTINGS.filter((s) => !required || s !== 'none' || value === 'none').map((s) => (
           <option key={s} value={s}>
-            {NOTIFICATION_SETTING_LABEL[s]}
+            {SETTING_LABEL[s]}
           </option>
         ))}
       </select>
@@ -819,7 +846,7 @@ function WorldSelect({
   if (value && !names.includes(value)) names.unshift(value)
   return (
     <label className="field">
-      <span className="field-label">World</span>
+      <span className="field-label">{t('char.world')}</span>
       <select className="select" value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value)}>
         {names.map((n) => (
           <option key={n} value={n}>
@@ -855,24 +882,24 @@ function RuleCard({
       <div className="row gap-8">
         {onName ? (
           <label className="field grow">
-            <span className="field-label">Rule name</span>
+            <span className="field-label">{t('obs.ruleName')}</span>
             <input className="input" value={name ?? ''} onChange={(e) => onName(e.target.value)} aria-invalid={!!problem} />
           </label>
         ) : (
           <b className="grow">{name}</b>
         )}
         {managed ? (
-          <span className="chip" style={{ alignSelf: 'flex-end' }} title="Tibia100 keeps this rule for a world your characters play on.">
-            Managed by Tibia100
+          <span className="chip" style={{ alignSelf: 'flex-end' }} title={t('obs.managedTitle')}>
+            {t('obs.managed')}
           </span>
         ) : (
-          <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onRemove} aria-label="Remove rule" style={{ alignSelf: 'flex-end' }}>
+          <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onRemove} aria-label={t('obs.removeRule')} style={{ alignSelf: 'flex-end' }}>
             <IconTrash />
           </button>
         )}
       </div>
       {problem && <p className="field-hint obs-problem">{problem}</p>}
-      {invalid && <p className="field-hint obs-problem">Observer reports this rule as invalid.</p>}
+      {invalid && <p className="field-hint obs-problem">{t('obs.invalid')}</p>}
       {children}
     </div>
   )
@@ -920,10 +947,10 @@ function MwcRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
   const allIds = refs.mwc.map((m) => m.id)
   return (
     <Section
-      title="Mini world changes"
+      title={t('world.mwc')}
       count={rules.length}
       max={ruleLimits(limits).mwc}
-      hint="One rule per world. Rules for worlds Tibia100 watches always cover every change; you can rename them or turn on push."
+      hint={t('obs.mwcHint')}
       onAdd={() => set((l) => [...l, newMwcRule(refs.worlds[0]?.name ?? '', allIds)])}
     >
       {rules.map((rule, i) => {
@@ -941,7 +968,7 @@ function MwcRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
             <div className="obs-grid">
               <WorldSelect value={rule.world} worlds={refs.worlds} disabled={managed} onChange={(world) => set((l) => replaceAt(l, i, { world }))} />
               <SettingSelect
-                label="Notify"
+                label={t('obs.notify')}
                 value={rule.notifications}
                 required={managed}
                 onChange={(notifications) => set((l) => replaceAt(l, i, { notifications }))}
@@ -953,20 +980,21 @@ function MwcRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
                   disabled={managed}
                   onChange={(e) => set((l) => replaceAt(l, i, { isEnabled: e.target.checked }))}
                 />
-                <span>Enabled</span>
+                <span>{t('obs.enabled')}</span>
               </label>
             </div>
             <div className="row gap-8">
               <span className="field-label grow">
-                Changes <span className="muted">{rule.miniworldChanges.length} of {allIds.length}</span>
+                {t('obs.changes')}{' '}
+                <span className="muted">{t('obs.nOfM', { n: rule.miniworldChanges.length, m: allIds.length })}</span>
               </span>
               {!managed && (
                 <>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { miniworldChanges: allIds }))}>
-                    All
+                    {t('filter.all')}
                   </button>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { miniworldChanges: [] }))}>
-                    None
+                    {t('obs.none')}
                   </button>
                 </>
               )}
@@ -991,10 +1019,10 @@ function RaidRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
     new Set(refs.explored.find((e) => e.world.toLowerCase() === (world ?? '').toLowerCase())?.exploredAreas.map((a) => a.areaId) ?? [])
   return (
     <Section
-      title="Raids"
+      title={t('world.raids')}
       count={rules.length}
       max={ruleLimits(limits).raid}
-      hint="Observer only announces raids in regions your characters have fully explored on that world (Cyclopedia map). Dimmed regions aren't explored yet."
+      hint={t('obs.raidHint')}
       onAdd={() => {
         const world = refs.worlds[0]?.name ?? ''
         set((l) => [...l, newRaidRule(world, [...exploredFor(world)])])
@@ -1015,21 +1043,22 @@ function RaidRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
           >
             <div className="obs-grid">
               <WorldSelect value={rule.world} worlds={refs.worlds} disabled={managed} onChange={(world) => set((l) => replaceAt(l, i, { world }))} />
-              {RAID_FIELDS.map(([k, label]) => (
-                <SettingSelect key={k} label={label} value={rule[k]} required={managed} onChange={(v) => set((l) => replaceAt(l, i, { [k]: v }))} />
+              {RAID_FIELDS.map(([k]) => (
+                <SettingSelect key={k} label={fieldLabel(k)} value={rule[k]} required={managed} onChange={(v) => set((l) => replaceAt(l, i, { [k]: v }))} />
               ))}
             </div>
             <div className="row gap-8">
               <span className="field-label grow">
-                Regions <span className="muted">{rule.regionIds?.length ?? 0} picked · {explored.size} explored</span>
+                {t('obs.regions')}{' '}
+                <span className="muted">{t('obs.regionsCount', { picked: rule.regionIds?.length ?? 0, explored: explored.size })}</span>
               </span>
               {!managed && (
                 <>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { regionIds: [...explored] }))}>
-                    All explored
+                    {t('obs.allExplored')}
                   </button>
                   <button type="button" className="btn btn-sm btn-ghost" onClick={() => set((l) => replaceAt(l, i, { regionIds: [] }))}>
-                    None
+                    {t('obs.none')}
                   </button>
                 </>
               )}
@@ -1062,10 +1091,10 @@ function BazaarRules({ draft, setDraft, refs, limits }: SectionProps) {
     setDraft((d) => ({ ...d, characterBazaarNotificationRules: fn(d.characterBazaarNotificationRules) }))
   return (
     <Section
-      title="Char Bazaar"
+      title={t('obs.catBazaar')}
       count={rules.length}
       max={ruleLimits(limits).bazaar}
-      hint="Get told when a matching auction starts. Leave worlds, world types or vocations empty to match any."
+      hint={t('obs.bazaarHint')}
       onAdd={() => set((l) => [...l, newBazaarRule()])}
     >
       {rules.map((rule, i) => (
@@ -1079,23 +1108,23 @@ function BazaarRules({ draft, setDraft, refs, limits }: SectionProps) {
         >
           <div className="obs-grid">
             <SettingSelect
-              label="Auction started"
+              label={t('obs.auctionStarted')}
               value={rule.characterAuctionStarted}
               onChange={(characterAuctionStarted) => set((l) => replaceAt(l, i, { characterAuctionStarted }))}
             />
             <label className="field">
-              <span className="field-label">Max level</span>
+              <span className="field-label">{t('obs.maxLevel')}</span>
               <input
                 className="input num"
                 type="number"
                 min={1}
                 value={rule.maxLevel ?? ''}
-                placeholder="Any"
+                placeholder={t('filter.any')}
                 onChange={(e) => set((l) => replaceAt(l, i, { maxLevel: e.target.value ? Number(e.target.value) : undefined }))}
               />
             </label>
             <label className="field">
-              <span className="field-label">Add world</span>
+              <span className="field-label">{t('obs.addWorld')}</span>
               <select
                 className="select"
                 value=""
@@ -1104,7 +1133,7 @@ function BazaarRules({ draft, setDraft, refs, limits }: SectionProps) {
                   if (w) set((l) => replaceAt(l, i, { worlds: [...new Set([...(rule.worlds ?? []), w])] }))
                 }}
               >
-                <option value="">Any world…</option>
+                <option value="">{t('obs.anyWorld')}</option>
                 {refs.worlds
                   .filter((w) => !rule.worlds?.includes(w.name))
                   .map((w) => (
@@ -1123,7 +1152,7 @@ function BazaarRules({ draft, setDraft, refs, limits }: SectionProps) {
                   type="button"
                   className="chip"
                   aria-pressed
-                  title="Remove"
+                  title={t('obs.remove')}
                   onClick={() => set((l) => replaceAt(l, i, { worlds: rule.worlds!.filter((x) => x !== w) }))}
                 >
                   {w} ×
@@ -1131,25 +1160,25 @@ function BazaarRules({ draft, setDraft, refs, limits }: SectionProps) {
               ))}
             </div>
           )}
-          <span className="field-label">Vocations</span>
+          <span className="field-label">{t('obs.vocations')}</span>
           <ChipToggles
             items={VOCATIONS.map((v) => ({ id: v, label: titleCase(v) }))}
             selected={(rule.vocations ?? []) as string[]}
             onChange={(vocations) => set((l) => replaceAt(l, i, { vocations: vocations as typeof rule.vocations }))}
           />
-          <span className="field-label">World types</span>
+          <span className="field-label">{t('obs.worldTypes')}</span>
           <ChipToggles items={WORLD_TYPES} selected={rule.worldTypes ?? []} onChange={(worldTypes) => set((l) => replaceAt(l, i, { worldTypes }))} />
           <div className="row gap-16 wrap">
             {(
               [
-                ['battlEyeProtected', 'Green BattlEye'],
-                ['battlEyeInitiallyActive', 'Yellow BattlEye'],
-                ['notProtected', 'No BattlEye'],
+                ['battlEyeProtected', 'obs.beGreen'],
+                ['battlEyeInitiallyActive', 'obs.beYellow'],
+                ['notProtected', 'obs.beNone'],
               ] as const
             ).map(([k, label]) => (
               <label key={k} className="toggle">
                 <input type="checkbox" checked={rule[k] ?? false} onChange={(e) => set((l) => replaceAt(l, i, { [k]: e.target.checked }))} />
-                <span>{label}</span>
+                <span>{t(label)}</span>
               </label>
             ))}
           </div>
@@ -1167,19 +1196,19 @@ function TrainingRules({ draft, setDraft, refs, limits }: SectionProps) {
   const ruled = new Set(rules.map((r) => String(r.characterId)))
   const free = refs.characters.filter((c) => !ruled.has(String(c.characterId)))
   return (
-    <Section title="Offline training" count={rules.length} max={max} hint="Per character: when the offline training pool fills up or runs low.">
+    <Section title={t('obs.training')} count={rules.length} max={max} hint={t('obs.trainingHint')}>
       {rules.map((rule, i) => (
-        <RuleCard key={String(rule.characterId ?? i)} name={rule.characterName ?? `Character ${rule.characterId}`} limits={limits} onRemove={() => set((l) => l.filter((_, j) => j !== i))}>
+        <RuleCard key={String(rule.characterId ?? i)} name={rule.characterName ?? t('obs.characterN', { id: String(rule.characterId) })} limits={limits} onRemove={() => set((l) => l.filter((_, j) => j !== i))}>
           <div className="obs-grid">
-            {TRAINING_FIELDS.map(([k, label]) => (
-              <SettingSelect key={k} label={label} value={rule[k]} onChange={(v) => set((l) => replaceAt(l, i, { [k]: v }))} />
+            {TRAINING_FIELDS.map(([k]) => (
+              <SettingSelect key={k} label={fieldLabel(k)} value={rule[k]} onChange={(v) => set((l) => replaceAt(l, i, { [k]: v }))} />
             ))}
           </div>
         </RuleCard>
       ))}
       {free.length > 0 && rules.length < max && (
         <label className="field" style={{ maxWidth: 320 }}>
-          <span className="field-label">Add a character</span>
+          <span className="field-label">{t('obs.addChar')}</span>
           <select
             className="select"
             value=""
@@ -1188,7 +1217,7 @@ function TrainingRules({ draft, setDraft, refs, limits }: SectionProps) {
               if (c) set((l) => [...l, newTrainingRule(c.characterId, c.name)])
             }}
           >
-            <option value="">Choose…</option>
+            <option value="">{t('add.choose')}</option>
             {free.map((c) => (
               <option key={c.characterId} value={c.characterId}>
                 {c.name} ({c.world})
@@ -1206,22 +1235,22 @@ function HouseRules({ draft, setDraft, refs, limits }: SectionProps) {
   const set = (fn: (l: typeof rules) => typeof rules) => setDraft((d) => ({ ...d, houseNotificationRules: fn(d.houseNotificationRules) }))
   return (
     <Section
-      title="Houses"
+      title={t('obs.catHouses')}
       count={rules.length}
       max={ruleLimits(limits).house}
-      hint="Edit or remove house rules here. Create new ones (picking the houses) in the Observer app."
+      hint={t('obs.houseHint')}
     >
       {rules.map((rule, i) => (
         <RuleCard
           key={rule.ruleId ?? i}
-          name={`${rule.ruleName ?? 'House rule'}${rule.world ? ` · ${rule.world}` : ''}`}
+          name={`${rule.ruleName ?? t('obs.houseRule')}${rule.world ? ` · ${rule.world}` : ''}`}
           invalid={!!rule.ruleId && refs.invalid.has(rule.ruleId)}
           limits={limits}
           onRemove={() => set((l) => l.filter((_, j) => j !== i))}
         >
           <div className="obs-grid">
-            <SettingSelect label="New owner" value={rule.houseOwnerChanged} onChange={(houseOwnerChanged) => set((l) => replaceAt(l, i, { houseOwnerChanged }))} />
-            <SettingSelect label="Auctioned" value={rule.houseAuctioned} onChange={(houseAuctioned) => set((l) => replaceAt(l, i, { houseAuctioned }))} />
+            <SettingSelect label={t('obs.newOwner')} value={rule.houseOwnerChanged} onChange={(houseOwnerChanged) => set((l) => replaceAt(l, i, { houseOwnerChanged }))} />
+            <SettingSelect label={t('obs.auctioned')} value={rule.houseAuctioned} onChange={(houseAuctioned) => set((l) => replaceAt(l, i, { houseAuctioned }))} />
           </div>
         </RuleCard>
       ))}
@@ -1231,9 +1260,9 @@ function HouseRules({ draft, setDraft, refs, limits }: SectionProps) {
 
 function GlobalRules({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) {
   const groups = [
-    ['Events', 'eventNotificationRule', EVENT_FIELDS],
-    ['News', 'newsNotificationRule', NEWS_FIELDS],
-    ['Forum', 'forumNotificationRule', FORUM_FIELDS],
+    ['world.events', 'eventNotificationRule', EVENT_FIELDS],
+    ['obs.catNews', 'newsNotificationRule', NEWS_FIELDS],
+    ['obs.catForum', 'forumNotificationRule', FORUM_FIELDS],
   ] as const
   return (
     <>
@@ -1244,14 +1273,14 @@ function GlobalRules({ draft, setDraft }: { draft: Draft; setDraft: SetDraft }) 
           <details key={key} className="card obs-section">
             <summary>
               <span className="grow">
-                <b>{title}</b> <span className="muted small">{on ? `${on} on` : 'off'}</span>
+                <b>{t(title)}</b> <span className="muted small">{on ? t('obs.nOn', { n: on }) : t('obs.offLower')}</span>
               </span>
             </summary>
             <div className="obs-grid obs-section-body">
-              {fields.map(([k, label]) => (
+              {fields.map(([k]) => (
                 <SettingSelect
                   key={k}
-                  label={label}
+                  label={fieldLabel(k)}
                   value={rule[k]}
                   required={key === 'eventNotificationRule'}
                   onChange={(v) => setDraft((d) => ({ ...d, [key]: { ...(d[key] as object), [k]: v } }))}
@@ -1289,47 +1318,47 @@ function Alerts({ send, state, onChange }: { send: BridgeSend; state: ObserverSt
   return (
     <section className="card card-pad stack gap-16">
       <div>
-        <h2 className="section-title">Desktop alerts</h2>
+        <h2 className="section-title">{t('obs.tabAlerts')}</h2>
         <p className="muted small">
           {state.version === 'site'
-            ? 'While a tibia100 tab is open (it can be in the background), the site checks Observer and shows a system notification for anything new your rules match.'
-            : 'The extension checks Observer in the background and shows a system notification for anything new your rules match, even with tibia100 closed (the browser has to be running).'}
+            ? t('obs.alertsSite')
+            : t('obs.alertsExt')}
         </p>
       </div>
       <label className="toggle">
         <input type="checkbox" checked={prefs.enabled} disabled={busy} onChange={(e) => update({ enabled: e.target.checked })} />
-        <span>Show desktop notifications</span>
+        <span>{t('obs.showDesktop')}</span>
       </label>
       <label className="field" style={{ maxWidth: 220 }}>
-        <span className="field-label">Check every</span>
+        <span className="field-label">{t('obs.checkEvery')}</span>
         <select className="select" value={prefs.intervalMin} disabled={busy} onChange={(e) => update({ intervalMin: Number(e.target.value) })}>
           {[1, 2, 5, 10, 15].map((m) => (
             <option key={m} value={m}>
-              {m === 1 ? 'minute' : `${m} minutes`}
+              {m === 1 ? t('obs.minute') : t('obs.minutes', { n: m })}
             </option>
           ))}
         </select>
       </label>
       <div className="stack gap-8">
-        <span className="field-label">Notify about</span>
+        <span className="field-label">{t('obs.notifyAbout')}</span>
         <ChipToggles
-          items={DESKTOP_CATEGORIES.map((c) => ({ id: c, label: DESKTOP_CATEGORY_LABEL[c] }))}
+          items={DESKTOP_CATEGORIES.map((c) => ({ id: c, label: CATEGORY_LABEL[c] }))}
           selected={DESKTOP_CATEGORIES.filter((c) => prefs.categories[c])}
           onChange={(on) => update({ categories: Object.fromEntries(DESKTOP_CATEGORIES.map((c) => [c, on.includes(c)])) as DesktopPrefs['categories'] })}
         />
-        <p className="field-hint">These only filter what Observer already sends you; set up what to watch under Rules.</p>
+        <p className="field-hint">{t('obs.filterHint')}</p>
       </div>
       <div className="row gap-8 wrap">
         <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(send({ type: 'testNotification' }))}>
-          Send a test notification
+          {t('obs.test')}
         </button>
         <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(send({ type: 'pollNow' }))}>
-          Check now
+          {t('obs.checkNow')}
         </button>
       </div>
       <p className="field-hint">
-        Last check: {fmt(state.lastPoll?.at)}
-        {state.lastPoll?.error ? ` · failed: ${state.lastPoll.error}` : ''}
+        {t('obs.lastCheck', { date: fmt(state.lastPoll?.at) })}
+        {state.lastPoll?.error ? ` · ${t('obs.failed', { error: state.lastPoll.error })}` : ''}
       </p>
       <ErrorBanner error={error} />
     </section>
@@ -1360,9 +1389,9 @@ function Accounts({ send, state, onChange }: { send: BridgeSend; state: Observer
   return (
     <section className="card card-pad stack gap-16">
       <div className="row gap-8">
-        <h2 className="section-title grow">Linked accounts</h2>
+        <h2 className="section-title grow">{t('obs.linkedAccounts')}</h2>
         <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(send({ type: 'refresh' }))}>
-          Refresh
+          {t('obs.refresh')}
         </button>
       </div>
       <ul className="obs-list">
@@ -1372,15 +1401,15 @@ function Accounts({ send, state, onChange }: { send: BridgeSend; state: Observer
               <b>{a.loginDisplayValue}</b>
               <div className="muted small">
                 {a.accountTitle ? `${a.accountTitle} · ` : ''}
-                {a.numCharacters} characters · created {fmt(a.creationDate)}
+                {t('obs.accountLine', { n: a.numCharacters, date: fmt(a.creationDate) })}
               </div>
             </div>
           </li>
         ))}
-        {state.accounts.length === 0 && <li className="muted">No account details yet. Refresh to load them.</li>}
+        {state.accounts.length === 0 && <li className="muted">{t('obs.noAccounts')}</li>}
       </ul>
       <p className="field-hint">
-        Linked {fmt(state.linkedAt)} · session renewed {fmt(state.refreshedAt)}
+        {t('obs.linkedAt', { linked: fmt(state.linkedAt), renewed: fmt(state.refreshedAt) })}
       </p>
       <form
         className="stack gap-8"
@@ -1389,37 +1418,37 @@ function Accounts({ send, state, onChange }: { send: BridgeSend; state: Observer
           run(send({ type: 'addAccount', appToken: token }), () => setToken(''))
         }}
       >
-        <span className="field-label">Link another account (up to 3)</span>
+        <span className="field-label">{t('obs.linkAnother')}</span>
         <div className="row gap-8">
           <input
             className="input obs-token"
             value={token}
             onChange={(e) => setToken(e.target.value.trim())}
-            placeholder="App Token"
+            placeholder={t('obs.appToken')}
             maxLength={5}
             autoComplete="off"
-            aria-label="App Token of another account"
+            aria-label={t('obs.tokenOther')}
           />
           <button type="submit" className="btn btn-sm" disabled={busy || token.length !== 5}>
-            <IconPlus /> Add
+            <IconPlus /> {t('imp.add')}
           </button>
           <a className="btn btn-sm btn-ghost" href={OBSERVER_WEBSITE_CONNECT_URL} target="_blank" rel="noreferrer">
-            Get a token <IconExternal />
+            {t('obs.getToken')} <IconExternal />
           </a>
         </div>
       </form>
       <div className="divider" />
       <div className="row gap-8 wrap">
-        <span className="grow muted small">Unlinking forgets the session on this computer.</span>
+        <span className="grow muted small">{t('obs.unlinkHint')}</span>
         <button
           type="button"
           className="btn btn-sm btn-danger"
           disabled={busy}
           onClick={() => {
-            if (confirm('Unlink Observer from this browser?')) run(send({ type: 'unlink' }))
+            if (confirm(t('obs.unlinkConfirm'))) run(send({ type: 'unlink' }))
           }}
         >
-          Unlink
+          {t('obs.unlink')}
         </button>
       </div>
       <ErrorBanner error={error} />

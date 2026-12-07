@@ -41,46 +41,47 @@ import {
   type TitleEntry,
 } from '../data/catalog'
 import type { Character } from '../data/characters'
+import { fmt, labels, t as msg } from '../i18n'
 import { outfitPct } from './insights'
 import { blockedAchievements, openChoices, pointsBeyondOneSide, resetOnlyPoints } from './questChoices'
 
 export type { CompletionParts, PartKey }
 export { COMPLETION_PARTS, GUILDSTATS_PARTS }
 
-export const PART_LABEL: Record<PartKey, string> = {
-  charm: 'Bestiary',
-  boss: 'Bosstiary',
-  achievements: 'Achievements',
-  titles: 'Titles',
-  quests: 'Quest lines',
-  outfits: 'Outfits',
-  mounts: 'Mounts',
-  animus: 'Animus Masteries',
-}
+export const PART_LABEL: Record<PartKey, string> = labels({
+  charm: 'part.charm',
+  boss: 'part.boss',
+  achievements: 'part.achievements',
+  titles: 'part.titles',
+  quests: 'part.quests',
+  outfits: 'part.outfits',
+  mounts: 'part.mounts',
+  animus: 'part.animus',
+})
 
 /** The unit each category is counted in. */
-export const PART_UNIT: Record<PartKey, string> = {
-  charm: 'charm points',
-  boss: 'boss points',
-  achievements: 'achievement points',
-  titles: 'titles',
-  quests: 'quest lines',
-  outfits: 'outfits & addons',
-  mounts: 'mounts',
-  animus: 'masteries',
-}
+export const PART_UNIT: Record<PartKey, string> = labels({
+  charm: 'partUnit.charm',
+  boss: 'partUnit.boss',
+  achievements: 'partUnit.achievements',
+  titles: 'partUnit.titles',
+  quests: 'partUnit.quests',
+  outfits: 'partUnit.outfits',
+  mounts: 'partUnit.mounts',
+  animus: 'partUnit.animus',
+})
 
 /** How each category is counted, for explanations. */
-export const PART_RULE: Record<PartKey, string> = {
-  charm: 'Charm points for finished bestiary entries, plus each Echo Warden bonus',
-  boss: 'Boss points at Prowess, Expertise and Mastery',
-  achievements: 'Achievement points',
-  titles: 'Titles unlocked',
-  quests: 'Quest lines finished',
-  outfits: 'Each outfit and each addon counts one (starting outfits only count their addons)',
-  mounts: 'Mounts unlocked',
-  animus: 'Animus Masteries unlocked',
-}
+export const PART_RULE: Record<PartKey, string> = labels({
+  charm: 'partRule.charm',
+  boss: 'partRule.boss',
+  achievements: 'partRule.achievements',
+  titles: 'partRule.titles',
+  quests: 'partRule.quests',
+  outfits: 'partRule.outfits',
+  mounts: 'partRule.mounts',
+  animus: 'partRule.animus',
+})
 
 /** Display order. */
 export const PARTS: PartKey[] = COMPLETION_PARTS
@@ -97,12 +98,12 @@ export const AXIS_PARTS: Record<Axis, PartKey[]> = {
   feats: ['achievements', 'titles'],
   collection: ['quests', 'outfits', 'mounts'],
 }
-export const AXIS_LABEL: Record<Axis, string> = {
-  bestiary: 'Bestiary',
-  bosses: 'Bosses',
-  feats: 'Achievements',
-  collection: 'Collection',
-}
+export const AXIS_LABEL: Record<Axis, string> = labels({
+  bestiary: 'axis.bestiary',
+  bosses: 'axis.bosses',
+  feats: 'axis.feats',
+  collection: 'axis.collection',
+})
 
 /** Outfit items (outfit + addons) held; starting outfits only count their addons. */
 export function outfitWorth(o: OutfitEntry, addons: number | null | undefined): number {
@@ -337,7 +338,7 @@ export function axisShare(c: Completion, a: Axis): number | null {
 /** "47.3%": one decimal, never rounding up to 100 before it's done. */
 export function formatCompletion(ratio: number): string {
   const pct = Math.floor(ratio * 1000) / 10
-  return `${pct.toFixed(1)}%`
+  return `${fmt(pct, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
 }
 
 // ---- planner ------------------------------------------------------------------------------
@@ -380,6 +381,10 @@ export type PlanItem = {
   loc?: string[]
   img?: string
   note?: string
+  /** Bestiary: a very rare creature (no trip can be planned around it). */
+  veryRare?: boolean
+  /** Animus / Echo: the bestiary entry is complete, so it can drop / spawns more often now. */
+  ready?: boolean
 }
 
 /** Kills a bestiary step implies (lower bound): stage thresholds; step 0 only means "started". */
@@ -405,13 +410,14 @@ export function bestiaryPlan(catalog: Catalog, c: Character): PlanItem[] {
       name: e.name,
       gain,
       hours,
-      effort: e.rare ? `${left} kills · very rare spawn` : `${step != null ? '≈ ' : ''}${left.toLocaleString()} kills`,
+      effort: e.rare ? msg('plan.killsVeryRare', { n: left }) : `${step != null ? '≈ ' : ''}${msg('plan.kills', { n: left })}`,
       pct: holderPct(catalog, 'bestiary', e),
       from: step,
       to: STEP_MAX.bestiary,
       loc: e.loc,
       img: e.img,
-      note: `${d}${e.rare ? ', very rare' : ''}`,
+      note: `${d}${e.rare ? msg('plan.veryRareSuffix') : ''}`,
+      veryRare: e.rare === true,
     })
   }
   return out
@@ -437,7 +443,7 @@ export function bossPlan(catalog: Catalog, c: Character): PlanItem[] {
       name: e.name,
       gain,
       hours: left * HOURS_PER_BOSS_KILL[cls],
-      effort: `${left} ${left === 1 ? 'kill' : 'kills'}${cls === 'Bane' ? '' : cls === 'Archfoe' ? ' · daily cooldown' : ' · rare spawn or long cooldown'}`,
+      effort: `${msg('plan.kills', { n: left })}${cls === 'Bane' ? '' : cls === 'Archfoe' ? ` · ${msg('plan.dailyCooldown')}` : ` · ${msg('plan.longCooldown')}`}`,
       pct: holderPct(catalog, 'bosstiary', e),
       from: step,
       to: next,
@@ -472,14 +478,16 @@ export function achievementPlan(catalog: Catalog, c: Character, resets = false):
       gain: a.points,
       hours: null,
       effort: [
-        pct != null ? `${pct < 1 ? pct.toFixed(1) : Math.round(pct)}% of characters have it` : 'No bazaar data',
-        block ? `You took ${block.taken.join(' and ')}: needs a reset at Oblivis` : null,
-        choice ? `Pick one: rules out ${choice.others.join(', ')}` : null,
+        pct != null
+          ? msg('plan.pctHaveIt', { pct: pct < 1 ? fmt(pct, { maximumFractionDigits: 1 }) : fmt(Math.round(pct)) })
+          : msg('plan.noBazaarData'),
+        block ? msg('plan.needsReset', { taken: block.taken.join(msg('common.and')) }) : null,
+        choice ? msg('plan.pickOne', { others: choice.others.join(', ') }) : null,
       ]
         .filter(Boolean)
         .join(' · '),
       pct,
-      note: block ? 'Quest reset' : a.secret ? 'Secret' : undefined,
+      note: block ? msg('plan.questReset') : a.secret ? msg('plan.secret') : undefined,
     })
   }
   return out
@@ -499,7 +507,7 @@ export function titlePlan(catalog: Catalog, c: Character, completion: Completion
       hours: null,
       effort: t.description ?? t.notes ?? '',
       pct: titlePct(catalog, t),
-      note: t.permanent ? undefined : 'Can be lost',
+      note: t.permanent ? undefined : msg('plan.canBeLost'),
       likely: likely.has(t.key),
     }))
     .sort((a, b) => Number(b.likely) - Number(a.likely) || a.name.localeCompare(b.name))
@@ -516,7 +524,8 @@ export function echoPlan(catalog: Catalog, c: Character): PlanItem[] {
       name: e.name,
       gain: echoPointsFor(e.difficulty),
       hours: null,
-      effort: bestiaryDone(c, e.key) ? 'Entry complete: better spawn chance' : 'Complete the entry first for better odds',
+      effort: bestiaryDone(c, e.key) ? msg('plan.echoReady') : msg('plan.echoNotReady'),
+      ready: bestiaryDone(c, e.key),
       pct: null,
       loc: e.loc,
       img: e.img,
@@ -535,7 +544,9 @@ export function questPlan(catalog: Catalog, c: Character): PlanItem[] {
       name: q.name,
       gain: 1,
       hours: null,
-      effort: [q.level ? `Level ${q.level}` : null, q.premium ? 'Premium' : null].filter(Boolean).join(' · ') || 'Quest line',
+      effort:
+        [q.level ? msg('plan.level', { level: q.level }) : null, q.premium ? msg('plan.premium') : null].filter(Boolean).join(' · ') ||
+        msg('plan.questLine'),
       pct: holderPct(catalog, 'quest', q),
     }))
 }
@@ -551,15 +562,15 @@ export function outfitPlan(catalog: Catalog, c: Character): PlanItem[] {
     const missing =
       addons == null
         ? o.addonRule === 'none'
-          ? 'Outfit'
-          : 'Outfit and addons'
+          ? msg('plan.outfit')
+          : msg('plan.outfitAndAddons')
         : o.addonRule === 'one'
-          ? 'One addon'
+          ? msg('plan.oneAddon')
           : addons === 0
-            ? 'Both addons'
+            ? msg('plan.bothAddons')
             : addons === 1
-              ? 'Second addon'
-              : 'First addon'
+              ? msg('plan.secondAddon')
+              : msg('plan.firstAddon')
     out.push({
       kind: 'outfit',
       key: o.key,
@@ -603,13 +614,14 @@ export function animusPlan(catalog: Catalog, c: Character): PlanItem[] {
       name: e.name,
       gain: 1,
       hours: null,
-      effort: bestiaryDone(c, e.key) ? 'Entry complete: can drop now' : 'Complete the entry first',
+      effort: bestiaryDone(c, e.key) ? msg('plan.animusReady') : msg('plan.animusNotReady'),
+      ready: bestiaryDone(c, e.key),
       pct: animusPct(catalog, e),
       loc: e.loc,
       img: e.img,
       note: e.difficulty ?? undefined,
     }))
-    .sort((a, b) => Number(b.effort.startsWith('Entry')) - Number(a.effort.startsWith('Entry')) || (b.pct ?? -1) - (a.pct ?? -1))
+    .sort((a, b) => Number(b.ready) - Number(a.ready) || (b.pct ?? -1) - (a.pct ?? -1))
 }
 
 export function titleName(t: TitleEntry, c: Pick<Character, 'sex'>): string {
@@ -633,7 +645,7 @@ export type HuntingArea = { place: string; items: PlanItem[]; gain: number; hour
 export function huntingAreas(items: PlanItem[], min = 2): HuntingArea[] {
   const by = new Map<string, PlanItem[]>()
   for (const it of items) {
-    if (it.kind !== 'bestiary' || !it.loc?.length || it.note?.includes('very rare')) continue
+    if (it.kind !== 'bestiary' || !it.loc?.length || it.veryRare) continue
     for (const place of it.loc) {
       const list = by.get(place) ?? []
       list.push(it)

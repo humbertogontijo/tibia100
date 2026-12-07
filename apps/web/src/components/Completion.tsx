@@ -12,13 +12,14 @@ import {
 } from '../lib/completion'
 import type { PartSource, SourceStatus } from '../lib/partSources'
 import { IconAlert, IconCheck, IconInfo, IconSliders } from './icons'
+import { fmt, labels, t, tr, useLang } from '../i18n'
 
-const STATUS_TITLE: Record<SourceStatus, string> = {
-  auto: 'Kept up to date',
-  done: 'Filled in',
-  check: 'Worth a check',
-  todo: 'Needs you',
-}
+const STATUS_TITLE: Record<SourceStatus, string> = labels({
+  auto: 'status.auto',
+  done: 'status.done',
+  check: 'status.check',
+  todo: 'status.todo',
+})
 
 const STATUS_ICON: Record<SourceStatus, () => JSX.Element> = {
   auto: IconCheck,
@@ -86,16 +87,16 @@ export function SourceBanner({ source }: { source: PartSource }) {
 }
 
 /** Short names for the radar's spokes. */
-const RADAR_LABEL: Record<PartKey, string> = {
-  charm: 'Bestiary',
-  boss: 'Bosstiary',
-  achievements: 'Achievements',
-  titles: 'Titles',
-  quests: 'Quests',
-  outfits: 'Outfits',
-  mounts: 'Mounts',
-  animus: 'Animus',
-}
+const RADAR_LABEL: Record<PartKey, string> = labels({
+  charm: 'radar.charm',
+  boss: 'radar.boss',
+  achievements: 'radar.achievements',
+  titles: 'radar.titles',
+  quests: 'radar.quests',
+  outfits: 'radar.outfits',
+  mounts: 'radar.mounts',
+  animus: 'radar.animus',
+})
 
 /** How complete each category is (0..1), or null when the player leaves it out. */
 export type RadarShares = Record<PartKey, number | null>
@@ -117,13 +118,14 @@ export function Radar({
   shares,
   size = 160,
   labels,
-  title = 'Completion by category',
+  title,
 }: {
   shares: RadarShares
   size?: number
   labels?: boolean
   title?: string
 }) {
+  useLang()
   const R = 40
   const padX = labels ? 46 : 4
   const padY = labels ? 20 : 4
@@ -153,7 +155,7 @@ export function Radar({
       height={(size * h) / w}
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label={`${title}: ${PARTS.map((k) => `${PART_LABEL[k]} ${shares[k] == null ? 'not counted' : pct(shares[k])}`).join(', ')}`}
+      aria-label={`${title ?? t('radar.title')}: ${PARTS.map((k) => `${PART_LABEL[k]} ${shares[k] == null ? t('radar.notCounted') : pct(shares[k])}`).join(', ')}`}
     >
       <polygon points={ring(0.5)} className="radar-ring" />
       <path d={keys.map((_, i) => `M${cx} ${cy}L${at(i, R)}`).join('')} className="radar-axis" />
@@ -187,11 +189,12 @@ export function Radar({
 /** A second line under each category's count, where there's more to say. */
 const PART_DETAIL: Partial<Record<PartKey, (c: Completion) => string>> = {
   charm: (c) =>
-    `${c.counts.bestiary.toLocaleString()} of ${c.counts.bestiaryTotal.toLocaleString()} creatures${c.counts.echo ? ` · ${c.counts.echo} Echo Wardens` : ''}`,
-  boss: (c) => `${c.counts.bosses} of ${c.counts.bossTotal} bosses · ${c.counts.bossesMastered} mastered`,
-  achievements: (c) => (c.fromProfile.achievements ? 'from Tibia.com' : ''),
-  titles: (c) => (c.fromProfile.titles ? 'from Tibia.com' : ''),
-  outfits: (c) => `${c.counts.outfits} of ${c.counts.outfitsTotal} outfits · ${c.counts.outfitsComplete} complete`,
+    t('detail.creatures', { n: c.counts.bestiary, total: c.counts.bestiaryTotal }) +
+    (c.counts.echo ? ` · ${t('detail.echo', { n: c.counts.echo })}` : ''),
+  boss: (c) => t('detail.bosses', { n: c.counts.bosses, total: c.counts.bossTotal, mastered: c.counts.bossesMastered }),
+  achievements: (c) => (c.fromProfile.achievements ? t('detail.fromTibia') : ''),
+  titles: (c) => (c.fromProfile.titles ? t('detail.fromTibia') : ''),
+  outfits: (c) => t('detail.outfits', { n: c.counts.outfits, total: c.counts.outfitsTotal, complete: c.counts.outfitsComplete }),
 }
 
 /**
@@ -222,26 +225,27 @@ export function CompletionCard({
   const custom = parts.length < COMPLETION_PARTS.length
   const needs = sources ? parts.filter((k) => sources[k].status === 'todo').length : 0
   const [choosing, setChoosing] = useState(false)
+  useLang()
   const toggle = choosing ? onToggle : undefined
   return (
-    <section className="card completion" aria-label={`${name}'s completion`}>
+    <section className="card completion" aria-label={t('card.completionOf', { name })}>
       <div className="completion-main">
         <CompletionRadar completion={completion} size={248} labels />
         <div className="completion-score">
           <div className="completion-head">
-            <span className="eyebrow">{custom ? `Tibia completed · ${parts.length} of ${COMPLETION_PARTS.length} categories` : 'Tibia completed'}</span>
+            <span className="eyebrow">{custom ? t('card.completedOf', { n: parts.length, total: COMPLETION_PARTS.length }) : t('card.completed')}</span>
             {onToggle && (
               <button
                 type="button"
                 className={choosing ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
                 aria-pressed={choosing}
-                aria-label={choosing ? 'Done choosing categories' : 'Choose which categories count'}
-                title={choosing ? undefined : 'Choose which categories count'}
+                aria-label={choosing ? t('card.doneChoosing') : t('card.chooseCount')}
+                title={choosing ? undefined : t('card.chooseCount')}
                 onClick={() => setChoosing((c) => !c)}
               >
                 {choosing ? (
                   <>
-                    <IconCheck /> Done
+                    <IconCheck /> {t('card.done')}
                   </>
                 ) : (
                   <IconSliders />
@@ -251,10 +255,11 @@ export function CompletionCard({
           </div>
           <div className="completion-pct">{formatCompletion(completion.ratio)}</div>
           <div className="completion-sub">
-            Average of {parts.length === 1 ? 'one category' : `${parts.length} categories`}
+            {t('card.averageOf', { n: parts.length })}
             {completion.percentile != null && (
               <>
-                {' · '}ahead of <b>{completion.percentile}%</b> of characters sold on the Char Bazaar
+                {' · '}
+                {tr('card.aheadOf', { pct: <b>{fmt(completion.percentile)}%</b> })}
               </>
             )}
           </div>
@@ -266,7 +271,7 @@ export function CompletionCard({
           </div>
         </div>
       </div>
-      <div className="completion-parts" role={onPart ? 'tablist' : undefined} aria-label={onPart ? 'Categories' : undefined}>
+      <div className="completion-parts" role={onPart ? 'tablist' : undefined} aria-label={onPart ? t('tabs.categories') : undefined}>
         {PARTS.map((k) => {
           const f = partShare(completion, k)
           const on = parts.includes(k)
@@ -292,11 +297,11 @@ export function CompletionCard({
               <div className="row between gap-8">
                 <span className="part-label">{PART_LABEL[k]}</span>
                 <span className="row gap-8">
-                  <span className="part-pct">{Math.floor(f * 1000) / 10}%</span>
+                  <span className="part-pct">{fmt(Math.floor(f * 1000) / 10)}%</span>
                   {toggle && (
                     <label
                       className="part-toggle"
-                      title={on ? 'Counts towards your score' : 'Left out of your score'}
+                      title={on ? t('card.counts') : t('card.leftOut')}
                       onClick={(e) => e.stopPropagation()}
                     >
                       <input
@@ -304,7 +309,7 @@ export function CompletionCard({
                         checked={on}
                         disabled={on && parts.length === 1}
                         onChange={() => toggle(k)}
-                        aria-label={`Count ${PART_LABEL[k]} in the score`}
+                        aria-label={t('card.countPart', { part: PART_LABEL[k] })}
                       />
                     </label>
                   )}
@@ -317,7 +322,7 @@ export function CompletionCard({
                 <span className="num">
                   {completion.have[k].toLocaleString()} / {completion.max[k].toLocaleString()} {PART_UNIT[k]}
                 </span>
-                <span>{on ? PART_DETAIL[k]?.(completion) : 'Not counted'}</span>
+                <span>{on ? PART_DETAIL[k]?.(completion) : t('tabs.notCounted')}</span>
               </div>
               {on && sources && <SourceLine source={sources[k]} />}
             </div>
@@ -327,23 +332,20 @@ export function CompletionCard({
       <p className="completion-formula">
         {needs > 0 && (
           <>
-            <b className="s-todo">
-              {needs} {needs === 1 ? 'category needs' : 'categories need'} you
-            </b>{' '}
-            to fill in what Tibia.com doesn’t show.{' '}
+            <b className="s-todo">{t('card.needsYou', { n: needs })}</b> {t('card.needsYouRest')}{' '}
           </>
         )}
-        {toggle ? 'Untick a category you don’t care about and the score leaves it out. ' : ''}
-        {onPart && !toggle ? 'Pick a category to see what’s left in it. ' : ''}
+        {toggle ? `${t('card.untickHint')} ` : ''}
+        {onPart && !toggle ? `${t('card.pickHint')} ` : ''}
         {custom && onReset && (
           <>
             <button type="button" className="linkish" onClick={onReset}>
-              Count everything again
+              {t('card.countAll')}
             </button>
             {' · '}
           </>
         )}
-        <Link to="/about">How the score works</Link>
+        <Link to="/about">{t('layout.howScore')}</Link>
       </p>
     </section>
   )
@@ -351,12 +353,13 @@ export function CompletionCard({
 
 /** Compact score for cards and lists. */
 export function ScoreBadge({ completion }: { completion: Completion }) {
+  useLang()
   return (
     <span className="score-badge">
       <CompletionRadar completion={completion} size={36} />
       <span>
         <b>{formatCompletion(completion.ratio)}</b>
-        <small>completed</small>
+        <small>{t('card.completedSmall')}</small>
       </span>
     </span>
   )

@@ -26,6 +26,7 @@ import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { pageSend, useExtension } from '../observer/bridge'
 import { IconAlert, IconCheck, IconExternal, IconMount, IconPaste, IconPlus, IconScroll, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
 import { Dialog, Sprite, TierBadge } from './ui'
+import { fmt, t, tr, useT } from '../i18n'
 
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const MOD = isMac ? '⌘' : 'Ctrl'
@@ -59,6 +60,7 @@ export function AchievementImportDialog({
   const extension = useExtension()
   const [fetching, setFetching] = useState(false)
   const [fetchError, setFetchError] = useState<string | null>(null)
+  const t = useT()
 
   function reset() {
     setResult(null)
@@ -75,7 +77,7 @@ export function AchievementImportDialog({
     pageSend({ type: 'tibiaAchievementsPage', name: character.name })
       .then(({ html }) => {
         const parsed = parseAchievementPage(html, catalog)
-        if (!parsed.listed) throw new Error(`tibia.com did not list any achievements for ${character.name}.`)
+        if (!parsed.listed) throw new Error(t('imp.noneListed', { name: character.name }))
         setError(null)
         setResult(parsed)
         setChosen(new Set())
@@ -156,10 +158,10 @@ export function AchievementImportDialog({
   const choices = useMemo(() => mountChoices(catalog, character, merged), [catalog, character, merged])
   const mountCount = unlocks.mounts + chosen.size
   const summary = [
-    fresh.length ? plural(fresh.length, 'achievement') : null,
-    unlocks.outfits ? plural(unlocks.outfits, 'outfit') : null,
-    mountCount ? plural(mountCount, 'mount') : null,
-    unlocks.quests ? plural(unlocks.quests, 'quest line') : null,
+    fresh.length ? t('imp.nAch', { n: fresh.length }) : null,
+    unlocks.outfits ? t('view.nOutfits', { n: unlocks.outfits }) : null,
+    mountCount ? t('view.nMounts', { n: mountCount }) : null,
+    unlocks.quests ? t('view.nQuests', { n: unlocks.quests }) : null,
   ].filter(Boolean)
   const stalePoints = stale.reduce((n, id) => n + (catalog.index.achievement.get(id)?.points ?? 0), 0)
   const nothingNew = result != null && summary.length === 0 && stale.length === 0
@@ -167,7 +169,7 @@ export function AchievementImportDialog({
   const pasteZone = (compact: boolean) => (
     <div className={`paste-zone${compact ? ' compact' : ''}${result ? ' ok' : ''}`}>
       <textarea
-        aria-label="Paste the Tibia.com page here"
+        aria-label={t('imp.pasteHere')}
         value=""
         onChange={() => {}}
         onPaste={onPaste}
@@ -180,20 +182,15 @@ export function AchievementImportDialog({
               <IconCheck />
             </span>
             <span className="grow">
-              <b>{result.character?.name ?? 'Page'} read</b>
-              <span className="muted">
-                {' '}
-                · {earnedOnPage.length} of {result.listed} achievements earned
-              </span>
+              <b>{t('imp.read', { name: result.character?.name ?? t('imp.page') })}</b>
+              <span className="muted"> · {t('imp.earnedOf', { n: earnedOnPage.length, total: result.listed })}</span>
             </span>
-            <span className="muted small paste-again">Paste again to replace</span>
+            <span className="muted small paste-again">{t('imp.pasteAgain')}</span>
           </>
         ) : (
           <>
             <IconPaste />
-            <span>
-              Click here and press <kbd>{MOD}</kbd> + <kbd>V</kbd>
-            </span>
+            <span>{tr('imp.clickPress', { keys: <><kbd>{MOD}</kbd> + <kbd>V</kbd></> })}</span>
           </>
         )}
       </div>
@@ -204,29 +201,26 @@ export function AchievementImportDialog({
     <Dialog
       open={open}
       onClose={close}
-      title="Import from Tibia.com"
-      subtitle={
-        result
-          ? `Tibia.com's list replaces ${character.name}'s achievements; outfits, mounts and quest lines are only added.`
-          : 'Takes about a minute. Nothing is sent anywhere: the page is read right here in your browser.'
-      }
+      title={t('view.import')}
+      subtitle={result ? t('imp.subResult', { name: character.name }) : t('imp.sub')}
       footer={
         <>
           {result && (
             <span className="dialog-foot-note muted small">
               {nothingNew
-                ? `Nothing new for ${character.name}`
-                : [
-                    summary.length ? `Adds ${summary.join(', ')}` : null,
-                    stale.length ? `removes ${plural(stale.length, 'achievement')}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(', ')
-                    .replace(/^r/, 'R')}
+                ? t('imp.nothingNew', { name: character.name })
+                : summary.length
+                  ? [
+                      t('imp.adds', { what: summary.join(', ') }),
+                      stale.length ? t('imp.removesLower', { what: t('imp.nAch', { n: stale.length }) }) : null,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')
+                  : t('imp.removes', { what: t('imp.nAch', { n: stale.length }) })}
             </span>
           )}
           <button type="button" className="btn btn-ghost" onClick={close}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -237,7 +231,7 @@ export function AchievementImportDialog({
               close()
             }}
           >
-            <IconPlus /> Apply to {character.name}
+            <IconPlus /> {t('imp.applyTo', { name: character.name })}
           </button>
         </>
       }
@@ -249,41 +243,37 @@ export function AchievementImportDialog({
               <IconCheck />
               <div className="stack gap-8 grow">
                 <span>
-                  <b>tibia100 extension found.</b> Read {character.name}'s achievements straight from tibia.com, using your login
-                  in this browser.
+                  <b>{t('imp.extFound')}</b> {t('imp.extRead', { name: character.name })}
                 </span>
                 <button type="button" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} disabled={fetching} onClick={fetchFromTibia}>
-                  {fetching ? 'Reading tibia.com…' : 'Import from tibia.com'}
+                  {fetching ? t('imp.reading') : t('imp.importTibia')}
                 </button>
                 {fetchError && <span className="small">{fetchError}</span>}
               </div>
             </div>
           )}
-          {extension && <p className="muted small">Or copy the page yourself:</p>}
+          {extension && <p className="muted small">{t('imp.orCopy')}</p>}
           <ol className="howto">
             <li>
               <div>
-                <b>Open your character's page on Tibia.com</b>
+                <b>{t('imp.step1')}</b>
                 <p>
-                  Log in, go to <i>Account Management</i> and click <i>Edit</i> next to {character.name}. The page lists
-                  every achievement under “Display Character Achievements”.
+                  {tr('imp.step1Text', { am: <i>Account Management</i>, edit: <i>Edit</i>, name: character.name })}
                 </p>
                 <a className="btn btn-sm" style={{ marginTop: 8 }} href={tibiaEditUrl(character.name)} target="_blank" rel="noreferrer">
-                  Open Tibia.com <IconExternal />
+                  {t('imp.openTibia')} <IconExternal />
                 </a>
               </div>
             </li>
             <li>
               <div>
-                <b>Copy the whole page</b>
-                <p>
-                  Press <kbd>{MOD}</kbd> + <kbd>A</kbd> to select everything, then <kbd>{MOD}</kbd> + <kbd>C</kbd> to copy.
-                </p>
+                <b>{t('imp.step2')}</b>
+                <p>{tr('imp.step2Text', { a: <><kbd>{MOD}</kbd> + <kbd>A</kbd></>, c: <><kbd>{MOD}</kbd> + <kbd>C</kbd></> })}</p>
               </div>
             </li>
             <li>
               <div className="stack gap-8">
-                <b>Paste it here</b>
+                <b>{t('imp.step3')}</b>
                 {pasteZone(false)}
               </div>
             </li>
@@ -296,20 +286,20 @@ export function AchievementImportDialog({
             <div className="banner">
               <IconAlert />
               <span>
-                This page belongs to <b>{result.character!.name}</b>, not {character.name}. You can still add it.
+                {tr('imp.mismatch', { other: <b>{result.character!.name}</b>, name: character.name })}
               </span>
             </div>
           )}
           <ImportSection
             icon={<IconTrophy />}
-            title="Achievements"
+            title={t('metric.achievement')}
             added={fresh.length}
             note={
               known.length === fresh.length
-                ? `${known.length} earned`
-                : `${known.length} earned · ${known.length - fresh.length} already on ${character.name}`
+                ? t('imp.earned', { n: known.length })
+                : `${t('imp.earned', { n: known.length })} · ${t('imp.alreadyOn', { n: known.length - fresh.length, name: character.name })}`
             }
-            empty={`All ${known.length} are already on ${character.name}.`}
+            empty={t('imp.allAlready', { n: known.length, name: character.name })}
           >
             <ChipList
               items={fresh
@@ -321,9 +311,9 @@ export function AchievementImportDialog({
           {collisions.length > 0 && (
             <ImportSection
               icon={<IconScroll />}
-              title="Quest resets"
+              title={t('imp.questResets')}
               added={collisions.length}
-              note="Tibia.com lists more than one side of these quests. Tick the sides this character has: the others aren't imported."
+              note={t('imp.questResetsNote')}
             >
               <div className="stack gap-12">
                 {collisions.map((ch) => (
@@ -335,10 +325,10 @@ export function AchievementImportDialog({
           {stale.length > 0 && (
             <ImportSection
               icon={<IconTrophy />}
-              title={`Removed from ${character.name}`}
+              title={t('imp.removedFrom', { name: character.name })}
               added={stale.length}
               removed
-              note={`${stalePoints} points: not earned on Tibia.com, or the other side of a quest reset`}
+              note={t('imp.staleNote', { n: stalePoints })}
               empty=""
             >
               <ChipList
@@ -370,9 +360,7 @@ export function AchievementImportDialog({
         <div className="banner banner-danger" style={{ marginTop: 16 }}>
           <IconAlert />
           <span>
-            Your browser pasted plain text, which doesn't say which achievements you have earned. Use a desktop browser,
-            or on the Tibia.com page open the page source (<kbd>{MOD}</kbd> + <kbd>U</kbd>), copy all of it, and paste
-            that here instead.
+            {tr('imp.plainText', { keys: <><kbd>{MOD}</kbd> + <kbd>U</kbd></> })}
           </span>
         </div>
       )}
@@ -380,8 +368,7 @@ export function AchievementImportDialog({
         <div className="banner banner-danger" style={{ marginTop: 16 }}>
           <IconAlert />
           <span>
-            That doesn't look like the character edit page. Make sure you copied the page with the “Display Character
-            Achievements” list.
+            {t('imp.notEditPage')}
           </span>
         </div>
       )}
@@ -389,9 +376,7 @@ export function AchievementImportDialog({
   )
 }
 
-const plural = (n: number, word: string) => `${n.toLocaleString()} ${n === 1 ? word : `${word}s`}`
-
-const ADDON_LABEL = ['no addons', 'addon 1', 'addon 2', 'both addons']
+const addonLabel = (n: number) => [t('imp.addon0'), t('imp.addon1'), t('imp.addon2'), t('imp.addon3')][n]
 
 /** One category of what an import adds: icon, title, how many are new, then the items. */
 function ImportSection({
@@ -423,7 +408,7 @@ function ImportSection({
           <h3>{title}</h3>
           {note && <div className="muted small">{note}</div>}
         </div>
-        <span className="import-count num">{added ? `${removed ? '−' : '+'}${added.toLocaleString()}` : '0'}</span>
+        <span className="import-count num">{added ? `${removed ? '−' : '+'}${fmt(added)}` : '0'}</span>
       </header>
       {added ? children : empty && !extra ? <p className="muted small">{empty}</p> : null}
       {extra}
@@ -439,10 +424,11 @@ const CHIP_LIMIT = 24
 function ChipList({ items }: { items: Chip[] }) {
   const [all, setAll] = useState(false)
   const shown = all ? items : items.slice(0, CHIP_LIMIT)
+  const t = useT()
   return (
     <div className="chip-list">
       {shown.map((c) => (
-        <span key={c.key} className={`match chip${c.sprite ? ' unlock' : ''} tier-${tierOf(c.pct)}`} title={c.pct == null ? undefined : `${formatPct(c.pct)} of characters`}>
+        <span key={c.key} className={`match chip${c.sprite ? ' unlock' : ''} tier-${tierOf(c.pct)}`} title={c.pct == null ? undefined : t('card.pctOfChars', { pct: formatPct(c.pct) })}>
           {c.sprite && <Sprite src={c.sprite} alt="" />}
           {c.name}
           {c.detail && <span className="muted"> · {c.detail}</span>}
@@ -450,7 +436,7 @@ function ChipList({ items }: { items: Chip[] }) {
       ))}
       {items.length > CHIP_LIMIT && (
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setAll(!all)}>
-          {all ? 'Show fewer' : `Show all ${items.length.toLocaleString()}`}
+          {all ? t('imp.showFewer') : t('imp.showAll', { n: items.length })}
         </button>
       )}
     </div>
@@ -480,7 +466,7 @@ function UnlockSections({
       name: o.name,
       pct: outfitFullPct(catalog, o),
       sprite: outfitSprite(character.sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female), to),
-      detail: from == null ? ADDON_LABEL[to] : `${ADDON_LABEL[from]} → ${ADDON_LABEL[to]}`,
+      detail: from == null ? addonLabel(to) : `${addonLabel(from)} → ${addonLabel(to)}`,
     }
   })
   const mounts: Chip[] = u.addedMounts.map((key) => {
@@ -490,26 +476,26 @@ function UnlockSections({
   const quests: Chip[] = u.addedQuests.map((key) => {
     const q = catalog.index.quest.get(key)!
     const by = q.ach?.map((a) => catalog.index.achievement.get(a)?.name).filter(Boolean)
-    return { key, name: q.name, pct: holderPct(catalog, 'quest', q), detail: by?.length ? `via ${by.join(', ')}` : undefined }
+    return { key, name: q.name, pct: holderPct(catalog, 'quest', q), detail: by?.length ? t('imp.via', { names: by.join(', ') }) : undefined }
   })
   const byRarity = (a: Chip, b: Chip) => (a.pct ?? -1) - (b.pct ?? -1)
   return (
     <>
       <ImportSection
         icon={<IconShirt />}
-        title="Outfits"
+        title={t('metric.outfit')}
         added={outfits.length}
-        note="Proven by the achievements, plus the outfits every character starts with"
-        empty="Nothing new: the achievements don't prove any outfit this character is missing."
+        note={t('imp.outfitsNote')}
+        empty={t('imp.outfitsEmpty')}
       >
         <ChipList items={outfits.sort(byRarity)} />
       </ImportSection>
       <ImportSection
         icon={<IconMount />}
-        title="Mounts"
+        title={t('metric.mount')}
         added={mounts.length + (chosen?.size ?? 0)}
-        note="Proven by the achievements"
-        empty="Nothing new: the achievements don't prove any mount this character is missing."
+        note={t('imp.mountsNote')}
+        empty={t('imp.mountsEmpty')}
         extra={
           choices.length > 0 && onChoose ? (
             <div className="mount-choices">
@@ -517,7 +503,7 @@ function UnlockSections({
                 <div key={g.ach} className="mount-choice">
                   <p className="small">
                     <b>{g.achName}</b>
-                    <span className="muted"> proves at least one of these. Tick the ones you have:</span>
+                    <span className="muted"> {t('imp.provesOne')}</span>
                   </p>
                   <div className="chip-list">
                     {g.mounts.map(({ entry: m, owned }) => {
@@ -529,13 +515,13 @@ function UnlockSections({
                           className={`match chip unlock choice tier-${tierOf(holderPct(catalog, 'mount', m))}${on ? ' on' : ''}`}
                           aria-pressed={on}
                           disabled={owned}
-                          title={owned ? 'Already on this character' : undefined}
+                          title={owned ? t('imp.alreadyOnThis') : undefined}
                           onClick={() => onChoose(m.key)}
                         >
                           <span className="choice-box">{on && <IconCheck />}</span>
                           <Sprite src={mountSprite(m.ids[0] ?? m.key)} alt="" />
                           {m.name}
-                          {owned && <span className="muted"> · already yours</span>}
+                          {owned && <span className="muted"> · {t('imp.alreadyYours')}</span>}
                         </button>
                       )
                     })}
@@ -550,10 +536,10 @@ function UnlockSections({
       </ImportSection>
       <ImportSection
         icon={<IconScroll />}
-        title="Quest lines"
+        title={t('metric.quest')}
         added={quests.length}
-        note="Finished, as proven by the achievements"
-        empty="Nothing new: only a few achievements prove a quest line, and none of those is new here."
+        note={t('imp.questsNote')}
+        empty={t('imp.questsEmpty')}
       >
         <ChipList items={quests.sort(byRarity)} />
       </ImportSection>
@@ -659,6 +645,7 @@ export function AddItemsDialog({
   const inputRef = useRef<HTMLInputElement>(null)
   const listId = useId()
   const label = METRIC_LABEL[metric].toLowerCase()
+  const t = useT()
 
   const index = useMemo(
     () =>
@@ -750,12 +737,12 @@ export function AddItemsDialog({
     <Dialog
       open={open}
       onClose={close}
-      title={`Add ${label}`}
-      subtitle={`Search by name and pick as many as you like. You can also paste a list of names.`}
+      title={t('view.add', { what: label })}
+      subtitle={t('imp.addSub')}
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={close}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button
             type="button"
@@ -766,7 +753,9 @@ export function AddItemsDialog({
               close()
             }}
           >
-            {picked.length ? `Add ${picked.length} ${picked.length === 1 ? METRIC_SINGULAR[metric] : label}` : 'Add'}
+            {picked.length
+              ? t('imp.addN', { n: picked.length, what: picked.length === 1 ? METRIC_SINGULAR[metric] : label })
+              : t('imp.add')}
           </button>
         </>
       }
@@ -784,8 +773,8 @@ export function AddItemsDialog({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={suggestions[active] ? `${listId}-${active}` : undefined}
-            aria-label={`Search ${label}`}
-            placeholder={`Type ${/^[aeiou]/i.test(METRIC_SINGULAR[metric]) ? 'an' : 'a'} ${METRIC_SINGULAR[metric]} name…`}
+            aria-label={t('cat.search', { what: label })}
+            placeholder={t('imp.typeName', { what: METRIC_SINGULAR[metric] })}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
@@ -799,9 +788,7 @@ export function AddItemsDialog({
           <div className="banner banner-danger">
             <IconAlert />
             <span className="grow">
-              That's the achievements page from Tibia.com. Copied as plain text it also lists the achievements you
-              haven't earned, so it can't be added as a list.{' '}
-              {onTibiaPage ? 'Import it instead: it reads which ones are yours.' : ''}
+              {t('imp.thatsPage')} {onTibiaPage ? t('imp.importInstead') : ''}
             </span>
             {onTibiaPage && (
               <button
@@ -812,15 +799,15 @@ export function AddItemsDialog({
                   onTibiaPage()
                 }}
               >
-                Import from Tibia.com
+                {t('view.import')}
               </button>
             )}
           </div>
         )}
         {query.trim() && (
-          <ul className="picker-list" id={listId} role="listbox" aria-label="Suggestions">
+          <ul className="picker-list" id={listId} role="listbox" aria-label={t('imp.suggestions')}>
             {suggestions.length === 0 ? (
-              <li className="picker-empty muted small">No {label} match “{query.trim()}”.</li>
+              <li className="picker-empty muted small">{t('imp.noMatch', { what: label, query: query.trim() })}</li>
             ) : (
               suggestions.map((x, i) => {
                 const mine = owned.has(x.entry.key)
@@ -845,9 +832,9 @@ export function AddItemsDialog({
                     )}
                     <span className="grow nm">{x.entry.name}</span>
                     {mine ? (
-                      <span className="muted small">Already yours</span>
+                      <span className="muted small">{t('imp.alreadyYoursCap')}</span>
                     ) : chosen ? (
-                      <span className="muted small">Picked</span>
+                      <span className="muted small">{t('imp.picked')}</span>
                     ) : (
                       <>
                         <TierBadge pct={x.pct} />
@@ -863,7 +850,7 @@ export function AddItemsDialog({
         {picked.length > 0 && (
           <div>
             <div className="field-label" style={{ marginBottom: 6 }}>
-              Picked {picked.length}
+              {t('imp.pickedN', { n: picked.length })}
             </div>
             <div className="match-list">
               {picked.map((p) => (
@@ -871,7 +858,7 @@ export function AddItemsDialog({
                   {p.name}
                   <button
                     type="button"
-                    aria-label={`Remove ${p.name}`}
+                    aria-label={t('imp.remove', { name: p.name })}
                     onClick={() => setPicked((prev) => prev.filter((x) => x.key !== p.key))}
                   >
                     <IconX />
@@ -891,7 +878,7 @@ export function AddItemsDialog({
         {unmatched.length > 0 && (
           <div>
             <div className="field-label" style={{ marginBottom: 6 }}>
-              Not recognised from the pasted list {unmatched.length}
+              {t('imp.unmatched', { n: unmatched.length })}
             </div>
             <div className="match-list">
               {unmatched.map((u, i) => (
@@ -923,6 +910,7 @@ function ResetChoice({
 }) {
   const listed = new Set(onPage)
   const sides = choice.sides.map((s, i) => ({ i, keys: s.filter((k) => listed.has(k)) })).filter((s) => s.keys.length)
+  const t = useT()
   const points = (keys: string[]) => keys.reduce((n, k) => n + (catalog.index.achievement.get(k)?.points ?? 0), 0)
   const toggle = (i: number) => {
     const next = picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i].sort()
@@ -941,7 +929,7 @@ function ResetChoice({
                 {s.keys.map((k) => (
                   <b key={k}>{catalog.index.achievement.get(k)?.name}</b>
                 ))}
-                <span className="muted small">{points(s.keys)} points</span>
+                <span className="muted small">{t('details.points', { n: points(s.keys) })}</span>
               </span>
             </label>
           )

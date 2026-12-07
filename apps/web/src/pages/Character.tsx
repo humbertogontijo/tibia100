@@ -48,6 +48,7 @@ function useProfileRefresh(character: Character | undefined) {
 }
 import { decodeShare, savedCopyOf, saveShared } from '../lib/share'
 import { ShareDialog } from '../components/ShareCharacter'
+import { tr, useT } from '../i18n'
 
 export function CharacterPage() {
   const { id } = useParams()
@@ -56,15 +57,16 @@ export function CharacterPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [dialog, setDialog] = useState<'share' | 'edit' | 'delete' | null>(null)
+  const t = useT()
   useProfileRefresh(character)
 
   if (!character) {
     return (
       <div className="empty card">
-        <h3>Character not found</h3>
-        <p>It may have been deleted, or it was saved in a different browser.</p>
+        <h3>{t('char.notFound')}</h3>
+        <p>{t('char.notFoundText')}</p>
         <Link to="/" className="btn" style={{ marginTop: 14 }}>
-          Go home
+          {t('char.goHome')}
         </Link>
       </div>
     )
@@ -83,34 +85,34 @@ export function CharacterPage() {
         banner={
           !editable ? (
             <div className="banner" style={{ marginBottom: 20 }}>
-              <span className="grow">This character was shared with you, so it's read-only. Its owner can send you a fresh link.</span>
+              <span className="grow">{t('char.readOnly')}</span>
             </div>
           ) : undefined
         }
         headerActions={
           <>
             <Link to={`/compare?a=${character.id}`} className="btn">
-              <IconCompare /> Compare
+              <IconCompare /> {t('nav.compare')}
             </Link>
             {editable && (
               <button type="button" className="btn" onClick={() => setDialog('share')}>
-                <IconShare /> Share
+                <IconShare /> {t('share.share')}
               </button>
             )}
             <Menu
               trigger={(toggle) => (
-                <button type="button" className="btn btn-icon" aria-label="More actions" onClick={toggle}>
+                <button type="button" className="btn btn-icon" aria-label={t('char.more')} onClick={toggle}>
                   <IconMore />
                 </button>
               )}
             >
               {editable && (
                 <button type="button" role="menuitem" onClick={() => setDialog('edit')}>
-                  <IconEdit /> Edit details
+                  <IconEdit /> {t('char.editDetails')}
                 </button>
               )}
               <button type="button" role="menuitem" className="danger" onClick={() => setDialog('delete')}>
-                <IconTrash /> {editable ? 'Delete character' : 'Remove from my list'}
+                <IconTrash /> {editable ? t('char.delete') : t('char.removeFromList')}
               </button>
             </Menu>
           </>
@@ -125,36 +127,39 @@ export function CharacterPage() {
         worlds={catalog.worlds}
         onSave={(c) => {
           saveCharacter(c)
-          toast('Details saved')
+          toast(t('char.detailsSaved'))
         }}
       />
       <Dialog
         open={dialog === 'delete'}
         onClose={() => setDialog(null)}
-        title={`Delete ${character.name}?`}
-        subtitle="This removes it from this browser. Download a backup first if you might want it back."
+        title={t('char.deleteQ', { name: character.name })}
+        subtitle={t('char.deleteSub')}
         footer={
           <>
             <button type="button" className="btn btn-ghost" onClick={() => setDialog(null)}>
-              Keep it
+              {t('char.keep')}
             </button>
             <button
               type="button"
               className="btn btn-danger"
               onClick={() => {
                 deleteCharacter(character.id)
-                toast(`${character.name} deleted`, { label: 'Undo', run: () => saveCharacter(character) })
+                toast(t('char.deleted', { name: character.name }), { label: t('view.undo'), run: () => saveCharacter(character) })
                 navigate('/')
               }}
             >
-              <IconTrash /> Delete
+              <IconTrash /> {t('char.deleteBtn')}
             </button>
           </>
         }
       >
         <p className="muted">
-          {character.achievement.length} achievements, {character.bosstiary.length} bosses and{' '}
-          {Object.keys(character.outfit).length} outfits will be removed.
+          {t('char.willRemove', {
+            ach: character.achievement.length,
+            bosses: character.bosstiary.length,
+            outfits: Object.keys(character.outfit).length,
+          })}
         </p>
       </Dialog>
     </>
@@ -169,14 +174,15 @@ export function SharedCharacterPage() {
   const navigate = useNavigate()
   const toast = useToast()
   const [shared] = useState(() => decodeShare(hash))
+  const t = useT()
 
   if (!shared) {
     return (
       <div className="empty card">
-        <h3>This share link is broken</h3>
-        <p>It may have been cut off when it was copied. Ask for the link again.</p>
+        <h3>{t('char.broken')}</h3>
+        <p>{t('char.brokenText')}</p>
         <Link to="/" className="btn" style={{ marginTop: 14 }}>
-          Go home
+          {t('char.goHome')}
         </Link>
       </div>
     )
@@ -187,7 +193,7 @@ export function SharedCharacterPage() {
 
   function save() {
     const { character, updated } = saveShared(shared!)
-    toast(updated ? `${character.name} updated` : `${character.name} saved to your list`)
+    toast(updated ? t('share.updated', { name: character.name }) : t('char.savedToList', { name: character.name }))
     return character
   }
 
@@ -199,13 +205,13 @@ export function SharedCharacterPage() {
       banner={
         <div className="banner banner-accent" style={{ marginBottom: 20 }}>
           <span className="grow">
-            <b>{shared.name}</b> was shared with you. Save it to compare with your own characters.
+            {tr('char.sharedBanner', { name: <b>{shared.name}</b> })}
           </span>
           <button type="button" className="btn btn-sm" onClick={() => navigate(`/c/${save().id}`)}>
-            {existing ? 'Update saved copy' : 'Save'}
+            {existing ? t('share.updateCopy') : t('common.save')}
           </button>
           <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate(`/compare?b=${save().id}`)}>
-            Compare with mine
+            {t('char.compareMine')}
           </button>
         </div>
       }
@@ -228,6 +234,7 @@ function EditDetailsDialog({
 }) {
   const [draft, setDraft] = useState(character)
   const [lastOpen, setLastOpen] = useState(false)
+  const t = useT()
   if (open && !lastOpen) {
     setDraft(character)
     setLastOpen(true)
@@ -241,29 +248,29 @@ function EditDetailsDialog({
     onClose()
   }
   return (
-    <Dialog open={open} onClose={onClose} title="Edit details">
+    <Dialog open={open} onClose={onClose} title={t('char.editDetails')}>
       <form id="edit-details" className="form-grid" onSubmit={submit}>
         <div className="field">
           <label className="field-label" htmlFor="e-name">
-            Name
+            {t('char.name')}
           </label>
           <input id="e-name" className="input" required value={draft.name} onChange={(e) => setDraft({ ...draft, name: e.target.value })} />
         </div>
         <div className="field">
           <label className="field-label" htmlFor="e-world">
-            World
+            {t('char.world')}
           </label>
           <Combobox id="e-world" value={draft.world} onChange={(world) => setDraft({ ...draft, world })} options={worlds} />
         </div>
         <div className="field">
           <label className="field-label" htmlFor="e-voc">
-            Vocation
+            {t('char.vocation')}
           </label>
           <input id="e-voc" className="input" value={draft.vocation} onChange={(e) => setDraft({ ...draft, vocation: e.target.value })} />
         </div>
         <div className="field">
           <label className="field-label" htmlFor="e-level">
-            Level
+            {t('char.level')}
           </label>
           <input
             id="e-level"
@@ -275,24 +282,24 @@ function EditDetailsDialog({
           />
         </div>
         <div className="field">
-          <span className="field-label">Sex</span>
+          <span className="field-label">{t('char.sex')}</span>
           <Segmented
-            label="Sex"
+            label={t('char.sex')}
             value={draft.sex}
             onChange={(sex) => setDraft({ ...draft, sex })}
             options={[
-              { value: 'male', label: 'Male' },
-              { value: 'female', label: 'Female' },
+              { value: 'male', label: t('char.male') },
+              { value: 'female', label: t('char.female') },
             ]}
           />
         </div>
       </form>
       <div className="row gap-8" style={{ justifyContent: 'flex-end', marginTop: 18 }}>
         <button type="button" className="btn btn-ghost" onClick={onClose}>
-          Cancel
+          {t('common.cancel')}
         </button>
         <button type="submit" form="edit-details" className="btn btn-primary">
-          Save
+          {t('common.save')}
         </button>
       </div>
     </Dialog>
@@ -300,8 +307,9 @@ function EditDetailsDialog({
 }
 
 export function PageSkeleton() {
+  const t = useT()
   return (
-    <div className="stack gap-16" aria-busy="true" aria-label="Loading">
+    <div className="stack gap-16" aria-busy="true" aria-label={t('details.loading')}>
       <div className="row gap-16">
         <div className="skeleton" style={{ width: 72, height: 72, borderRadius: 20 }} />
         <div className="stack gap-8 grow">

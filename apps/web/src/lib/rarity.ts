@@ -1,16 +1,18 @@
+import { fmt, labels, t } from '../i18n'
+
 /** `mythic`: nobody in the bazaar sample has it (no data, or 0%): rarer than legendary. */
 export type Tier = 'mythic' | 'legendary' | 'epic' | 'rare' | 'uncommon' | 'common'
 
 export const TIERS: Tier[] = ['mythic', 'legendary', 'epic', 'rare', 'uncommon', 'common']
 
-export const TIER_LABEL: Record<Tier, string> = {
-  mythic: 'Mythic',
-  legendary: 'Legendary',
-  epic: 'Epic',
-  rare: 'Rare',
-  uncommon: 'Uncommon',
-  common: 'Common',
-}
+export const TIER_LABEL: Record<Tier, string> = labels({
+  mythic: 'tier.mythic',
+  legendary: 'tier.legendary',
+  epic: 'tier.epic',
+  rare: 'tier.rare',
+  uncommon: 'tier.uncommon',
+  common: 'tier.common',
+})
 
 /** Upper bound (exclusive, % of characters) for each tier. */
 export const TIER_MAX_PCT: Record<Exclude<Tier, 'mythic' | 'common'>, number> = {
@@ -32,9 +34,9 @@ export function tierOf(pct: number | null): Tier {
 export function formatPct(pct: number | null): string {
   if (pct == null || !Number.isFinite(pct)) return '—'
   if (pct === 0) return '0%'
-  if (pct < 0.01) return '<0.01%'
-  if (pct < 1) return `${pct.toFixed(2)}%`
-  if (pct < 10) return `${pct.toFixed(1)}%`
+  if (pct < 0.01) return `<${fmt(0.01)}%`
+  if (pct < 1) return `${fmt(pct, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`
+  if (pct < 10) return `${fmt(pct, { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
   return `${Math.round(pct)}%`
 }
 
@@ -42,5 +44,5 @@ export function formatPct(pct: number | null): string {
 export function oneIn(pct: number | null): string | null {
   if (pct == null || pct <= 0 || pct >= 50) return null
   const n = Math.round(100 / pct)
-  return `1 in ${n.toLocaleString()}`
+  return t('rarity.oneIn', { n })
 }

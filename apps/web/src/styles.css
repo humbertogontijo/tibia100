@@ -261,6 +261,40 @@ kbd {
   align-items: center;
   gap: 8px;
 }
+/* Language picker: a compact "EN" pill over an invisible native select (native menu on phones). */
+.lang-picker {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  min-width: 38px;
+  padding: 0 8px;
+  border-radius: 10px;
+  color: var(--text-2);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+.lang-picker:hover {
+  background: var(--surface-2);
+  color: var(--text);
+}
+.lang-picker:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.lang-select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: 14px;
+}
 @media (max-width: 719px) {
   .bottom-nav {
     position: fixed;

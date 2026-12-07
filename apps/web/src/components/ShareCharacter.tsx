@@ -9,6 +9,7 @@ import { parseShared, savedCopyOf, saveShared, shareLink } from '../lib/share'
 import { Avatar, characterMeta } from './CharacterBits'
 import { IconPaste, IconShare } from './icons'
 import { Dialog, useToast } from './ui'
+import { t, useT } from '../i18n'
 
 /** Copy a character's share link to the clipboard, with a toast either way. */
 export function useCopyCharacter(): (c: Character) => Promise<void> {
@@ -16,9 +17,9 @@ export function useCopyCharacter(): (c: Character) => Promise<void> {
   return async (c) => {
     try {
       await navigator.clipboard.writeText(shareLink(c))
-      toast(`${c.name} copied. Paste it on tibia100 to compare.`)
+      toast(t('share.copied', { name: c.name }))
     } catch {
-      toast('Copy failed. Open the character and use Share instead.')
+      toast(t('share.copyFailed'))
     }
   }
 }
@@ -46,6 +47,7 @@ export function ShareDialog({
   const [pickedId, setPickedId] = useState<string | null>(null)
   const picked = character ?? options.find((c) => c.id === pickedId) ?? options[0]
   const link = open && picked ? shareLink(picked) : ''
+  const t = useT()
   function close() {
     setPickedId(null)
     onClose()
@@ -54,27 +56,27 @@ export function ShareDialog({
     <Dialog
       open={open}
       onClose={close}
-      title={character ? `Share ${character.name}` : 'Share a character'}
-      subtitle="Anyone with this link can view the character and compare it with theirs. They can open the link, or paste it on the Compare page. The data is inside the link itself, so nothing is uploaded."
+      title={character ? t('share.shareName', { name: character.name }) : t('share.shareA')}
+      subtitle={t('share.sub')}
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={close}>
-            Close
+            {t('common.close')}
           </button>
           <button type="button" className="btn btn-primary" disabled={!picked} onClick={() => picked && void copy(picked)}>
-            Copy link
+            {t('share.copyLink')}
           </button>
         </>
       }
     >
       {!character && (
         <label className="field" style={{ marginBottom: 12 }}>
-          <span className="field-label">Character</span>
+          <span className="field-label">{t('share.character')}</span>
           <select className="select" value={picked?.id ?? ''} onChange={(e) => setPickedId(e.target.value)}>
             {options.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
-                {c.source.kind === 'shared' ? ' (shared)' : ''}
+                {c.source.kind === 'shared' ? ` ${t('share.sharedParen')}` : ''}
               </option>
             ))}
           </select>
@@ -90,7 +92,7 @@ export function ShareDialog({
       />
       {picked && (
         <p className="muted small" style={{ marginTop: 8 }}>
-          The link is a snapshot. If you update {picked.name}, share a new link.
+          {t('share.snapshotNote', { name: picked.name })}
         </p>
       )}
     </Dialog>
@@ -100,10 +102,11 @@ export function ShareDialog({
 /** A "Share" button: opens the share dialog, where the person picks which character to share. */
 export function ShareCharacterButton({ characters, className = 'btn' }: { characters: Character[]; className?: string }) {
   const [open, setOpen] = useState(false)
+  const t = useT()
   return (
     <>
       <button type="button" className={className} disabled={!characters.length} onClick={() => setOpen(true)}>
-        <IconShare /> Share
+        <IconShare /> {t('share.share')}
       </button>
       <ShareDialog open={open} onClose={() => setOpen(false)} choices={characters} />
     </>
@@ -128,6 +131,7 @@ export function PasteCharacterDialog({
   const [text, setText] = useState('')
   const parsed = useMemo(() => parseShared(text), [text])
   const existing = parsed ? savedCopyOf(parsed) : undefined
+  const t = useT()
 
   function close() {
     setText('')
@@ -137,7 +141,7 @@ export function PasteCharacterDialog({
   function add() {
     if (!parsed) return
     const { character, updated } = saveShared(parsed)
-    toast(updated ? `${character.name} updated` : `${character.name} added to your list`)
+    toast(updated ? t('share.updated', { name: character.name }) : t('share.added', { name: character.name }))
     setText('')
     onAdded?.(character)
     onClose()
@@ -147,15 +151,15 @@ export function PasteCharacterDialog({
     <Dialog
       open={open}
       onClose={close}
-      title="Paste a character"
-      subtitle="Paste a share link someone sent you. Their character is saved in this browser as read-only, so you can compare it with yours."
+      title={t('share.pasteTitle')}
+      subtitle={t('share.pasteSub')}
       footer={
         <>
           <button type="button" className="btn btn-ghost" onClick={close}>
-            Cancel
+            {t('common.cancel')}
           </button>
           <button type="button" className="btn btn-primary" disabled={!parsed} onClick={add}>
-            {existing ? 'Update saved copy' : 'Add character'}
+            {existing ? t('share.updateCopy') : t('acct.addCharacter')}
           </button>
         </>
       }
@@ -180,13 +184,13 @@ export function PasteCharacterDialog({
           <Avatar catalog={catalog} character={parsed} />
           <div className="grow">
             <b>{parsed.name}</b>
-            <div className="muted small">{characterMeta(parsed).join(' · ') || 'No details'}</div>
+            <div className="muted small">{characterMeta(parsed).join(' · ') || t('share.noDetails')}</div>
           </div>
         </div>
       ) : (
         text.trim() && (
           <p className="small" style={{ marginTop: 8, color: 'var(--danger)' }}>
-            That isn't a tibia100 share link. It may have been cut off when it was copied.
+            {t('share.invalid')}
           </p>
         )
       )}
@@ -198,17 +202,18 @@ export function PasteCharacterDialog({
 export function PasteCharacterButton({
   onAdded,
   className = 'btn',
-  label = 'Paste character',
+  label,
 }: {
   onAdded?: (c: Character) => void
   className?: string
   label?: string
 }) {
   const [open, setOpen] = useState(false)
+  const t = useT()
   return (
     <>
       <button type="button" className={className} onClick={() => setOpen(true)}>
-        <IconPaste /> {label}
+        <IconPaste /> {label ?? t('share.pasteCharacter')}
       </button>
       <PasteCharacterDialog open={open} onClose={() => setOpen(false)} onAdded={onAdded} />
     </>

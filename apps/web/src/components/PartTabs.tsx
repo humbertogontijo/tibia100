@@ -3,6 +3,7 @@ import { animusPct, holderPct, titlePct, type AnyEntry, type Catalog, type Metri
 import { PART_LABEL, PARTS, type Completion, type PartKey } from '../lib/completion'
 import { outfitFullPct } from '../lib/insights'
 import { TIER_MAX_PCT } from '../lib/rarity'
+import { fmt, tr, useT } from '../i18n'
 
 /** The catalog list behind each category (titles and Animus Masteries have their own lists). */
 export const PART_METRIC: Partial<Record<PartKey, Metric>> = {
@@ -66,6 +67,7 @@ export function PartTabs({
   /** With a character's completion, each tab says what's left; without one, the category's size. */
   completion?: Completion
 }) {
+  const t = useT()
   const ref = useRef<HTMLDivElement>(null)
   // On phones the tabs are one swipeable row: keep the selected one in view.
   useEffect(() => {
@@ -78,18 +80,18 @@ export function PartTabs({
   }, [selected])
 
   return (
-    <div ref={ref} className="plan-tabs part-tabs" role="tablist" aria-label="Categories">
+    <div ref={ref} className="plan-tabs part-tabs" role="tablist" aria-label={t('tabs.categories')}>
       {PARTS.map((k) => {
         let sub: ReactNode
         let off = false
         if (completion) {
           off = !completion.parts.includes(k)
           const pct = completion.max[k] ? Math.floor((1000 * completion.have[k]) / completion.max[k]) / 10 : 0
-          sub = off ? 'Not counted' : pct >= 100 ? 'Complete' : `${pct}% done`
+          sub = off ? t('tabs.notCounted') : pct >= 100 ? t('tabs.complete') : t('tabs.pctDone', { pct })
         } else {
           sub = (
             <>
-              {partSize(catalog, k).toLocaleString()} · <b className="rare">{rareCount(catalog, k)}</b> rare
+              {tr('tabs.sizeRare', { size: fmt(partSize(catalog, k)), rare: <b className="rare">{rareCount(catalog, k)}</b> })}
             </>
           )
         }

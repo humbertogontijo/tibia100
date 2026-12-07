@@ -4,6 +4,7 @@
 import { assetUrl } from '../lib/paths'
 import type { Catalog, Metric } from './catalog'
 import { newCharacter, type Character, type Sex } from './characters'
+import { t } from '../i18n'
 
 const SHARD_COUNT = 256
 
@@ -119,11 +120,11 @@ export async function findInBazaar(catalog: Catalog, name: string): Promise<Baza
   const key = normalizeName(name)
   if (!key) return null
   const res = await fetch(assetUrl(`data/bazaar/${nameShard(key)}.json?v=${catalog.version}`))
-  if (!res.ok) throw new Error(`Archive lookup failed (HTTP ${res.status})`)
+  if (!res.ok) throw new Error(t('lookup.failed', { status: String(res.status) }))
   const shard = (await res.json()) as { version: string; characters: Record<string, RawSnapshot> }
   const s = shard.characters[key]
   if (!s) return null
-  if (shard.version !== catalog.version) throw new Error('Archive is updating — reload the page')
+  if (shard.version !== catalog.version) throw new Error(t('lookup.updating'))
   const auctionId = typeof s.i === 'number' && s.i > 0 ? s.i : 0
   return decodeSnapshot(catalog, s, auctionId)
 }
@@ -132,9 +133,9 @@ export async function findInBazaar(catalog: Catalog, name: string): Promise<Baza
 export async function findAuction(catalog: Catalog, auctionId: number): Promise<BazaarMatch | null> {
   if (!Number.isInteger(auctionId) || auctionId <= 0) return null
   const res = await fetch(assetUrl(`data/auctions/${auctionShard(auctionId)}.json?v=${catalog.version}`))
-  if (!res.ok) throw new Error(`Archive lookup failed (HTTP ${res.status})`)
+  if (!res.ok) throw new Error(t('lookup.failed', { status: String(res.status) }))
   const shard = (await res.json()) as { version: string; auctions: Record<string, RawSnapshot> }
-  if (shard.version !== catalog.version) throw new Error('Archive is updating — reload the page')
+  if (shard.version !== catalog.version) throw new Error(t('lookup.updating'))
   const s = shard.auctions[String(auctionId)]
   if (!s) return null
   return decodeSnapshot(catalog, s, auctionId)

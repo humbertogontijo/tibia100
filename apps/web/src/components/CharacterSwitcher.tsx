@@ -9,6 +9,7 @@ import { OBSERVER_PATH, useObserverStatus } from '../observer/ObserverPromo'
 import { IconArrowRight, IconChevronDown, IconPaste, IconPlus, IconUser } from './icons'
 import { PasteCharacterDialog } from './ShareCharacter'
 import { Menu } from './ui'
+import { useT } from '../i18n'
 
 /**
  * The top bar's account menu. The button shows the top character's avatar (a person icon before
@@ -23,6 +24,7 @@ export function CharacterSwitcher() {
   const [pasting, setPasting] = useState(false)
   const currentId = useMatch('/c/:id')?.params.id
   const observer = useObserverStatus()
+  const t = useT()
 
   const scored = useMemo(
     () =>
@@ -37,9 +39,9 @@ export function CharacterSwitcher() {
   const face = (characters.find((c) => c.id === currentId && c.source.kind !== 'shared') ?? mine[0]?.c) || null
 
   const observerText =
-    observer === 'linked' ? 'Observer linked' : observer === 'expired' ? 'Observer session expired' : 'Observer not linked'
+    observer === 'linked' ? t('acct.obsLinked') : observer === 'expired' ? t('acct.obsExpired') : t('acct.obsNotLinked')
   const summary = [
-    characters.length ? `${characters.length} character${characters.length === 1 ? '' : 's'}` : 'No characters yet',
+    characters.length ? t('acct.characters', { n: characters.length }) : t('acct.noCharacters'),
     observer === 'loading' ? null : observerText,
   ]
     .filter(Boolean)
@@ -53,7 +55,7 @@ export function CharacterSwitcher() {
             type="button"
             className="btn btn-sm account-trigger"
             aria-haspopup="menu"
-            aria-label={`Account: ${summary}`}
+            aria-label={t('acct.ariaLabel', { summary })}
             title={summary}
             onClick={toggle}
           >
@@ -67,14 +69,14 @@ export function CharacterSwitcher() {
               )}
               {observer !== 'loading' && <span className={`account-obs account-obs-${observer}`} aria-hidden />}
             </span>
-            <span className="hide-mobile">Account</span>
+            <span className="hide-mobile">{t('acct.account')}</span>
             <IconChevronDown />
           </button>
         )}
       >
         <Link to="/account" role="menuitem" className="menu-link account-head">
           <span className="grow" style={{ minWidth: 0 }}>
-            <b>Your account</b>
+            <b>{t('acct.yourAccount')}</b>
             <span className="muted small switcher-meta">{summary}</span>
           </span>
           <IconArrowRight />
@@ -88,7 +90,7 @@ export function CharacterSwitcher() {
               ))}
               {friends.length > 0 && (
                 <>
-                  <div className="switcher-group">Shared with you</div>
+                  <div className="switcher-group">{t('acct.sharedWithYou')}</div>
                   {friends.map(({ c, ratio }) => (
                     <SwitcherItem key={c.id} character={c} ratio={ratio} active={c.id === currentId} />
                   ))}
@@ -99,10 +101,10 @@ export function CharacterSwitcher() {
           </>
         )}
         <Link to="/add" role="menuitem" className="menu-link">
-          <IconPlus /> Add character
+          <IconPlus /> {t('acct.addCharacter')}
         </Link>
         <button type="button" role="menuitem" onClick={() => setPasting(true)}>
-          <IconPaste /> Paste a shared character
+          <IconPaste /> {t('acct.pasteShared')}
         </button>
         {observer !== 'loading' && (
           <Link to={OBSERVER_PATH} role="menuitem" className={`menu-link switcher-observer switcher-observer-${observer}`}>
@@ -110,7 +112,7 @@ export function CharacterSwitcher() {
               <span className={observer === 'linked' ? 'live-dot' : 'obs-badge-dot'} aria-hidden />
             </span>
             <span className="grow">
-              {observer === 'linked' ? 'Tibia Observer linked' : observer === 'expired' ? 'Reconnect Tibia Observer' : 'Connect Tibia Observer'}
+              {observer === 'linked' ? t('acct.tobsLinked') : observer === 'expired' ? t('acct.tobsReconnect') : t('acct.tobsConnect')}
             </span>
           </Link>
         )}
@@ -122,6 +124,7 @@ export function CharacterSwitcher() {
 
 function SwitcherItem({ character, ratio, active }: { character: Character; ratio: number | null; active: boolean }) {
   const { catalog } = useCatalogState()
+  const t = useT()
   return (
     <Link
       to={`/c/${character.id}`}
@@ -132,7 +135,7 @@ function SwitcherItem({ character, ratio, active }: { character: Character; rati
       <Avatar catalog={catalog} character={character} small />
       <span className="grow" style={{ minWidth: 0 }}>
         <span className="switcher-name">{character.name}</span>
-        <span className="muted small switcher-meta">{characterMeta(character).join(' · ') || 'No details yet'}</span>
+        <span className="muted small switcher-meta">{characterMeta(character).join(' · ') || t('acct.noDetails')}</span>
       </span>
       {ratio != null && <b className="small">{formatCompletion(ratio)}</b>}
     </Link>

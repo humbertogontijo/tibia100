@@ -26,48 +26,48 @@ import { creatureSprites } from '../lib/sprites'
 import { openRowProps, useOpenEntry } from './EntryDetails'
 import { IconPlus } from './icons'
 import { Segmented, Sprite } from './ui'
+import { fmt, labels, tr, useLang, useT } from '../i18n'
 
 type Section = 'bestiary' | 'bosstiary' | 'achievement' | 'title' | 'echo' | 'animus' | 'quest' | 'outfit' | 'mount'
 type Sort = 'value' | 'points' | 'quick'
 
-const SECTION_LABEL: Record<Section, string> = {
-  bestiary: 'Bestiary',
-  bosstiary: 'Bosses',
-  achievement: 'Achievements',
-  title: 'Titles',
-  echo: 'Echo Wardens',
-  animus: 'Animus',
-  quest: 'Quests',
-  outfit: 'Outfits',
-  mount: 'Mounts',
-}
+const SECTION_LABEL: Record<Section, string> = labels({
+  bestiary: 'section.bestiary',
+  bosstiary: 'section.bosstiary',
+  achievement: 'section.achievement',
+  title: 'section.title',
+  echo: 'section.echo',
+  animus: 'section.animus',
+  quest: 'section.quest',
+  outfit: 'section.outfit',
+  mount: 'section.mount',
+})
 /** Sections without time estimates: ranked by how common (likely easy) and by points. */
 const BY_COMMON: Section[] = ['achievement', 'echo', 'animus', 'quest', 'outfit', 'mount']
 /** Sections where each item is a plain count (one title, one mount…): no "+N" and no points sort. */
 const COUNTED: Section[] = ['title', 'animus', 'quest', 'outfit', 'mount']
 /** What's left in a section, in its own unit. */
-const SECTION_UNIT: Record<Section, string> = {
-  bestiary: 'charm pts',
-  bosstiary: 'boss pts',
-  achievement: 'points',
-  title: 'titles',
-  echo: 'charm pts',
-  animus: 'masteries',
-  quest: 'quest lines',
-  outfit: 'outfits & addons',
-  mount: 'mounts',
-}
+const SECTION_UNIT: Record<Section, string> = labels({
+  bestiary: 'sectionUnit.charm',
+  bosstiary: 'sectionUnit.boss',
+  achievement: 'sectionUnit.points',
+  title: 'partUnit.titles',
+  echo: 'sectionUnit.charm',
+  animus: 'partUnit.animus',
+  quest: 'partUnit.quests',
+  outfit: 'partUnit.outfits',
+  mount: 'partUnit.mounts',
+})
 
-const SECTION_HELP: Partial<Record<Section, string>> = {
-  achievement: 'Achievements most characters on the Char Bazaar have tend to be the easy ones, so those come first.',
-  title: 'Titles marked "Likely yours" are proven by what you have filled in. Check them in game before adding.',
-  echo: 'Each creature’s first Echo Warden gives a one-time charm point bonus. Wardens spawn more often for completed entries.',
-  animus:
-    'Animus Masteries drop from creatures whose bestiary entry is complete, so those come first, then the ones most characters have.',
-  quest: 'Quest lines most characters have come first: common usually means easy.',
-  outfit: 'What each outfit still needs, the ones most characters have complete first.',
-  mount: 'Mounts most characters have come first: common usually means easy.',
-}
+const SECTION_HELP: Partial<Record<Section, string>> = labels({
+  achievement: 'sectionHelp.achievement',
+  title: 'sectionHelp.title',
+  echo: 'sectionHelp.echo',
+  animus: 'sectionHelp.animus',
+  quest: 'sectionHelp.quest',
+  outfit: 'sectionHelp.outfit',
+  mount: 'sectionHelp.mount',
+})
 
 const PAGE = 12
 
@@ -109,6 +109,8 @@ export function Planner({
   const [sort, setSort] = useState<Sort>('value')
   const [shown, setShown] = useState(PAGE)
   const [resets, setResets] = useCountResets()
+  const lang = useLang()
+  const t = useT()
   const blockedCount = useMemo(
     () => (part === 'achievements' ? blockedAchievements(catalog, character.achievement).size : 0),
     [catalog, character, part],
@@ -126,7 +128,8 @@ export function Planner({
       outfit: part === 'outfits' ? outfitPlan(catalog, character) : [],
       mount: part === 'mounts' ? mountPlan(catalog, character) : [],
     }),
-    [catalog, character, completion, part, resets],
+    // `lang`: the items carry translated text.
+    [catalog, character, completion, part, resets, lang],
   )
   const [byArea, setByArea] = useState(false)
   const areas = useMemo(() => {
@@ -142,7 +145,7 @@ export function Planner({
     const list = [...plans[section]]
     if (section === 'title') return list
     if (BY_COMMON.includes(section)) {
-      const ready = (i: PlanItem) => (section === 'animus' && i.effort.startsWith('Entry complete') ? 1 : 0)
+      const ready = (i: PlanItem) => (section === 'animus' && i.ready ? 1 : 0)
       return list.sort((a, b) =>
         sort === 'points'
           ? b.gain - a.gain || (b.pct ?? 0) - (a.pct ?? 0)
@@ -170,26 +173,21 @@ export function Planner({
         <div className="banner banner-accent">
           <span className="grow">
             {profileTitles != null ? (
-              <>
-                Tibia.com shows <b>{profileTitles} unlocked titles</b>, and they already count in your score. It doesn't
-                say which ones, so the plan can't tell what's left until you mark them. Your data points to{' '}
-                <b>{likely.length}</b> ({likely.slice(0, 3).map((t) => t.name).join(', ')}
-                {likely.length > 3 ? ', …' : ''}).
-              </>
+              tr('planner.likelyProfile', {
+                titles: <b>{t('planner.unlockedTitles', { n: profileTitles })}</b>,
+                n: <b>{likely.length}</b>,
+                names: likely.slice(0, 3).map((x) => x.name).join(', ') + (likely.length > 3 ? ', …' : ''),
+              })
             ) : (
-              <>
-                Your data says you probably already have{' '}
-                <b>
-                  {likely.length} {likely.length === 1 ? 'title' : 'titles'}
-                </b>{' '}
-                ({likely.slice(0, 3).map((t) => t.name).join(', ')}
-                {likely.length > 3 ? ', …' : ''}). Add them to count them in your score.
-              </>
+              tr('planner.likely', {
+                titles: <b>{t('planner.titlesN', { n: likely.length })}</b>,
+                names: likely.slice(0, 3).map((x) => x.name).join(', ') + (likely.length > 3 ? ', …' : ''),
+              })
             )}
           </span>
           {editable && onAddTitles && (
             <button type="button" className="btn btn-sm btn-primary" onClick={() => onAddTitles(likely.map((t) => t.key))}>
-              <IconPlus /> {profileTitles != null ? 'Mark them' : 'Add them'}
+              <IconPlus /> {profileTitles != null ? t('planner.markThem') : t('planner.addThem')}
             </button>
           )}
         </div>
@@ -197,10 +195,10 @@ export function Planner({
 
       <section className="stack gap-12">
         <div className="row between wrap gap-8">
-          <h2 className="section-title">What's left, best first</h2>
+          <h2 className="section-title">{t('planner.whatsLeft')}</h2>
           {!COUNTED.includes(section) && (
             <Segmented
-              label="Sort"
+              label={t('planner.sort')}
               value={sort}
               onChange={(s) => {
                 setSort(s)
@@ -209,20 +207,20 @@ export function Planner({
               options={
                 BY_COMMON.includes(section)
                   ? [
-                      { value: 'value', label: section === 'echo' ? 'Biggest bonus' : 'Most common' },
-                      { value: 'points', label: 'Most points' },
+                      { value: 'value', label: section === 'echo' ? t('planner.biggestBonus') : t('planner.mostCommon') },
+                      { value: 'points', label: t('planner.mostPoints') },
                     ]
                   : [
-                      { value: 'value', label: 'Best value' },
-                      { value: 'points', label: 'Most points' },
-                      { value: 'quick', label: 'Quickest' },
+                      { value: 'value', label: t('planner.bestValue') },
+                      { value: 'points', label: t('planner.mostPoints') },
+                      { value: 'quick', label: t('planner.quickest') },
                     ]
               }
             />
           )}
         </div>
         {sections.length > 1 && (
-        <div className="plan-tabs" role="tablist" aria-label="List">
+        <div className="plan-tabs" role="tablist" aria-label={t('planner.list')}>
           {sections.map((s) => (
             <button
               key={s}
@@ -236,9 +234,7 @@ export function Planner({
               }}
             >
               <span>{SECTION_LABEL[s]}</span>
-              <small>
-                {left(s).toLocaleString()} {SECTION_UNIT[s]} left
-              </small>
+              <small>{t('planner.left', { n: left(s), unit: SECTION_UNIT[s] })}</small>
             </button>
           ))}
         </div>
@@ -248,11 +244,10 @@ export function Planner({
           <label className="toggle">
             <input type="checkbox" checked={resets} onChange={(e) => setResets(e.target.checked)} />
             <span>
-              Count quest resets
+              {t('planner.countResets')}
               <span className="muted small" style={{ display: 'block' }}>
-                Djinn War, Secret Service, Dreamer's Challenge, In Service of Yalahar and Jack to the Future make you
-                pick a side. Oblivis can reset them (100kk, down to 50kk) so you can take the others. Off: the score
-                counts one side each{blockedCount > 0 ? `, and the ${blockedCount} achievements on sides you didn't take are hidden` : ''}.
+                {t('planner.resetsHelp')}
+                {blockedCount > 0 ? ` ${t('planner.resetsHidden', { n: blockedCount })}` : ''}
               </span>
             </span>
           </label>
@@ -260,15 +255,15 @@ export function Planner({
 
         {section === 'bestiary' && (
           <Segmented
-            label="Group"
+            label={t('planner.group')}
             value={byArea ? 'area' : 'creature'}
             onChange={(v) => {
               setByArea(v === 'area')
               setShown(PAGE)
             }}
             options={[
-              { value: 'creature', label: 'By creature' },
-              { value: 'area', label: 'By area' },
+              { value: 'creature', label: t('planner.byCreature') },
+              { value: 'area', label: t('planner.byArea') },
             ]}
           />
         )}
@@ -281,8 +276,8 @@ export function Planner({
           </ol>
         ) : items.length === 0 ? (
           <div className="empty card">
-            <h3>Nothing left here</h3>
-            <p>Every point in {SECTION_LABEL[section].toLowerCase()} is yours.</p>
+            <h3>{t('planner.nothingLeft')}</h3>
+            <p>{t('planner.everyPoint', { section: SECTION_LABEL[section].toLowerCase() })}</p>
           </div>
         ) : (
           <ol className="plan-list card">
@@ -293,14 +288,14 @@ export function Planner({
         )}
         {(section === 'bestiary' && byArea ? areas.length : items.length) > shown && (
           <button type="button" className="btn" style={{ alignSelf: 'center' }} onClick={() => setShown((n) => n + PAGE * 2)}>
-            Show more ({(section === 'bestiary' && byArea ? areas.length : items.length) - shown} left)
+            {t('planner.showMore', { n: (section === 'bestiary' && byArea ? areas.length : items.length) - shown })}
           </button>
         )}
         <p className="muted small">
           {section === 'bestiary' && byArea
-            ? 'By area answers “if I go there, what can I finish?”: the creatures TibiaWiki lists in each place, counted as one trip, so places with several unfinished creatures rise. A creature can appear under more than one place.'
+            ? t('planner.byAreaHelp')
             : section === 'bestiary' || section === 'bosstiary'
-              ? 'Best value ranks each creature by points per hour of hunting, counting its own trip there, using rough kill speeds per difficulty. Treat it as a starting order, not a promise.'
+              ? t('planner.bestValueHelp')
               : SECTION_HELP[section]}
         </p>
       </section>
@@ -322,13 +317,14 @@ const KIND_METRIC: Partial<Record<PlanItem['kind'], Metric>> = {
 
 function PlanRow({ item, likely }: { item: PlanItem; likely: boolean }) {
   const openEntry = useOpenEntry()
+  const t = useT()
   const metric = KIND_METRIC[item.kind]
   const creature = item.kind === 'bestiary' || item.kind === 'bosstiary' || item.kind === 'echo' || item.kind === 'animus'
   const stepText =
     item.kind === 'bosstiary' && item.to != null
-      ? `${item.from == null ? 'Not killed' : STEP_LABEL.bosstiary[item.from]} → ${STEP_LABEL.bosstiary[item.to]}`
+      ? `${item.from == null ? t('planner.notKilled') : STEP_LABEL.bosstiary[item.from]} → ${STEP_LABEL.bosstiary[item.to]}`
       : item.kind === 'bestiary' && item.from != null
-        ? `At ${STEP_LABEL.bestiary[item.from]}`
+        ? t('planner.at', { step: STEP_LABEL.bestiary[item.from]! })
         : null
   return (
     <li className="plan-row" {...openRowProps(openEntry && metric ? () => openEntry({ metric, key: item.key }) : null)}>
@@ -341,25 +337,26 @@ function PlanRow({ item, likely }: { item: PlanItem; likely: boolean }) {
         <div className="plan-name">
           <b>{item.name}</b>
           {item.note && <span className="tag">{item.note}</span>}
-          {likely && <span className="tag tag-ok">Likely yours</span>}
+          {likely && <span className="tag tag-ok">{t('planner.likelyYours')}</span>}
         </div>
         <div className="plan-meta">
           {[
             stepText,
             item.effort,
-            item.kind !== 'bestiary' && item.kind !== 'bosstiary' && item.kind !== 'achievement' && item.pct != null ? `${formatPct(item.pct)} of characters` : null,
+            item.kind !== 'bestiary' && item.kind !== 'bosstiary' && item.kind !== 'achievement' && item.pct != null ? t('card.pctOfChars', { pct: formatPct(item.pct) }) : null,
             item.loc?.length && item.kind !== 'echo' && item.kind !== 'animus' ? item.loc.join(', ') : null,
           ]
             .filter(Boolean)
             .join(' · ')}
         </div>
       </div>
-      {!COUNTED.includes(item.kind as Section) && <span className="gain">+{item.gain.toLocaleString()}</span>}
+      {!COUNTED.includes(item.kind as Section) && <span className="gain">+{fmt(item.gain)}</span>}
     </li>
   )
 }
 
 function AreaRow({ area }: { area: HuntingArea }) {
+  const t = useT()
   return (
     <li className="plan-row area-row">
       <details>
@@ -367,11 +364,13 @@ function AreaRow({ area }: { area: HuntingArea }) {
           <div className="grow" style={{ minWidth: 0 }}>
             <div className="plan-name">
               <b>{area.place}</b>
-              <span className="tag">{area.items.length} creatures</span>
+              <span className="tag">{t('planner.creatures', { n: area.items.length })}</span>
             </div>
-            <div className="plan-meta">{formatHours(area.hours)} of hunting, roughly · {area.items.map((i) => i.name).join(', ')}</div>
+            <div className="plan-meta">
+              {t('planner.hunting', { time: formatHours(area.hours) })} · {area.items.map((i) => i.name).join(', ')}
+            </div>
           </div>
-          <span className="gain">+{area.gain.toLocaleString()}</span>
+          <span className="gain">+{fmt(area.gain)}</span>
         </summary>
         <ol className="plan-list area-items">
           {area.items.map((i) => (
@@ -385,7 +384,7 @@ function AreaRow({ area }: { area: HuntingArea }) {
 
 function formatHours(h: number): string {
   if (h < 1) return `${Math.max(5, Math.round((h * 60) / 5) * 5)} min`
-  if (h < 10) return `${h.toFixed(1)} h`
+  if (h < 10) return `${fmt(h, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`
   return `${Math.round(h)} h`
 }
 
@@ -401,6 +400,7 @@ export function BoostedToday({
   only?: 'creature' | 'boss'
 }) {
   const fetched = useBoosted()
+  const t = useT()
   const boosted = fetched && {
     creature: only === 'boss' ? null : fetched.creature,
     boss: only === 'creature' ? null : fetched.boss,
@@ -414,23 +414,23 @@ export function BoostedToday({
   const bossItem = character && boss ? bossPlan(catalog, character).find((i) => i.key === boss.key) : undefined
 
   return (
-    <section className="boosted" aria-label="Boosted today">
+    <section className="boosted" aria-label={t('boosted.today')}>
       {boosted.creature && (
         <div className="card boosted-card">
           <span className="plan-sprite">
             <Sprite src={creature ? creatureSprites(creature) : null} alt={boosted.creature} />
           </span>
           <div className="grow">
-            <span className="eyebrow">Boosted creature today</span>
+            <span className="eyebrow">{t('boosted.creature')}</span>
             <b>{boosted.creature}</b>
             <span className="muted small">
               {!character
-                ? 'Extra experience and loot until server save.'
+                ? t('boosted.creatureAny')
                 : creatureItem
-                  ? `Worth +${creatureItem.gain} charm points when you finish it (${creatureItem.effort}).`
+                  ? t('boosted.creatureWorth', { n: creatureItem.gain, effort: creatureItem.effort })
                   : creature
-                    ? 'Already finished in your bestiary.'
-                    : 'Not a bestiary creature.'}
+                    ? t('boosted.creatureDone')
+                    : t('boosted.notBestiary')}
             </span>
           </div>
         </div>
@@ -441,16 +441,16 @@ export function BoostedToday({
             <Sprite src={boss ? creatureSprites(boss) : null} alt={boosted.boss} />
           </span>
           <div className="grow">
-            <span className="eyebrow">Boosted boss today</span>
+            <span className="eyebrow">{t('boosted.boss')}</span>
             <b>{boosted.boss}</b>
             <span className="muted small">
               {!character
-                ? 'Each kill counts as three in the bosstiary.'
+                ? t('boosted.bossAny')
                 : bossItem
-                  ? `Kills count triple: +${bossItem.gain} boss points at ${STEP_LABEL.bosstiary[bossItem.to ?? 1]}.`
+                  ? t('boosted.bossWorth', { n: bossItem.gain, step: STEP_LABEL.bosstiary[bossItem.to ?? 1]! })
                   : boss
-                    ? 'Already mastered in your bosstiary.'
-                    : 'Each kill counts as three in the bosstiary.'}
+                    ? t('boosted.bossDone')
+                    : t('boosted.bossAny')}
             </span>
           </div>
         </div>

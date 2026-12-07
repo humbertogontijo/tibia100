@@ -12,6 +12,7 @@ import {
   type BridgeResponse,
   type BridgeSend,
 } from '@tibia100/tibia-observer'
+import { t } from '../i18n'
 
 const TIMEOUT_MS = 60_000
 
@@ -39,7 +40,7 @@ export const pageSend: BridgeSend = (request) =>
     const id = crypto.randomUUID()
     const timer = window.setTimeout(() => {
       window.removeEventListener('message', onMessage)
-      reject(new Error('The extension did not answer. Reload the page and try again.'))
+      reject(new Error(t('eng.noAnswer')))
     }, TIMEOUT_MS)
     function onMessage(e: MessageEvent) {
       const d = e.data as { source?: string; id?: string; response?: BridgeResponse } | null

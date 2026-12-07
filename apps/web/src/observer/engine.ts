@@ -40,6 +40,7 @@ import {
   type WatchStatus,
 } from '@tibia100/tibia-observer'
 import { WORKER_URL } from '../lib/worker'
+import { t } from '../i18n'
 
 const OBSERVER_PROXY = WORKER_URL
 
@@ -170,15 +171,15 @@ function state(): ObserverState {
 /** Run an authenticated call; a 401 marks the session expired. */
 async function withBearer<T>(fn: (bearerToken: string) => Promise<T>): Promise<T> {
   const { session } = store.get()
-  if (!session) throw new BridgeError('Link your Tibia account first.', 'notLinked')
-  if (session.expired) throw new BridgeError('Your Observer session expired. Link your account again.', 'expired')
+  if (!session) throw new BridgeError(t('eng.linkFirst'), 'notLinked')
+  if (session.expired) throw new BridgeError(t('eng.expired'), 'expired')
   try {
     return await fn(session.bearerToken)
   } catch (err) {
     if (err instanceof ObserverHttpError && err.unauthorized) {
       store.set({ session: { ...session, expired: true } })
-      notify({ key: 'session-expired', category: 'news', title: 'Observer session expired', message: 'Open tibia100 and link your account again.' })
-      throw new BridgeError('Your Observer session expired. Link your account again.', 'expired')
+      notify({ key: 'session-expired', category: 'news', title: t('eng.expiredTitle'), message: t('eng.expiredMsg') })
+      throw new BridgeError(t('eng.expired'), 'expired')
     }
     throw err
   }
@@ -322,7 +323,7 @@ function poll(): Promise<void> {
       if (!prefs.enabled) return
       for (const item of show.slice(0, BURST)) notify(item)
       if (show.length > BURST) {
-        notify({ key: 'more', category: 'news', title: `${show.length - BURST} more Observer notifications`, message: 'Open tibia100 to see them all.' })
+        notify({ key: 'more', category: 'news', title: t('eng.more', { n: show.length - BURST }), message: t('eng.moreMsg') })
       }
     } catch (err) {
       store.set({ lastPoll: { at: new Date().toISOString(), error: errorText(err) } })
@@ -477,7 +478,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       if (req.prefs.enabled && !before.enabled) {
         const permission = await askPermission()
         if (permission !== 'granted') {
-          throw new BridgeError('Your browser blocked notifications for this site. Allow them in the address bar’s site settings, then try again.', 'bad')
+          throw new BridgeError(t('eng.blockedRetry'), 'bad')
         }
         // Re-baseline when alerts come back on, so whatever piled up meanwhile doesn't burst out.
         store.set({ seen: null })
@@ -487,9 +488,9 @@ async function handle(req: BridgeRequest): Promise<unknown> {
     }
     case 'testNotification': {
       if ((await askPermission()) !== 'granted') {
-        throw new BridgeError('Your browser blocked notifications for this site. Allow them in the address bar’s site settings.', 'bad')
+        throw new BridgeError(t('eng.blocked'), 'bad')
       }
-      notify({ key: `test-${Date.now()}`, category: 'news', title: 'tibia100 notifications work', message: 'Observer alerts will look like this.' })
+      notify({ key: `test-${Date.now()}`, category: 'news', title: t('eng.testTitle'), message: t('eng.testMsg') })
       return true
     }
     case 'pollNow':
@@ -500,7 +501,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
     case 'reloadExtension':
       return true
     case 'tibiaAchievementsPage':
-      throw new BridgeError('Fetching from tibia.com needs the tibia100 extension. Paste the page instead.', 'bad')
+      throw new BridgeError(t('eng.needsExt'), 'bad')
     default:
       throw new BridgeError('Unknown request', 'bad')
   }
@@ -513,7 +514,7 @@ export const observerSend: BridgeSend = async (req) => {
   } catch (err) {
     if (err instanceof BridgeError) throw err
     if (err instanceof ObserverHttpError) throw new BridgeError(err.message, 'http')
-    if (err instanceof TypeError) throw new BridgeError('Could not reach Tibia Observer. Check your connection and try again.', 'http')
+    if (err instanceof TypeError) throw new BridgeError(t('eng.unreachable'), 'http')
     throw err
   }
 }

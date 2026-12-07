@@ -5,6 +5,7 @@ import { IconPlus } from '../components/icons'
 import { useCatalogState } from '../data/CatalogProvider'
 import { characterFromBazaar, findAuction, type BazaarMatch } from '../data/lookup'
 import { PageSkeleton } from './Character'
+import { fmtDate, useT } from '../i18n'
 
 type Status =
   | { state: 'loading' }
@@ -22,6 +23,7 @@ export function SnapshotPage() {
   const valid = Number.isInteger(auctionId) && auctionId > 0
   const { catalog } = useCatalogState()
   const [status, setStatus] = useState<Status>({ state: 'loading' })
+  const t = useT()
 
   useEffect(() => {
     if (!valid || !catalog) return
@@ -40,10 +42,10 @@ export function SnapshotPage() {
   if (!valid) {
     return (
       <div className="empty card">
-        <h3>Missing auction id</h3>
-        <p>Open a snapshot from a character that was forked from the Char Bazaar archive.</p>
+        <h3>{t('snap.missingId')}</h3>
+        <p>{t('snap.missingIdText')}</p>
         <Link to="/" className="btn" style={{ marginTop: 14 }}>
-          Go home
+          {t('char.goHome')}
         </Link>
       </div>
     )
@@ -54,14 +56,14 @@ export function SnapshotPage() {
   if (status.state === 'missing' || status.state === 'error') {
     return (
       <div className="empty card">
-        <h3>{status.state === 'missing' ? 'Snapshot not found' : 'Could not load snapshot'}</h3>
+        <h3>{status.state === 'missing' ? t('snap.notFound') : t('snap.loadError')}</h3>
         <p>
           {status.state === 'missing'
-            ? `No Char Bazaar archive entry for auction #${auctionId}.`
+            ? t('snap.noEntry', { id: String(auctionId) })
             : status.message}
         </p>
         <Link to="/" className="btn" style={{ marginTop: 14 }}>
-          Go home
+          {t('char.goHome')}
         </Link>
       </div>
     )
@@ -79,14 +81,13 @@ export function SnapshotPage() {
       banner={
         <div className="banner" style={{ marginBottom: 20 }}>
           <span className="grow">
-            Read-only Char Bazaar snapshot of {match.name} from {date} (auction #{match.auctionId}). Fork it to track
-            progress on your own copy.
+            {t('snap.banner', { name: match.name, date, id: String(match.auctionId) })}
           </span>
           <Link
             to={`/add?name=${encodeURIComponent(match.name)}&auction=${match.auctionId}`}
             className="btn btn-sm btn-primary"
           >
-            <IconPlus /> Fork as character
+            <IconPlus /> {t('snap.fork')}
           </Link>
         </div>
       }
@@ -95,5 +96,5 @@ export function SnapshotPage() {
 }
 
 function formatDate(iso: string): string {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' })
+  return fmtDate(`${iso}T12:00:00Z`, { year: 'numeric', month: 'short', day: 'numeric' })
 }
