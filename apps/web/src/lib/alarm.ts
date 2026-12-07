@@ -4,7 +4,11 @@
  * Browsers throttle timers in background tabs (to about once a minute), but sounds already queued
  * on a running AudioContext play exactly on time. So the scheduler keeps the next few minutes of
  * alarms queued and tops the queue up from a timer; a late timer only delays the top-up, never a
- * sound. Starting it must happen in a click handler (autoplay policy).
+ * sound.
+ *
+ * Autoplay policy: an AudioContext only runs after a user gesture on the page. The scheduler can
+ * start any time but queues nothing until audio is running (sounds queued on a suspended clock
+ * would play late), so callers should `unlockAudio()` from a click and show `audioLocked()`.
  */
 
 export const ALARM_SOUNDS = {
@@ -29,6 +33,24 @@ function context(): AudioContext | null {
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   shared = Ctx ? new Ctx() : null
   return shared
+}
+
+/** Resume audio; call from a user gesture (click, key press). */
+export function unlockAudio(): void {
+  void context()?.resume()
+}
+
+/** True while the browser holds audio back until the user interacts with the page. */
+export function audioLocked(): boolean {
+  const ctx = context()
+  return !!ctx && ctx.state !== 'running'
+}
+
+/** Subscribe to audio running/suspended changes. */
+export function onAudioStateChange(fn: () => void): () => void {
+  const ctx = context()
+  ctx?.addEventListener('statechange', fn)
+  return () => ctx?.removeEventListener('statechange', fn)
 }
 
 type Tracked = Set<AudioScheduledSourceNode>
@@ -108,13 +130,25 @@ export class AlarmScheduler {
   private times: () => number[] = () => []
   private settings: AlarmSettings = { sound: 'pulse', volume: 70, repeats: 1 }
 
-  /** Must be called from a user gesture. Returns false when audio is unavailable. */
+  private unsubscribe: (() => void) | null = null
+
+  /**
+   * Start (or update) the schedule. Sounds are queued once audio runs: right away when it already
+   * does, else as soon as the page gets a user gesture. Returns false when audio is unavailable.
+   */
   start(times: () => number[], settings: AlarmSettings): boolean {
     const ctx = context()
     if (!ctx) return false
     void ctx.resume()
+    if (this.timer == null) {
+      this.timer = window.setInterval(() => this.topUp(), TOP_UP_EVERY_MS)
+      // Re-queue when audio (re)starts: anything queued on a suspended clock would be late.
+      this.unsubscribe = onAudioStateChange(() => {
+        this.clearQueue()
+        this.topUp()
+      })
+    }
     this.update(times, settings)
-    if (this.timer == null) this.timer = window.setInterval(() => this.topUp(), TOP_UP_EVERY_MS)
     return true
   }
 
@@ -133,6 +167,8 @@ export class AlarmScheduler {
   stop(): void {
     if (this.timer != null) window.clearInterval(this.timer)
     this.timer = null
+    this.unsubscribe?.()
+    this.unsubscribe = null
     this.clearQueue()
   }
 
@@ -151,7 +187,10 @@ export class AlarmScheduler {
   private topUp(): void {
     const ctx = context()
     if (!ctx) return
-    if (ctx.state === 'suspended') void ctx.resume()
+    if (ctx.state !== 'running') {
+      void ctx.resume()
+      return
+    }
     const now = Date.now()
     for (const at of this.times()) {
       if (at < now - 500 || at > now + QUEUE_AHEAD_MS || this.queued.has(at)) continue

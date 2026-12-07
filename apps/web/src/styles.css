@@ -2420,6 +2420,21 @@ a > svg,
   border-color: color-mix(in srgb, var(--ok) 55%, var(--border));
   color: var(--ok);
 }
+.alarm-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.bell-btn {
+  flex: none;
+}
+.bell-btn.bell-on {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
 .live-dot {
   display: inline-block;
   width: 8px;

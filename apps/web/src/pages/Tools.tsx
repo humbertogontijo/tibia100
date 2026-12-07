@@ -3,11 +3,21 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
+import { IconBell, IconBellOff } from '../components/icons'
 import { Sprite } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCharacters } from '../data/characters'
 import { useServerSave } from '../data/serverSave'
-import { ALARM_SOUNDS, AlarmScheduler, previewAlarm, type AlarmSettings, type AlarmSound } from '../lib/alarm'
+import {
+  ALARM_SOUNDS,
+  AlarmScheduler,
+  audioLocked,
+  onAudioStateChange,
+  previewAlarm,
+  unlockAudio,
+  type AlarmSettings,
+  type AlarmSound,
+} from '../lib/alarm'
 import {
   checkTimes,
   DEFAULT_BOOT,
@@ -59,7 +69,8 @@ type Prefs = {
   /** World whose detected boot to use ('' = first character's world). */
   world: string
   bewitched: boolean
-  silenced: string[]
+  /** Creatures with the alarm on (off by default). */
+  alarms: string[]
   sound: AlarmSound
   volume: number
   repeats: number
@@ -73,7 +84,7 @@ const DEFAULT_PREFS: Prefs = {
   bootMode: 'auto',
   world: '',
   bewitched: false,
-  silenced: [],
+  alarms: [],
   sound: 'pulse',
   volume: 70,
   repeats: 1,
@@ -114,6 +125,29 @@ function countdown(ms: number): string {
   const m = Math.floor((s % 3600) / 60)
   const sec = String(s % 60).padStart(2, '0')
   return h ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`
+}
+
+/**
+ * Whether the browser is holding audio back (no click on the page yet). While `active`, the
+ * first click or key press anywhere unlocks it.
+ */
+function useAudioLocked(active: boolean): boolean {
+  const [locked, setLocked] = useState(() => active && audioLocked())
+  useEffect(() => {
+    if (!active) return
+    const sync = () => setLocked(audioLocked())
+    sync()
+    const off = onAudioStateChange(sync)
+    const unlock = () => unlockAudio()
+    document.addEventListener('pointerdown', unlock)
+    document.addEventListener('keydown', unlock)
+    return () => {
+      off()
+      document.removeEventListener('pointerdown', unlock)
+      document.removeEventListener('keydown', unlock)
+    }
+  }, [active])
+  return active && locked
 }
 
 function useNow(stepMs = 1000) {
@@ -159,12 +193,14 @@ function CreatureChecker() {
   const bewitched = prefs.bewitched || observerBewitched
   const events = useMemo(() => new Set(bewitched ? ['bewitched'] : []), [bewitched])
   const plan = schedule(boot, now, { events })
-  const silenced = new Set(prefs.silenced)
+  const alarms = new Set(prefs.alarms)
 
-  // ---- alarm ----
+  // ---- alarm: on while any listed creature has its bell on ----
   const scheduler = useRef<AlarmScheduler | null>(null)
   scheduler.current ??= new AlarmScheduler()
-  const [alarmOn, setAlarmOn] = useState(false)
+  const alarmCount = plan.checks.filter((c) => alarms.has(c.check.id)).length
+  const alarmOn = alarmCount > 0
+  const locked = useAudioLocked(alarmOn)
   const settings: AlarmSettings = { sound: prefs.sound, volume: prefs.volume, repeats: prefs.repeats }
   // Alarm instants for the next hours, for every creature with sound on.
   const alarmTimes = () => {
@@ -172,23 +208,22 @@ function CreatureChecker() {
     const p = schedule(boot, t, { events })
     const out: number[] = []
     for (const c of p.checks) {
-      if (silenced.has(c.check.id)) continue
+      if (!alarms.has(c.check.id)) continue
       for (const at of checkTimes(p.anchorMs, c.check, t, t + 3 * 3600_000)) out.push(at - prefs.lead * 1000)
     }
     return out
   }
-  const alarmKey = `${bootText}|${bewitched}|${prefs.silenced.join(',')}|${prefs.sound}|${prefs.volume}|${prefs.repeats}|${prefs.lead}`
+  const alarmKey = `${bootText}|${bewitched}|${prefs.alarms.join(',')}|${prefs.sound}|${prefs.volume}|${prefs.repeats}|${prefs.lead}`
   useEffect(() => {
-    if (alarmOn) scheduler.current!.update(alarmTimes, settings)
+    if (alarmOn) scheduler.current!.start(alarmTimes, settings)
+    else scheduler.current!.stop()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alarmKey, alarmOn])
   useEffect(() => () => scheduler.current?.stop(), [])
 
-  const toggleAlarm = () => {
-    if (alarmOn) {
-      scheduler.current!.stop()
-      setAlarmOn(false)
-    } else if (scheduler.current!.start(alarmTimes, settings)) setAlarmOn(true)
+  const toggleCreatureAlarm = (id: string) => {
+    unlockAudio() // a click: lets the browser start audio
+    update({ alarms: alarms.has(id) ? prefs.alarms.filter((x) => x !== id) : [...prefs.alarms, id] })
   }
 
   // Countdown in the tab title, so it's visible from other tabs.
@@ -289,20 +324,18 @@ function CreatureChecker() {
         <section className="card card-pad stack gap-12">
           <div className="checker-alarm-head">
             <h2 className="section-title">Alarm</h2>
-            <button
-              type="button"
-              className={`btn btn-sm ${alarmOn ? 'alarm-live' : 'btn-primary'}`}
-              aria-pressed={alarmOn}
-              onClick={toggleAlarm}
-            >
-              {alarmOn ? (
-                <>
-                  <span className="live-dot" aria-hidden /> Alarm on · Stop
-                </>
-              ) : (
-                'Turn alarm on'
-              )}
-            </button>
+            {alarmOn ? (
+              <div className="row gap-8">
+                <span className="alarm-status alarm-live" role="status">
+                  <span className="live-dot" aria-hidden /> On for {alarmCount} {alarmCount === 1 ? 'creature' : 'creatures'}
+                </span>
+                <button type="button" className="btn btn-sm btn-ghost" onClick={() => update({ alarms: [] })}>
+                  Turn all off
+                </button>
+              </div>
+            ) : (
+              <span className="alarm-status muted">Off</span>
+            )}
           </div>
           <div className="checker-alarm-grid">
             <label className="field">
@@ -349,9 +382,11 @@ function CreatureChecker() {
           </div>
           <div className="checker-alarm-foot">
             <p className="field-hint">
-              {alarmOn
-                ? 'Keep this tab open; alarms play even while it is in the background.'
-                : 'Sounds for every creature with the bell on. Turn it on to start.'}
+              {!alarmOn
+                ? 'Turn on the bell on a creature below to get an alarm for its checks.'
+                : locked
+                  ? 'Click anywhere on the page to let alarms play: your browser blocks sound until you do.'
+                  : 'Keep this tab open; alarms play even while it is in the background.'}
             </p>
             <button type="button" className="btn btn-sm btn-ghost" onClick={() => previewAlarm(settings)}>
               Preview
@@ -362,7 +397,7 @@ function CreatureChecker() {
 
       <ul className="checker-grid">
         {plan.checks.map(({ check, nextMs, upcoming }, i) => {
-          const soundOn = !silenced.has(check.id)
+          const soundOn = alarms.has(check.id)
           return (
             <li key={check.id} className={`card checker-card${i === 0 ? ' soonest' : ''}`}>
               <div className="checker-head">
@@ -373,17 +408,13 @@ function CreatureChecker() {
                 </div>
                 <button
                   type="button"
-                  className={`btn btn-icon btn-sm ${soundOn ? '' : 'btn-ghost'}`}
+                  className={`btn btn-icon btn-sm bell-btn${soundOn ? ' bell-on' : ''}`}
                   aria-pressed={soundOn}
-                  aria-label={`${soundOn ? 'Mute' : 'Unmute'} alarm for ${check.name}`}
-                  title={soundOn ? 'Alarm on for this creature' : 'Alarm muted for this creature'}
-                  onClick={() =>
-                    update({
-                      silenced: soundOn ? [...prefs.silenced, check.id] : prefs.silenced.filter((x) => x !== check.id),
-                    })
-                  }
+                  aria-label={`Alarm for ${check.name}`}
+                  title={soundOn ? 'Click to turn the alarm off' : 'Click to sound an alarm at each check'}
+                  onClick={() => toggleCreatureAlarm(check.id)}
                 >
-                  {soundOn ? '🔔' : '🔕'}
+                  {soundOn ? <IconBell /> : <IconBellOff />}
                 </button>
               </div>
               <div className="checker-count num">{countdown(nextMs - now)}</div>
