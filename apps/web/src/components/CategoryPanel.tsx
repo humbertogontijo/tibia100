@@ -22,7 +22,7 @@ import {
   type QuestEntry,
 } from '../data/catalog'
 import { addedAt, type Character, type Sex } from '../data/characters'
-import { byRarity, outfitComplete, outfitFullPct } from '../lib/insights'
+import { byRarity, completeAddons, outfitComplete, outfitFullPct } from '../lib/insights'
 import { formatPct, tierOf, TIERS, TIER_LABEL, type Tier } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { EntryDetailsDialog } from './EntryDetails'
@@ -631,7 +631,7 @@ function OutfitCard({
       )}
       {o.type === 'Special' && <span className="store-tag">{t('cat.special')}</span>}
       <div className="art">
-        <Sprite src={outfitSprite(look, row.owned ? addons : 3)} alt={o.name} />
+        <Sprite src={outfitSprite(look, row.owned ? addons : completeAddons(o))} alt={o.name} />
       </div>
       <div className="nm">{o.name}</div>
       <TierBadge pct={row.pct} />

@@ -478,6 +478,8 @@ export const pt: Messages = {
   'view.notSavedYet': 'ainda não salvo',
   'view.yet': 'ainda',
   'view.import': 'Importar do Tibia.com',
+  'view.importCtaTitle': 'Comece pelo Tibia.com',
+  'view.importCtaText': 'Copie e cole a página de conquistas do seu personagem no Tibia.com. Ela preenche as conquistas e os outfits, montarias e linhas de quest que elas comprovam, de uma vez.',
   'view.apply': 'Aplicar',
   'view.addedAch': { one: '{n} conquista adicionada', other: '{n} conquistas adicionadas' },
   'view.removed': '{n} removidas',
@@ -510,7 +512,7 @@ export const pt: Messages = {
   'imp.allAlready': 'Todas as {n} já estão em {name}.',
   'imp.questResets': 'Resets de quest',
   'imp.questResetsNote':
-    'O Tibia.com lista mais de um lado dessas quests. Marque os lados que este personagem tem: os outros não são importados.',
+    'O Tibia.com lista as conquistas de todos os personagens da conta, então ver os dois lados geralmente significa que outro personagem fez o outro (resets de quest são raros). Marque os lados que este personagem fez:',
   'imp.removedFrom': 'Removidas de {name}',
   'imp.staleNote': '{n} pontos: não obtidas no Tibia.com, ou o outro lado de um reset de quest',
   'imp.plainText':
@@ -531,6 +533,10 @@ export const pt: Messages = {
   'imp.provesOne': 'comprova pelo menos um destes. Marque os que você tem:',
   'imp.alreadyOnThis': 'Já neste personagem',
   'imp.alreadyYours': 'já é seu',
+  'imp.takenOff': 'removido',
+  'imp.outfitOneSide': 'Mais de um lado foi mantido, mas só o último lado feito dá o outfit. Escolha o que este personagem tem:',
+  'imp.pickSideFirst': 'Primeiro marque qual lado de cada quest este personagem fez',
+  'imp.pickOutfitFirst': 'Escolha primeiro qual outfit da quest este personagem tem',
   'imp.questsNote': 'Concluídas, comprovadas pelas conquistas',
   'imp.questsEmpty': 'Nada novo: poucas conquistas comprovam uma linha de quest, e nenhuma delas é nova aqui.',
   'imp.addSub': 'Busque pelo nome e escolha quantos quiser. Você também pode colar uma lista de nomes.',

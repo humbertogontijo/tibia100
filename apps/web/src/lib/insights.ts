@@ -12,6 +12,12 @@ export function outfitComplete(o: OutfitEntry, addons: number | undefined): bool
   return addons === 3
 }
 
+/** The addons to draw an outfit with when showing it complete: both, the one Yalaharian allows
+ * (never both: no character can have that), or none for outfits without addons. */
+export function completeAddons(o: OutfitEntry): number {
+  return o.addonRule === 'none' ? 0 : o.addonRule === 'one' ? 1 : 3
+}
+
 /** How many characters have the outfit complete (see `outfitComplete`). */
 export function outfitCompleteHolders(o: OutfitEntry): number | null {
   if (o.holders == null) return null

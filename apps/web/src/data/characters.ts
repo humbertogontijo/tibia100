@@ -4,6 +4,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { isCreatureMetric, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
+import { outfitSides, questChoices, wornSide } from '../lib/questChoices'
 
 export type Sex = 'male' | 'female'
 
@@ -361,12 +362,19 @@ function coerce(v: unknown): Character | null {
 /**
  * Add the outfits, mounts and finished quest lines the character's achievements prove (e.g. "Alpha Rider" → Alpha
  * Demonosaur, "Demonbane" → Demon Hunter with both addons; sex-specific ones like Ritualist use the
- * character's sex), plus the outfits every character starts with. Only adds: never removes
- * anything or lowers addons.
+ * character's sex), plus the outfits every character starts with. Only adds, except below.
+ *
+ * Quests with sides (Dreamer's Challenge, In Service of Yalahar) keep every side's achievements
+ * after a reset, but only the side done last gives its outfit. Where the achievements prove more
+ * than one side, `outfitPicks` (choice id → side) says which. The worn side's outfit is added and
+ * the other sides' are taken off (another outfit, or the other Yalaharian addon). With one side
+ * held, that side is the worn one. With several and no pick, the side the character already
+ * wears is kept and nothing is taken off; when it wears none (or both), no side's outfit is added.
  */
 export function withAchievementUnlocks(
   catalog: Catalog,
   c: Character,
+  outfitPicks: Record<string, number> = {},
 ): {
   next: Character
   mounts: number
@@ -378,6 +386,8 @@ export function withAchievementUnlocks(
   addedOutfits: { key: string; from: number | undefined; to: number }[]
   /** Quest line keys added. */
   addedQuests: string[]
+  /** Outfits taken off or lowered for a picked quest side (`to` undefined: removed). */
+  removedOutfits: { key: string; from: number; to: number | undefined }[]
 } {
   const have = new Set(c.achievement)
   const mount = new Set(c.mount)
@@ -388,11 +398,38 @@ export function withAchievementUnlocks(
       addedMounts.push(m.key)
     }
   const outfit = { ...c.outfit }
+  // Outfit proofs from a quest side that isn't the worn one: `outfit key:achievement`.
+  const skip = new Set<string>()
+  const removedOutfits: { key: string; from: number; to: number | undefined }[] = []
+  for (const ch of outfitSides(catalog, have, c.sex)) {
+    if (!ch.held.length) continue
+    // One side held: it's the worn one. More: the pick, else the side already worn.
+    const sure = ch.held.length === 1 || outfitPicks[ch.id] != null
+    const pick = ch.held.length === 1 ? ch.held[0]!.side : (outfitPicks[ch.id] ?? wornSide({ ...ch, sides: ch.held }, c.outfit))
+    const keep = ch.held.find((s) => s.side === pick)
+    const spec = questChoices(catalog).find((q) => q.id === ch.id)!
+    for (const s of ch.sides) {
+      if (s.side === keep?.side) continue
+      for (const o of s.outfits) for (const a of spec.sides[s.side]!) skip.add(`${o.key}:${a}`)
+      if (!keep || !sure) continue
+      // The worn side is known: the other sides' outfits (or addons, for Yalaharian) come off.
+      for (const o of s.outfits) {
+        const from = outfit[o.key]
+        if (from == null) continue
+        const kept = keep.outfits.find((k) => k.key === o.key)
+        const to = kept ? from & ~(o.addons & ~kept.addons) : undefined
+        if (to === from) continue
+        if (to == null) delete outfit[o.key]
+        else outfit[o.key] = to
+        removedOutfits.push({ key: o.key, from, to })
+      }
+    }
+  }
   const addedOutfits: { key: string; from: number | undefined; to: number }[] = []
   for (const o of catalog.outfit) {
     let proven = o.default ? 0 : null
     for (const u of o.unlocks ?? [])
-      if (have.has(u.ach) && (!u.sex || u.sex === c.sex)) proven = (proven ?? 0) | u.addons
+      if (have.has(u.ach) && (!u.sex || u.sex === c.sex) && !skip.has(`${o.key}:${u.ach}`)) proven = (proven ?? 0) | u.addons
     if (proven == null) continue
     const before = outfit[o.key]
     const after = (before ?? 0) | proven
@@ -411,6 +448,7 @@ export function withAchievementUnlocks(
   const mounts = addedMounts.length
   const outfits = addedOutfits.length
   const quests = addedQuests.length
-  const next = mounts || outfits || quests ? { ...c, mount: [...mount], outfit, quest: [...quest] } : c
-  return { next, mounts, outfits, quests, addedMounts, addedOutfits, addedQuests }
+  const next =
+    mounts || outfits || quests || removedOutfits.length ? { ...c, mount: [...mount], outfit, quest: [...quest] } : c
+  return { next, mounts, outfits, quests, addedMounts, addedOutfits, addedQuests, removedOutfits }
 }

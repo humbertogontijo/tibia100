@@ -144,3 +144,57 @@ export function openChoices(catalog: Catalog, owned: Iterable<string>): Map<stri
   }
   return out
 }
+
+/** What one side of a choice dresses the character in: outfit key → addon bits. */
+export type OutfitSide = { side: number; outfits: { key: string; addons: number }[] }
+
+/** A choice where the character holds achievements from more than one side that each prove an
+ * outfit (or an addon), but only the side done last is worn: a reset takes the old side's outfit
+ * away (Dreamer's Challenge: Nightmare or Brotherhood) while its achievements stay. */
+export type OutfitChoice = { id: string; quest: string; sides: OutfitSide[] }
+
+/** Every choice whose sides prove different outfits or addons: each side's outfits, and the sides
+ * the character holds a proving achievement of. */
+export function outfitSides(
+  catalog: Catalog,
+  achievements: Iterable<string>,
+  sex: 'male' | 'female',
+): { id: string; quest: string; sides: OutfitSide[]; held: OutfitSide[] }[] {
+  const have = achievements instanceof Set ? (achievements as Set<string>) : new Set(achievements)
+  const out = []
+  for (const ch of questChoices(catalog)) {
+    const sides: OutfitSide[] = []
+    const held: OutfitSide[] = []
+    ch.sides.forEach((s, i) => {
+      const keys = new Set(s)
+      const all = new Map<string, number>()
+      const mine = new Map<string, number>()
+      for (const o of catalog.outfit)
+        for (const u of o.unlocks ?? []) {
+          if (!keys.has(u.ach) || (u.sex && u.sex !== sex)) continue
+          all.set(o.key, (all.get(o.key) ?? 0) | u.addons)
+          if (have.has(u.ach)) mine.set(o.key, (mine.get(o.key) ?? 0) | u.addons)
+        }
+      const list = (m: Map<string, number>) => [...m].map(([key, addons]) => ({ key, addons }))
+      if (all.size) sides.push({ side: i, outfits: list(all) })
+      if (mine.size) held.push({ side: i, outfits: list(mine) })
+    })
+    if (sides.length > 1) out.push({ id: ch.id, quest: ch.quest, sides, held })
+  }
+  return out
+}
+
+/** Choices where the character holds more than one side's outfit proof: which is worn needs a pick. */
+export function outfitChoices(catalog: Catalog, achievements: Iterable<string>, sex: 'male' | 'female'): OutfitChoice[] {
+  return outfitSides(catalog, achievements, sex)
+    .filter((ch) => ch.held.length > 1)
+    .map((ch) => ({ id: ch.id, quest: ch.quest, sides: ch.held }))
+}
+
+/** The side whose outfit the character already wears, when exactly one does. */
+export function wornSide(choice: OutfitChoice, outfit: Record<string, number>): number | undefined {
+  const worn = choice.sides.filter((s) =>
+    s.outfits.every((o) => outfit[o.key] != null && (outfit[o.key]! & o.addons) === o.addons),
+  )
+  return worn.length === 1 ? worn[0]!.side : undefined
+}

@@ -479,6 +479,8 @@ export const en = {
   'view.notSavedYet': 'not saved yet',
   'view.yet': 'yet',
   'view.import': 'Import from Tibia.com',
+  'view.importCtaTitle': 'Start with Tibia.com',
+  'view.importCtaText': "Copy and paste your character's achievements page from Tibia.com. It fills in the achievements, and the outfits, mounts and quest lines they prove, in one go.",
   'view.apply': 'Apply',
   'view.addedAch': { one: 'Added {n} achievement', other: 'Added {n} achievements' },
   'view.removed': 'removed {n}',
@@ -511,7 +513,7 @@ export const en = {
   'imp.allAlready': 'All {n} are already on {name}.',
   'imp.questResets': 'Quest resets',
   'imp.questResetsNote':
-    "Tibia.com lists more than one side of these quests. Tick the sides this character has: the others aren't imported.",
+    'Tibia.com lists achievements from every character on the account, so both sides showing usually means another character did the other one (quest resets are rare). Tick the sides this character did:',
   'imp.removedFrom': 'Removed from {name}',
   'imp.staleNote': '{n} points: not earned on Tibia.com, or the other side of a quest reset',
   'imp.plainText':
@@ -532,6 +534,10 @@ export const en = {
   'imp.provesOne': 'proves at least one of these. Tick the ones you have:',
   'imp.alreadyOnThis': 'Already on this character',
   'imp.alreadyYours': 'already yours',
+  'imp.takenOff': 'taken off',
+  'imp.outfitOneSide': 'More than one side is kept, but only the side done last gives its outfit. Pick the one this character wears:',
+  'imp.pickSideFirst': 'First tick which side of each quest this character did',
+  'imp.pickOutfitFirst': 'Pick which quest outfit this character wears first',
   'imp.questsNote': 'Finished, as proven by the achievements',
   'imp.questsEmpty': 'Nothing new: only a few achievements prove a quest line, and none of those is new here.',
   'imp.addSub': 'Search by name and pick as many as you like. You can also paste a list of names.',

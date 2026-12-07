@@ -656,6 +656,24 @@ main {
   background: var(--accent-soft);
   color: var(--text);
 }
+.import-cta {
+  align-items: center;
+  margin-bottom: 20px;
+}
+.import-cta p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+}
+@media (max-width: 719px) {
+  .import-cta {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .import-cta .btn {
+    width: 100%;
+    justify-content: center;
+  }
+}
 .banner-danger {
   border-color: color-mix(in srgb, var(--danger) 45%, var(--border));
   background: var(--danger-soft);
@@ -3624,7 +3642,7 @@ button.showcase-badge {
   }
 }
 
-/* Import: pick the side of a resettable quest that belongs to this character */
+/* Import: quest-reset picks (achievements: any sides; outfits: one side) */
 .reset-choice {
   border: 0;
   margin: 0;
@@ -3660,6 +3678,18 @@ button.showcase-badge {
 .reset-col.on {
   border-color: var(--accent);
   background: var(--accent-soft);
+}
+.reset-outfit {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.reset-outfit img {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  image-rendering: pixelated;
 }
 
 /* ---- "Now on <world>" (Observer, character page) ---- */

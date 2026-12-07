@@ -21,7 +21,7 @@ import {
 } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
-import { outfitCompleteHolders, outfitFullPct } from '../lib/insights'
+import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { Dialog, Sprite, StepBar, TierBadge } from './ui'
@@ -58,7 +58,7 @@ function art(metric: Metric, entry: AnyEntry): string | string[] | null {
   switch (metric) {
     case 'outfit': {
       const o = entry as OutfitEntry
-      return outfitSprite(o.male ?? o.female, 3)
+      return outfitSprite(o.male ?? o.female, completeAddons(o))
     }
     case 'mount': {
       const m = entry as MountEntry

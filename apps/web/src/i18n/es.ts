@@ -478,6 +478,8 @@ export const es: Messages = {
   'view.notSavedYet': 'sin guardar todavía',
   'view.yet': 'todavía',
   'view.import': 'Importar de Tibia.com',
+  'view.importCtaTitle': 'Empieza con Tibia.com',
+  'view.importCtaText': 'Copia y pega la página de logros de tu personaje en Tibia.com. Completa los logros, y los atuendos, monturas y misiones que demuestran, de una sola vez.',
   'view.apply': 'Aplicar',
   'view.addedAch': { one: '{n} logro añadido', other: '{n} logros añadidos' },
   'view.removed': '{n} quitados',
@@ -510,7 +512,7 @@ export const es: Messages = {
   'imp.allAlready': 'Los {n} ya están en {name}.',
   'imp.questResets': 'Resets de misiones',
   'imp.questResetsNote':
-    'Tibia.com lista más de un bando de estas misiones. Marca los bandos que tiene este personaje: los demás no se importan.',
+    'Tibia.com lista los logros de todos los personajes de la cuenta, así que ver los dos bandos suele significar que otro personaje hizo el otro (los resets de misión son raros). Marca los bandos que hizo este personaje:',
   'imp.removedFrom': 'Quitados de {name}',
   'imp.staleNote': '{n} puntos: no obtenidos en Tibia.com, o el otro bando de un reset de misión',
   'imp.plainText':
@@ -531,6 +533,10 @@ export const es: Messages = {
   'imp.provesOne': 'prueba al menos una de estas. Marca las que tengas:',
   'imp.alreadyOnThis': 'Ya está en este personaje',
   'imp.alreadyYours': 'ya es tuya',
+  'imp.takenOff': 'se quita',
+  'imp.outfitOneSide': 'Se conserva más de un bando, pero solo el último que hiciste da su outfit. Elige el que tiene este personaje:',
+  'imp.pickSideFirst': 'Primero marca qué bando de cada misión hizo este personaje',
+  'imp.pickOutfitFirst': 'Primero elige qué outfit de misión tiene este personaje',
   'imp.questsNote': 'Terminadas, según prueban los logros',
   'imp.questsEmpty': 'Nada nuevo: solo unos pocos logros prueban una misión, y ninguno de ellos es nuevo aquí.',
   'imp.addSub': 'Busca por nombre y elige tantos como quieras. También puedes pegar una lista de nombres.',

@@ -106,6 +106,12 @@ export function CharacterView({
   );
 
   const startEditing = () => setDraft((d) => d ?? saved);
+  /** The Tibia.com import: its result lands in the edit draft, on the achievements list, to review and apply. */
+  const openImport = () => {
+    go("achievements", "all", true);
+    startEditing();
+    setDialog("achievements");
+  };
   /** Open a category's full list in edit mode. */
   const openList = (k: PartKey) => {
     go(k, "all", true);
@@ -115,11 +121,7 @@ export function CharacterView({
     () =>
       editable && !editing
         ? partSources(catalog, character, completion, {
-            paste: () => {
-              go("achievements", "all", true);
-              startEditing();
-              setDialog("achievements");
-            },
+            paste: () => openImport(),
             open: openList,
           })
         : undefined,
@@ -145,8 +147,8 @@ export function CharacterView({
   }
 
   /** Achievements were added: also add the outfits, mounts and quest lines they prove. */
-  function commitAchievements(next: Character, message: string) {
-    const u = withAchievementUnlocks(catalog, next);
+  function commitAchievements(next: Character, message: string, outfitPicks?: Record<string, number>) {
+    const u = withAchievementUnlocks(catalog, next, outfitPicks);
     const extra = [
       u.outfits ? t("view.nOutfits", { n: u.outfits }) : null,
       u.mounts ? t("view.nMounts", { n: u.mounts }) : null,
@@ -284,17 +286,31 @@ export function CharacterView({
                   <IconEdit /> {t("view.editing")}
                 </span>
               ) : (
-                <button
-                  type="button"
-                  className="btn btn-primary"
-                  onClick={startEditing}
-                >
-                  <IconEdit /> {t("view.edit")}
-                </button>
+                <>
+                  <button type="button" className="btn btn-primary" onClick={openImport}>
+                    <IconTrophy /> {t("view.import")}
+                  </button>
+                  <button type="button" className="btn" onClick={startEditing}>
+                    <IconEdit /> {t("view.edit")}
+                  </button>
+                </>
               ))}
             {headerActions}
           </div>
         </header>
+
+        {editable && !editing && saved.achievement.length === 0 && (
+          <div className="banner banner-accent import-cta">
+            <IconTrophy />
+            <div className="grow">
+              <b>{t("view.importCtaTitle")}</b>
+              <p>{t("view.importCtaText")}</p>
+            </div>
+            <button type="button" className="btn btn-primary" onClick={openImport}>
+              {t("view.import")}
+            </button>
+          </div>
+        )}
 
         {editable && <WorldNow catalog={catalog} character={saved} />}
 
@@ -448,7 +464,7 @@ export function CharacterView({
               onClose={() => setDialog(null)}
               catalog={catalog}
               character={character}
-              onImport={(ids, mounts, remove) => {
+              onImport={(ids, mounts, remove, outfitPicks) => {
                 const before = new Set(character.achievement);
                 const added = ids.filter((id) => !before.has(id));
                 const drop = new Set(remove);
@@ -464,6 +480,7 @@ export function CharacterView({
                   ]
                     .filter(Boolean)
                     .join(", "),
+                  outfitPicks,
                 );
               }}
             />

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { normalizeLookup, type Catalog, type SiteCatalog } from '../data/catalog'
-import type { Character } from '../data/characters'
+import { withAchievementUnlocks, type Character } from '../data/characters'
 import { achievementPlan, completionOf, maxParts } from './completion'
 import { blockedAchievements, resetOnlyPoints } from './questChoices'
 
@@ -17,13 +17,20 @@ function catalog(): Catalog {
     ach('11', 'Bone Brother', 1),
     ach('149', 'Skull and Bones', 6),
     ach('8', 'Dread Lord', 8),
+    ach('166', 'Yalahari of Wisdom', 2),
+    ach('167', 'Yalahari of Power', 2),
+  ]
+  const outfit = [
+    { key: 'nightmare', name: 'Nightmare', unlocks: [{ ach: '150', addons: 3 }] },
+    { key: 'brotherhood', name: 'Brotherhood', unlocks: [{ ach: '149', addons: 3 }] },
+    { key: 'yalaharian', name: 'Yalaharian', addonRule: 'one', unlocks: [{ ach: '166', addons: 1 }, { ach: '167', addons: 2 }] },
   ]
   const raw = {
     achievement,
     bestiary: [],
     bosstiary: [],
     quest: [],
-    outfit: [],
+    outfit,
     mount: [],
     title: [],
     population: { achievement: 100, bestiary: 100, bosstiary: 100, quest: 100, outfit: 100, mount: 100 },
@@ -63,9 +70,9 @@ describe('quest choices', () => {
 
   test('the maximum counts one side per choice unless resets count', () => {
     // Djinn: 3 of 6; Dreamer's: 15 of 30.
-    expect(resetOnlyPoints(cat)).toBe(3 + 15)
-    expect(maxParts(cat).achievements).toBe(5 + 3 + 15)
-    expect(maxParts(cat, true).achievements).toBe(5 + 6 + 30)
+    expect(resetOnlyPoints(cat)).toBe(3 + 15 + 2)
+    expect(maxParts(cat).achievements).toBe(5 + 3 + 15 + 2)
+    expect(maxParts(cat, true).achievements).toBe(5 + 6 + 30 + 4)
   })
 
   test('taking a side blocks the whole other side', () => {
@@ -85,7 +92,50 @@ describe('quest choices', () => {
 
   test('holding both sides raises the maximum instead of passing 100%', () => {
     const r = completionOf(cat, character(['32', '31']), ['achievements'])
-    expect(r.max.achievements).toBe(5 + 6 + 15)
-    expect(r.ratio).toBeCloseTo(6 / 26, 6)
+    expect(r.max.achievements).toBe(5 + 6 + 15 + 2)
+    expect(r.ratio).toBeCloseTo(6 / 28, 6)
+  })
+})
+
+describe('quest side outfits', () => {
+  const cat = catalog()
+  const bothDreamers = ['150', '149']
+
+  test('both sides held and no outfit worn: neither outfit is added without a pick', () => {
+    const u = withAchievementUnlocks(cat, character(bothDreamers))
+    expect(u.next.outfit).toEqual({})
+  })
+
+  test('the picked side gets its outfit and the other one is taken off', () => {
+    const c = { ...character(bothDreamers), outfit: { nightmare: 3 } }
+    const u = withAchievementUnlocks(cat, c, { dreamers_challenge: 1 })
+    expect(u.next.outfit).toEqual({ brotherhood: 3 })
+    expect(u.removedOutfits).toEqual([{ key: 'nightmare', from: 3, to: undefined }])
+  })
+
+  test('without a pick the worn side is kept', () => {
+    const c = { ...character(bothDreamers), outfit: { brotherhood: 3 } }
+    expect(withAchievementUnlocks(cat, c).next.outfit).toEqual({ brotherhood: 3 })
+  })
+
+  test('one side only: its outfit is added as before', () => {
+    expect(withAchievementUnlocks(cat, character(['150', '11'])).next.outfit).toEqual({ nightmare: 3 })
+  })
+
+  test('Yalaharian keeps only the picked addon', () => {
+    const c = { ...character(['166', '167']), outfit: { yalaharian: 1 } }
+    expect(withAchievementUnlocks(cat, c).next.outfit).toEqual({ yalaharian: 1 })
+    expect(withAchievementUnlocks(cat, c, { yalahar_addon: 0 }).next.outfit).toEqual({ yalaharian: 2 }) // side 0: Power
+  })
+
+  test('switching to the other side takes the old outfit or addon off', () => {
+    expect(withAchievementUnlocks(cat, { ...character(['167']), outfit: { yalaharian: 1 } }).next.outfit).toEqual({ yalaharian: 2 })
+    expect(withAchievementUnlocks(cat, { ...character(['166']), outfit: { yalaharian: 3 } }).next.outfit).toEqual({ yalaharian: 1 })
+    expect(withAchievementUnlocks(cat, { ...character(['149']), outfit: { nightmare: 3 } }).next.outfit).toEqual({ brotherhood: 3 })
+  })
+
+  test('no proof of either side leaves the outfits alone', () => {
+    const c = { ...character(['11']), outfit: { nightmare: 3, yalaharian: 3 } }
+    expect(withAchievementUnlocks(cat, c).next.outfit).toEqual({ nightmare: 3, yalaharian: 3 })
   })
 })

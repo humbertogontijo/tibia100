@@ -20,7 +20,7 @@ import {
   type AchievementPageResult,
 } from '../lib/importers'
 import { outfitFullPct } from '../lib/insights'
-import { choiceCollisions, type QuestChoice } from '../lib/questChoices'
+import { choiceCollisions, outfitChoices, wornSide, type OutfitChoice, type QuestChoice } from '../lib/questChoices'
 import { formatPct, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
 import { IconAlert, IconCheck, IconExternal, IconMount, IconPaste, IconPlus, IconScroll, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
@@ -50,8 +50,9 @@ export function AchievementImportDialog({
   character: Character
   /** Earned achievement keys, plus mounts the user ticked where an achievement proves only "one of
    * these"; the caller adds them (and what the achievements unlock) to the character. */
-  /** `remove`: achievements on the character that tibia.com says aren't earned. */
-  onImport: (ids: string[], mounts: string[], remove: string[]) => void
+  /** `remove`: achievements on the character that tibia.com says aren't earned. `outfitPicks`: for
+   * quests where both sides' achievements are listed, the side whose outfit the character wears. */
+  onImport: (ids: string[], mounts: string[], remove: string[], outfitPicks: Record<string, number>) => void
 }) {
   const [result, setResult] = useState<AchievementPageResult | null>(null)
   const [error, setError] = useState<'plain' | 'empty' | null>(null)
@@ -63,6 +64,7 @@ export function AchievementImportDialog({
     setError(null)
     setChosen(new Set())
     setPicks({})
+    setOutfitPicks({})
   }
 
   const close = () => {
@@ -93,19 +95,20 @@ export function AchievementImportDialog({
     () => result?.earned.filter((id) => catalog.index.achievement.has(id)) ?? [],
     [result, catalog],
   )
-  // The page can show more than one side of a resettable quest (it covers the whole account, and a
-  // reset keeps the old side listed). The player picks which side is this character's; the other
-  // sides aren't imported.
+  // The page lists the achievements of every character on the account, so it can show more than one
+  // side of a quest. A reset (which keeps the old side's achievements) is costly and rare, so the
+  // other side is most likely another character's: the player ticks the sides this character did,
+  // and the rest aren't imported.
   const collisions = useMemo(() => choiceCollisions(catalog, earnedOnPage), [catalog, earnedOnPage])
   const [picks, setPicks] = useState<Record<string, number[]>>({})
-  /** Sides to import: what the player ticked, else the sides the character already has (all of
-   * them when it has none yet). */
+  /** Sides to import: what the player ticked, else the sides the character already has (none when
+   * it has none yet: the player must tick one). */
   const pickOf = (ch: QuestChoice): number[] => {
     if (picks[ch.id]) return picks[ch.id]!
     const shown = ch.sides.flatMap((s, i) => (s.some((k) => earnedOnPage.includes(k)) ? [i] : []))
-    const held = shown.filter((i) => ch.sides[i]!.some((k) => character.achievement.includes(k)))
-    return held.length ? held : shown
+    return shown.filter((i) => ch.sides[i]!.some((k) => character.achievement.includes(k)))
   }
+  const sideUnpicked = collisions.some((ch) => pickOf(ch).length === 0)
   const known = useMemo(() => {
     const skip = new Set<string>()
     for (const ch of collisions) {
@@ -131,15 +134,29 @@ export function AchievementImportDialog({
     const drop = new Set(stale)
     return [...character.achievement.filter((id) => !drop.has(id)), ...fresh]
   }, [character, fresh, stale])
+  // Both sides' achievements imported: only the side done last gives its outfit, so the player says which.
+  const outfitConflicts = useMemo(() => outfitChoices(catalog, merged, character.sex), [catalog, merged, character])
+  const [outfitPicks, setOutfitPicks] = useState<Record<string, number>>({})
+  const effectiveOutfitPicks = useMemo(() => {
+    const out: Record<string, number> = {}
+    for (const ch of outfitConflicts) {
+      const side = outfitPicks[ch.id] ?? wornSide(ch, character.outfit)
+      if (side != null) out[ch.id] = side
+    }
+    return out
+  }, [outfitConflicts, outfitPicks, character])
+  const outfitUnpicked = outfitConflicts.some((ch) => effectiveOutfitPicks[ch.id] == null)
   const unlocks = useMemo(
-    () => withAchievementUnlocks(catalog, { ...character, achievement: merged }),
-    [catalog, character, merged],
+    () => withAchievementUnlocks(catalog, { ...character, achievement: merged }, effectiveOutfitPicks),
+    [catalog, character, merged, effectiveOutfitPicks],
   )
   const choices = useMemo(() => mountChoices(catalog, character, merged), [catalog, character, merged])
   const mountCount = unlocks.mounts + chosen.size
   const summary = [
     fresh.length ? t('imp.nAch', { n: fresh.length }) : null,
-    unlocks.outfits ? t('view.nOutfits', { n: unlocks.outfits }) : null,
+    unlocks.outfits || unlocks.removedOutfits.length
+      ? t('view.nOutfits', { n: unlocks.outfits || unlocks.removedOutfits.length })
+      : null,
     mountCount ? t('view.nMounts', { n: mountCount }) : null,
     unlocks.quests ? t('view.nQuests', { n: unlocks.quests }) : null,
   ].filter(Boolean)
@@ -205,9 +222,10 @@ export function AchievementImportDialog({
           <button
             type="button"
             className="btn btn-primary"
-            disabled={!result || nothingNew}
+            disabled={!result || nothingNew || sideUnpicked || outfitUnpicked}
+            title={sideUnpicked ? t('imp.pickSideFirst') : outfitUnpicked ? t('imp.pickOutfitFirst') : undefined}
             onClick={() => {
-              onImport(known, [...chosen], stale)
+              onImport(known, [...chosen], stale, effectiveOutfitPicks)
               close()
             }}
           >
@@ -265,6 +283,22 @@ export function AchievementImportDialog({
                 : `${t('imp.earned', { n: known.length })} · ${t('imp.alreadyOn', { n: known.length - fresh.length, name: character.name })}`
             }
             empty={t('imp.allAlready', { n: known.length, name: character.name })}
+            extra={
+              collisions.length > 0 ? (
+                <QuestSides note={t('imp.questResetsNote')}>
+                  {collisions.map((ch) => (
+                    <AchievementSideChoice
+                      key={ch.id}
+                      catalog={catalog}
+                      choice={ch}
+                      onPage={earnedOnPage}
+                      picked={pickOf(ch)}
+                      onChange={(p) => setPicks((prev) => ({ ...prev, [ch.id]: p }))}
+                    />
+                  ))}
+                </QuestSides>
+              ) : null
+            }
           >
             <ChipList
               items={fresh
@@ -273,20 +307,6 @@ export function AchievementImportDialog({
                 .sort((a, b) => (a.pct ?? -1) - (b.pct ?? -1))}
             />
           </ImportSection>
-          {collisions.length > 0 && (
-            <ImportSection
-              icon={<IconScroll />}
-              title={t('imp.questResets')}
-              added={collisions.length}
-              note={t('imp.questResetsNote')}
-            >
-              <div className="stack gap-12">
-                {collisions.map((ch) => (
-                  <ResetChoice key={ch.id} catalog={catalog} choice={ch} onPage={earnedOnPage} picked={pickOf(ch)} onChange={(p) => setPicks((prev) => ({ ...prev, [ch.id]: p }))} />
-                ))}
-              </div>
-            </ImportSection>
-          )}
           {stale.length > 0 && (
             <ImportSection
               icon={<IconTrophy />}
@@ -309,6 +329,9 @@ export function AchievementImportDialog({
             unlocks={unlocks}
             choices={choices}
             chosen={chosen}
+            outfitConflicts={outfitConflicts}
+            outfitPicks={effectiveOutfitPicks}
+            onPickOutfit={(id, side) => setOutfitPicks((prev) => ({ ...prev, [id]: side }))}
             onChoose={(key) =>
               setChosen((prev) => {
                 const next = new Set(prev)
@@ -416,6 +439,9 @@ function UnlockSections({
   choices = [],
   chosen,
   onChoose,
+  outfitConflicts = [],
+  outfitPicks = {},
+  onPickOutfit,
 }: {
   catalog: Catalog
   character: Character
@@ -423,6 +449,9 @@ function UnlockSections({
   choices?: MountChoice[]
   chosen?: ReadonlySet<string>
   onChoose?: (key: string) => void
+  outfitConflicts?: OutfitChoice[]
+  outfitPicks?: Record<string, number>
+  onPickOutfit?: (id: string, side: number) => void
 }) {
   const outfits: Chip[] = u.addedOutfits.map(({ key, from, to }) => {
     const o = catalog.index.outfit.get(key)!
@@ -434,6 +463,16 @@ function UnlockSections({
       detail: from == null ? addonLabel(to) : `${addonLabel(from)} → ${addonLabel(to)}`,
     }
   })
+  for (const { key, from, to } of u.removedOutfits) {
+    const o = catalog.index.outfit.get(key)!
+    outfits.push({
+      key: `${key}-off`,
+      name: o.name,
+      pct: outfitFullPct(catalog, o),
+      sprite: outfitSprite(character.sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female), from),
+      detail: to == null ? t('imp.takenOff') : `${addonLabel(from)} → ${addonLabel(to)}`,
+    })
+  }
   const mounts: Chip[] = u.addedMounts.map((key) => {
     const m = catalog.index.mount.get(key)!
     return { key, name: m.name, pct: holderPct(catalog, 'mount', m), sprite: mountSprite(m.ids[0] ?? m.key) }
@@ -452,6 +491,22 @@ function UnlockSections({
         added={outfits.length}
         note={t('imp.outfitsNote')}
         empty={t('imp.outfitsEmpty')}
+        extra={
+          outfitConflicts.length > 0 && onPickOutfit ? (
+            <QuestSides note={t('imp.outfitOneSide')}>
+              {outfitConflicts.map((ch) => (
+                <OutfitSideChoice
+                  key={ch.id}
+                  catalog={catalog}
+                  character={character}
+                  choice={ch}
+                  picked={outfitPicks[ch.id]}
+                  onPick={(side) => onPickOutfit(ch.id, side)}
+                />
+              ))}
+            </QuestSides>
+          ) : null
+        }
       >
         <ChipList items={outfits.sort(byRarity)} />
       </ImportSection>
@@ -509,6 +564,141 @@ function UnlockSections({
         <ChipList items={quests.sort(byRarity)} />
       </ImportSection>
     </>
+  )
+}
+
+/** The quest-reset picks at the foot of a section: a heading and note, then one group per quest. */
+function QuestSides({ note, children }: { note: string; children: ReactNode }) {
+  const t = useT()
+  return (
+    <div className="mount-choices quest-sides">
+      <p className="small">
+        <b>{t('imp.questResets')}</b>
+        <span className="muted"> · {note}</span>
+      </p>
+      {children}
+    </div>
+  )
+}
+
+/** One quest's sides as cards. `multi`: checkboxes (achievements: a reset keeps every side's);
+ * else radios (outfits: only the side done last is worn). */
+function SideCards({
+  quest,
+  name,
+  multi,
+  sides,
+}: {
+  quest: string
+  /** Groups the radios. */
+  name: string
+  multi: boolean
+  sides: { side: number; on: boolean; onToggle: () => void; body: ReactNode }[]
+}) {
+  return (
+    <fieldset className="reset-choice" role={multi ? undefined : 'radiogroup'}>
+      <legend>{quest}</legend>
+      <div className="reset-cols">
+        {sides.map((s) => (
+          <label key={s.side} className={`reset-col${s.on ? ' on' : ''}`}>
+            <input type={multi ? 'checkbox' : 'radio'} name={name} checked={s.on} onChange={s.onToggle} />
+            <span className="stack gap-4">{s.body}</span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+/** Achievements: tick the sides of a quest this character did (any number; the rest aren't imported). */
+function AchievementSideChoice({
+  catalog,
+  choice,
+  onPage,
+  picked,
+  onChange,
+}: {
+  catalog: Catalog
+  choice: QuestChoice
+  onPage: string[]
+  picked: number[]
+  onChange: (sides: number[]) => void
+}) {
+  const t = useT()
+  const listed = new Set(onPage)
+  const points = (keys: string[]) => keys.reduce((n, k) => n + (catalog.index.achievement.get(k)?.points ?? 0), 0)
+  const toggle = (i: number) => {
+    const next = picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i].sort()
+    if (next.length) onChange(next) // at least one side stays
+  }
+  return (
+    <SideCards
+      quest={choice.quest}
+      name={`ach-${choice.id}`}
+      multi
+      sides={choice.sides
+        .map((s, i) => ({ i, keys: s.filter((k) => listed.has(k)) }))
+        .filter((s) => s.keys.length)
+        .map((s) => ({
+          side: s.i,
+          on: picked.includes(s.i),
+          onToggle: () => toggle(s.i),
+          body: (
+            <>
+              {s.keys.map((k) => (
+                <b key={k}>{catalog.index.achievement.get(k)?.name}</b>
+              ))}
+              <span className="muted small">{t('details.points', { n: points(s.keys) })}</span>
+            </>
+          ),
+        }))}
+    />
+  )
+}
+
+/** Outfits: of the sides kept, pick the one whose outfit this character wears (just one). */
+function OutfitSideChoice({
+  catalog,
+  character,
+  choice,
+  picked,
+  onPick,
+}: {
+  catalog: Catalog
+  character: Character
+  choice: OutfitChoice
+  picked: number | undefined
+  onPick: (side: number) => void
+}) {
+  const t = useT()
+  const worn = wornSide(choice, character.outfit)
+  const look = (o: OutfitEntry) => (character.sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female))
+  return (
+    <SideCards
+      quest={choice.quest}
+      name={`outfit-${choice.id}`}
+      multi={false}
+      sides={choice.sides.map((s) => ({
+        side: s.side,
+        on: picked === s.side,
+        onToggle: () => onPick(s.side),
+        body: s.outfits.map((x) => {
+          const o = catalog.index.outfit.get(x.key)!
+          return (
+            <span key={x.key} className="reset-outfit">
+              <Sprite src={outfitSprite(look(o), x.addons)} alt="" />
+              <span className="stack">
+                <b>{o.name}</b>
+                <span className="muted small">
+                  {o.addonRule === 'none' ? null : addonLabel(x.addons)}
+                  {worn === s.side ? ` · ${t('imp.alreadyYours')}` : null}
+                </span>
+              </span>
+            </span>
+          )
+        }),
+      }))}
+    />
   )
 }
 
@@ -856,50 +1046,5 @@ export function AddItemsDialog({
         )}
       </div>
     </Dialog>
-  )
-}
-
-/** One resettable quest: a column per side shown on the page, ticked when it's imported. */
-function ResetChoice({
-  catalog,
-  choice,
-  onPage,
-  picked,
-  onChange,
-}: {
-  catalog: Catalog
-  choice: QuestChoice
-  onPage: string[]
-  picked: number[]
-  onChange: (sides: number[]) => void
-}) {
-  const listed = new Set(onPage)
-  const sides = choice.sides.map((s, i) => ({ i, keys: s.filter((k) => listed.has(k)) })).filter((s) => s.keys.length)
-  const t = useT()
-  const points = (keys: string[]) => keys.reduce((n, k) => n + (catalog.index.achievement.get(k)?.points ?? 0), 0)
-  const toggle = (i: number) => {
-    const next = picked.includes(i) ? picked.filter((x) => x !== i) : [...picked, i].sort()
-    if (next.length) onChange(next) // at least one side stays
-  }
-  return (
-    <fieldset className="reset-choice">
-      <legend>{choice.quest}</legend>
-      <div className="reset-cols">
-        {sides.map((s) => {
-          const on = picked.includes(s.i)
-          return (
-            <label key={s.i} className={`reset-col${on ? ' on' : ''}`}>
-              <input type="checkbox" checked={on} onChange={() => toggle(s.i)} />
-              <span className="stack gap-4">
-                {s.keys.map((k) => (
-                  <b key={k}>{catalog.index.achievement.get(k)?.name}</b>
-                ))}
-                <span className="muted small">{t('details.points', { n: points(s.keys) })}</span>
-              </span>
-            </label>
-          )
-        })}
-      </div>
-    </fieldset>
   )
 }
