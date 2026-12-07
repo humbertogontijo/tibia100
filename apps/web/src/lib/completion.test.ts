@@ -223,6 +223,95 @@ describe('completion', () => {
     expect(provenTitles(cat, character({ outfit: { golden: 1 } }))).not.toContain('bigspender')
   })
 
+  test('quest, outfit, boss and map titles are inferred from character data', () => {
+    const extraTitles = [
+      { key: 'heroofbounac', name: 'Hero of Bounac', permanent: true, description: 'Battle of Bounac.' },
+      { key: 'pensivewanderer', name: 'Pensive Wanderer', permanent: true, description: 'Merudri path.' },
+      { key: 'royalbounaceanadvisor', name: 'Royal Bounacean Advisor', permanent: true, description: 'Court of Bounac.' },
+      { key: 'timetraveller', name: 'Time Traveller', permanent: true, description: 'Anywhere in time.' },
+      { key: 'dedicatedentrepreneur', name: 'Dedicated Entrepreneur', permanent: false, description: 'Explored 50% of all the map areas.' },
+      { key: 'globetrotter', name: 'Globetrotter', permanent: false, description: 'Explored all map areas.' },
+    ]
+    const inferCat: Catalog = {
+      ...cat,
+      bosstiary: [
+        ...cat.bosstiary,
+        { key: 'drume', name: 'Drume', holders: 2, class: 'Archfoe' },
+        { key: 'lordretro', name: 'Lord Retro', holders: 1, class: 'Archfoe' },
+      ],
+      outfit: [
+        ...cat.outfit,
+        { key: 'royal_bounacean_advisor', name: 'Royal Bounacean Advisor', holders: 5, addons: [1, 1, 1], male: 7, female: 8, type: null },
+        { key: 'discoverer', name: 'Discoverer', holders: 4, addons: [2, 1, 1], male: 9, female: 10, type: null },
+      ],
+      title: [...cat.title, ...extraTitles],
+      titleIndex: new Map([...cat.title, ...extraTitles].map((t) => [t.key, t])),
+      index: {
+        ...cat.index,
+        bosstiary: new Map([
+          ...cat.index.bosstiary,
+          ['drume', { key: 'drume', name: 'Drume', holders: 2, class: 'Archfoe' }],
+          ['lordretro', { key: 'lordretro', name: 'Lord Retro', holders: 1, class: 'Archfoe' }],
+        ]),
+        outfit: new Map([
+          ...cat.index.outfit,
+          ['royal_bounacean_advisor', { key: 'royal_bounacean_advisor', name: 'Royal Bounacean Advisor', holders: 5, addons: [1, 1, 1], male: 7, female: 8, type: null }],
+          ['discoverer', { key: 'discoverer', name: 'Discoverer', holders: 4, addons: [2, 1, 1], male: 9, female: 10, type: null }],
+        ]),
+      },
+    }
+    expect(provenTitles(inferCat, character({ bosstiary: ['drume'], steps: { bosstiary: { drume: 0 } } }))).toContain('heroofbounac')
+    expect(provenTitles(inferCat, character({ bosstiary: ['lordretro'], steps: { bosstiary: { lordretro: 0 } } }))).toContain(
+      'timetraveller',
+    )
+    expect(provenTitles(inferCat, character({ achievement: ['559'] }))).toContain('pensivewanderer')
+    expect(provenTitles(inferCat, character({ quest: ['the_way_of_the_monk'] }))).toContain('pensivewanderer')
+    expect(provenTitles(inferCat, character({ outfit: { royal_bounacean_advisor: 0 } }))).toContain('royalbounaceanadvisor')
+    // Discoverer / Measuring the World stay after a map expansion; temporary map titles need live %.
+    expect(provenTitles(inferCat, character({ outfit: { discoverer: 3 }, achievement: ['470', '539'] }))).not.toContain(
+      'dedicatedentrepreneur',
+    )
+    expect(provenTitles(inferCat, character({ outfit: { discoverer: 3 }, achievement: ['470', '539'] }))).not.toContain(
+      'globetrotter',
+    )
+    expect(provenTitles(inferCat, character({ mapAreas: 10, mapAreaTotal: 20 }))).toContain('dedicatedentrepreneur')
+    expect(provenTitles(inferCat, character({ mapAreas: 10, mapAreaTotal: 20 }))).not.toContain('globetrotter')
+    expect(provenTitles(inferCat, character({ mapAreas: 20, mapAreaTotal: 20 }))).toContain('globetrotter')
+    expect(provenTitles(inferCat, character({ mapAreas: 20, mapAreaTotal: 22 }))).not.toContain('globetrotter')
+    expect(provenTitles(inferCat, character({ mapAreas: 10, mapAreaTotal: 22 }))).not.toContain('dedicatedentrepreneur')
+    expect(provenTitles(inferCat, character({ mapAreas: 20 }))).not.toContain('globetrotter')
+  })
+
+  test('boss titles count mastery, not a listed kill', () => {
+    const banes = Array.from({ length: 10 }, (_, i) => ({ key: `bane${i}`, name: `Bane ${i}`, holders: 1, class: 'Bane' }))
+    const bossCat = {
+      ...cat,
+      bosstiary: [...banes, cat.bosstiary.find((b) => b.key === 'ferumbras')!],
+      title: [
+        ...cat.title,
+        { key: 'bossslayer', name: 'Boss Slayer', permanent: false, description: 'Unlocked all Bane bosses.' },
+        { key: 'bossexecutioner', name: 'Boss Executioner', permanent: false, description: 'Unlocked all bosses.' },
+      ],
+    }
+    const keys = banes.map((b) => b.key)
+    const at = (step: number) => character({ bosstiary: keys, steps: { bosstiary: Object.fromEntries(keys.map((k) => [k, step])) } })
+    expect(provenTitles(bossCat, at(2))).not.toContain('bosshunter')
+    const mastered = provenTitles(bossCat, at(3))
+    expect(mastered).toEqual(expect.arrayContaining(['bosshunter', 'bossslayer']))
+    expect(mastered).not.toContain('bossexecutioner')
+    const all = character({
+      bosstiary: [...keys, 'ferumbras'],
+      steps: { bosstiary: { ...Object.fromEntries(keys.map((k) => [k, 3])), ferumbras: 3 } },
+    })
+    expect(provenTitles(bossCat, all)).toContain('bossexecutioner')
+    const nine = character({
+      bosstiary: keys,
+      steps: { bosstiary: { ...Object.fromEntries(keys.map((k) => [k, 3])), bane0: 1 } },
+    })
+    expect(provenTitles(bossCat, nine)).not.toContain('bosshunter')
+    expect(provenTitles(bossCat, nine)).not.toContain('bossslayer')
+  })
+
   test('proven titles count without a tick, unless taken off', () => {
     const c = character({ bestiary: ['rat', 'wolf'], steps: { bestiary: { rat: 4, wolf: 4 } } })
     expect([...ownedTitles(cat, c)].sort()).toEqual(['huntsman', 'trolltrasher'])

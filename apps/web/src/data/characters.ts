@@ -46,6 +46,13 @@ export type Character = {
   look?: CharacterLook
   profile?: TibiaProfile
   /**
+   * Fully explored Cyclopedia map areas (Measuring Tibia). Filled from Observer when linked; used
+   * to prove Dedicated Entrepreneur / Globetrotter (both temporary: a map expansion can revoke them).
+   */
+  mapAreas?: number
+  /** Current map-area count from Observer `GetAreaData` (must stay in sync for temporary map titles). */
+  mapAreaTotal?: number
+  /**
    * Bestiary / bosstiary key → step (see `STEP_MAX`), for keys in those lists. A key without a
    * step (older records, auctions that didn't record steps) has progress at an unknown step.
    */
@@ -360,6 +367,12 @@ function coerce(v: unknown): Character | null {
     ...(coerceProfile(o.profile) ? { profile: coerceProfile(o.profile) } : {}),
     ...(coerceLook(o.look) ? { look: coerceLook(o.look) } : {}),
     steps: coerceSteps(o.steps),
+    ...(typeof o.mapAreas === 'number' && Number.isFinite(o.mapAreas) && o.mapAreas >= 0
+      ? { mapAreas: Math.trunc(o.mapAreas) }
+      : {}),
+    ...(typeof o.mapAreaTotal === 'number' && Number.isFinite(o.mapAreaTotal) && o.mapAreaTotal > 0
+      ? { mapAreaTotal: Math.trunc(o.mapAreaTotal) }
+      : {}),
     ...(o.added && typeof o.added === 'object' ? { added: o.added as Character['added'] } : {}),
     createdAt: typeof o.createdAt === 'string' ? o.createdAt : now,
     updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : now,
