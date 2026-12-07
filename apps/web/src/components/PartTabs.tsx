@@ -15,22 +15,9 @@ export const PART_METRIC: Partial<Record<PartKey, Metric>> = {
   mounts: 'mount',
 }
 
-const LEGACY: Record<string, PartKey> = {
-  bestiary: 'charm',
-  echo: 'charm',
-  bosstiary: 'boss',
-  achievement: 'achievements',
-  quest: 'quests',
-  outfit: 'outfits',
-  mount: 'mounts',
-  title: 'titles',
-}
-
-/** Reads a `?tab=` / `?cat=` value: a category key, or the older per-list names. */
+/** Reads a `?tab=` / `?cat=` value: a category key, else the fallback. */
 export function parsePart(v: string | null, fallback: PartKey): PartKey {
-  if (!v) return fallback
-  if ((PARTS as string[]).includes(v)) return v as PartKey
-  return LEGACY[v] ?? fallback
+  return v && (PARTS as string[]).includes(v) ? (v as PartKey) : fallback
 }
 
 /** How many entries in the category are held by under 1% of characters (or nobody seen). */

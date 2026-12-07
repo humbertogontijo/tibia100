@@ -128,17 +128,27 @@ export type AuctionOutcome =
   | { kind: 'cancelled' }
   | { kind: 'dead' }
 
-export async function fetchAuctionById(http: TibiaHttp, auctionId: number): Promise<AuctionOutcome> {
+/**
+ * `includeRunning`: parse an auction that is still open instead of answering `running`; the fact
+ * is marked `live` so the sync fetches it again after it ends.
+ */
+export async function fetchAuctionById(
+  http: TibiaHttp,
+  auctionId: number,
+  { includeRunning = false }: { includeRunning?: boolean } = {},
+): Promise<AuctionOutcome> {
   const url = auctionDetailUrl(auctionId)
   const html = await http.getText(url, { referer: PAST_TRADES_URL })
   const header = parseAuctionHeaderFromHtml(html, auctionId)
   if (!header) return { kind: 'dead' }
   if (/class="AuctionInfo"\s*>(?:\s*<[^>]+>)*\s*cancelled/i.test(html)) return { kind: 'cancelled' }
-  if (!header.auction_end || header.auction_end.getTime() > Date.now()) {
+  const running = !header.auction_end || header.auction_end.getTime() > Date.now()
+  if (running && !(includeRunning && header.auction_end)) {
     return { kind: 'running', end: header.auction_end }
   }
   const details = parseDetailsHtml(html)
   const partial = await fetchPagedExtras(http, auctionId, details, url)
   const fact = headerAndDetailsToFact(header, details, partial)
-  return fact ? { kind: 'fact', fact } : { kind: 'dead' }
+  if (!fact) return { kind: 'dead' }
+  return { kind: 'fact', fact: running ? { ...fact, live: true } : fact }
 }

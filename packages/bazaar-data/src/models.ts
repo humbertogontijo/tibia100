@@ -29,6 +29,11 @@ export type AuctionFact = {
    * Stats exclude the auction from that metric's population instead of counting it as "has none".
    */
   unknown_metrics?: string[]
+  /**
+   * Stored while the auction was still running (`fetch --include-running`): the bid and the
+   * lists are a snapshot, not the final sale. The sync fetches it again once it has ended.
+   */
+  live?: boolean
   /** Fact format version; facts below {@link FACT_SCHEMA} are fetched again by the sync. */
   schema?: number
   /** Everything else the auction page shows (from {@link FACT_SCHEMA} 2). */
@@ -131,6 +136,7 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
     ...(Array.isArray(row.unknown_metrics) && row.unknown_metrics.length
       ? { unknown_metrics: stringArray(row.unknown_metrics) }
       : {}),
+    ...(row.live === true ? { live: true } : {}),
     ...(row.schema != null ? { schema: Number(row.schema) } : {}),
     ...(row.details && typeof row.details === 'object'
       ? { details: row.details as AuctionDetails }

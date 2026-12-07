@@ -1,22 +1,30 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import type { CharacterData } from '@tibia100/tibia-observer'
 import { Link, useSearchParams } from 'react-router-dom'
-import { characterMeta } from '../components/CharacterBits'
+import { Avatar, characterMeta } from '../components/CharacterBits'
 import { CompletionRadar } from '../components/Completion'
-import { IconPlus, IconSwap } from '../components/icons'
-import { PasteCharacterButton, ShareCharacterButton } from '../components/ShareCharacter'
-import { RarityCell, Segmented, TierBadge } from '../components/ui'
+import { IconAlert, IconChevronDown, IconPaste, IconPlus, IconSearch, IconShare, IconSwap } from '../components/icons'
+import { PasteCharacterDialog, ShareDialog } from '../components/ShareCharacter'
+import { Menu, RarityCell, Segmented, TierBadge } from '../components/ui'
 import { holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ownedCount, useCharacters, type Character } from '../data/characters'
+import { auctionRef, formatRef, localRef, nameRef, parseRef, useLookedUp, type CompareRef, type LookedUp } from '../data/lookedUp'
 import { completionOf, formatCompletion, PART_LABEL, PARTS } from '../lib/completion'
 import { useCountResets, useScoreParts } from '../data/prefs'
 import { byRarity, outfitPct, ownedSet } from '../lib/insights'
 import { tierOf } from '../lib/rarity'
+import { useObserverStatus } from '../observer/ObserverPromo'
+import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { PageSkeleton } from './Character'
-import { fmt, useLang, useT } from '../i18n'
+import { fmt, fmtDate, useLang, useT } from '../i18n'
 
 type Item = { entry: AnyEntry; pct: number | null }
 const COLUMN_LIMIT = 60
+
+type Slot = 'a' | 'b'
+
+const sameName = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase()
 
 export function ComparePage() {
   const characters = useCharacters()
@@ -26,90 +34,145 @@ export function ComparePage() {
   const [mobileCol, setMobileCol] = useState<'a' | 'both' | 'b'>('a')
   const t = useT()
 
-  const idA = params.get('a') ?? characters[0]?.id ?? ''
-  const idB = params.get('b') ?? characters.find((c) => c.id !== idA)?.id ?? ''
-  const a = characters.find((c) => c.id === idA)
-  const b = characters.find((c) => c.id === idB)
-
-  const setPair = (na: string, nb: string) => setParams({ a: na, b: nb }, { replace: true })
-
-  if (characters.length < 2) {
-    return (
-      <div>
-        <div className="page-head">
-          <div>
-            <h1>{t('nav.compare')}</h1>
-            <p>{t('cmp.intro')}</p>
-          </div>
-        </div>
-        <div className="card empty">
-          <h3>{t('cmp.needTwo')}</h3>
-          <p>
-            {t('cmp.needTwoText')}
-            {characters.length === 1 && ` ${t('cmp.soFar', { name: characters[0]!.name })}`}
-          </p>
-          <div className="row gap-8 wrap" style={{ marginTop: 14, justifyContent: 'center' }}>
-            <Link to="/add" className="btn btn-primary">
-              <IconPlus /> {t('acct.addCharacter')}
-            </Link>
-            <PasteCharacterButton
-              onAdded={(c) => characters.length === 1 && setPair(characters[0]!.id, c.id)}
-            />
-            {characters.length === 1 && <ShareCharacterButton characters={characters} />}
-          </div>
-        </div>
-      </div>
-    )
+  // Your own characters first, then shared ones; a missing or deleted id falls back to the next free one.
+  const ordered = useMemo(
+    () => [...characters].sort((x, y) => Number(x.source.kind === 'shared') - Number(y.source.kind === 'shared')),
+    [characters],
+  )
+  // A slot is a ref (see data/lookedUp.ts); a missing or deleted local character falls back to the
+  // next free saved one.
+  const known = (raw: string | null) => {
+    const ref = parseRef(raw)
+    if (!ref || (ref.kind === 'local' && !characters.some((c) => c.id === ref.id))) return null
+    return formatRef(ref)
   }
-  if (!catalog) return <PageSkeleton />
+  const idA = known(params.get('a')) ?? (ordered[0] ? localRef(ordered[0].id) : '')
+  const idB = known(params.get('b')) ?? (ordered.map((c) => localRef(c.id)).find((r) => r !== idA) ?? '')
+  const refA = parseRef(idA)
+  const refB = parseRef(idB)
+  const lookA = useLookedUp(refA, catalog)
+  const lookB = useLookedUp(refB, catalog)
+  const resolve = (ref: CompareRef | null, look: LookedUp | null) =>
+    ref?.kind === 'local'
+      ? characters.find((c) => c.id === ref.id)
+      : look?.state === 'found'
+        ? look.character
+        : undefined
+  const a = resolve(refA, lookA)
+  const b = resolve(refB, lookB)
+  const onAccount = useObserverCharacters(useObserverStatus() === 'linked')
+  const notAdded = useMemo(
+    () =>
+      onAccount.filter((o) => !characters.some((c) => sameName(c.name, o.name))).sort((x, y) => y.level - x.level),
+    [onAccount, characters],
+  )
+
+  const setPair = (na: string, nb: string) => {
+    const next = new URLSearchParams()
+    if (na) next.set('a', na)
+    if (nb) next.set('b', nb)
+    setParams(next, { replace: true })
+  }
+  // A name search becomes the auction it found, so the link stays on that sale.
+  const canonical = (side: 'a' | 'b', id: string, look: LookedUp | null) => {
+    if (!params.has(side)) return null
+    return look?.state === 'found' && look.match.auctionId > 0 ? auctionRef(look.match.auctionId) : id
+  }
+  const wantA = canonical('a', idA, lookA)
+  const wantB = canonical('b', idB, lookB)
+  useEffect(() => {
+    if ((wantA ?? null) === params.get('a') && (wantB ?? null) === params.get('b')) return
+    const next = new URLSearchParams()
+    if (wantA) next.set('a', wantA)
+    if (wantB) next.set('b', wantB)
+    setParams(next, { replace: true })
+  }, [wantA, wantB, params, setParams])
+  // Picking the character that is already on the other side swaps the two.
+  const pick = (slot: Slot, id: string) => {
+    if (slot === 'a') setPair(id, id === idB ? idA : idB)
+    else setPair(id === idA ? idB : idA, id)
+  }
+  // A name search uses the saved character of that name if there is one, else the Char Bazaar.
+  const lookUp = (slot: Slot, name: string) => {
+    const saved = characters.find((c) => sameName(c.name, name))
+    pick(slot, saved ? localRef(saved.id) : nameRef(name))
+  }
 
   return (
     <div>
       <div className="page-head">
         <div>
           <h1>{t('nav.compare')}</h1>
-          <p>{t('cmp.sub')}</p>
-        </div>
-        <div className="row gap-8">
-          <ShareCharacterButton characters={characters} />
-          <PasteCharacterButton label={t('src.paste')} onAdded={(c) => setPair(c.id === idA ? idB : idA, c.id)} />
+          <p>{a && b ? t('cmp.sub') : t('cmp.intro')}</p>
         </div>
       </div>
 
       <div className="vs">
-        <Picker
-          label={t('cmp.charA')}
-          value={idA}
+        <CompareSlot
+          slot="a"
+          character={a}
+          lookedUp={lookA}
+          slotRef={idA}
+          otherId={idB}
           characters={characters}
-          onChange={(v) => setPair(v, idB)}
+          notAdded={notAdded}
+          onPick={(id) => pick('a', id)}
+          onLookUp={(name) => lookUp('a', name)}
         />
-        <button type="button" className="btn btn-icon vs-swap" aria-label={t('cmp.swap')} onClick={() => setPair(idB, idA)}>
+        <button
+          type="button"
+          className="btn btn-icon vs-swap"
+          aria-label={t('cmp.swap')}
+          title={t('cmp.swap')}
+          disabled={!a || !b}
+          onClick={() => setPair(idB, idA)}
+        >
           <IconSwap />
         </button>
-        <Picker
-          label={t('cmp.charB')}
-          value={idB}
+        <CompareSlot
+          slot="b"
+          character={b}
+          lookedUp={lookB}
+          slotRef={idB}
+          otherId={idA}
           characters={characters}
-          onChange={(v) => setPair(idA, v)}
+          notAdded={notAdded}
+          onPick={(id) => pick('b', id)}
+          onLookUp={(name) => lookUp('b', name)}
         />
       </div>
 
-      {a && b && a.id === b.id && <div className="banner">{t('cmp.different')}</div>}
-
-      {a && b && a.id !== b.id && (
+      {(lookA?.state === 'loading' && !a) || (lookB?.state === 'loading' && !b) ? (
+        <PageSkeleton />
+      ) : lookA?.state === 'missing' || lookB?.state === 'missing' ? (
+        <div className="card empty">
+          <h3>{t('cmp.needTwo')}</h3>
+          <p>{t('cmp.notFoundText', { name: (lookA?.state === 'missing' ? lookA : lookB)!.name })}</p>
+          <Link
+            to={`/add?${new URLSearchParams({
+              name: (lookA?.state === 'missing' ? lookA : lookB)!.name,
+              cmp: lookA?.state === 'missing' ? 'a' : 'b',
+              ...((lookA?.state === 'missing' ? idB : idA) ? { other: lookA?.state === 'missing' ? idB : idA } : {}),
+            })}`}
+            className="btn btn-primary"
+            style={{ marginTop: 14 }}
+          >
+            <IconPlus /> {t('acct.addCharacter')}
+          </Link>
+        </div>
+      ) : !a || !b ? (
+        <div className="card empty">
+          <h3>{t('cmp.needTwo')}</h3>
+          <p>{t('cmp.needTwoText')}</p>
+        </div>
+      ) : a.id === b.id ? (
+        <div className="banner">{t('cmp.different')}</div>
+      ) : !catalog ? (
+        <PageSkeleton />
+      ) : (
         <>
           <CompareCompletion catalog={catalog} a={a} b={b} />
           <div className="card card-pad" style={{ marginBottom: 24 }}>
-            <div className="row between" style={{ marginBottom: 10 }}>
-              <div>
-                <b>{a.name}</b>
-                <div className="muted small">{characterMeta(a).join(' · ')}</div>
-              </div>
-              <div style={{ textAlign: 'right' }}>
-                <b>{b.name}</b>
-                <div className="muted small">{characterMeta(b).join(' · ')}</div>
-              </div>
-            </div>
             <div className="score">
               {METRICS.map((m) => (
                 <ScoreRow key={m} catalog={catalog} metric={m} a={a} b={b} active={metric === m} onClick={() => setMetric(m)} />
@@ -127,6 +190,236 @@ export function ComparePage() {
           />
         </>
       )}
+    </div>
+  )
+}
+
+/**
+ * One side of the comparison: the chosen character (or an empty slot) opening a menu with a name
+ * search (any character sold on the Char Bazaar, compared without saving it), your characters, the
+ * ones shared with you, and, with Observer linked, the ones on your Tibia account that aren't added
+ * yet. Adding or pasting from here puts the new character in this slot. Once a character is chosen,
+ * it can be shared from here too.
+ */
+function CompareSlot({
+  slot,
+  character,
+  lookedUp,
+  slotRef,
+  otherId,
+  characters,
+  notAdded,
+  onPick,
+  onLookUp,
+}: {
+  slot: Slot
+  character: Character | undefined
+  /** Set when this slot holds a looked-up (unsaved) character, whatever state the lookup is in. */
+  lookedUp: LookedUp | null
+  /** What this slot and the other one hold, as refs (`local:…`, `auction:…`). */
+  slotRef: string
+  otherId: string
+  characters: Character[]
+  /** Characters on the linked Tibia account that aren't saved here yet. */
+  notAdded: CharacterData[]
+  onPick: (id: string) => void
+  onLookUp: (name: string) => void
+}) {
+  const { catalog } = useCatalogState()
+  const [parts] = useScoreParts()
+  const [resets] = useCountResets()
+  const [pasting, setPasting] = useState(false)
+  const [sharing, setSharing] = useState(false)
+  const [query, setQuery] = useState('')
+  const t = useT()
+
+  const scored = useMemo(
+    () => characters.map((c) => ({ c, ratio: catalog ? completionOf(catalog, c, parts, resets).ratio : null })),
+    [catalog, characters, parts, resets],
+  )
+  const mine = scored.filter((x) => x.c.source.kind !== 'shared').sort((x, y) => (y.ratio ?? 0) - (x.ratio ?? 0))
+  const friends = scored.filter((x) => x.c.source.kind === 'shared')
+  const match = lookedUp?.state === 'found' ? lookedUp.match : null
+  const ratio = character && catalog ? completionOf(catalog, character, parts, resets).ratio : null
+
+  const addLink = (name?: string) => {
+    const q = new URLSearchParams()
+    if (name) q.set('name', name)
+    q.set('cmp', slot)
+    if (otherId) q.set('other', otherId)
+    return `/add?${q}`
+  }
+  const item = ({ c, ratio }: { c: Character; ratio: number | null }) => (
+    <button
+      key={c.id}
+      type="button"
+      role="menuitem"
+      className={`switcher-item${localRef(c.id) === slotRef ? ' active' : ''}`}
+      aria-current={localRef(c.id) === slotRef || undefined}
+      onClick={() => onPick(localRef(c.id))}
+    >
+      <Avatar catalog={catalog} character={c} small />
+      <span className="grow" style={{ minWidth: 0 }}>
+        <span className="switcher-name">{c.name}</span>
+        <span className="muted small switcher-meta">
+          {localRef(c.id) === otherId ? t('cmp.otherSide') : characterMeta(c).join(' · ') || t('acct.noDetails')}
+        </span>
+      </span>
+      {ratio != null && <b className="small">{formatCompletion(ratio)}</b>}
+    </button>
+  )
+
+  return (
+    <div className="cmp-slot">
+      <span className="field-label">{slot === 'a' ? t('cmp.charA') : t('cmp.charB')}</span>
+      <div className="cmp-slot-row">
+        <Menu
+          trigger={(toggle) => (
+            <button
+              type="button"
+              className={`cmp-slot-btn${character ? '' : ' is-empty'}`}
+              aria-haspopup="menu"
+              title={
+                match
+                  ? t('cmp.fromBazaar', {
+                      date: fmtDate(`${match.auctionDate}T12:00:00Z`, { year: 'numeric', month: 'short', day: 'numeric' }),
+                    })
+                  : undefined
+              }
+              onClick={toggle}
+            >
+              {character ? (
+                <>
+                  <Avatar catalog={catalog} character={character} />
+                  <span className="grow" style={{ minWidth: 0 }}>
+                    <span className="switcher-name">{character.name}</span>
+                    <span className="muted small switcher-meta">
+                      {(match
+                        ? [t('cmp.notSaved'), ...characterMeta(character)]
+                        : [...characterMeta(character), character.source.kind === 'shared' ? t('cmp.shared') : null]
+                      )
+                        .filter(Boolean)
+                        .join(' · ')}
+                    </span>
+                  </span>
+                  {ratio != null && <b className="cmp-slot-pct">{formatCompletion(ratio)}</b>}
+                </>
+              ) : lookedUp && lookedUp.state !== 'found' ? (
+                <>
+                  <span className="avatar">{lookedUp.state === 'loading' ? <IconSearch /> : <IconAlert />}</span>
+                  <span className="grow" style={{ minWidth: 0 }}>
+                    <span className="switcher-name">{lookedUp.name}</span>
+                    <span className="muted small switcher-meta">
+                      {lookedUp.state === 'loading'
+                        ? t('cmp.looking')
+                        : lookedUp.state === 'missing'
+                          ? t('cmp.notFound')
+                          : t('cmp.lookupFailed')}
+                    </span>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="avatar">
+                    <IconPlus />
+                  </span>
+                  <span className="grow">{t('cmp.choose')}</span>
+                </>
+              )}
+              <IconChevronDown />
+            </button>
+          )}
+        >
+          <form
+            className="cmp-search"
+            role="search"
+            onClick={(e) => e.stopPropagation()}
+            onSubmit={(e) => {
+              e.preventDefault()
+              const name = query.trim()
+              if (!name) return
+              setQuery('')
+              onLookUp(name)
+              // Close the menu: the form's clicks don't, so blur and click outside it.
+              ;(document.activeElement as HTMLElement | null)?.blur()
+              document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+            }}
+          >
+            <label className="sr-only" htmlFor={`cmp-search-${slot}`}>
+              {t('cmp.lookup')}
+            </label>
+            <input
+              id={`cmp-search-${slot}`}
+              className="input"
+              placeholder={t('cmp.lookup')}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              autoComplete="off"
+              autoFocus
+            />
+            <button type="submit" className="btn btn-icon" aria-label={t('cmp.lookupGo')} disabled={!query.trim()}>
+              <IconSearch />
+            </button>
+            <p className="muted small">{t('cmp.lookupHint')}</p>
+          </form>
+          <div className="menu-sep" />
+          {(mine.length > 0 || friends.length > 0 || notAdded.length > 0) && (
+            <>
+              <div className="switcher-pop">
+                {mine.length > 0 && <div className="switcher-group">{t('cmp.yours')}</div>}
+                {mine.map(item)}
+                {friends.length > 0 && <div className="switcher-group">{t('acct.sharedWithYou')}</div>}
+                {friends.map(item)}
+                {notAdded.length > 0 && <div className="switcher-group">{t('cmp.onAccount')}</div>}
+                {notAdded.map((o) => (
+                  <Link key={o.characterId} to={addLink(o.name)} role="menuitem" className="menu-link switcher-item">
+                    <span className="avatar avatar-sm">
+                      <IconPlus />
+                    </span>
+                    <span className="grow" style={{ minWidth: 0 }}>
+                      <span className="switcher-name">{o.name}</span>
+                      <span className="muted small switcher-meta">
+                        {t('plan.level', { level: o.level })} · {o.world}
+                      </span>
+                    </span>
+                    <span className="small muted">{t('imp.add')}</span>
+                  </Link>
+                ))}
+              </div>
+              <div className="menu-sep" />
+            </>
+          )}
+          {match ? (
+            <Link
+              to={`${addLink(match.name)}&auction=${match.auctionId}`}
+              role="menuitem"
+              className="menu-link"
+            >
+              <IconPlus /> {t('cmp.save', { name: match.name })}
+            </Link>
+          ) : (
+            <Link to={addLink()} role="menuitem" className="menu-link">
+              <IconPlus /> {t('acct.addCharacter')}
+            </Link>
+          )}
+          <button type="button" role="menuitem" onClick={() => setPasting(true)}>
+            <IconPaste /> {t('acct.pasteShared')}
+          </button>
+        </Menu>
+        {character && (
+          <button
+            type="button"
+            className="btn btn-icon"
+            aria-label={t('share.shareName', { name: character.name })}
+            title={t('share.shareName', { name: character.name })}
+            onClick={() => setSharing(true)}
+          >
+            <IconShare />
+          </button>
+        )}
+      </div>
+      <PasteCharacterDialog open={pasting} onClose={() => setPasting(false)} onAdded={(c) => onPick(localRef(c.id))} />
+      {character && <ShareDialog open={sharing} onClose={() => setSharing(false)} character={character} />}
     </div>
   )
 }
@@ -175,33 +468,6 @@ function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; 
   )
 }
 
-function Picker({
-  label,
-  value,
-  characters,
-  onChange,
-}: {
-  label: string
-  value: string
-  characters: Character[]
-  onChange: (id: string) => void
-}) {
-  const t = useT()
-  return (
-    <label className="field">
-      <span className="field-label">{label}</span>
-      <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
-        {characters.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-            {c.source.kind === 'shared' ? ` ${t('share.sharedParen')}` : ''}
-          </option>
-        ))}
-      </select>
-    </label>
-  )
-}
-
 function ScoreRow({
   catalog,
   metric,
@@ -219,20 +485,31 @@ function ScoreRow({
 }) {
   const na = ownedCount(a, metric, catalog)
   const nb = ownedCount(b, metric, catalog)
-  const max = Math.max(na, nb, 1)
+  // Bars show real progress: each side against everything in the category, not against the leader.
+  const total = (catalog[metric] as AnyEntry[]).length
+  const share = (n: number) => (total ? Math.min(100, (100 * n) / total) : 0)
+  const pct = (n: number) => `${fmt(Math.floor(share(n) * 10) / 10)}%`
+  const t = useT()
   useLang()
   return (
     <div className="score-row" role="button" tabIndex={0} aria-current={active} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
-      <span className={`score-val${na > nb ? ' win' : ''}`}>{na}</span>
+      <span className={`score-val${na > nb ? ' win' : ''}`}>
+        <b>{fmt(na)}</b>
+        <small>{pct(na)}</small>
+      </span>
       <div className="score-bar left">
-        <span style={{ width: `${(100 * na) / max}%` }} />
+        <span style={{ width: `${share(na)}%` }} />
       </div>
-      <span className="score-label">{METRIC_LABEL[metric]}</span>
+      <span className="score-label">
+        {METRIC_LABEL[metric]}
+        <small>{t('cmp.ofTotal', { n: fmt(total) })}</small>
+      </span>
       <div className="score-bar right">
-        <span style={{ width: `${(100 * nb) / max}%` }} />
+        <span style={{ width: `${share(nb)}%` }} />
       </div>
-      <span className={`score-val${nb > na ? ' win' : ''}`} style={{ textAlign: 'right' }}>
-        {nb}
+      <span className={`score-val right${nb > na ? ' win' : ''}`}>
+        <b>{fmt(nb)}</b>
+        <small>{pct(nb)}</small>
       </span>
     </div>
   )

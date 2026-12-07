@@ -4,6 +4,7 @@ import { IconInfo, IconSearch } from '../components/icons'
 import { Combobox, Segmented, useToast } from '../components/ui'
 import { METRIC_LABEL, METRICS, type Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
+import { localRef } from '../data/lookedUp'
 import { newCharacter, saveCharacter, useCharacters, type Sex } from '../data/characters'
 import {
   findAuction,
@@ -43,6 +44,10 @@ export function AddCharacterPage() {
   const searched = params.get('name')?.trim() ?? ''
   const auctionParam = Number(params.get('auction'))
   const auctionId = Number.isInteger(auctionParam) && auctionParam > 0 ? auctionParam : 0
+  // Opened from a compare slot: `cmp` is the slot (a or b), `other` the character in the other one.
+  const cmpSlot = params.get('cmp') === 'a' || params.get('cmp') === 'b' ? (params.get('cmp') as 'a' | 'b') : null
+  const cmpOther = params.get('other') ?? ''
+  const returnTo: Record<string, string> = cmpSlot ? { cmp: cmpSlot, ...(cmpOther ? { other: cmpOther } : {}) } : {}
   const [query, setQuery] = useState(searched)
   const [bazaar, setBazaar] = useState<Status<BazaarMatch>>({ state: 'idle' })
   const [tibia, setTibia] = useState<Status<TibiaDataCharacter>>({ state: 'idle' })
@@ -104,8 +109,9 @@ export function AddCharacterPage() {
   function search(e: FormEvent) {
     e.preventDefault()
     const n = query.trim()
-    // A fresh name search drops a pinned auction id so we take the latest sale of that name.
-    if (n) setParams({ name: n })
+    // A fresh name search drops a pinned auction id so we take the latest sale of that name, but
+    // keeps where to go back to (the compare page's slot).
+    if (n) setParams({ name: n, ...returnTo })
   }
 
   function create(e: FormEvent) {
@@ -147,7 +153,13 @@ export function AddCharacterPage() {
       }),
     )
     toast(snap ? t('add.addedSnap', { name: c.name }) : t('add.added', { name: c.name }))
-    navigate(`/c/${c.id}`)
+    if (cmpSlot) {
+      const pair = new URLSearchParams({ [cmpSlot]: localRef(c.id) })
+      if (cmpOther) pair.set(cmpSlot === 'a' ? 'b' : 'a', cmpOther)
+      navigate(`/compare?${pair}`)
+    } else {
+      navigate(`/c/${c.id}`)
+    }
   }
 
   return (

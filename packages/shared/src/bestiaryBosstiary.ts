@@ -12,7 +12,6 @@ export type BosstiaryStep = 0 | 1 | 2 | 3
 export type BestiaryEntry = {
   /**
    * TibiaWiki `bestiaryname` when known; else compact slug from display name.
-   * Omitted on legacy rows — use `bestiarySlugForAuctionName(name)` when missing.
    */
   slug?: string
   step: BestiaryStep

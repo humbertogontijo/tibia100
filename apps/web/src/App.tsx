@@ -38,15 +38,9 @@ export default function App() {
               <Route path="compare" element={<ComparePage />} />
               <Route path="explore" element={<ExplorePage />} />
               <Route path="account" element={<AccountPage />} />
-              <Route path="tools/observer" element={<Navigate to="/account" replace />} />
               <Route path="tools" element={<ToolsPage />} />
               <Route path="tools/:tool" element={<ToolsPage />} />
               <Route path="about" element={<AboutPage />} />
-              <Route path="bosses" element={<Navigate to="/tools/creature-checker" replace />} />
-              {/* Old routes */}
-              <Route path="characters" element={<Navigate to="/" replace />} />
-              <Route path="characters/:id" element={<Navigate to="/" replace />} />
-              <Route path="statistics" element={<Navigate to="/explore" replace />} />
               <Route path="*" element={<Navigate to="/" replace />} />
             </Route>
           </Routes>

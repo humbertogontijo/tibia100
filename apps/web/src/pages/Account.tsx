@@ -3,9 +3,8 @@
  * saved characters, and Tibia Observer, which watches those characters' worlds. With Observer
  * linked, the characters on the Tibia account that aren't on tibia100 yet can be added from here.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { getResource, type CharacterData } from '@tibia100/tibia-observer'
 import { CharacterCard } from '../components/CharacterBits'
 import { IconPlus } from '../components/icons'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -13,29 +12,10 @@ import { useCharacters } from '../data/characters'
 import { observerSend, onObserverChange } from '../observer/engine'
 import { ObserverApp } from '../observer/ObserverApp'
 import { ObserverPromo, useObserverStatus } from '../observer/ObserverPromo'
+import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { useT } from '../i18n'
 
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-
-/** Characters on the linked Tibia account(s); empty until Observer is linked. */
-function useObserverCharacters(linked: boolean): CharacterData[] {
-  const [list, setList] = useState<CharacterData[]>([])
-  useEffect(() => {
-    if (!linked) {
-      setList([])
-      return
-    }
-    let alive = true
-    getResource(observerSend, 'characters').then(
-      (c) => alive && setList(c ?? []),
-      () => {},
-    )
-    return () => {
-      alive = false
-    }
-  }, [linked])
-  return list
-}
 
 export function AccountPage() {
   const { catalog } = useCatalogState()

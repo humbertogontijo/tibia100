@@ -60,17 +60,12 @@ export function CharacterView({
   const [parts, togglePart, resetParts] = useScoreParts();
   const [resets] = useCountResets();
   const lang = useLang();
-  // Older links: `?view=titles`, and `?tab=` with a list name (bestiary, achievement…).
-  const part = parsePart(
-    params.get("tab") ?? (params.get("view") === "titles" ? "titles" : null),
-    parts[0] ?? "charm",
-  );
+  const part = parsePart(params.get("tab"), parts[0] ?? "charm");
   const list: ListMode = params.get("list") === "all" ? "all" : "todo";
   const echoList = params.get("sub") === "echo";
   const tabsRef = useRef<HTMLDivElement>(null);
   const go = (next: PartKey, mode?: ListMode, scroll = false) => {
     const p = new URLSearchParams(params);
-    p.delete("view");
     p.set("tab", next);
     if (mode) p.set("list", mode);
     setParams(p, { replace: true });
@@ -257,18 +252,14 @@ export function CharacterView({
               {character.source.kind === "bazaar" && (
                 <span className="muted">
                   <span className="dot">· </span>
-                  {character.source.auctionId > 0 ? (
-                    tr("view.forkedLink", {
-                      snapshot: (
-                        <Link to={snapshotPath(character.source.auctionId)}>
-                          {t("view.snapshot")}
-                        </Link>
-                      ),
-                      date: character.source.auctionDate,
-                    })
-                  ) : (
-                    t("view.forked", { date: character.source.auctionDate })
-                  )}
+                  {tr("view.forkedLink", {
+                    snapshot: (
+                      <Link to={snapshotPath(character.source.auctionId)}>
+                        {t("view.snapshot")}
+                      </Link>
+                    ),
+                    date: character.source.auctionDate,
+                  })}
                 </span>
               )}
             </div>

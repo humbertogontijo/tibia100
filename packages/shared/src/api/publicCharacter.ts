@@ -7,7 +7,6 @@ import type {
   BosstiaryStep,
 } from '../bestiaryBosstiary'
 import type { BazaarOutfitEntry, BazaarItemRow, BazaarStoreItemRow } from '../characterBazaarFields'
-import { normalizeBazaarItemRows } from '../characterBazaarFields'
 import type { CharacterOutfit } from '../characterOutfit'
 
 const characterOutfitSchema: z.ZodType<CharacterOutfit> = z.object({
@@ -67,14 +66,7 @@ const bazaarStoreItemRowSchema: z.ZodType<BazaarStoreItemRow> = z.object({
 
 const bazaarItemRowSchema: z.ZodType<BazaarItemRow> = bazaarStoreItemRowSchema
 
-const bazaarItemsFieldSchema = z
-  .array(z.union([z.string(), bazaarItemRowSchema]))
-  .nullable()
-  .optional()
-  .transform((rows) => {
-    if (rows == null) return rows
-    return normalizeBazaarItemRows(rows)
-  })
+const bazaarItemsFieldSchema = z.array(bazaarItemRowSchema).nullable().optional()
 
 /** Population % per slug from GET /characters/:id (`rarityPopulationPcts`). */
 export const characterRarityPopulationPctsSchema = z

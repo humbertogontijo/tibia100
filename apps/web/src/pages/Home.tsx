@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { partRatio, type CompletionParts } from '@tibia100/shared/completion'
 import { RareTile } from '../components/CharacterBits'
 import { Radar, type RadarShares } from '../components/Completion'
-import { BrandMark, IconArrowRight, IconSearch } from '../components/icons'
+import { IconArrowRight, IconSearch } from '../components/icons'
 import { BoostedToday } from '../components/Planner'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -77,23 +77,7 @@ function Welcome() {
   return (
     <div>
       <header className="char-head">
-        <span className="avatar avatar-lg home-mark" aria-hidden>
-          <BrandMark />
-        </span>
-        <div className="grow">
-          <h1>{t('home.title')}</h1>
-          <div className="meta">
-            <span>{t('home.tracker')}</span>
-            <span>
-              <span className="dot">· </span>
-              {t('home.categories', { n: PARTS.length })}
-            </span>
-            <span>
-              <span className="dot">· </span>
-              {t('home.noAccount')}
-            </span>
-          </div>
-        </div>
+        <h1>{t('home.title')}</h1>
       </header>
 
       <section className="card completion" aria-label={t('home.howComplete')}>
@@ -167,28 +151,9 @@ function Welcome() {
         </p>
       </section>
 
-      <section className="part-section home-section" aria-labelledby="home-how">
-        <h2 id="home-how" className="section-title">
-          {t('nav.about')}
-        </h2>
-        <div className="steps">
-          <div className="card step">
-            <span className="step-num">1</span>
-            <h3>{t('home.step1')}</h3>
-            <p>{t('home.step1Text')}</p>
-          </div>
-          <div className="card step">
-            <span className="step-num">2</span>
-            <h3>{t('home.step2')}</h3>
-            <p>{t('home.step2Text')}</p>
-          </div>
-          <div className="card step">
-            <span className="step-num">3</span>
-            <h3>{t('home.step3')}</h3>
-            <p>{t('home.step3Text')}</p>
-          </div>
-        </div>
-      </section>
+      <p className="home-how">
+        {t('home.howLine')} <Link to="/about">{t('nav.about')}</Link>
+      </p>
 
       <ObserverPromo className="home-section" />
 

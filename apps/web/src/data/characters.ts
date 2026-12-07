@@ -69,7 +69,6 @@ export type TibiaProfile = {
 export const PROFILE_MAX_AGE_MS = 6 * 3600_000
 
 const KEY = 'ttf.characters.v2'
-const LEGACY_KEY = 'ttf.characters.v1'
 
 const EMPTY: Character[] = []
 let snapshot: Character[] = EMPTY
@@ -85,19 +84,7 @@ function safeGet(key: string): string | null {
 }
 
 function read(): Character[] {
-  let raw = safeGet(KEY)
-  if (raw == null) {
-    const legacy = safeGet(LEGACY_KEY)
-    if (legacy) {
-      try {
-        const migrated = coerceList(JSON.parse(legacy))
-        raw = JSON.stringify(migrated)
-        localStorage.setItem(KEY, raw)
-      } catch {
-        /* ignore corrupt legacy data */
-      }
-    }
-  }
+  const raw = safeGet(KEY)
   if (raw === snapshotRaw) return snapshot
   snapshotRaw = raw
   try {
@@ -276,21 +263,19 @@ export function exportBackup(): string {
   return JSON.stringify({ app: 'tibia100', version: 2, characters: read() }, null, 2)
 }
 
-/** Accepts a v2 backup, a bare array, or legacy v1 records. Merges by id. */
+/** Accepts a backup made by `exportBackup`. Merges by id. */
 export function importBackup(text: string): number {
-  const parsed = JSON.parse(text) as unknown
-  const list =
-    parsed && typeof parsed === 'object' && 'characters' in parsed
-      ? (parsed as { characters: unknown }).characters
-      : parsed
-  const incoming = coerceList(Array.isArray(list) ? list : [list])
+  const parsed = JSON.parse(text) as { app?: unknown; version?: unknown; characters?: unknown } | null
+  if (parsed?.app !== 'tibia100' || parsed.version !== 2 || !Array.isArray(parsed.characters))
+    throw new Error('Not a tibia100 backup')
+  const incoming = coerceList(parsed.characters)
   const byId = new Map(read().map((c) => [c.id, c]))
   for (const c of incoming) byId.set(c.id, c)
   write([...byId.values()])
   return incoming.length
 }
 
-// ---- coercion (v2 + legacy v1) -----------------------------------------------------------
+// ---- coercion ------------------------------------------------------------------
 
 function strList(v: unknown): string[] {
   if (!Array.isArray(v)) return []
@@ -330,14 +315,8 @@ function coerceSource(v: unknown): CharacterSource {
   if (o.kind === 'shared') {
     return { kind: 'shared', sharedAt: typeof o.sharedAt === 'string' ? o.sharedAt : new Date().toISOString() }
   }
-  if (o.kind === 'bazaar' && typeof o.auctionDate === 'string') {
-    return {
-      kind: 'bazaar',
-      auctionDate: o.auctionDate,
-      // Older local saves only had the date; 0 means "unknown auction".
-      auctionId: typeof o.auctionId === 'number' && o.auctionId > 0 ? o.auctionId : 0,
-    }
-  }
+  if (o.kind === 'bazaar' && typeof o.auctionDate === 'string' && typeof o.auctionId === 'number' && o.auctionId > 0)
+    return { kind: 'bazaar', auctionDate: o.auctionDate, auctionId: o.auctionId }
   return { kind: 'manual' }
 }
 
@@ -351,8 +330,6 @@ function coerce(v: unknown): Character | null {
     for (const [k, a] of Object.entries(o.outfit as Record<string, unknown>)) {
       if (typeof a === 'number') outfit[k] = a & 3
     }
-  } else {
-    for (const k of strList(o.outfitSlugs)) outfit[k] = 0
   }
   const source = coerceSource(o.source)
   const now = new Date().toISOString()
@@ -364,11 +341,11 @@ function coerce(v: unknown): Character | null {
     level: typeof o.level === 'number' && Number.isFinite(o.level) ? o.level : null,
     sex: o.sex === 'female' ? 'female' : 'male',
     source,
-    achievement: strList(o.achievement ?? o.achievementIds),
-    bestiary: strList(o.bestiary ?? o.bestiarySlugs),
-    bosstiary: strList(o.bosstiary ?? o.bosstiarySlugs),
-    quest: strList(o.quest ?? o.questKeys),
-    mount: strList(o.mount ?? o.mountIds),
+    achievement: strList(o.achievement),
+    bestiary: strList(o.bestiary),
+    bosstiary: strList(o.bosstiary),
+    quest: strList(o.quest),
+    mount: strList(o.mount),
     outfit,
     title: strList(o.title),
     echo: strList(o.echo),

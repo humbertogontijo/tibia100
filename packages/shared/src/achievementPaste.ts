@@ -18,7 +18,7 @@ export type ParsedAchievementPaste = {
   /** Tibia client achievement ids the character has unlocked */
   earnedIds: string[]
   /** How the paste was interpreted */
-  mode: 'html' | 'structured' | 'legacy'
+  mode: 'html' | 'structured'
 }
 
 function trimStr(s: string): string {
@@ -194,37 +194,8 @@ function parseHtmlTable(raw: string, wiki: PublicWikiCatalog | null): ParsedAchi
   return { catalog, earnedIds: dedupeCompendiumAchievementIds(earnedIds), mode: 'html' }
 }
 
-/** Plain names, one per line (bazaar-style). */
-function parseLegacyLines(raw: string, wiki: PublicWikiCatalog | null): ParsedAchievementPaste {
-  const lines = raw.split(/\r?\n/)
-  const earnedIds: string[] = []
-  const catalog: ParsedAchievementCatalog[] = []
-  for (const line of lines) {
-    let t = trimStr(line)
-    if (!t || t.length < 2) continue
-    if (t.length > 8000) continue
-    if (/<table[\s>]/i.test(t) || /<div\s+class="captioncontainer"/i.test(t)) {
-      continue
-    }
-    if (/^achievement points/i.test(t)) continue
-    if (/^Display Character Achievements/i.test(t)) continue
-    if (/^Grade\s*\d+$/i.test(t)) continue
-    if (/^title\s*:/i.test(t)) continue
-    pushParsedAchievement(wiki, catalog, earnedIds, t, null, null, false, true)
-  }
-  const catSeen = new Map<string, ParsedAchievementCatalog>()
-  for (const c of catalog) {
-    if (!catSeen.has(c.achievementId)) catSeen.set(c.achievementId, c)
-  }
-  return {
-    catalog: [...catSeen.values()],
-    earnedIds: dedupeCompendiumAchievementIds(earnedIds),
-    mode: 'legacy',
-  }
-}
-
 /**
- * Full paste: prefers HTML tables, then structured `Achievement` blocks, else legacy lines.
+ * Full paste: prefers HTML tables, then structured `Achievement` blocks; anything else parses as empty.
  * HTML rows without a completion image in the first column only populate the catalog.
  */
 export function parseTibiaAchievementPaste(
@@ -234,8 +205,5 @@ export function parseTibiaAchievementPaste(
   const html = parseHtmlTable(raw, wiki)
   if (html?.catalog.length) return html
 
-  const structured = parseStructuredText(raw, wiki)
-  if (structured?.catalog.length) return structured
-
-  return parseLegacyLines(raw, wiki)
+  return parseStructuredText(raw, wiki) ?? { catalog: [], earnedIds: [], mode: 'structured' }
 }

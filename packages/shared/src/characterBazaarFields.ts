@@ -18,16 +18,6 @@ export type BazaarStoreItemRow = {
 /** Trade / store cart line — same shape as {@link BazaarStoreItemRow}. */
 export type BazaarItemRow = BazaarStoreItemRow
 
-/** Coerce legacy `string[]` item keys or mixed rows from jsonb into `{ itemKey, amount }`. */
-export function normalizeBazaarItemRows(
-  raw: readonly (string | BazaarItemRow)[] | null | undefined,
-): BazaarItemRow[] {
-  if (!raw?.length) return []
-  return raw.map((entry) =>
-    typeof entry === 'string' ? { itemKey: entry, amount: 1 } : entry,
-  )
-}
-
 /** Base client object id from a bazaar trade key (strips tier suffix, e.g. `2854.1` → `2854`). */
 export function bazaarTradeItemKeyBaseId(itemKey: string): number | null {
   const base = itemKey.trim().split('.')[0]
@@ -74,12 +64,12 @@ export function sortBazaarItemRows(
 
 /** Merge trade-item sources; keeps first-seen order and the highest amount per key. */
 export function mergeBazaarItemRows(
-  ...sources: readonly (readonly (string | BazaarItemRow)[] | null | undefined)[]
+  ...sources: readonly (readonly BazaarItemRow[] | null | undefined)[]
 ): BazaarItemRow[] {
   const byKey = new Map<string, number>()
   const order: string[] = []
   for (const raw of sources) {
-    for (const row of normalizeBazaarItemRows(raw)) {
+    for (const row of raw ?? []) {
       if (!byKey.has(row.itemKey)) order.push(row.itemKey)
       const prev = byKey.get(row.itemKey) ?? 0
       if (row.amount > prev) byKey.set(row.itemKey, row.amount)

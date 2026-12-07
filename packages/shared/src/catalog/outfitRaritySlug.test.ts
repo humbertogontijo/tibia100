@@ -145,15 +145,6 @@ describe('splitRawOutfitHolderCountsBySex', () => {
 })
 
 describe('outfitRarityUnionDbPairsForCatalogSlug', () => {
-  test('dispatches legacy exact-addon slugs with type fold for addon 2', () => {
-    const pairs = outfitRarityUnionDbPairsForCatalogSlug('130.e.2', mageSummonerWiki)
-    const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
-    expect(keys.has('130:2')).toBe(true)
-    expect(keys.has('130:3')).toBe(true)
-    expect(keys.has('138:2')).toBe(true)
-    expect(keys.has('138:3')).toBe(true)
-  })
-
   test('dispatches colon exact slugs', () => {
     const pairs = outfitRarityUnionDbPairsForCatalogSlug('130:2', mageSummonerWiki)
     const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
@@ -170,8 +161,8 @@ describe('outfitRarityUnionDbPairsForCatalogSlug', () => {
 })
 
 describe('outfitRarityUnionDbPairsForExactAddonSlug', () => {
-  test('folds type 3 into addon 2 (legacy .e.2)', () => {
-    const pairs = outfitRarityUnionDbPairsForExactAddonSlug('130.e.2', mageSummonerWiki)
+  test('folds type 3 into addon 2', () => {
+    const pairs = outfitRarityUnionDbPairsForExactAddonSlug('130:2', mageSummonerWiki)
     const keys = new Set(pairs.map((p) => `${p.lookTypeId}:${p.type}`))
     expect(keys.has('130:2')).toBe(true)
     expect(keys.has('130:3')).toBe(true)
@@ -255,13 +246,6 @@ describe('expandOutfitRarityQueryKeys', () => {
 })
 
 describe('parseOutfitExactAddonCatalogSlug', () => {
-  test('parses primary.e.raw', () => {
-    expect(parseOutfitExactAddonCatalogSlug('130.e.2')).toEqual({
-      primary: '130',
-      rawAddon: 2,
-    })
-  })
-
   test('parses primary:addon', () => {
     expect(parseOutfitExactAddonCatalogSlug('430:2')).toEqual({
       primary: '430',

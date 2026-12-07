@@ -23,7 +23,3 @@ export const METRICS = [
 export function factsPartitionPath(endDate: string): string {
   return join(FACTS_DIR, `date=${endDate}`, 'auctions.jsonl.gz')
 }
-
-export function factsParquetPartitionPath(endDate: string): string {
-  return join(FACTS_DIR, `date=${endDate}`, 'auctions.parquet')
-}

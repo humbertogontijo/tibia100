@@ -41,12 +41,10 @@ export function partSources(
 ): Record<PartKey, PartSource> {
   const p = c.profile
   const tibia = p ? `Tibia.com · ${ago(p.checkedAt)}` : 'Tibia.com'
-  const snapshot = c.source.kind === 'bazaar' ? c.source.auctionDate : null
-  // The auction the snapshot came from; older saves only know the date.
-  const auction =
-    c.source.kind === 'bazaar' && c.source.auctionId > 0
-      ? { source: t('src.snapshot'), to: snapshotPath(c.source.auctionId) }
-      : { source: `Char Bazaar · ${snapshot}` }
+  const snapshot =
+    c.source.kind === 'bazaar'
+      ? { date: c.source.auctionDate, source: t('src.snapshot'), to: snapshotPath(c.source.auctionId) }
+      : null
   const open = (k: PartKey, label: string) => ({ label, run: () => on.open(k) })
 
   const listed = (k: PartKey, label: string, count: number, unit: string): PartSource =>
@@ -60,8 +58,9 @@ export function partSources(
       : snapshot
         ? {
             status: 'check',
-            ...auction,
-            detail: t('src.fromSnapshot', { count: `${fmt(count)} ${unit}`, date: snapshot }),
+            source: snapshot.source,
+            to: snapshot.to,
+            detail: t('src.fromSnapshot', { count: `${fmt(count)} ${unit}`, date: snapshot.date }),
             action: open(k, t('src.update')),
           }
         : { status: 'done', source: t('src.you'), detail: t('src.byYou', { count: `${fmt(count)} ${unit}` }), action: open(k, t('src.update')) }

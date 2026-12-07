@@ -7,8 +7,7 @@
  *
  * 2. **Exact addon** — `primaryMaleLookId:0` only in **`rarity_catalog`** (base look, type 0 only).
  *    Addon **1** / **2** (“at least this addon” including type 3) are stored **only** as **filter-tier** slugs
- *    above, since they are the same holder sets as `filterLookKey:1` / `filterLookKey:2`. Legacy `primary.e.N`
- *    is still parsed for snapshots and live queries.
+ *    above, since they are the same holder sets as `filterLookKey:1` / `filterLookKey:2`.
  *
  * Population % is always `100 * distinct_holders / totalCharacters` (one **character** = one unit).
  *
@@ -195,18 +194,15 @@ export function expandOutfitRarityQueryKeys(
   return [...out]
 }
 
-const OUTFIT_EXACT_LEGACY_SLUG_RE = /^(.+)\.e\.([0-3])$/
 const OUTFIT_EXACT_COLON_SLUG_RE = /^([^|]+):([0-2])$/
 
 /**
- * Parse exact-addon catalog slug: `primary:addon` (`addon` 0–2) or legacy `primary.e.raw` (0–3).
+ * Parse exact-addon catalog slug: `primary:addon` (`addon` 0–2).
  */
 export function parseOutfitExactAddonCatalogSlug(
   slug: string,
 ): { primary: string; rawAddon: number } | null {
   const t = slug.trim()
-  const legacy = t.match(OUTFIT_EXACT_LEGACY_SLUG_RE)
-  if (legacy) return { primary: legacy[1], rawAddon: Number(legacy[2]) }
   const col = t.match(OUTFIT_EXACT_COLON_SLUG_RE)
   if (col) return { primary: col[1], rawAddon: Number(col[2]) }
   return null
@@ -253,18 +249,16 @@ export function outfitRarityExactCatalogSlugFromLookKey(
 
 /**
  * DB `auction_outfits.type` values counted toward exact-addon catalog slug `primary:N` (`N` 0–2).
- * Legacy parsed `rawAddon` 3 maps to `{3}` only.
  */
 export function auctionOutfitDbTypesForExactAddonCatalog(addon: number): number[] {
   if (addon === 0) return [0]
   if (addon === 1) return [1, 3]
   if (addon === 2) return [2, 3]
-  if (addon === 3) return [3]
   return []
 }
 
 /**
- * DB pairs for **`primary:addon`** (or legacy **`primary.e.raw`**) slugs.
+ * DB pairs for **`primary:addon`** slugs.
  */
 export function outfitRarityUnionDbPairsForExactAddonSlug(
   slug: string,
@@ -333,7 +327,7 @@ export function outfitRarityUnionDbPairsForFilterKey(
 
 /**
  * `(look_type_id, type)` pairs for any outfit `rarity_catalog` slug: exact-addon `primary:addon`
- * (or legacy `primary.e.raw`) or filter-tier `id|id:tier`.
+ * or filter-tier `id|id:tier`.
  */
 export function outfitRarityUnionDbPairsForCatalogSlug(
   slug: string,

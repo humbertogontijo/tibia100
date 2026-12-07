@@ -1,6 +1,5 @@
 #!/usr/bin/env bun
 import { updateCreatureImages } from './creature_images.ts'
-import { migrateParquet } from './migrate_parquet.ts'
 import { repairAllFacts } from './repair.ts'
 import { buildSiteData } from './site.ts'
 import { rebuildRarityStats } from './stats.ts'
@@ -18,8 +17,9 @@ Commands:
                     (skipping ids already settled), then rebuild stats. Safe to stop with Ctrl-C.
   fetch ID [ID…]    Fetch these auctions now and store them (replacing what's stored); then run
                     rebuild-stats / build-site to see them. Doesn't touch the sync state.
+                    --include-running also stores auctions that haven't ended (marked live, so
+                    the sync fetches them again after they end; until then they count in stats).
   rebuild-stats     Rebuild rarity stats from local facts only
-  migrate-parquet   Convert auctions.parquet partitions to auctions.jsonl.gz
   repair            Clean facts written by the old caption parser (idempotent; --dry-run)
   creature-images   Refresh data/wiki/creature-images.json from TibiaData v5
   build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR)
@@ -67,6 +67,7 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (cmd === 'fetch') {
+    const includeRunning = args.includes('--include-running')
     const ids = args.slice(1).map(Number).filter((n) => Number.isInteger(n) && n > 0)
     if (!ids.length) {
       console.error('Usage: fetch ID [ID…]')
@@ -76,12 +77,12 @@ async function main(argv: string[]): Promise<number> {
     let failed = 0
     try {
       for (const id of ids) {
-        const out = await fetchAuctionById(http, id)
+        const out = await fetchAuctionById(http, id, { includeRunning })
         if (out.kind === 'fact') {
           writeFacts([out.fact])
           const f = out.fact
           console.log(
-            `[fetch] ${id}: ${f.character_name} · ${f.achievement_ids.length ? `${f.achievement_ids.length} achievements` : 'no achievements on the page'} · ` +
+            `[fetch] ${id}: ${f.character_name}${f.live ? ' (live, still running)' : ''} · ${f.achievement_ids.length ? `${f.achievement_ids.length} achievements` : 'no achievements on the page'} · ` +
               `${f.mount_ids.length} mounts${f.unknown_metrics?.length ? ` · unknown: ${f.unknown_metrics.join(', ')}` : ''}`,
           )
         } else {
@@ -152,11 +153,6 @@ async function main(argv: string[]): Promise<number> {
     return 0
   }
 
-  if (cmd === 'migrate-parquet') {
-    const result = await migrateParquet()
-    console.log(JSON.stringify(result, null, 2))
-    return 0
-  }
 
   console.error(`Unknown command: ${cmd}`)
   printHelp()

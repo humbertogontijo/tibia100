@@ -33,17 +33,6 @@ export const BAZAAR_AUCTION_SORT_VALUES = [
 
 export type BazaarAuctionSortValue = (typeof BAZAAR_AUCTION_SORT_VALUES)[number]
 
-/** Pre-column-name `sort=` values; normalized by API and web to {@link BAZAAR_AUCTION_SORT_VALUES}. */
-export const BAZAAR_AUCTION_SORT_LEGACY: Partial<Record<string, BazaarAuctionSortValue>> = {
-  bid_desc: 'bid_value_desc',
-  bid_asc: 'bid_value_asc',
-  name_asc: 'character_name_asc',
-  name_desc: 'character_name_desc',
-  updated_desc: 'updated_at_desc',
-  charm_points_desc: 'charm_points_total_desc',
-  charm_points_asc: 'charm_points_total_asc',
-}
-
 export const BAZAAR_AUCTION_SCOPE_VALUES = ['current', 'historical', 'all'] as const
 
 export type BazaarAuctionScope = (typeof BAZAAR_AUCTION_SCOPE_VALUES)[number]

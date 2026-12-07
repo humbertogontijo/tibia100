@@ -338,7 +338,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       holders: 0,
       // Corrected ids first: the sprite uses ids[0]. The key stays the wiki id (saved characters use it).
       ids: [...new Set([...(MOUNT_ID_FIXES[m.name] ?? []), ...(m.mount_client_ids ?? []), ...(m.mount_id ? [m.mount_id] : [])])],
-      ...mountUnlock(m.achievement),
+      ...mountUnlock(m.achievement ?? MOUNT_ACHIEVEMENT_FIXES[m.name]),
     }))
 
   const byKey = <T extends Base>(list: T[]) => {
@@ -855,6 +855,12 @@ const EXTRA_OUTFIT_UNLOCKS: Record<string, { ach: string; addons: number; sex?: 
  * - Lion of War: looks 1652/1653 (the wiki's 1206/1207).
  */
 const MOUNT_ID_FIXES: Record<string, string[]> = { 'Reliable Ram': ['1934'], Landsailer: ['1938'] }
+/**
+ * Mount → the achievement that proves it, where the wiki's mount page doesn't name one. Checked the
+ * same way against the bazaar: every seller with the achievement has the mount.
+ * - Landsailer: "Sail Away!" (its spoiler: "Obtaining [[Landsailer]] mount"). 8 of 8 sellers.
+ */
+const MOUNT_ACHIEVEMENT_FIXES: Record<string, string> = { Landsailer: 'Sail Away!' }
 const OUTFIT_LOOK_FIXES: Record<string, { male: number; female: number }> = {
   'Dragon Slayer': { male: 1688, female: 1689 },
   'Lion of War': { male: 1652, female: 1653 },
@@ -937,7 +943,10 @@ function achievementUnlocks() {
   const find = (name: string | null | undefined) =>
     name ? byName.get(name.toLowerCase().replace(/\s*\(achievement\)$/, '')) : undefined
   const mountsPer = new Map<string, number>()
-  for (const m of mountsWiki) if (m.achievement) mountsPer.set(m.achievement, (mountsPer.get(m.achievement) ?? 0) + 1)
+  for (const m of mountsWiki) {
+    const ach = m.achievement ?? MOUNT_ACHIEVEMENT_FIXES[m.name]
+    if (ach) mountsPer.set(ach, (mountsPer.get(ach) ?? 0) + 1)
+  }
 
   // Every achievement whose spoiler links an outfit page ("[[Discoverer Outfits]]"), by outfit name:
   // an outfit's wiki entry names one achievement, but others can prove the plain outfit or an addon

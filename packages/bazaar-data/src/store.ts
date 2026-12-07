@@ -107,7 +107,9 @@ export function knownAuctionIds(): { complete: Set<number>; incomplete: number }
   for (const row of iterAllFactRows()) {
     const partial = Array.isArray(row.unknown_metrics) && row.unknown_metrics.length > 0
     const outdated = Number(row.schema ?? 1) < FACT_SCHEMA
-    if (partial || outdated) incomplete++
+    // A live snapshot is replaced by the final sale once the auction has ended.
+    const live = row.live === true
+    if (partial || outdated || live) incomplete++
     else complete.add(Number(row.auction_id))
   }
   return { complete, incomplete }
@@ -209,14 +211,8 @@ export function* iterAllFactRows(): Generator<Record<string, unknown>> {
     .filter((d) => d.startsWith('date='))
     .sort()
   for (const dateDir of dates) {
-    const jsonl = `${FACTS_DIR}/${dateDir}/auctions.jsonl.gz`
-    const parquet = `${FACTS_DIR}/${dateDir}/auctions.parquet`
-    if (existsSync(jsonl)) {
-      for (const fact of readJsonlGz(jsonl)) {
-        yield fact as unknown as Record<string, unknown>
-      }
-    } else if (existsSync(parquet)) {
-      console.warn(`[facts] skip parquet partition (run migrate-parquet): ${parquet}`)
+    for (const fact of readJsonlGz(`${FACTS_DIR}/${dateDir}/auctions.jsonl.gz`)) {
+      yield fact as unknown as Record<string, unknown>
     }
   }
 }
