@@ -29,7 +29,7 @@ percentiles leave Echo Wardens out, which auctions don't show.
 | [`apps/extension`](apps/extension) | Browser extension ([WXT](https://wxt.dev)): Tibia Observer (rules, desktop alerts) and tibia.com imports for the site. `bun run --cwd apps/extension dev` opens a browser with it (bridge also on localhost); `build` → load `.output/chrome-mv3` unpacked. Release: bump `version` in its package.json, tag `extension-v<version>` |
 | [`apps/observer-proxy`](apps/observer-proxy) | Cloudflare Worker that forwards the site's Observer calls to observer.tibia.com (which sends no CORS headers). Allowlisted endpoints and origins only; stores nothing. `bun run --cwd apps/observer-proxy deploy` (needs `wrangler login`). Also records server-save boot times on a cron (KV) and serves them at `/server-save/latest`. The site reads its URL from `VITE_WORKER_URL` |
 | [`packages/tibia-observer`](packages/tibia-observer) | Observer API client, extension↔site message protocol, notification diffing |
-| [`scrapers/server-save`](scrapers/server-save) | Server-save boot detection on TibiaData (`src/watch.ts`), run every minute around server save by the Worker's cron in `apps/observer-proxy`. `src/cli.ts` is the old GitHub Actions watcher (`server-save.yml`), kept until the Worker has recorded a server save |
+| [`scrapers/server-save`](scrapers/server-save) | Server-save boot detection on TibiaData (`src/watch.ts`), run every minute around server save by the Worker's cron in `apps/observer-proxy` |
 
 ## How it fits together
 

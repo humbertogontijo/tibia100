@@ -158,14 +158,11 @@ export type ServerSaveData = {
   date: string
   serverSaveAt: string
   complete: boolean
-  missed?: boolean
   worlds: Record<string, ServerSaveWorld>
 }
 
 export type DetectedBoot = {
   boot: BootTime
-  /** Last time the world was seen offline: the boot happened after this. */
-  fromMs: number
   /** First time it was seen online again: the boot happened at or before this. */
   toMs: number
 }
@@ -179,18 +176,19 @@ export function lastServerSaveMs(nowMs: number): number {
  * The boot the watcher saw for `world` in the current server-save cycle, or null when the data
  * is from an earlier cycle or the world hasn't been seen coming back yet.
  *
- * The watcher only knows the boot fell in (lastOfflineAt, bootedAt] (TibiaData refreshes about
- * once a minute). We use the start of that window: checks may show up to a minute or two early,
- * never late.
+ * The watcher only knows the boot fell in (lastOfflineAt, bootedAt], both TibiaData scrape
+ * timestamps (it re-reads tibia.com about once a minute). We count checks from bootedAt: the
+ * world was already up when TibiaData saw it online, so every listed check has happened by the
+ * time its countdown ends. Arriving a little after the real spawn is harmless (the creature
+ * stays), while standing on the spot too early can block it. We use TibiaData's timestamp rather
+ * than our own fetch time, which can be up to a minute later because TibiaData caches.
  */
 export function detectedBoot(data: ServerSaveData | null, world: string, nowMs: number): DetectedBoot | null {
-  if (!data || data.missed || !world) return null
+  if (!data || !world) return null
   if (Date.parse(data.serverSaveAt) !== lastServerSaveMs(nowMs)) return null
   const rec = data.worlds[world]
   if (!rec?.bootedAt) return null
   const toMs = Date.parse(rec.bootedAt)
-  const lower = rec.lastOfflineAt ?? rec.offlineAt
-  const fromMs = lower ? Date.parse(lower) : toMs
-  const { hour, minute, second } = serverParts(fromMs)
-  return { boot: { hour, minute, second }, fromMs, toMs }
+  const { hour, minute, second } = serverParts(toMs)
+  return { boot: { hour, minute, second }, toMs }
 }

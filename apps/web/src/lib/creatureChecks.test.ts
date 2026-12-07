@@ -32,12 +32,11 @@ test('detectedBoot uses the current cycle only', () => {
   }
   const now = Date.parse('2026-12-04T12:00:00Z')
   const d = detectedBoot(data, 'Antica', now)!
-  expect(d.boot).toEqual({ hour: 10, minute: 4, second: 10 }) // 09:04:10Z = 10:04:10 CET, lower bound
+  expect(d.boot).toEqual({ hour: 10, minute: 5, second: 12 }) // bootedAt 09:05:12Z = 10:05:12 CET, upper bound
   expect(new Date(d.toMs).toISOString()).toBe('2026-12-04T09:05:12.000Z')
   expect(detectedBoot(data, 'Bona', now)).toBeNull()
   expect(detectedBoot(data, 'Nowhere', now)).toBeNull()
   // Next day after SS: yesterday's data is stale. Before SS it's still the current cycle.
   expect(detectedBoot(data, 'Antica', Date.parse('2026-12-05T09:30:00Z'))).toBeNull()
   expect(detectedBoot(data, 'Antica', Date.parse('2026-12-05T08:30:00Z'))).not.toBeNull()
-  expect(detectedBoot({ ...data, missed: true }, 'Antica', now)).toBeNull()
 })

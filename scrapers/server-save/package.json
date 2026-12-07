@@ -7,7 +7,6 @@
     ".": "./src/watch.ts"
   },
   "scripts": {
-    "watch": "bun run src/cli.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test src"
   },

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { berlinDate, isSettled, newCycle, observe, parseWorldsResponse, planRun, serverSaveAt, type WorldSnapshot } from './watch'
+import { berlinDate, isSettled, newCycle, observe, parseWorldsResponse, serverSaveAt, type WorldSnapshot } from './watch'
 
 const snap = (observedAt: string, worlds: [string, 'online' | 'offline', number?][]): WorldSnapshot => ({
   observedAt,
@@ -87,33 +87,3 @@ describe('parseWorldsResponse', () => {
   })
 })
 
-describe('planRun', () => {
-  const MIN = 60_000
-  const opts = { maxLeadMs: 240 * MIN, maxLateMs: 60 * MIN }
-  const none = () => false
-  const at = (iso: string) => new Date(iso)
-
-  it('waits for SS inside the lead window', () => {
-    expect(planRun(at('2026-12-05T06:00:00Z'), none, opts)).toEqual({ action: 'watch', date: '2026-12-05' })
-  })
-  it('leaves SS beyond the lead window to a later run', () => {
-    expect(planRun(at('2026-12-05T03:00:00Z'), none, opts)).toEqual({ action: 'later', date: '2026-12-05', leadMs: 360 * MIN })
-    expect(planRun(at('2026-12-05T03:00:00Z'), none, { ...opts, force: true }).action).toBe('watch')
-  })
-  it('still watches shortly after SS', () => {
-    expect(planRun(at('2026-12-05T09:30:00Z'), none, opts)).toEqual({ action: 'watch', date: '2026-12-05' })
-  })
-  it('flags a server save nobody watched (the 9h-late cron case)', () => {
-    expect(planRun(at('2026-12-05T16:29:00Z'), none, opts)).toEqual({ action: 'missed', date: '2026-12-05' })
-  })
-  it('after a recorded SS, looks at tomorrow', () => {
-    const rec = (d: string) => d === '2026-12-05'
-    expect(planRun(at('2026-12-05T16:29:00Z'), rec, opts).action).toBe('later')
-    expect(planRun(at('2026-12-05T09:30:00Z'), rec, opts)).toEqual({ action: 'done', date: '2026-12-05' })
-    expect(planRun(at('2026-12-06T06:00:00Z'), rec, opts)).toEqual({ action: 'watch', date: '2026-12-06' })
-  })
-  it('crosses Berlin midnight correctly', () => {
-    // 23:30Z on Dec 5 is 00:30 Dec 6 in Berlin: SS is today (Dec 6), 9.5h away.
-    expect(planRun(at('2026-12-05T23:30:00Z'), none, opts)).toMatchObject({ action: 'later', date: '2026-12-06' })
-  })
-})

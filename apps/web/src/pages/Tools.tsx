@@ -210,10 +210,9 @@ function CreatureChecker() {
     if (!auto) return 'Using the time you set.'
     if (!world) return 'Pick your world to use the boot time detected after server save.'
     if (detected)
-      return `${world} came back between ${timeFmt.format(detected.fromMs)} and ${timeFmt.format(detected.toMs)} your time; checks count from the earlier one, so you're never late.`
+      return `${world} first seen online today at ${timeFmt.format(detected.toMs)} your time.`
     const currentCycle = saveData && Date.parse(saveData.serverSaveAt) === lastServerSaveMs(now)
     if (saveLoading) return 'Loading detected boot times…'
-    if (currentCycle && saveData.missed) return "Today's server save wasn't recorded; using 10:00. Set the exact time by hand if you know it."
     if (currentCycle && !(world in saveData.worlds)) return `No boot data for ${world}; using 10:00.`
     if (currentCycle) return `Waiting for ${world} to come back online; using 10:00 until then.`
     return 'No boot data for this server save yet (it shows up a few minutes after worlds come back); using 10:00.'
@@ -275,7 +274,8 @@ function CreatureChecker() {
             )}
           </div>
           <p className="field-hint">
-            {bootHint} Last boot {bootLocal} your time.
+            {bootHint}
+            {!(auto && detected) && ` Last boot ${bootLocal} your time.`}
           </p>
           <label className="toggle">
             <input
