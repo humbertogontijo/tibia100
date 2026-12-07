@@ -182,8 +182,23 @@ export function drawLook(
 
 // ---- creatures ---------------------------------------------------------------------------
 
-/** Bestiary / bosstiary key → [looktype, head, body, legs, feet, addons] (see outfit-sprites.py). */
-export type CreatureLooks = Partial<Record<'bestiary' | 'bosstiary', Record<string, number[]>>>
+/** Monster look vectors from `outfit-sprites.py`: keyed by catalog entry and by race id. */
+export type CreatureLooks = Partial<
+  Record<'bestiary' | 'bosstiary' | 'race', Record<string, number[]>>
+>
+
+/** Resolve a creature's look: catalog key first, then its race id (shared across metrics). */
+export function lookForCreature(
+  looks: CreatureLooks,
+  metric: 'bestiary' | 'bosstiary',
+  entry: { key: string; race?: number },
+): number[] | undefined {
+  return (
+    looks[metric]?.[entry.key] ??
+    (entry.race != null ? looks.race?.[String(entry.race)] : undefined) ??
+    looks[metric === 'bestiary' ? 'bosstiary' : 'bestiary']?.[entry.key]
+  )
+}
 
 let creaturesPromise: Promise<CreatureLooks> | null = null
 let creaturesLoaded: CreatureLooks | null = null

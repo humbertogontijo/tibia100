@@ -1,7 +1,8 @@
 /**
  * How every sprite-based picture is drawn: outfits, mounts and creatures all come from the same
  * looktype atlases (see `lib/outfitRender.ts`), coloured on a canvas like the game does. Where the
- * site has no frames for a look, the plain GIF (`fallback`) is shown instead.
+ * site has no frames for a look, `fallback` is shown (creatures use a monogram; outfits/mounts may
+ * still try a tibia.com charactertrade GIF).
  */
 import { useEffect, useRef, useState } from 'react'
 import type { MountEntry, OutfitEntry } from '../data/catalog'
@@ -14,11 +15,12 @@ import {
   idleTick,
   loadCreatureLooks,
   loadLook,
+  lookForCreature,
   type CreatureLooks,
   type LoadedLook,
   type LookFrame,
 } from '../lib/outfitRender'
-import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
+import { mountSprite, outfitSprite } from '../lib/sprites'
 import { Sprite } from './ui'
 
 const PHASE_MS = 140
@@ -29,7 +31,8 @@ const reducedMotion = () =>
 /**
  * A look drawn on a canvas (coloured, with its mount when riding). `animate` walks it; standing,
  * looks with an idle animation (e.g. Battle Mage) play it, as in the game. While the frames load
- * nothing is shown; when the site has none for this looktype, `fallback` (a plain sprite) is.
+ * nothing is shown; when the site has none for this looktype, `fallback` is shown (pass `null` for
+ * a monogram; omit it to try the tibia.com outfit GIF).
  */
 export function LookSprite({
   look,
@@ -92,7 +95,12 @@ export function LookSprite({
         className="look-canvas"
         style={shift ? { transform: `translate(${shift.x}%, ${shift.y}%)` } : undefined}
       />
-      {loaded && !ok && <Sprite src={fallback ?? outfitSprite(look.outfit, look.addons)} alt={alt} />}
+      {loaded && !ok && (
+        <Sprite
+          src={fallback !== undefined ? fallback : outfitSprite(look.outfit, look.addons)}
+          alt={alt}
+        />
+      )}
     </>
   )
 }
@@ -164,17 +172,17 @@ function useCreatureLooks(): CreatureLooks | null {
   return looks
 }
 
-/** A bestiary creature or boss, drawn from its monster look; its GIF when the site has none. */
+/** A bestiary creature or boss from our look atlases; a monogram when we have no frames for it. */
 export function CreatureArt({
   metric,
   entry,
 }: {
   metric: 'bestiary' | 'bosstiary'
-  entry: { key: string; name: string; img?: string }
+  entry: { key: string; name: string; wiki?: string; race?: number }
 }) {
   const looks = useCreatureLooks()
-  if (!looks) return null
-  const v = looks[metric]?.[entry.key] ?? looks[metric === 'bestiary' ? 'bosstiary' : 'bestiary']?.[entry.key]
-  if (!v) return <Sprite src={creatureSprites(entry)} alt={entry.name} />
-  return <LookSprite look={creatureLook(v)} fallback={creatureSprites(entry)} alt={entry.name} />
+  if (!looks) return <Sprite src={null} alt={entry.name} />
+  const v = lookForCreature(looks, metric, entry)
+  if (!v) return <Sprite src={null} alt={entry.name} />
+  return <LookSprite look={creatureLook(v)} fallback={null} alt={entry.name} />
 }

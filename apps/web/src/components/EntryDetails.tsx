@@ -5,6 +5,7 @@
 import { createContext, useContext, useDeferredValue, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import {
   entryPopulation,
+  entryWikiName,
   holderPct,
   isCreatureMetric,
   METRIC_SINGULAR,
@@ -24,7 +25,8 @@ import type { Character } from '../data/characters'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
 import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
-import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
+import { mountSprite, outfitSprite } from '../lib/sprites'
+import { CreatureArt } from './LookSprite'
 import { Dialog, Sprite, StepBar, TierBadge } from './ui'
 import { fmt, fmtDate, t, useLang, useT } from '../i18n'
 
@@ -41,6 +43,9 @@ export function wikiUrl(metric: Metric, entry: AnyEntry): string {
         ? page(q.wiki)
         : `${WIKI}Special:Search?query=${encodeURIComponent(entry.name)}`
     }
+    case 'bestiary':
+    case 'bosstiary':
+      return page(entryWikiName(entry as BestiaryEntry))
     default:
       return page(entry.name)
   }
@@ -65,9 +70,6 @@ function art(metric: Metric, entry: AnyEntry): string | string[] | null {
       const m = entry as MountEntry
       return mountSprite(m.ids[0] ?? m.key)
     }
-    case 'bestiary':
-    case 'bosstiary':
-      return creatureSprites(entry)
     default:
       return null
   }
@@ -117,9 +119,13 @@ export function EntryDetailsDialog({
       subtitle={<span style={{ textTransform: 'capitalize' }}>{METRIC_SINGULAR[metric]}</span>}
     >
       <div className="details-head">
-        {sprite && (
+        {(creature || sprite) && (
           <div className="details-art">
-            <Sprite src={sprite} alt={entry.name} />
+            {creature ? (
+              <CreatureArt metric={creature} entry={entry as BestiaryEntry} />
+            ) : (
+              <Sprite src={sprite} alt={entry.name} />
+            )}
           </div>
         )}
         <div className="grow" style={{ minWidth: 0 }}>

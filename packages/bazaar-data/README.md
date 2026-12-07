@@ -52,7 +52,7 @@ network for other tibia.com browsing sparingly while a scan runs, since it share
 Options: `--epoch ID`, `--rate N`, `--max-ids N`, `--flush-every N` (default 100),
 `--recheck-dead`.
 
-Other commands: `rebuild-stats`, `repair [--dry-run]`, `creature-images`, `build-site [--out DIR]`.
+Other commands: `rebuild-stats`, `repair [--dry-run]`, `build-site [--out DIR]`.
 
 Set `TIBIA_FETCH_PROXY` or `HTTPS_PROXY` for outbound fetches if needed.
 

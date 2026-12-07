@@ -28,7 +28,8 @@ import {
   questKey,
   resolveAchievementId,
 } from './canon.ts'
-import type { AuctionFact } from './models.ts'
+import { canonicalizeCreatureKey, canonicalizeCreatureKeys } from './creatureResolve.ts'
+import type { AuctionDetails, AuctionFact } from './models.ts'
 import { rowToAuctionFact } from './models.ts'
 import { FACTS_DIR } from './paths.ts'
 
@@ -68,14 +69,28 @@ export function repairFact(fact: AuctionFact, report: RepairReport): AuctionFact
     else report.unmatchedAchievements.set(raw, (report.unmatchedAchievements.get(raw) ?? 0) + 1)
   }
 
-  const creatures = (list: string[], metric: string): string[] => {
+  const creatures = (list: string[], metric: 'bestiary' | 'bosstiary'): string[] => {
     if (isStepOnlyList(list)) {
       unknown.add(metric)
       return []
     }
-    return sortedUnique(
+    return canonicalizeCreatureKeys(
+      metric,
       list.filter((s) => !isJunkEntry(s) && !isPlaceholderEntry(s)).map(creatureKey).filter(Boolean),
     )
+  }
+
+  const rekeyDetails = (details: AuctionDetails | undefined): AuctionDetails | undefined => {
+    if (!details) return details
+    const bestiary: AuctionDetails['bestiary'] = {}
+    for (const [key, value] of Object.entries(details.bestiary)) {
+      bestiary[canonicalizeCreatureKey('bestiary', key)] = value
+    }
+    const bosstiary: AuctionDetails['bosstiary'] = {}
+    for (const [key, value] of Object.entries(details.bosstiary)) {
+      bosstiary[canonicalizeCreatureKey('bosstiary', key)] = value
+    }
+    return { ...details, bestiary, bosstiary }
   }
 
   const truncated = (list: string[], metric: string): string[] => {
@@ -101,6 +116,7 @@ export function repairFact(fact: AuctionFact, report: RepairReport): AuctionFact
     ),
     outfit_slugs: truncated(fact.outfit_slugs, 'outfit'),
     mount_ids: truncated(fact.mount_ids, 'mount'),
+    ...(fact.details ? { details: rekeyDetails(fact.details) } : {}),
   }
   if (!next.achievement_names && next.achievement_ids.length) {
     const byId = achievementNameById()

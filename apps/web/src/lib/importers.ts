@@ -1,4 +1,4 @@
-import { normalizeLookup, type Catalog, type Metric } from '../data/catalog'
+import { entryWikiName, normalizeLookup, type Catalog, type Metric } from '../data/catalog'
 
 // ---- tibia.com "Edit Character" page → earned achievements ------------------------------
 
@@ -111,9 +111,9 @@ function levenshtein(a: string, b: string, max: number): number {
  */
 export function parseNameList(text: string, catalog: Catalog, metric: Metric): ListParseResult {
   const byName = catalog.byName[metric]
-  const entries = catalog[metric] as { key: string; name: string }[]
+  const entries = catalog[metric] as { key: string; name: string; wiki?: string }[]
   const nameOf = new Map(entries.map((e) => [e.key, e.name]))
-  const normEntries = entries.map((e) => [normalizeLookup(e.name), e.key] as const)
+  const normEntries = entries.map((e) => [normalizeLookup(entryWikiName(e)), e.key] as const)
 
   const tokens = text
     .split(/[\n,;|•·]+/)

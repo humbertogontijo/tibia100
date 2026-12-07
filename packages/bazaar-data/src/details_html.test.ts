@@ -81,6 +81,19 @@ describe('parseDetailsHtml details (everything else on the page)', () => {
     expect(Object.keys(d.bosstiary).sort()).toEqual(parsed.bosstiary_slugs)
   })
 
+  test('wiki parentheticals: 1:1 aliases and multi-row variants', () => {
+    expect(d.bestiary.fishcreature).toEqual([2, 16, 0])
+    expect(d.bestiary.monkcreature?.[0]).toBe(4)
+    expect(parsed.bestiary_slugs).not.toContain('fish')
+    expect(parsed.bestiary_slugs).not.toContain('butterfly')
+    expect(parsed.bestiary_slugs).toContain('butterflypurple')
+    expect(parsed.bestiary_slugs).toContain('butterflyblue')
+    expect(parsed.bestiary_slugs).toContain('butterflyred')
+    expect(d.bestiary.butterflypurple).toEqual([4, 151, 0])
+    expect(d.bestiary.butterflyblue).toEqual([4, 41, 0])
+    expect(d.bestiary.butterflyred).toEqual([3, 19, 0])
+  })
+
   test('items keep amounts; store items and familiars are captured', () => {
     expect(d.items['761']).toBe(59)
     expect(d.items['637']).toBe(1)

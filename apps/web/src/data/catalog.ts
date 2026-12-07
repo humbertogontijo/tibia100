@@ -52,10 +52,10 @@ export type AchievementEntry = Base & {
   description?: string
   spoiler?: string
 }
-/** `img`: static.tibia.com image path relative to /images/ (when TibiaData lists one). */
 /** `steps[s]`: bazaar characters at exactly step `s` (see `STEP_MAX`). `holders` / rarity count
  * completed ones only, among auctions that recorded steps. Older data files lack `steps`. */
 /** `rare`: "Very Rare" creature (double charm points, 5 kills). `loc`: places it lives (wiki links). */
+/** Pictures come from look atlases (`outfits/creatures.json` by key / race), not library GIFs. */
 export type BestiaryEntry = Base & {
   /** The game's creature id (TibiaWiki `race_id`); the Cyclopedia lists a class by it. */
   race?: number
@@ -67,10 +67,19 @@ export type BestiaryEntry = Base & {
   animusPop?: number
   rare?: true
   loc?: string[]
-  img?: string
   steps?: number[]
+  /** Wiki page title when `name` is the in-game label without a parenthetical. */
+  wiki?: string
 }
-export type BosstiaryEntry = Base & { class: string | null; loc?: string[]; img?: string; steps?: number[] }
+export type BosstiaryEntry = Base & {
+  /** The game's creature id (TibiaWiki `race_id`). */
+  race?: number
+  class: string | null
+  loc?: string[]
+  steps?: number[]
+  /** Wiki page title when `name` is the in-game label without a parenthetical. */
+  wiki?: string
+}
 
 /** A character title (the bazaar doesn't record them, so no holder counts). */
 export type TitleEntry = {
@@ -156,8 +165,14 @@ export type Catalog = SiteCatalog & {
   byName: { [M in Metric]: Map<string, string> }
 }
 
+/** Compact form for name matching. Keeps parenthetical letters so "Butterfly (Blue)" ≠ "Butterfly". */
 export function normalizeLookup(s: string): string {
-  return s.toLowerCase().replace(/\(.*?\)/g, '').replace(/[^a-z0-9]/g, '')
+  return s.toLowerCase().replace(/[^a-z0-9]/g, '')
+}
+
+/** Wiki title when the catalog `name` is the in-game label without "(…)". */
+export function entryWikiName(entry: { name: string; wiki?: string }): string {
+  return entry.wiki ?? entry.name
 }
 
 let pending: Promise<Catalog> | null = null
@@ -172,7 +187,19 @@ export function loadCatalog(): Promise<Catalog> {
     for (const m of METRICS) {
       const entries = raw[m] as AnyEntry[]
       ;(index as Record<Metric, Map<string, AnyEntry>>)[m] = new Map(entries.map((e) => [e.key, e]))
-      byName[m] = new Map(entries.map((e) => [normalizeLookup(e.name), e.key]))
+      const nameMap = new Map<string, string>()
+      const bareCount = new Map<string, number>()
+      for (const e of entries) {
+        const wiki = entryWikiName(e as { name: string; wiki?: string })
+        nameMap.set(normalizeLookup(wiki), e.key)
+        const bare = normalizeLookup((e as { name: string }).name)
+        bareCount.set(bare, (bareCount.get(bare) ?? 0) + 1)
+      }
+      for (const e of entries) {
+        const bare = normalizeLookup(e.name)
+        if ((bareCount.get(bare) ?? 0) === 1) nameMap.set(bare, e.key)
+      }
+      byName[m] = nameMap
     }
     const title = raw.title ?? []
     return { ...raw, title, titleIndex: new Map(title.map((t) => [t.key, t])), index, byName }

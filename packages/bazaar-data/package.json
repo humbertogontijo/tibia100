@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@tibia100/shared": "workspace:*",
     "cheerio": "^1.1.2",
     "domhandler": "^5.0.3"
   },

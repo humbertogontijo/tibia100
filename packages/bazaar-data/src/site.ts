@@ -25,8 +25,9 @@ import {
   charmPointsFor,
   outfitItems,
 } from '../../shared/src/completion.ts'
-import { CREATURE_IMAGES_PATH } from './creature_images.ts'
+import { creatureDisplayName } from '@tibia100/shared/catalog/creatureSlug'
 import { achievementIdsFromNames, creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
+import { canonicalizeCreatureKey } from './creatureResolve.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
 import { countSince, fillVersionsById, snapshotDay, versionDates } from './releases.ts'
@@ -160,11 +161,11 @@ export type SiteCatalog = {
     description?: string
     spoiler?: string
   })[]
-  /** `img`: static.tibia.com image path (relative to /images/), see `creature_images.ts`. */
   /** Bestiary and bosstiary count a creature only once its progress is complete (see
    * `STEP_MAX`); `holders` and `population` come from auctions that recorded each creature's
    * step. `steps[s]`: characters at exactly step `s` (bestiary 0-4, 4 = completed; bosstiary 0-3:
-   * killed, Prowess, Expertise, Mastery). */
+   * killed, Prowess, Expertise, Mastery). Pictures come from look atlases (`outfits/creatures.json`),
+   * not tibia.com library GIFs. */
   /** `rare`: TibiaWiki "Very Rare" occurrence (double charm points, 5 kills). `loc`: places it lives. */
   /** `animus`: characters with the creature's Animus Mastery (out of `animusPopulation`, or `animusPop`
    * for creatures released after the sample began: the auctions with details captured since). */
@@ -177,10 +178,18 @@ export type SiteCatalog = {
     animusPop?: number
     rare?: true
     loc?: string[]
-    img?: string
     steps: number[]
+    /** Wiki page title when `name` drops a parenthetical the game does not show. */
+    wiki?: string
   })[]
-  bosstiary: (Base & { class: string | null; loc?: string[]; img?: string; steps: number[] })[]
+  bosstiary: (Base & {
+    race?: number
+    class: string | null
+    loc?: string[]
+    steps: number[]
+    /** Wiki page title when `name` drops a parenthetical the game does not show. */
+    wiki?: string
+  })[]
   /** `ach`: achievements that prove the quest line is finished (any one of them). */
   quest: (Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] })[]
   outfit: (Base & {
@@ -306,10 +315,6 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       description: wikiText(a.description),
       spoiler: wikiText(a.spoiler),
     }, achievementVersion.get(a), a.implemented))
-  const creatureImages: Record<string, string> = existsSync(CREATURE_IMAGES_PATH)
-    ? JSON.parse(readFileSync(CREATURE_IMAGES_PATH, 'utf8'))
-    : {}
-  const img = (key: string) => (creatureImages[key] ? { img: creatureImages[key] } : {})
   const placesOf = (raw: string | null | undefined) => {
     const loc = wikiPlaces(raw)
     return loc ? { loc } : {}
@@ -323,7 +328,11 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     ...(t.description ? { description: t.description } : {}),
     ...(t.notes ? { notes: t.notes } : {}),
   }))
-  const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => tag({
+  const creatureEntry = <T extends { name: string; key: string }>(wikiName: string, entry: T): T & { wiki?: string } => {
+    const name = creatureDisplayName(wikiName)
+    return name === wikiName ? entry : { ...entry, name, wiki: wikiName }
+  }
+  const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => tag(creatureEntry(b.name, {
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
@@ -332,18 +341,17 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     difficulty: b.bestiaryLevel ?? null,
     ...(b.occurrence === 'Very Rare' ? { rare: true as const } : {}),
     ...placesOf(b.location),
-    ...img(creatureKey(b.name)),
     steps: new Array(STEP_MAX.bestiary + 1).fill(0),
-  }, bestiaryVersion.get(b), b.implemented))
-  const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => tag({
+  }), bestiaryVersion.get(b), b.implemented))
+  const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => tag(creatureEntry(b.name, {
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
+    ...(b.raceId ? { race: b.raceId } : {}),
     class: b.bosstiaryClass ?? null,
     ...placesOf(b.location),
-    ...img(creatureKey(b.name)),
     steps: new Array(STEP_MAX.bosstiary + 1).fill(0),
-  }, bosstiaryVersion.get(b), b.implemented))
+  }), bosstiaryVersion.get(b), b.implemented))
   // Store (purchasable) outfits and mounts aren't tracked: anyone can buy them, so their rarity
   // says nothing about the character.
   // (Bought with something earned in game, like Lion of War's Tibiadrome points, still counts.)
@@ -560,8 +568,14 @@ export function buildSiteData(options: { outDir?: string } = {}) {
 
     const sets = {
       achievement: indicesOf(f.achievement_ids, achievementIdx),
-      bestiary: indicesOf(f.bestiary_slugs.map(creatureKey), bestiaryIdx),
-      bosstiary: indicesOf(f.bosstiary_slugs.map(creatureKey), bosstiaryIdx),
+      bestiary: indicesOf(
+        f.bestiary_slugs.map((k) => canonicalizeCreatureKey('bestiary', k)),
+        bestiaryIdx,
+      ),
+      bosstiary: indicesOf(
+        f.bosstiary_slugs.map((k) => canonicalizeCreatureKey('bosstiary', k)),
+        bosstiaryIdx,
+      ),
       quest: indicesOf(f.quest_keys, questIdx),
       mount: indicesOf(f.mount_ids, mountIdx),
     }
@@ -591,7 +605,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       if (unknown.has(metric) || !recorded) continue
       const byIndex = new Map<number, number>()
       for (const [key, [step]] of Object.entries(recorded)) {
-        const i = idx.get(creatureKey(key))
+        const i = idx.get(canonicalizeCreatureKey(metric, key))
         if (i == null || !Number.isInteger(step)) continue
         byIndex.set(i, Math.max(0, Math.min(STEP_MAX[metric], step)))
       }
@@ -628,7 +642,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       animusPopulation += 1
       animusPopulationByDay.set(day, (animusPopulationByDay.get(day) ?? 0) + 1)
       for (const [key, row] of Object.entries(f.details.bestiary)) {
-        const i = bestiaryIdx.get(creatureKey(key))
+        const i = bestiaryIdx.get(canonicalizeCreatureKey('bestiary', key))
         if (i != null && row[2]) animusSet.add(i)
       }
       for (const i of animusSet) animusCount[i]! += 1

@@ -12,11 +12,15 @@ mounts):
                                   (12 rows); rows (mounts): the frame, then its template (2 rows)
                                   rows (creatures): addon layer 1, 2, 3, frame then template (6 rows)
   public/outfits/index.json       {"<looktype>": [walk frames, size, "o" | "m" | "c", idle frames, idle ms]}
-  public/outfits/creatures.json   {"bestiary" | "bosstiary": {"<key>": [looktype, head, body, legs, feet, addons]}}
+  public/outfits/creatures.json   {
+                                    "bestiary" | "bosstiary": {"<key>": [looktype, head, body, legs, feet, addons]},
+                                    "race": {"<raceId>": [looktype, head, body, legs, feet, addons]}
+                                  }
 
 Creatures (bestiary and bosstiary) get their looks from crystalserver's monster files
-(`monster.outfit = { lookType = …, lookHead = … }`, matched to the catalog by name) when the
-crystalserver folder is given; creatures shown as an item (`lookTypeEx`) keep their GIF.
+(`monster.outfit = { lookType = … }`, matched to the catalog by `monster.raceId` / catalog `race`,
+then by name) when the crystalserver folder is given; creatures shown as an item (`lookTypeEx`)
+keep their GIF. The `race` map lets the UI resolve looks when several wiki rows share a display name.
 
 The extracted frames are the walk animation only. The idle animation is read straight from the CIP
 assets next to them (`<qtclient>/data/assets`, via `<qtclient>/tools/extract/cip_sprites.py`);
@@ -144,22 +148,42 @@ def norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
-def monster_looks(server: Path) -> dict[str, list[int]]:
-    """Normalized monster name → [looktype, head, body, legs, feet, addons] (outfit looks only)."""
-    out: dict[str, list[int]] = {}
-    files = sorted(server.glob("data-*/monster/**/*.lua"))
-    for f in files:
-        text = f.read_text(errors="replace")
-        name = re.search(r'Game\.createMonsterType\("([^"]+)"\)', text)
-        block = re.search(r"monster\.outfit\s*=\s*\{(.*?)\}", text, re.S)
-        if not name or not block:
-            continue
-        fields = dict(re.findall(r"(\w+)\s*=\s*(\d+)", block.group(1)))
-        look = int(fields.get("lookType", 0))
-        if not look:
-            continue
-        out.setdefault(norm(name.group(1)), [int(fields.get(k, 0)) for k in LOOK_FIELDS])
-    return out
+def monster_looks(server: Path) -> tuple[dict[int, list[int]], dict[str, list[int]]]:
+    """raceId → look, and normalized monster name → look (outfit looks only).
+
+    Prefer `data-global` (retail race ids); other `data-*` packs only fill gaps — crystalserver's
+    crystal pack disagrees with global on a few race ids (horses, butterflies).
+    """
+    by_race: dict[int, list[int]] = {}
+    by_name: dict[str, list[int]] = {}
+    roots = sorted(server.glob("data-*"), key=lambda p: (0 if p.name == "data-global" else 1, p.name))
+    for root in roots:
+        for f in sorted(root.glob("monster/**/*.lua")):
+            text = f.read_text(errors="replace")
+            name = re.search(r'Game\.createMonsterType\("([^"]+)"\)', text)
+            block = re.search(r"monster\.outfit\s*=\s*\{(.*?)\}", text, re.S)
+            if not name or not block:
+                continue
+            fields = dict(re.findall(r"(\w+)\s*=\s*(\d+)", block.group(1)))
+            look = int(fields.get("lookType", 0))
+            if not look:
+                continue
+            vec = [int(fields.get(k, 0)) for k in LOOK_FIELDS]
+            by_name.setdefault(norm(name.group(1)), vec)
+            race = re.search(r"monster\.raceId\s*=\s*(\d+)", text)
+            if race:
+                by_race.setdefault(int(race.group(1)), vec)
+    return by_race, by_name
+
+
+def catalog_look(entry: dict, by_race: dict[int, list[int]], by_name: dict[str, list[int]]) -> list[int] | None:
+    race = entry.get("race")
+    if isinstance(race, int) and race in by_race:
+        return by_race[race]
+    for label in (entry.get("wiki"), entry.get("name"), entry.get("key")):
+        if isinstance(label, str) and norm(label) in by_name:
+            return by_name[norm(label)]
+    return None
 
 
 def main() -> None:
@@ -168,12 +192,22 @@ def main() -> None:
     src_root = Path(sys.argv[1]).resolve()
     catalog = json.loads(CATALOG.read_text())
     creatures: dict[str, dict[str, list[int]]] = {}
+    race_looks: dict[str, list[int]] = {}
     if len(sys.argv) == 3:
-        by_name = monster_looks(Path(sys.argv[2]).resolve())
+        by_race, by_name = monster_looks(Path(sys.argv[2]).resolve())
         for metric in ("bestiary", "bosstiary"):
-            found = {e["key"]: by_name[norm(e["name"])] for e in catalog[metric] if norm(e["name"]) in by_name}
+            found: dict[str, list[int]] = {}
+            for e in catalog[metric]:
+                look = catalog_look(e, by_race, by_name)
+                if not look:
+                    continue
+                found[e["key"]] = look
+                race = e.get("race")
+                if isinstance(race, int):
+                    race_looks.setdefault(str(race), look)
             creatures[metric] = found
             print(f"{metric}: {len(found)} of {len(catalog[metric])} matched to a monster outfit")
+        print(f"race: {len(race_looks)} race ids with an outfit look")
     looks: dict[int, str] = {}
     for o in catalog["outfit"]:
         for sex in ("male", "female"):
@@ -198,9 +232,10 @@ def main() -> None:
         index[str(look)] = [packed[0], packed[1], kind] + ([packed[2], packed[3]] if packed[2] else [])
     (DEST / "index.json").write_text(json.dumps(index, separators=(",", ":")) + "\n")
     if creatures:
-        packed_creatures = {
+        packed_creatures: dict[str, dict[str, list[int]]] = {
             metric: {k: v for k, v in sorted(found.items()) if str(v[0]) in index} for metric, found in creatures.items()
         }
+        packed_creatures["race"] = {k: v for k, v in sorted(race_looks.items(), key=lambda kv: int(kv[0])) if str(v[0]) in index}
         (DEST / "creatures.json").write_text(json.dumps(packed_creatures, separators=(",", ":")) + "\n")
     print(f"{len(index)} looktypes packed into {DEST}")
     if missing:

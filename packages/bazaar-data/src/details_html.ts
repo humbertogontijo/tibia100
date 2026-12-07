@@ -10,7 +10,8 @@
 import * as cheerio from 'cheerio'
 import type { CheerioAPI } from 'cheerio'
 import type { Element } from 'domhandler'
-import { achievementIdsFromNames, creatureKey, questKey } from './canon.ts'
+import { achievementIdsFromNames, questKey } from './canon.ts'
+import { resolveBestiaryProgress, resolveBosstiaryProgress } from './creatureResolve.ts'
 import { parseTibiaBazaarDateTime, toIsoUtc } from './datetime.ts'
 import type { AuctionDetails } from './models.ts'
 
@@ -79,19 +80,6 @@ function singleCellNames($: CheerioAPI, id: string): string[] {
     // Empty-state rows: "No achievements.", "No quest line finished yet.", …
     if (!text || /^no .* (yet|available)/i.test(text) || /^no [^.]*\.$/i.test(text)) continue
     names.push(text)
-  }
-  return names
-}
-
-function progressNames($: CheerioAPI, id: string): string[] {
-  const names: string[] = []
-  for (const tr of contentRows($, id)) {
-    const tds = $(tr).children('td')
-    if (tds.length < 3) continue
-    const step = clean($(tds[0]).text())
-    if (!/^[0-4]$/.test(step)) continue
-    const name = clean($(tds[2]).text())
-    if (name) names.push(name)
   }
   return names
 }
@@ -259,19 +247,26 @@ function parseOtherSections($: CheerioAPI): AuctionDetails {
     charms[clean($(name).text())] = [clean($(type!).text()), int($(grade).text()), int($(cost!).text())]
   }
 
-  const bestiary: AuctionDetails['bestiary'] = {}
+  const bestiaryRows: { name: string; step: number; kills: number; mastery: number }[] = []
   for (const [step, kills, name, mastery] of rowCells($, 'BestiaryProgress')) {
     const s = int($(step!).text())
     if (!name || Number.isNaN(s)) continue
-    bestiary[creatureKey(clean($(name).text()))] = [s, int($(kills!).text()), mastery ? isYesIcon($, mastery) : 0]
+    bestiaryRows.push({
+      name: clean($(name).text()),
+      step: s,
+      kills: int($(kills!).text()),
+      mastery: mastery ? isYesIcon($, mastery) : 0,
+    })
   }
+  const bestiary = resolveBestiaryProgress(bestiaryRows)
 
-  const bosstiary: AuctionDetails['bosstiary'] = {}
+  const bosstiaryRows: { name: string; step: number; kills: number }[] = []
   for (const [step, kills, name] of rowCells($, 'BosstiaryProgress')) {
     const s = int($(step!).text())
     if (!name || Number.isNaN(s)) continue
-    bosstiary[creatureKey(clean($(name).text()))] = [s, int($(kills!).text())]
+    bosstiaryRows.push({ name: clean($(name).text()), step: s, kills: int($(kills!).text()) })
   }
+  const bosstiary = resolveBosstiaryProgress(bosstiaryRows)
 
   const gems: string[][] = []
   for (const [gem, ...mods] of rowCells($, 'RevealedGems')) {
@@ -346,17 +341,18 @@ export function parseDetailsHtml(html: string): ParsedDetails {
     paged[id] = [blockPageHtml($, id)]
   }
 
+  const details = parseOtherSections($)
   const parsed: ParsedDetails = {
     achievement_ids: resolved.ids,
     achievement_names: sortedUnique(achievementNames),
     unknown_achievements: resolved.unknown,
-    bestiary_slugs: sortedUnique(progressNames($, 'BestiaryProgress').map(creatureKey)),
-    bosstiary_slugs: sortedUnique(progressNames($, 'BosstiaryProgress').map(creatureKey)),
+    bestiary_slugs: sortedUnique(Object.keys(details.bestiary)),
+    bosstiary_slugs: sortedUnique(Object.keys(details.bosstiary)),
     quest_keys: sortedUnique(singleCellNames($, 'CompletedQuestLines').map(questKey)),
     item_keys: [],
     outfit_slugs: [],
     mount_ids: [],
-    details: parseOtherSections($),
+    details,
     pages,
     paged,
   }

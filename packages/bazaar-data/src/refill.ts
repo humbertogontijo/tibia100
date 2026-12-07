@@ -5,8 +5,9 @@
  * Cancelled auctions are refilled too (the page still shows the character). A page tibia.com no
  * longer serves keeps its stored fact as it is.
  *
- * Same per-IP budget as the sync, and both write `state.json` and the fact partitions, so run one
- * at a time. Stopping (Ctrl-C) keeps everything refilled so far; the next run picks up the rest.
+ * The sync runs this first (see `sync`), so it rarely needs running on its own. Same per-IP budget
+ * as the sync, and both write `state.json` and the fact partitions, so never run both at once.
+ * Stopping (Ctrl-C) keeps everything refilled so far; the next run picks up the rest.
  */
 import { refillAuction } from './fetch.ts'
 import { TibiaHttp } from './http_client.ts'
@@ -21,6 +22,8 @@ export type RefillOptions = {
   rate?: number
   /** Write facts + state every N refilled auctions. */
   flushEvery?: number
+  /** Rebuild rarity stats at the end (the sync turns this off and rebuilds once itself). */
+  rebuildStats?: boolean
 }
 
 export type RefillResult = {
@@ -35,7 +38,10 @@ export type RefillResult = {
   running: number
   failed: number
   remaining: number
-  population_n: number
+  /** Stopped by Ctrl-C before the end. */
+  stopped: boolean
+  /** `null` when stats weren't rebuilt. */
+  population_n: number | null
 }
 
 const fmtDuration = (s: number) => {
@@ -133,6 +139,13 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
     await http.close()
   }
 
+  const result = {
+    ...counts,
+    remaining: todo.length - counts.refilled - counts.unavailable,
+    stopped: stopping,
+  }
+  if (options.rebuildStats === false) return { ...result, population_n: null }
+
   console.log('[refill] rebuilding rarity stats…')
   const rebuilt = rebuildRarityStats()
   saveState({
@@ -141,10 +154,5 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
     min_end_date: rebuilt.min_end,
     max_end_date: rebuilt.max_end,
   })
-
-  return {
-    ...counts,
-    remaining: todo.length - counts.refilled - counts.unavailable,
-    population_n: rebuilt.population_n,
-  }
+  return { ...result, population_n: rebuilt.population_n }
 }

@@ -6,8 +6,7 @@ import { normalizeLookup, STEP_LABEL, type Catalog } from '../data/catalog'
 import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
 import { bestiaryPlan, bossPlan } from '../lib/completion'
-import { creatureSprites } from '../lib/sprites'
-import { Sprite } from './ui'
+import { CreatureArt } from './LookSprite'
 import { fmt, useT } from '../i18n'
 
 /** A rough duration: minutes under an hour, else hours. */
@@ -47,7 +46,7 @@ export function BoostedToday({
       {boosted.creature && (
         <div className="card boosted-card">
           <span className="plan-sprite">
-            <Sprite src={creature ? creatureSprites(creature) : null} alt={boosted.creature} />
+            {creature ? <CreatureArt metric="bestiary" entry={creature} /> : null}
           </span>
           <div className="grow">
             <span className="eyebrow">{t('boosted.creature')}</span>
@@ -67,7 +66,7 @@ export function BoostedToday({
       {boosted.boss && (
         <div className="card boosted-card">
           <span className="plan-sprite">
-            <Sprite src={boss ? creatureSprites(boss) : null} alt={boosted.boss} />
+            {boss ? <CreatureArt metric="bosstiary" entry={boss} /> : null}
           </span>
           <div className="grow">
             <span className="eyebrow">{t('boosted.boss')}</span>

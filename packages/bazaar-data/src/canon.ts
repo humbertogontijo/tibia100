@@ -4,8 +4,8 @@
  * | metric      | key                                   | example                          |
  * |-------------|---------------------------------------|----------------------------------|
  * | achievement | Tibia client achievement id           | `"490"`                          |
- * | bestiary    | lowercase alphanumerics of the name   | `"acolyteofthecult"`             |
- * | bosstiary   | lowercase alphanumerics of the name   | `"ascendingferumbras"`           |
+ * | bestiary    | lowercase alphanumerics of the wiki name (`creatureResolve` maps bazaar labels) | `"acolyteofthecult"` / `"butterflyblue"` |
+ * | bosstiary   | same as bestiary                      | `"ascendingferumbras"` / `"owincreature"` |
  * | quest       | quest line slug                       | `"the_djinn_war__efreet_faction"`|
  * | outfit      | `lookType:addons` (addons 0–3)        | `"128:3"`                        |
  * | mount       | client mount id                       | `"387"`                          |

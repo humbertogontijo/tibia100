@@ -1,5 +1,4 @@
 #!/usr/bin/env bun
-import { updateCreatureImages } from './creature_images.ts'
 import { repairAllFacts } from './repair.ts'
 import { buildSiteData } from './site.ts'
 import { rebuildRarityStats } from './stats.ts'
@@ -14,12 +13,13 @@ function printHelp(): void {
   console.log(`Usage: bun run src/cli.ts <command> [options]
 
 Commands:
-  sync              Ask tibia.com for every auction id from the newest down to the epoch
-                    (skipping ids already settled), then rebuild stats. Safe to stop with Ctrl-C.
-  refill            Upgrade stored facts that are incomplete (older format without the detail
-                    sections, or lists a page failed to load) for ~1 request each, newest first;
-                    later item pages are skipped. Takes --rate, --max-ids, --flush-every.
-                    Don't run it alongside sync (same IP budget, same files).
+  sync              Refill incomplete stored facts, then ask tibia.com for every auction id from
+                    the newest down to the epoch (skipping ids already settled), then rebuild
+                    stats. Safe to stop with Ctrl-C; running it again carries on.
+  refill            Only the sync's first phase: upgrade stored facts that are incomplete (older
+                    format without the detail sections, or lists a page failed to load) for ~1
+                    request each, newest first; later item pages are skipped. Takes --rate,
+                    --max-ids, --flush-every. Never run it alongside sync (same IP, same files).
   fetch ID [ID…]    Fetch these auctions now and store them (replacing what's stored); then run
                     rebuild-stats / build-site to see them. Doesn't touch the sync state.
                     --include-running also stores auctions that haven't ended (marked live, so
@@ -27,15 +27,15 @@ Commands:
   rebuild-stats     Rebuild rarity stats from local facts only
   repair            Clean facts written by the old caption parser and store achievement titles on
                     facts that only have ids (offline, idempotent; --dry-run)
-  creature-images   Refresh data/wiki/creature-images.json from TibiaData v5
   build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR)
 
 Sync options:
   --epoch ID         lowest auction id to scan down to (saved; default 1910000)
   --rate N           request ceiling per second (default 0.6; tibia.com allows ~0.65 per IP)
-  --max-ids N        stop after asking for N ids
+  --max-ids N        stop after asking for N ids (in each phase: refill, then scan)
   --flush-every N    write facts + state every N auctions (default 100)
   --recheck-dead     ask again for ids recorded as dead
+  --no-refill        skip the refill phase and go straight to the scan
 `)
 }
 
@@ -67,6 +67,7 @@ async function main(argv: string[]): Promise<number> {
       rate: rate === undefined ? undefined : Number(rate),
       flushEvery: readIntFlag(args, '--flush-every'),
       recheckDead: args.includes('--recheck-dead'),
+      refill: !args.includes('--no-refill'),
     })
     console.log(JSON.stringify(result, null, 2))
     return 0
@@ -111,12 +112,6 @@ async function main(argv: string[]): Promise<number> {
       await http.close()
     }
     return failed ? 1 : 0
-  }
-
-  if (cmd === 'creature-images') {
-    const r = await updateCreatureImages()
-    console.log(JSON.stringify({ matched: r.matched, total: r.total, unmatched: r.unmatched }, null, 2))
-    return 0
   }
 
   if (cmd === 'rebuild-stats') {

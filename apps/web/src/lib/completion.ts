@@ -457,7 +457,6 @@ export type PlanItem = {
   from?: number | null
   to?: number
   loc?: string[]
-  img?: string
   note?: string
   /** Bestiary: a very rare creature (no trip can be planned around it). */
   veryRare?: boolean
@@ -493,7 +492,6 @@ export function bestiaryPlan(catalog: Catalog, c: Character): PlanItem[] {
       from: step,
       to: STEP_MAX.bestiary,
       loc: e.loc,
-      img: e.img,
       note: `${d}${e.rare ? msg('plan.veryRareSuffix') : ''}`,
       veryRare: e.rare === true,
     })
@@ -526,7 +524,6 @@ export function bossPlan(catalog: Catalog, c: Character): PlanItem[] {
       from: step,
       to: next,
       loc: e.loc,
-      img: e.img,
       note: cls,
     })
   }
@@ -604,7 +601,6 @@ export function echoPlan(catalog: Catalog, c: Character): PlanItem[] {
       ready: bestiaryDone(c, e.key),
       pct: null,
       loc: e.loc,
-      img: e.img,
       note: e.difficulty ?? undefined,
     }))
 }
@@ -694,7 +690,6 @@ export function animusPlan(catalog: Catalog, c: Character): PlanItem[] {
       ready: bestiaryDone(c, e.key),
       pct: animusPct(catalog, e),
       loc: e.loc,
-      img: e.img,
       note: e.difficulty ?? undefined,
     }))
     .sort((a, b) => Number(b.ready) - Number(a.ready) || (b.pct ?? -1) - (a.pct ?? -1))

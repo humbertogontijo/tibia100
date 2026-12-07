@@ -1,6 +1,10 @@
 /**
  * Bazaar scan by auction id, newest first, down to `epoch`.
  *
+ * First it refills stored facts that are incomplete (see `refill`; about one request each, and
+ * nothing to do once they're all complete), then it scans for new ids. Stop it at any point and run
+ * it again: it carries on with whichever phase was unfinished.
+ *
  * Every id between the newest auction on the bazaar and the epoch is asked for once; ids that already
  * have a fact are skipped, even an incomplete one (`refill` upgrades those for fewer requests).
  * Finished and cancelled auctions become facts (a cancelled page still shows the whole character);
@@ -15,6 +19,7 @@
  */
 import { fetchAuctionById, fetchNewestAuctionId } from './fetch.ts'
 import { TibiaHttp } from './http_client.ts'
+import { refill, type RefillResult } from './refill.ts'
 import type { AuctionFact } from './models.ts'
 import { rebuildRarityStats } from './stats.ts'
 import {
@@ -38,9 +43,13 @@ export type SyncOptions = {
   flushEvery?: number
   /** Ask again for ids previously recorded as dead. */
   recheckDead?: boolean
+  /** Refill incomplete facts before scanning (default true). */
+  refill?: boolean
 }
 
 export type SyncResult = {
+  /** The refill phase; `null` when it was turned off. */
+  refill: RefillResult | null
   asked: number
   facts: number
   /** Of `facts`, auctions the seller cancelled. */
@@ -63,11 +72,21 @@ const fmtDuration = (s: number) => {
 }
 
 export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
-  const state: BazaarState = loadState()
-  if (options.epoch != null) state.epoch = options.epoch
   const flushEvery = options.flushEvery ?? 100
   const maxIds = options.maxIds ?? null
   const recheckDead = options.recheckDead ?? false
+
+  // Refill first: a request there upgrades a stored fact, a scan request is a third of a new one.
+  // `--max-ids` caps each phase, so a quick check stays quick.
+  const refilled =
+    options.refill === false
+      ? null
+      : await refill({ maxIds, rate: options.rate, flushEvery, rebuildStats: false })
+  if (refilled?.stopped) return finishEarly(refilled)
+
+  // Loaded after the refill, which saves its own progress to the state.
+  const state: BazaarState = loadState()
+  if (options.epoch != null) state.epoch = options.epoch
 
   const { complete: known, incomplete } = knownAuctionIds()
   const cancelled = rangesToSet(state.cancelled)
@@ -87,7 +106,7 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
   for (let id = newest; id >= state.epoch; id--) if (!isSettled(id)) todo++
   console.log(
     `[scan] ids ${state.epoch}..${newest} · have ${known.size} facts` +
-      (incomplete ? ` (${incomplete} of them incomplete: run refill)` : '') +
+      (incomplete ? ` (${incomplete} still incomplete)` : '') +
       ' · ' +
       `${todo.toLocaleString()} ids to ask · ceiling ${http.maxRate}/s`,
   )
@@ -180,8 +199,33 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
   let remaining = 0
   for (let id = newest; id >= state.epoch; id--) if (!isSettled(id)) remaining++
   return {
+    refill: refilled,
     ...counts,
     remaining,
+    population_n: rebuilt.population_n,
+    min_end: rebuilt.min_end,
+    max_end: rebuilt.max_end,
+  }
+}
+
+/** Stopped during the refill phase: rebuild stats for what was refilled and skip the scan. */
+function finishEarly(refilled: RefillResult): SyncResult {
+  console.log('[scan] skipped (stopped during refill) · rebuilding rarity stats…')
+  const rebuilt = rebuildRarityStats()
+  const state = loadState()
+  state.population_n = rebuilt.population_n
+  state.min_end_date = rebuilt.min_end
+  state.max_end_date = rebuilt.max_end
+  saveState(state)
+  return {
+    refill: refilled,
+    asked: 0,
+    facts: 0,
+    cancelled: 0,
+    dead: 0,
+    running: 0,
+    failed: 0,
+    remaining: -1,
     population_n: rebuilt.population_n,
     min_end: rebuilt.min_end,
     max_end: rebuilt.max_end,

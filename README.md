@@ -69,9 +69,10 @@ turns this off; CI builds the data explicitly.
 
 `apps/web/public/outfits` (committed) holds the sprite atlases every outfit, mount and creature
 picture is drawn from: one PNG per looktype, with each frame and its colour template, plus
-`creatures.json` (bestiary / bosstiary key → monster looktype and colours). They are packed from
-the frames tibiajs's qtclient extracts from the game assets, and creature looks come from
-crystalserver's monster files; rerun after outfits, mounts or creatures are added to the catalog:
+`creatures.json` (bestiary / bosstiary key and race id → monster looktype and colours). They are
+packed from the frames tibiajs's qtclient extracts from the game assets, and creature looks come
+from crystalserver's monster files (matched by `raceId`); rerun after outfits, mounts or creatures
+are added to the catalog:
 
 ```bash
 cd apps/web && python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
