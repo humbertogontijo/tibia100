@@ -4,6 +4,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar, characterMeta } from '../components/CharacterBits'
 import { CompletionRadar } from '../components/Completion'
 import { IconAlert, IconChevronDown, IconPaste, IconPlus, IconSearch, IconShare, IconSwap } from '../components/icons'
+import { EntryDetailsProvider, openRowProps, useOpenEntry } from '../components/EntryDetails'
 import { PasteCharacterDialog, ShareDialog } from '../components/ShareCharacter'
 import { Menu, RarityCell, Segmented, TierBadge } from '../components/ui'
 import { holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
@@ -149,14 +150,16 @@ export function ComparePage() {
             </div>
           </div>
 
-          <Diff
-            catalog={catalog}
-            metric={metric}
-            a={a}
-            b={b}
-            mobileCol={mobileCol}
-            setMobileCol={setMobileCol}
-          />
+          <EntryDetailsProvider catalog={catalog} compare={[a, b]}>
+            <Diff
+              catalog={catalog}
+              metric={metric}
+              a={a}
+              b={b}
+              mobileCol={mobileCol}
+              setMobileCol={setMobileCol}
+            />
+          </EntryDetailsProvider>
         </>
       )}
     </div>
@@ -650,15 +653,26 @@ function Diff({
       </div>
       <div className="venn">
         {cols.map((c) => (
-          <Column key={c.id} title={c.title} items={c.items} hiddenOnMobile={mobileCol !== c.id} />
+          <Column key={c.id} metric={metric} title={c.title} items={c.items} hiddenOnMobile={mobileCol !== c.id} />
         ))}
       </div>
     </section>
   )
 }
 
-function Column({ title, items, hiddenOnMobile }: { title: string; items: Item[]; hiddenOnMobile: boolean }) {
+function Column({
+  metric,
+  title,
+  items,
+  hiddenOnMobile,
+}: {
+  metric: Metric
+  title: string
+  items: Item[]
+  hiddenOnMobile: boolean
+}) {
   const [all, setAll] = useState(false)
+  const openEntry = useOpenEntry()
   const shown = all ? items : items.slice(0, COLUMN_LIMIT)
   const t = useT()
   return (
@@ -673,7 +687,11 @@ function Column({ title, items, hiddenOnMobile }: { title: string; items: Item[]
           shown.map(({ entry, pct }) => {
             const tier = tierOf(pct)
             return (
-              <div key={entry.key} className={`entry readonly tier-${tier}`}>
+              <div
+                key={entry.key}
+                className={`entry readonly tier-${tier}`}
+                {...openRowProps(openEntry ? () => openEntry({ metric, key: entry.key }) : null)}
+              >
                 <div className="title" style={{ minWidth: 0 }}>
                   <span className="nm">{entry.name}</span>
                   {tier !== 'common' && <TierBadge tier={tier} />}

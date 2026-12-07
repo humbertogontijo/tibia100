@@ -1212,6 +1212,13 @@ main {
 .entry.readonly {
   cursor: default;
 }
+.entry[data-openable] {
+  cursor: pointer;
+}
+.entry[data-openable]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
 .entry.owned {
   background: color-mix(in srgb, var(--tier) 6%, transparent);
 }
@@ -2383,6 +2390,23 @@ a > svg,
   font-size: 13px;
   font-weight: 600;
   color: var(--ok);
+}
+.details-owners {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.details-owners li {
+  display: grid;
+  gap: 4px;
+}
+.details-owners li.has {
+  color: var(--ok);
+  font-weight: 600;
 }
 
 /* ---- tools: creature checker -------------------------------------------------------- */

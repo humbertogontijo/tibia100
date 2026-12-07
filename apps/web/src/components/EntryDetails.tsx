@@ -79,6 +79,7 @@ export function EntryDetailsDialog({
   onClose,
   owned,
   ownedStep,
+  owners,
 }: {
   catalog: Catalog
   metric: Metric
@@ -88,6 +89,8 @@ export function EntryDetailsDialog({
   owned?: boolean
   /** Bestiary / bosstiary: the character's step (-1 or undefined: unknown). */
   ownedStep?: number
+  /** Comparing: whether each character has it (and its step; -1 unknown). Replaces `owned`. */
+  owners?: EntryOwner[]
 }) {
   useLang()
   if (!entry) return null
@@ -148,6 +151,24 @@ export function EntryDetailsDialog({
               {t('details.addonCounts', { outfit: outfit.holders, a1: outfit.addons[0], a2: outfit.addons[1] })}
               {outfit.addonRule === 'one' ? ` ${t('details.onlyOne')}` : ` · ${t('details.both', { n: outfit.addons[2] })}`}
             </p>
+          )}
+          {owners && (
+            <ul className="details-owners">
+              {owners.map((o, i) => (
+                <li key={i} className={o.owned ? 'has' : undefined}>
+                  <span>
+                    {o.owned ? '✓ ' : '✗ '}
+                    {t(o.owned ? 'details.ownerHas' : 'details.ownerLacks', { name: o.name })}
+                  </span>
+                  {creature && o.owned &&
+                    (o.step != null && o.step >= 0 ? (
+                      <StepBar metric={creature} step={o.step} />
+                    ) : (
+                      <span className="step-unknown">{t('details.ownerStepUnknown')}</span>
+                    ))}
+                </li>
+              ))}
+            </ul>
           )}
           {creature && owned && (
             <div style={{ marginTop: 8 }}>
@@ -361,6 +382,16 @@ function StepReach({ metric, steps, population }: { metric: CreatureMetric; step
   )
 }
 
+/** One compared character's hold on an entry. */
+export type EntryOwner = { name: string; owned: boolean; step?: number }
+
+function ownerOf(c: Character, target: EntryTarget): EntryOwner {
+  const m = target.metric
+  const owned = m === 'outfit' ? target.key in c.outfit : c[m].includes(target.key)
+  const step = owned && isCreatureMetric(m) ? (c.steps?.[m]?.[target.key] ?? -1) : undefined
+  return { name: c.name, owned, step }
+}
+
 /** Something to open in the details dialog: a catalog entry by list and key. */
 export type EntryTarget = { metric: Metric; key: string }
 
@@ -376,10 +407,13 @@ export const useOpenEntry = () => useContext(OpenEntry)
 export function EntryDetailsProvider({
   catalog,
   character,
+  compare,
   children,
 }: {
   catalog: Catalog
   character?: Character
+  /** Two characters side by side: the dialog says which of them has it. */
+  compare?: Character[]
   children: ReactNode
 }) {
   const [target, setTarget] = useState<EntryTarget | null>(null)
@@ -387,10 +421,11 @@ export function EntryDetailsProvider({
   let owned: boolean | undefined
   let ownedStep: number | undefined
   if (target && character) {
-    const m = target.metric
-    owned = m === 'outfit' ? target.key in character.outfit : character[m].includes(target.key)
-    if (owned && isCreatureMetric(m)) ownedStep = character.steps?.[m]?.[target.key] ?? -1
+    const o = ownerOf(character, target)
+    owned = o.owned
+    ownedStep = o.step
   }
+  const owners = target && compare ? compare.map((c) => ownerOf(c, target)) : undefined
   return (
     <OpenEntry.Provider value={setTarget}>
       {children}
@@ -401,6 +436,7 @@ export function EntryDetailsProvider({
         onClose={() => setTarget(null)}
         owned={owned}
         ownedStep={ownedStep}
+        owners={owners}
       />
     </OpenEntry.Provider>
   )
