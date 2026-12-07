@@ -16,7 +16,6 @@ import {
   lastServerSaveMs,
   parseBootTime,
   schedule,
-  serverParts,
   type BootTime,
   type CreatureCheck,
 } from '../lib/creatureChecks'
@@ -203,9 +202,7 @@ function CreatureChecker() {
     }
   }, [soonest, now])
 
-  const serverNow = serverParts(now)
   const bootLocal = timeFmt.format(plan.anchorMs)
-  const setBootNow = () => setManualBoot(serverNow)
   const bootHint = (() => {
     if (!auto) return 'Using the time you set.'
     if (!world) return 'Pick your world to use the boot time detected after server save.'
@@ -223,7 +220,7 @@ function CreatureChecker() {
       <div className="checker-controls">
         <section className="card card-pad stack gap-12">
           <h2 className="section-title">Server boot</h2>
-          <div className="row gap-8 wrap">
+          <div className="row gap-8 wrap" style={{ alignItems: 'flex-end' }}>
             <label className="field" style={{ flex: '1 1 140px' }}>
               <span className="field-label">World</span>
               <select className="select" value={world} onChange={(e) => update({ world: e.target.value, bootMode: 'auto' })}>
@@ -250,7 +247,7 @@ function CreatureChecker() {
               </select>
             </label>
             <label className="field" style={{ flex: '1 1 140px' }}>
-              <span className="field-label">Boot time (server time, CET/CEST)</span>
+              <span className="field-label">Boot time (CET/CEST)</span>
               <input
                 className="input num"
                 type="time"
@@ -263,16 +260,13 @@ function CreatureChecker() {
               />
             </label>
           </div>
-          <div className="row gap-8 wrap">
-            <button type="button" className="btn btn-sm" onClick={setBootNow}>
-              Server is up now
-            </button>
-            {!auto && (
+          {!auto && (
+            <div className="row gap-8 wrap">
               <button type="button" className="btn btn-sm btn-ghost" onClick={() => update({ bootMode: 'auto' })}>
                 Use detected boot
               </button>
-            )}
-          </div>
+            </div>
+          )}
           <p className="field-hint">
             {bootHint}
             {!(auto && detected) && ` Last boot ${bootLocal} your time.`}
