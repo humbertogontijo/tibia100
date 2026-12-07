@@ -1,21 +1,4 @@
-/* Tibia Observer UI (site tool + extension pages). Builds on styles.css tokens and classes. */
-
-.obs-popup {
-  width: 420px;
-  box-sizing: border-box;
-  padding: 12px;
-}
-.obs-popup .card-pad {
-  padding: 16px;
-}
-.obs-popup-head {
-  padding: 2px 4px;
-}
-.obs-extension {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 16px 96px;
-}
+/* Tibia Observer UI (account page). Builds on styles.css tokens and classes. */
 
 .input.obs-token {
   flex: 0 0 auto;
@@ -48,14 +31,6 @@
 }
 .obs-flags {
   justify-content: flex-end;
-}
-.obs-popup .obs-row {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
-}
-.obs-popup .obs-flags {
-  justify-content: flex-start;
 }
 
 .obs-section > summary {
@@ -119,6 +94,3 @@
   border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
 }
 
-.obs-update a:not(.btn) {
-  color: var(--accent);
-}

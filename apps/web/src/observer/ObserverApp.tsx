@@ -1,9 +1,9 @@
 /**
  * Tibia Observer: link a Tibia account and let Tibia100 watch the worlds your characters play on
  * (mini world changes, raids, events). The full rule editor, alert filters and accounts sit behind
- * "Advanced". Rendered by the site's account page and by the extension's own popup/page. All
- * Observer traffic goes through `send`: the site's in-page engine (./engine) or the extension's
- * background script, whichever keeps the session token.
+ * "Advanced". Rendered by the site's account page. All
+ * Observer traffic goes through `send`, the site's in-page engine (./engine), which keeps the
+ * session token.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import {
@@ -32,7 +32,6 @@ import {
   type DesktopCategory,
   type DesktopPrefs,
   type DynamicClientSettings,
-  type ExtensionUpdate,
   type ExploredAreaData,
   type MiniWorldChange,
   type NotificationSettings,
@@ -42,18 +41,16 @@ import {
   type WorldData,
   type WorldTypeId,
 } from '@tibia100/tibia-observer'
-import { IconAlert, IconCheck, IconDownload, IconExternal, IconPlus, IconTrash } from '../components/icons'
+import { IconAlert, IconCheck, IconExternal, IconPlus, IconTrash } from '../components/icons'
 import './observer.css'
-import { labels, locale, t, tr, useLang, type MessageKey } from '../i18n'
+import { labels, locale, t, useLang, type MessageKey } from '../i18n'
 
-export type ObserverSurface = 'site' | 'extension' | 'popup'
-
-/** Subscribe to "the extension's Observer data changed" (new poll result, synced rules…); returns an unsubscribe. */
+/** Subscribe to "the Observer data changed" (new poll result, synced rules…); returns an unsubscribe. */
 export type ListenForChanges = (fn: () => void) => () => void
 
 const Listen = createContext<ListenForChanges | undefined>(undefined)
 
-/** Re-run `fn` whenever the extension's data changes. */
+/** Re-run `fn` whenever the Observer data changes. */
 function useOnChange(fn: () => void) {
   const listen = useContext(Listen)
   useEffect(() => listen?.(fn), [listen, fn])
@@ -61,13 +58,8 @@ function useOnChange(fn: () => void) {
 
 type Props = {
   send: BridgeSend
-  surface: ObserverSurface
-  /** Extension pages only: ask the browser for access to observer.tibia.com / www.tibia.com. */
-  requestHostAccess?: () => Promise<boolean>
-  /** How this surface hears about changes: the content script's event on the site, storage events in the extension. */
+  /** How the UI hears about changes made elsewhere (a poll, another tab). */
   listen?: ListenForChanges
-  /** Popup only: open the full-size page. */
-  openFullPage?: () => void
 }
 
 const TABS = [
@@ -135,7 +127,7 @@ function ErrorBanner({ error }: { error: string | null }) {
   )
 }
 
-export function ObserverApp({ send, surface, listen, requestHostAccess, openFullPage }: Props) {
+export function ObserverApp({ send, listen }: Props) {
   const [state, setState] = useState<ObserverState | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [tab, setTab] = useState<Tab>('home')
@@ -147,33 +139,19 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
   useEffect(() => listen?.(() => void refreshState()), [listen, refreshState])
 
   if (!state) {
-    return error ? <ErrorBanner error={error} /> : <p className="muted">{surface === 'site' ? t('obs.loading') : t('obs.connectingExt')}</p>
+    return error ? <ErrorBanner error={error} /> : <p className="muted">{t('obs.loading')}</p>
   }
 
   const shell = (children: ReactNode) => (
     <Listen.Provider value={listen}>
-    <div className={`obs obs-${surface} stack gap-16`}>
-      {surface === 'popup' && (
-        <div className="row gap-8 obs-popup-head">
-          <b className="grow">Tibia Observer</b>
-          {openFullPage && (
-            <button type="button" className="btn btn-sm btn-ghost" onClick={openFullPage}>
-              {t('obs.openFull')} <IconExternal />
-            </button>
-          )}
-        </div>
-      )}
-      {state.update && <UpdateBanner send={send} update={state.update} current={state.version} surface={surface} />}
+    <div className="obs obs-site stack gap-16">
       {children}
     </div>
     </Listen.Provider>
   )
 
-  if (!state.hostAccess.observer || !state.hostAccess.tibia) {
-    return shell(<HostAccess state={state} requestHostAccess={requestHostAccess} onDone={refreshState} />)
-  }
   if (!state.linked || state.expired) {
-    return shell(<LinkCard send={send} surface={surface} expired={state.expired} onLinked={setState} />)
+    return shell(<LinkCard send={send} expired={state.expired} onLinked={setState} />)
   }
 
   const home = <Home send={send} state={state} onChange={setState} />
@@ -198,102 +176,9 @@ export function ObserverApp({ send, surface, listen, requestHostAccess, openFull
   )
 }
 
-// ---- extension update ----------------------------------------------------------------------
-
-const isFirefox = typeof navigator !== 'undefined' && /firefox/i.test(navigator.userAgent)
-
-function UpdateBanner({ send, update, current, surface }: { send: BridgeSend; update: ExtensionUpdate; current: string; surface: ObserverSurface }) {
-  const [step, setStep] = useState<'idle' | 'downloaded' | 'reloading'>('idle')
-  const [error, setError] = useState<string | null>(null)
-  const firefoxSigned = isFirefox && !!update.xpiUrl
-  const download = (firefoxSigned ? update.xpiUrl : update.zipUrl) ?? update.url
-  const reload = () => {
-    setStep('reloading')
-    send({ type: 'reloadExtension' }).then(
-      // The site's bridge dies with the old extension; reload the page to reconnect.
-      () => {
-        if (surface === 'site') window.setTimeout(() => location.reload(), 1500)
-      },
-      (e: unknown) => setError(message(e)),
-    )
-  }
-  return (
-    <div className="banner banner-accent obs-update">
-      <IconDownload />
-      <div className="stack gap-8 grow">
-        <span>
-          <b>{t('obs.updateOut', { v: update.version })}</b> <span className="muted">{t('obs.youHave', { v: current })}</span>{' '}
-          <a href={update.url} target="_blank" rel="noreferrer">
-            {t('obs.whatsNew')}
-          </a>
-        </span>
-        {step === 'idle' && (
-          <a className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} href={download} target="_blank" rel="noreferrer" onClick={() => setStep('downloaded')}>
-            <IconDownload /> {t('obs.update')}
-          </a>
-        )}
-        {step === 'downloaded' &&
-          (firefoxSigned ? (
-            <span className="small">{t('obs.firefox')}</span>
-          ) : (
-            <div className="stack gap-8">
-              <span className="small">{t('obs.unzip')}</span>
-              <button type="button" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} onClick={reload}>
-                {t('obs.reloadExt')}
-              </button>
-              <span className="field-hint">
-                {tr('obs.extBack', { url: <code>chrome://extensions</code> })}
-              </span>
-            </div>
-          ))}
-        {step === 'reloading' && <span className="small">{t('obs.reloading')}</span>}
-        {error && <span className="small">{error}</span>}
-      </div>
-    </div>
-  )
-}
-
 // ---- setup ---------------------------------------------------------------------------------
 
-function HostAccess({
-  state,
-  requestHostAccess,
-  onDone,
-}: {
-  state: ObserverState
-  requestHostAccess?: () => Promise<boolean>
-  onDone: () => void
-}) {
-  const [error, setError] = useState<string | null>(null)
-  return (
-    <section className="card card-pad stack gap-12">
-      <h2 className="section-title">{t('obs.allowTitle')}</h2>
-      <p className="muted">
-        {tr(state.hostAccess.tibia ? 'obs.allowText' : 'obs.allowTextBoth', { host: <b>observer.tibia.com</b> })}
-      </p>
-      {requestHostAccess ? (
-        <button
-          type="button"
-          className="btn btn-primary"
-          style={{ alignSelf: 'flex-start' }}
-          onClick={() =>
-            requestHostAccess().then(
-              (ok) => (ok ? onDone() : setError(t('obs.notGranted'))),
-              (e: unknown) => setError(message(e)),
-            )
-          }
-        >
-          {t('obs.allow')}
-        </button>
-      ) : (
-        <p className="field-hint">{t('obs.allowHint')}</p>
-      )}
-      <ErrorBanner error={error} />
-    </section>
-  )
-}
-
-function LinkCard({ send, surface, expired, onLinked }: { send: BridgeSend; surface: ObserverSurface; expired: boolean; onLinked: (s: ObserverState) => void }) {
+function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: boolean; onLinked: (s: ObserverState) => void }) {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -354,9 +239,7 @@ function LinkCard({ send, surface, expired, onLinked }: { send: BridgeSend; surf
       </ol>
       <ErrorBanner error={error} />
       <p className="field-hint">
-        {surface === 'site'
-          ? t('obs.privacySite')
-          : t('obs.privacyExt')}
+        {t('obs.privacySite')}
       </p>
     </section>
   )
@@ -417,9 +300,7 @@ function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverStat
           <span>{t('obs.desktopToggle')}</span>
         </label>
         <p className="field-hint">
-          {state.version === 'site'
-            ? t('obs.desktopSite')
-            : t('obs.desktopExt')}
+          {t('obs.desktopSite')}
         </p>
         <div className="divider" />
         <label className="toggle">
@@ -1320,9 +1201,7 @@ function Alerts({ send, state, onChange }: { send: BridgeSend; state: ObserverSt
       <div>
         <h2 className="section-title">{t('obs.tabAlerts')}</h2>
         <p className="muted small">
-          {state.version === 'site'
-            ? t('obs.alertsSite')
-            : t('obs.alertsExt')}
+          {t('obs.alertsSite')}
         </p>
       </div>
       <label className="toggle">

@@ -29,7 +29,7 @@ function publish(next: ObserverLive) {
   for (const l of listeners) l()
 }
 
-/** Read state and the latest notifications from the extension (cheap: no Observer call). */
+/** Read state and the latest notifications from the engine (cheap: no Observer call). */
 function load(): Promise<void> {
   if (inflight) {
     again = true

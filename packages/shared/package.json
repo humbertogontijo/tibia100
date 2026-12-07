@@ -1,33 +1,21 @@
 {
   "name": "@tibia100/shared",
   "version": "0.0.0",
-  "private": true,
-  "type": "module",
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "typescript": "^6.0.3"
+  },
   "exports": {
     ".": "./src/index.ts",
-    "./catalog-lookup": "./src/catalog/catalogLookup.ts",
     "./catalog/creatureSlug": "./src/catalog/creatureSlug.ts",
     "./catalog/wikiCatalogTypes": "./src/catalog/wikiCatalogTypes.ts",
     "./catalog/achievementCatalogLookup": "./src/catalog/achievementCatalogLookup.ts",
-    "./catalog/questCatalogLookup": "./src/catalog/questCatalogLookup.ts",
-    "./snowflake": "./src/snowflake.ts",
-    "./snowflakeCodec": "./src/snowflakeCodec.ts",
-    "./tibia": "./src/tibia.ts",
-    "./wikiMarkup": "./src/wikiMarkup.ts",
     "./completion": "./src/completion.ts"
   },
+  "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test src"
   },
-  "dependencies": {
-    "cheerio": "^1.2.0",
-    "croner": "^10.0.1",
-    "zod": "^4.3.6"
-  },
-  "devDependencies": {
-    "@types/bun": "^1.3.13",
-    "domhandler": "^6.0.1",
-    "typescript": "^6.0.3"
-  }
+  "type": "module"
 }

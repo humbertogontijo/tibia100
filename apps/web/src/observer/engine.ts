@@ -1,6 +1,5 @@
 /**
- * Tibia Observer in the site itself, no extension: what the extension's background script did,
- * running in the page. Observer calls go through the tibia100 Worker proxy (observer.tibia.com sends
+ * Tibia Observer in the site itself, running in the page. Observer calls go through the tibia100 Worker proxy (observer.tibia.com sends
  * no CORS headers). The session lives in this browser's localStorage and never reaches our servers
  * beyond passing through the proxy.
  *
@@ -151,8 +150,6 @@ const call = <K extends ObserverEndpointKey>(key: K, opts: CallOpts<K> = {} as C
 function state(): ObserverState {
   const s = store.get()
   return {
-    version: 'site',
-    update: null,
     linked: !!s.session,
     expired: !!s.session?.expired,
     linkedAt: s.session?.linkedAt ?? null,
@@ -162,7 +159,6 @@ function state(): ObserverState {
     limits: s.cache?.limits ?? null,
     desktop: desktopPrefs(s),
     lastPoll: s.lastPoll ?? null,
-    hostAccess: { observer: true, tibia: true },
     watch: s.watch ?? EMPTY_WATCH,
     advanced: !!s.advanced,
   }
@@ -496,18 +492,12 @@ async function handle(req: BridgeRequest): Promise<unknown> {
     case 'pollNow':
       await poll()
       return state()
-    case 'checkUpdate':
-      return state()
-    case 'reloadExtension':
-      return true
-    case 'tibiaAchievementsPage':
-      throw new BridgeError(t('eng.needsExt'), 'bad')
     default:
       throw new BridgeError('Unknown request', 'bad')
   }
 }
 
-/** Same contract as the extension bridge: resolves with the data, throws {@link BridgeError}. */
+/** Resolves with the data, throws {@link BridgeError}. */
 export const observerSend: BridgeSend = async (req) => {
   try {
     return (await handle(req)) as never

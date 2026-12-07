@@ -16,7 +16,7 @@ import type {
   UserSettings,
 } from './types'
 
-/** A character saved on the tibia100 site (the site sends these to the extension). */
+/** A character saved on the tibia100 site (the site sends these to the engine). */
 export type SiteCharacter = { name: string; world: string }
 
 export type WatchSource = 'site' | 'account'
@@ -27,7 +27,7 @@ export type WatchedWorld = {
   characters: string[]
 }
 
-/** What the extension last did about managed rules; shown in the UI. */
+/** What the engine last did about managed rules; shown in the UI. */
 export type WatchStatus = {
   worlds: WatchedWorld[]
   /** Worlds that have a managed rule of each kind. */

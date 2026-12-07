@@ -9,7 +9,8 @@ import { Menu, RarityCell, Segmented, TierBadge } from '../components/ui'
 import { holderPct, METRIC_LABEL, METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ownedCount, useCharacters, type Character } from '../data/characters'
-import { auctionRef, formatRef, localRef, nameRef, parseRef, useLookedUp, type CompareRef, type LookedUp } from '../data/lookedUp'
+import { auctionRef, formatRef, localRef, parseRef, searchBazaar, useLookedUp, type CompareRef, type LookedUp } from '../data/lookedUp'
+import { characterFromBazaar, normalizeName, type BazaarMatch } from '../data/lookup'
 import { completionOf, formatCompletion, PART_LABEL, PARTS } from '../lib/completion'
 import { useCountResets, useScoreParts } from '../data/prefs'
 import { byRarity, outfitPct, ownedSet } from '../lib/insights'
@@ -73,29 +74,10 @@ export function ComparePage() {
     if (nb) next.set('b', nb)
     setParams(next, { replace: true })
   }
-  // A name search becomes the auction it found, so the link stays on that sale.
-  const canonical = (side: 'a' | 'b', id: string, look: LookedUp | null) => {
-    if (!params.has(side)) return null
-    return look?.state === 'found' && look.match.auctionId > 0 ? auctionRef(look.match.auctionId) : id
-  }
-  const wantA = canonical('a', idA, lookA)
-  const wantB = canonical('b', idB, lookB)
-  useEffect(() => {
-    if ((wantA ?? null) === params.get('a') && (wantB ?? null) === params.get('b')) return
-    const next = new URLSearchParams()
-    if (wantA) next.set('a', wantA)
-    if (wantB) next.set('b', wantB)
-    setParams(next, { replace: true })
-  }, [wantA, wantB, params, setParams])
   // Picking the character that is already on the other side swaps the two.
   const pick = (slot: Slot, id: string) => {
     if (slot === 'a') setPair(id, id === idB ? idA : idB)
     else setPair(id === idA ? idB : idA, id)
-  }
-  // A name search uses the saved character of that name if there is one, else the Char Bazaar.
-  const lookUp = (slot: Slot, name: string) => {
-    const saved = characters.find((c) => sameName(c.name, name))
-    pick(slot, saved ? localRef(saved.id) : nameRef(name))
   }
 
   return (
@@ -117,7 +99,6 @@ export function ComparePage() {
           characters={characters}
           notAdded={notAdded}
           onPick={(id) => pick('a', id)}
-          onLookUp={(name) => lookUp('a', name)}
         />
         <button
           type="button"
@@ -138,7 +119,6 @@ export function ComparePage() {
           characters={characters}
           notAdded={notAdded}
           onPick={(id) => pick('b', id)}
-          onLookUp={(name) => lookUp('b', name)}
         />
       </div>
 
@@ -147,18 +127,7 @@ export function ComparePage() {
       ) : lookA?.state === 'missing' || lookB?.state === 'missing' ? (
         <div className="card empty">
           <h3>{t('cmp.needTwo')}</h3>
-          <p>{t('cmp.notFoundText', { name: (lookA?.state === 'missing' ? lookA : lookB)!.name })}</p>
-          <Link
-            to={`/add?${new URLSearchParams({
-              name: (lookA?.state === 'missing' ? lookA : lookB)!.name,
-              cmp: lookA?.state === 'missing' ? 'a' : 'b',
-              ...((lookA?.state === 'missing' ? idB : idA) ? { other: lookA?.state === 'missing' ? idB : idA } : {}),
-            })}`}
-            className="btn btn-primary"
-            style={{ marginTop: 14 }}
-          >
-            <IconPlus /> {t('acct.addCharacter')}
-          </Link>
+          <p>{t('cmp.auctionMissing', { name: (lookA?.state === 'missing' ? lookA : lookB)!.name })}</p>
         </div>
       ) : !a || !b ? (
         <div className="card empty">
@@ -195,10 +164,10 @@ export function ComparePage() {
 }
 
 /**
- * One side of the comparison: the chosen character (or an empty slot) opening a menu with a name
- * search (any character sold on the Char Bazaar, compared without saving it), your characters, the
- * ones shared with you, and, with Observer linked, the ones on your Tibia account that aren't added
- * yet. Adding or pasting from here puts the new character in this slot. Once a character is chosen,
+ * One side of the comparison: the chosen character (or an empty slot) opening a menu with your
+ * characters, the ones shared with you and, with Observer linked, the ones on your Tibia account that
+ * aren't added yet. Typing a name filters those and finds its Char Bazaar sale, which can be picked
+ * as is (`auction:<id>`, compared without saving it). Adding or pasting from here puts the new character in this slot. Once a character is chosen,
  * it can be shared from here too.
  */
 function CompareSlot({
@@ -210,7 +179,6 @@ function CompareSlot({
   characters,
   notAdded,
   onPick,
-  onLookUp,
 }: {
   slot: Slot
   character: Character | undefined
@@ -223,7 +191,6 @@ function CompareSlot({
   /** Characters on the linked Tibia account that aren't saved here yet. */
   notAdded: CharacterData[]
   onPick: (id: string) => void
-  onLookUp: (name: string) => void
 }) {
   const { catalog } = useCatalogState()
   const [parts] = useScoreParts()
@@ -233,12 +200,29 @@ function CompareSlot({
   const [query, setQuery] = useState('')
   const t = useT()
 
+  const found = useBazaarSearch(catalog, query)
+
   const scored = useMemo(
     () => characters.map((c) => ({ c, ratio: catalog ? completionOf(catalog, c, parts, resets).ratio : null })),
     [catalog, characters, parts, resets],
   )
-  const mine = scored.filter((x) => x.c.source.kind !== 'shared').sort((x, y) => (y.ratio ?? 0) - (x.ratio ?? 0))
-  const friends = scored.filter((x) => x.c.source.kind === 'shared')
+  // Typing filters the lists below; the Char Bazaar result, if any, goes on top.
+  const q = normalizeName(query)
+  const hit = (name: string) => !q || normalizeName(name).includes(q)
+  const shown = scored.filter((x) => hit(x.c.name))
+  const mine = shown.filter((x) => x.c.source.kind !== 'shared').sort((x, y) => (y.ratio ?? 0) - (x.ratio ?? 0))
+  const friends = shown.filter((x) => x.c.source.kind === 'shared')
+  const account = notAdded.filter((o) => hit(o.name))
+  const close = () => {
+    setQuery('')
+    // The search field's clicks don't close the menu, so click outside it.
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+  }
+  const pickAuction = (m: BazaarMatch) => {
+    onPick(auctionRef(m.auctionId))
+    close()
+  }
   const match = lookedUp?.state === 'found' ? lookedUp.match : null
   const ratio = character && catalog ? completionOf(catalog, character, parts, resets).ratio : null
 
@@ -335,14 +319,14 @@ function CompareSlot({
             role="search"
             onClick={(e) => e.stopPropagation()}
             onSubmit={(e) => {
+              // Enter takes the only Char Bazaar match, or the only saved character left.
               e.preventDefault()
-              const name = query.trim()
-              if (!name) return
-              setQuery('')
-              onLookUp(name)
-              // Close the menu: the form's clicks don't, so blur and click outside it.
-              ;(document.activeElement as HTMLElement | null)?.blur()
-              document.body.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))
+              if (found?.state === 'found') return pickAuction(found.match)
+              const only = [...mine, ...friends]
+              if (q && only.length === 1 && !account.length) {
+                onPick(localRef(only[0]!.c.id))
+                close()
+              }
             }}
           >
             <label className="sr-only" htmlFor={`cmp-search-${slot}`}>
@@ -357,21 +341,39 @@ function CompareSlot({
               autoComplete="off"
               autoFocus
             />
-            <button type="submit" className="btn btn-icon" aria-label={t('cmp.lookupGo')} disabled={!query.trim()}>
-              <IconSearch />
-            </button>
             <p className="muted small">{t('cmp.lookupHint')}</p>
           </form>
+          {found && (
+            <div className="switcher-pop">
+              <div className="switcher-group">{t('cmp.onBazaar')}</div>
+              {found.state === 'found' ? (
+                <BazaarResult
+                  match={found.match}
+                  active={auctionRef(found.match.auctionId) === slotRef}
+                  other={auctionRef(found.match.auctionId) === otherId}
+                  onPick={() => pickAuction(found.match)}
+                />
+              ) : (
+                <p className="muted small cmp-search-note" role="status">
+                  {found.state === 'loading'
+                    ? t('cmp.looking')
+                    : found.state === 'missing'
+                      ? t('cmp.notFoundName', { name: query.trim() })
+                      : t('cmp.lookupFailed')}
+                </p>
+              )}
+            </div>
+          )}
           <div className="menu-sep" />
-          {(mine.length > 0 || friends.length > 0 || notAdded.length > 0) && (
+          {(mine.length > 0 || friends.length > 0 || account.length > 0) && (
             <>
               <div className="switcher-pop">
                 {mine.length > 0 && <div className="switcher-group">{t('cmp.yours')}</div>}
                 {mine.map(item)}
                 {friends.length > 0 && <div className="switcher-group">{t('acct.sharedWithYou')}</div>}
                 {friends.map(item)}
-                {notAdded.length > 0 && <div className="switcher-group">{t('cmp.onAccount')}</div>}
-                {notAdded.map((o) => (
+                {account.length > 0 && <div className="switcher-group">{t('cmp.onAccount')}</div>}
+                {account.map((o) => (
                   <Link key={o.characterId} to={addLink(o.name)} role="menuitem" className="menu-link switcher-item">
                     <span className="avatar avatar-sm">
                       <IconPlus />
@@ -425,6 +427,79 @@ function CompareSlot({
 }
 
 /** Both scores and the counted parts, side by side. */
+type BazaarSearch =
+  | { state: 'loading' }
+  | { state: 'found'; match: BazaarMatch }
+  | { state: 'missing' }
+  | { state: 'error' }
+
+/**
+ * The Char Bazaar sale of the typed name (the archive is keyed by exact name), looked up once typing
+ * pauses. Null until there is something to look up.
+ */
+function useBazaarSearch(catalog: Catalog | null, query: string): BazaarSearch | null {
+  const key = normalizeName(query)
+  const [result, setResult] = useState<{ key: string; value: BazaarSearch } | null>(null)
+  useEffect(() => {
+    if (!catalog || key.length < 2) return
+    let live = true
+    const timer = setTimeout(() => {
+      searchBazaar(catalog, key).then(
+        (match) =>
+          live &&
+          setResult({ key, value: match && match.auctionId > 0 ? { state: 'found', match } : { state: 'missing' } }),
+        () => live && setResult({ key, value: { state: 'error' } }),
+      )
+    }, 300)
+    return () => {
+      live = false
+      clearTimeout(timer)
+    }
+  }, [catalog, key])
+  if (!catalog || key.length < 2) return null
+  return result?.key === key ? result.value : { state: 'loading' }
+}
+
+function BazaarResult({
+  match,
+  active,
+  other,
+  onPick,
+}: {
+  match: BazaarMatch
+  active: boolean
+  other: boolean
+  onPick: () => void
+}) {
+  const { catalog } = useCatalogState()
+  const t = useT()
+  const character = useMemo(() => characterFromBazaar(match), [match])
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      className={`switcher-item${active ? ' active' : ''}`}
+      aria-current={active || undefined}
+      onClick={onPick}
+    >
+      <Avatar catalog={catalog} character={character} small />
+      <span className="grow" style={{ minWidth: 0 }}>
+        <span className="switcher-name">{match.name}</span>
+        <span className="muted small switcher-meta">
+          {other
+            ? t('cmp.otherSide')
+            : [
+                ...characterMeta(character),
+                t('cmp.soldOn', {
+                  date: fmtDate(`${match.auctionDate}T12:00:00Z`, { year: 'numeric', month: 'short', day: 'numeric' }),
+                }),
+              ].join(' · ')}
+        </span>
+      </span>
+    </button>
+  )
+}
+
 function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; b: Character }) {
   const [parts] = useScoreParts()
   const [resets] = useCountResets()

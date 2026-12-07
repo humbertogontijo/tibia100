@@ -1819,19 +1819,16 @@ main {
 }
 .cmp-search {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
   gap: 6px;
   padding: 4px 4px 2px;
   width: min(360px, calc(100vw - 48px));
 }
 .cmp-search p {
-  grid-column: 1 / -1;
   padding: 0 2px;
 }
-.menu-pop .cmp-search button {
-  width: 40px;
-  justify-content: center;
-  border: 1px solid var(--border-strong);
+.cmp-search-note {
+  padding: 6px 10px 8px;
+  max-width: min(360px, calc(100vw - 48px));
 }
 .cmp-slot-pct {
   font-family: var(--font-brand);

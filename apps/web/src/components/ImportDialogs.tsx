@@ -23,7 +23,6 @@ import { outfitFullPct } from '../lib/insights'
 import { choiceCollisions, type QuestChoice } from '../lib/questChoices'
 import { formatPct, tierOf } from '../lib/rarity'
 import { creatureSprites, mountSprite, outfitSprite } from '../lib/sprites'
-import { pageSend, useExtension } from '../observer/bridge'
 import { IconAlert, IconCheck, IconExternal, IconMount, IconPaste, IconPlus, IconScroll, IconSearch, IconShirt, IconTrophy, IconX } from './icons'
 import { Dialog, Sprite, TierBadge } from './ui'
 import { fmt, t, tr, useT } from '../i18n'
@@ -57,34 +56,15 @@ export function AchievementImportDialog({
   const [result, setResult] = useState<AchievementPageResult | null>(null)
   const [error, setError] = useState<'plain' | 'empty' | null>(null)
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set())
-  const extension = useExtension()
-  const [fetching, setFetching] = useState(false)
-  const [fetchError, setFetchError] = useState<string | null>(null)
   const t = useT()
 
   function reset() {
     setResult(null)
     setError(null)
     setChosen(new Set())
-    setFetchError(null)
     setPicks({})
   }
 
-  /** With the tibia100 extension: read the page with the visitor's own tibia.com login. */
-  function fetchFromTibia() {
-    setFetching(true)
-    setFetchError(null)
-    pageSend({ type: 'tibiaAchievementsPage', name: character.name })
-      .then(({ html }) => {
-        const parsed = parseAchievementPage(html, catalog)
-        if (!parsed.listed) throw new Error(t('imp.noneListed', { name: character.name }))
-        setError(null)
-        setResult(parsed)
-        setChosen(new Set())
-      })
-      .catch((err: unknown) => setFetchError(err instanceof Error ? err.message : String(err)))
-      .finally(() => setFetching(false))
-  }
   const close = () => {
     reset()
     onClose()
@@ -238,21 +218,6 @@ export function AchievementImportDialog({
     >
       {!result ? (
         <div className="stack gap-16">
-          {extension && (
-            <div className="banner banner-accent">
-              <IconCheck />
-              <div className="stack gap-8 grow">
-                <span>
-                  <b>{t('imp.extFound')}</b> {t('imp.extRead', { name: character.name })}
-                </span>
-                <button type="button" className="btn btn-sm btn-primary" style={{ alignSelf: 'flex-start' }} disabled={fetching} onClick={fetchFromTibia}>
-                  {fetching ? t('imp.reading') : t('imp.importTibia')}
-                </button>
-                {fetchError && <span className="small">{fetchError}</span>}
-              </div>
-            </div>
-          )}
-          {extension && <p className="muted small">{t('imp.orCopy')}</p>}
           <ol className="howto">
             <li>
               <div>

@@ -2,7 +2,7 @@
  * Minimal browser client for observer.tibia.com.
  *
  * observer.tibia.com sends no CORS headers, so this only works where cross-origin requests are
- * allowed: an extension context with host permission for the API (or Bun/Node).
+ * allowed: the Worker proxy (or Bun/Node).
  */
 import { OBSERVER_API_VERSION, OBSERVER_CLIENT_VERSION, OBSERVER_ENDPOINTS, type ObserverEndpointKey } from './endpoints'
 import type {

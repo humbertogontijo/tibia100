@@ -2,7 +2,7 @@
  * Turn Observer's `/Account/allNotifications` into desktop notifications.
  *
  * Observer only returns what is currently active, with no "sent at", so every item gets a stable
- * key and the extension shows the ones it has not seen before.
+ * key and the engine shows the ones it has not seen before.
  */
 import type { AllNotifications } from './types'
 

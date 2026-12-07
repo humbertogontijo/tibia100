@@ -98,7 +98,7 @@ export function AccountPage() {
           Tibia Observer
         </h2>
         {status !== 'linked' && status !== 'loading' && <ObserverPromo compact />}
-        <ObserverApp send={observerSend} surface="site" listen={onObserverChange} />
+        <ObserverApp send={observerSend} listen={onObserverChange} />
       </section>
     </div>
   )

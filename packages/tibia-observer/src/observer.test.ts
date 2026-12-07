@@ -2,7 +2,6 @@ import { describe, expect, it } from 'bun:test'
 import { observerCall, observerUrl, normalizeAppToken, ObserverHttpError, parseExploredAreas } from './client'
 import { DESKTOP_CATEGORIES, desktopItems, pickNew, worldActivity, type DesktopCategory } from './notifications'
 import { normalizeUserSettings, ruleNameProblem } from './rules'
-import { newerRelease } from './version'
 import type { AllNotifications } from './types'
 
 const allOn = Object.fromEntries(DESKTOP_CATEGORIES.map((c) => [c, true])) as Record<DesktopCategory, boolean>
@@ -112,22 +111,6 @@ describe('rules', () => {
     expect(ruleNameProblem('Raids Bona', limits)).toBeNull()
     expect(ruleNameProblem('Raids: Bona', limits)).not.toBeNull()
     expect(ruleNameProblem('Much too long name', limits)).toBe('At most 10 characters.')
-  })
-})
-
-describe('newerRelease', () => {
-  const rel = (tag: string, extra: object = {}) => ({
-    tag_name: tag,
-    draft: false,
-    prerelease: false,
-    html_url: `https://x/${tag}`,
-    assets: [{ name: 'tibia100-extension.zip', browser_download_url: `https://x/${tag}.zip` }],
-    ...extra,
-  })
-  it('picks the newest extension release above the current version', () => {
-    const list = [rel('extension-v0.2.0'), rel('extension-v0.10.0'), rel('extension-v0.11.0', { prerelease: true }), rel('v9.0.0')]
-    expect(newerRelease(list, '0.1.0')).toEqual({ version: '0.10.0', url: 'https://x/extension-v0.10.0', zipUrl: 'https://x/extension-v0.10.0.zip', xpiUrl: null })
-    expect(newerRelease(list, '0.10.0')).toBeNull()
   })
 })
 

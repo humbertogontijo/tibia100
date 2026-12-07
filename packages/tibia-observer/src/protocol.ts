@@ -1,8 +1,6 @@
 /**
- * Messages between the tibia100 extension's background script and the pages that drive it
- * (the extension's own popup/page and, through a content script, the tibia100 site).
- *
- * The bearer token never leaves the background script: pages get state and data, not the token.
+ * Requests the site's Observer UI sends to the in-page engine (apps/web/src/observer/engine.ts),
+ * and what each one answers.
  */
 import type {
   AccountData,
@@ -21,30 +19,6 @@ import type {
 import type { DesktopCategory } from './notifications'
 import type { SiteCharacter, WatchStatus } from './managed'
 
-/** Tag on window.postMessage traffic between the site and the content script. */
-export const BRIDGE_PAGE = 'ttf-observer-page'
-export const BRIDGE_EXTENSION = 'ttf-observer-extension'
-/** `<html data-ttf-extension="<version>">` is set by the content script on the site. */
-export const BRIDGE_DATASET_KEY = 'ttfExtension'
-
-/** GitHub repo whose `extension-v*` releases carry the extension builds. */
-export const EXTENSION_REPO = 'humbertogontijo/tibia100'
-export const EXTENSION_TAG_PREFIX = 'extension-v'
-export const EXTENSION_RELEASES_URL = `https://github.com/${EXTENSION_REPO}/releases`
-/** Assets of the newest release (only extension releases are published in this repo). */
-export const EXTENSION_LATEST_ZIP = `${EXTENSION_RELEASES_URL}/latest/download/tibia100-extension.zip`
-export const EXTENSION_LATEST_XPI = `${EXTENSION_RELEASES_URL}/latest/download/tibia100-extension.xpi`
-
-/** A newer extension release than the one running. */
-export type ExtensionUpdate = {
-  version: string
-  /** Release page (notes). */
-  url: string
-  zipUrl: string | null
-  /** Firefox build signed by Mozilla, when the release has one. */
-  xpiUrl: string | null
-}
-
 export type DesktopPrefs = {
   enabled: boolean
   /** Minutes between checks. */
@@ -53,7 +27,6 @@ export type DesktopPrefs = {
 }
 
 export type ObserverState = {
-  version: string
   linked: boolean
   /** The session stopped working (Observer answered 401); link again. */
   expired: boolean
@@ -64,10 +37,6 @@ export type ObserverState = {
   limits: DynamicClientSettings | null
   desktop: DesktopPrefs
   lastPoll: { at: string; error: string | null } | null
-  /** Set when a newer release is out. */
-  update: ExtensionUpdate | null
-  /** Whether the extension may reach observer.tibia.com / www.tibia.com (Firefox asks separately). */
-  hostAccess: { observer: boolean; tibia: boolean }
   /** Worlds Tibia100 watches and the rules it keeps for them. */
   watch: WatchStatus
   /** Show the full rule editor, alert filters and accounts. */
@@ -101,11 +70,6 @@ export type BridgeRequest =
   | { type: 'setDesktop'; prefs: DesktopPrefs }
   | { type: 'testNotification' }
   | { type: 'pollNow' }
-  | { type: 'checkUpdate' }
-  /** Restart the extension so it loads files replaced on disk (unpacked installs). */
-  | { type: 'reloadExtension' }
-  /** Fetch a character's "Edit Character" page with the visitor's own tibia.com login. */
-  | { type: 'tibiaAchievementsPage'; name: string }
   /** The site's saved characters, most recently updated first; their worlds get managed rules. */
   | { type: 'syncSiteCharacters'; characters: SiteCharacter[] }
   /** Re-run the managed-rule sync now. */
@@ -125,9 +89,6 @@ export type BridgeResponseData = {
   setDesktop: ObserverState
   testNotification: true
   pollNow: ObserverState
-  checkUpdate: ObserverState
-  reloadExtension: true
-  tibiaAchievementsPage: { html: string; url: string }
   syncSiteCharacters: true
   syncWatch: ObserverState
   setAdvanced: ObserverState
@@ -137,14 +98,7 @@ export type BridgeResponseData = {
 /** The background's latest copy of Observer's active notifications; null when not linked. */
 export type ObserverLiveData = { all: AllNotifications; at: string } | null
 
-/** Extension storage keys whose changes the content script announces to the site as `changed`. */
-export const BRIDGE_WATCHED_KEYS = ['live', 'watch', 'session', 'cache', 'advanced', 'desktop'] as const
-
-export type BridgeErrorCode = 'notLinked' | 'expired' | 'loginFailed' | 'notLoggedIn' | 'noHostAccess' | 'http' | 'bad'
-
-export type BridgeResponse<T = unknown> =
-  | { ok: true; data: T }
-  | { ok: false; error: string; code?: BridgeErrorCode }
+export type BridgeErrorCode = 'notLinked' | 'expired' | 'loginFailed' | 'http' | 'bad'
 
 export class BridgeError extends Error {
   constructor(
@@ -155,15 +109,8 @@ export class BridgeError extends Error {
   }
 }
 
-/** A function that delivers one request to the background script. */
+/** A function that delivers one request to the engine. */
 export type BridgeSend = <R extends BridgeRequest>(req: R) => Promise<BridgeResponseData[R['type']]>
-
-/** Unwrap an envelope, throwing {@link BridgeError} on failure. */
-export function unwrap<T>(res: BridgeResponse<T> | undefined): T {
-  if (!res) throw new BridgeError('The extension did not answer. Reload the page and try again.')
-  if (!res.ok) throw new BridgeError(res.error, res.code)
-  return res.data
-}
 
 /** Typed `get`. */
 export function getResource<N extends ObserverResourceName>(
