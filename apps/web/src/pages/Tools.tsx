@@ -209,7 +209,7 @@ function CreatureChecker() {
   // Observer (once linked) reports it; the switch covers CipSoft moving it.
   const { catalog } = useCatalogState()
   const observerBewitched = isEventActive(useObserverLive().all, 'bewitched')
-  const bewitchedRun = eventRunAt(catalog?.event?.find((e) => e.key === 'bewitched')?.windows ?? [], now)
+  const bewitchedRun = eventRunAt(catalog?.event.find((e) => e.key === 'bewitched')?.windows ?? [], now)
   const seasonBewitched = bewitchedRun !== null
   const autoBewitched = observerBewitched || seasonBewitched
   const bewitched = prefs.bewitched || autoBewitched

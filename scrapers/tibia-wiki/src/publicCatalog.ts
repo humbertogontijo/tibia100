@@ -1,7 +1,6 @@
 import achievements from '../generated/v1/achievements'
 import bestiary from '../generated/v1/bestiary'
 import bosstiary from '../generated/v1/bosstiary'
-import items from '../generated/v1/items'
 import mounts from '../generated/v1/mounts'
 import outfits from '../generated/v1/outfits'
 import quests from '../generated/v1/quests'
@@ -29,7 +28,6 @@ export function getPublicWikiCatalog(): PublicWikiCatalog {
     bosstiary: [...(bosstiary as BosstiaryCatalogEntry[])],
     outfits: [...outfits],
     mounts: [...mounts],
-    items: [...items],
     quests: [...quests],
     updates: [...updates],
   }

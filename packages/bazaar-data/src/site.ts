@@ -11,60 +11,58 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import achievementsWiki from '../../../scrapers/tibia-wiki/generated/v1/achievements.ts'
-import bestiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bestiary.ts'
-import bosstiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bosstiary.ts'
-import mountsWiki from '../../../scrapers/tibia-wiki/generated/v1/mounts.ts'
-import outfitsWiki from '../../../scrapers/tibia-wiki/generated/v1/outfits.ts'
-import questsWiki from '../../../scrapers/tibia-wiki/generated/v1/quests.ts'
-import titlesWiki from '../../../scrapers/tibia-wiki/generated/v1/titles.ts'
-import updatesWiki from '../../../scrapers/tibia-wiki/generated/v1/updates.ts'
-import gemModsWiki from '../../../scrapers/tibia-wiki/generated/v1/gemMods.ts'
-import crystalSpawns from '../../../scrapers/game-ids/generated/spawns.json'
-import draptor from '../../../scrapers/game-ids/generated/draptor.json'
-import { wikiEvents } from '../../../scrapers/tibia-wiki/src/events.ts'
+import achievementsWiki from '@tibia100/tibia-wiki/generated/v1/achievements'
+import bestiaryWiki from '@tibia100/tibia-wiki/generated/v1/bestiary'
+import bosstiaryWiki from '@tibia100/tibia-wiki/generated/v1/bosstiary'
+import mountsWiki from '@tibia100/tibia-wiki/generated/v1/mounts'
+import outfitsWiki from '@tibia100/tibia-wiki/generated/v1/outfits'
+import questsWiki from '@tibia100/tibia-wiki/generated/v1/quests'
+import titlesWiki from '@tibia100/tibia-wiki/generated/v1/titles'
+import updatesWiki from '@tibia100/tibia-wiki/generated/v1/updates'
+import gemModsWiki from '@tibia100/tibia-wiki/generated/v1/gemMods'
+import crystalSpawns from '@tibia100/game-ids/spawns'
+import draptor from '@tibia100/game-ids/draptor'
+import { wikiEvents } from '@tibia100/tibia-wiki/events'
 import {
   SAMPLE_PARTS,
   canBeEchoWarden,
   outfitComplete,
   type CompletionParts,
-} from '../../shared/src/completion.ts'
-import { creatureDisplayName } from '@tibia100/shared/catalog/creatureSlug'
-import type { CreatureStats } from '@tibia100/shared/catalog/wikiCatalogTypes'
+} from '@tibia100/shared/completion'
+import { creatureDisplayName } from '@tibia100/shared/creatureSlug'
+import {
+  AUCTION_CHUNK,
+  auctionShard,
+  holderFileKey,
+  METRICS,
+  nameShard,
+  normalizeName,
+  SHARD_COUNT,
+  AUCTION_SHARD_COUNT,
+  STEP_MAX,
+  type AuctionRow,
+  type BazaarSnapshot,
+  type CreatureStats,
+  type CreaturesFile,
+  type EntryBase as Base,
+  type GemModEntry,
+  type HolderFile,
+  type Metric,
+  type OutfitUnlock,
+  type SiteCatalog,
+  type SpawnSquare,
+  type SpawnsFile,
+  type UpdateDigest,
+} from '@tibia100/shared/siteData'
 import { achievementIdsFromNames, creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
 import { canonicalizeCreatureKey } from './creatureResolve.ts'
 import { addNotOnWiki, draptorOnly } from './notOnWiki.ts'
-import { assignGameIds, charmCatalog, questCatalog, type CharmEntry, type QuestLineEntry, type SubquestEntry } from './gameIds.ts'
+import { assignGameIds, charmCatalog, questCatalog } from './gameIds.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
 import { auctionStartDay, countSince, ECHO_WARDEN_RELEASE, fillVersionsById, versionDates } from './releases.ts'
 import { iterAllFactRows } from './store.ts'
-import { eventCatalog, type EventEntry } from './events.ts'
-
-/** Name index shards (`bazaar/<xx>.json`): each maps names to auction ids, a few KB. */
-export const SHARD_COUNT = 256
-/** Snapshot shards (`auctions/<xxx>.json`): about 25 snapshots, ~10 KB gzipped, each. */
-export const AUCTION_SHARD_COUNT = 4096
-
-/** FNV-1a over the normalized name; the web app computes the same shard. */
-export function nameShard(name: string): string {
-  let h = 0x811c9dc5
-  for (const ch of normalizeName(name)) {
-    h ^= ch.codePointAt(0)!
-    h = Math.imul(h, 0x01000193) >>> 0
-  }
-  return (h % SHARD_COUNT).toString(16).padStart(2, '0')
-}
-
-/** Auction-id shard; the web app computes the same. */
-export function auctionShard(auctionId: number): string {
-  const n = AUCTION_SHARD_COUNT
-  return (((auctionId % n) + n) % n).toString(16).padStart(3, '0')
-}
-
-export function normalizeName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ')
-}
+import { eventCatalog } from './events.ts'
 
 /** Strip TibiaWiki markup to plain text: `[[A|B]]`→B, `[[A]]`→A, templates/html removed. */
 export function wikiText(raw: string | null | undefined): string | undefined {
@@ -138,203 +136,6 @@ const titleCaseQuest = (key: string) =>
     )
     .join(' - ')
 
-type Metric = 'achievement' | 'bestiary' | 'bosstiary' | 'quest' | 'outfit' | 'mount'
-const METRICS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount']
-
-/**
- * `holders` is null when the bazaar data cannot say: store outfits/mounts were not captured by
- * the historic scrapers, so "nobody has it" would be a lie.
- *
- * `since` / `pop`: entries released after the sample began (see `releases.ts`). `since` is the
- * release day and `pop` the auctions listed on or after it, the base of the entry's share
- * instead of the metric's `population` (its `addons` counts and creature `steps` too).
- */
-/** `gid`: the game's id, `did`: Tibia Draptor's (see `gameIds.ts`). */
-type Base = {
-  key: string
-  name: string
-  holders: number | null
-  since?: string
-  pop?: number
-  gid?: number
-  did?: number
-  /**
-   * A free account can get it: Tibia Draptor's flag for achievements, creatures, bosses and mounts,
-   * TibiaWiki's for outfits and quests. Titles have no source, so none is flagged (see `freeParts`).
-   */
-  free?: true
-  /** How to get it, in a line of plain text (mounts and outfits; the others have `spoiler`, `loc`…). */
-  how?: string
-}
-
-export type SiteCatalog = {
-  version: string
-  /** The latest named updates and what each added (see `UpdateDigest`). */
-  updates: UpdateDigest[]
-  generatedAt: string
-  window: { from: string | null; to: string | null }
-  characters: number
-  /** Auction table for "who had it" lists: `holders/auctions/0..chunks-1.json`. */
-  auctions: { total: number; chunk: number; chunks: number }
-  population: Record<Metric, number>
-  /** Count of owned entries at percentiles 0..100 among bazaar characters, per metric. */
-  distribution: Record<Metric, number[]>
-  /** Achievement points (sum over earned achievements) at percentiles 0..100. */
-  pointsDistribution: number[]
-  /**
-   * What each category counts (`SAMPLE_PARTS` order, see `packages/shared/src/completion.ts`) for
-   * every auction that kept all detail sections (bestiary and bosstiary steps, titles, animus
-   * masteries): finished entries, as the score counts them. Echo Wardens have no column
-   * yet (see `SAMPLE_PARTS`). The site scores these over the categories a visitor
-   * counts to place a character among them. At most {@link COUNT_SAMPLE_MAX} rows, spread evenly
-   * over the eligible auctions (oldest to newest): the whole set was most of the catalog's bytes,
-   * and this many rows place a character within about half a percentile.
-   */
-  countSample: number[][]
-  /** Eligible auctions `countSample` was drawn from. */
-  countSampleOf: number
-  /** Character titles. `holders` / `titlePopulation`: auctions that list their titles (`since` /
-   * `pop` as for other entries, for titles released after the sample began). */
-  title: (Base & {
-    female?: string
-    permanent: boolean
-    description?: string
-    notes?: string
-  })[]
-  titlePopulation: number
-  /** Auctions that recorded bestiary details, the base of each bestiary entry's `animus` count. */
-  animusPopulation: number
-  /** Auctions listed since Echo Wardens came out ({@link ECHO_WARDEN_RELEASE}) whose bestiary has
-   * the Echo Warden column: the base of each bestiary entry's `echo` count. */
-  echoPopulation: number
-  /** First day Echo Wardens count from. */
-  echoSince: string
-  worlds: string[]
-  achievement: (Base & {
-    grade: number | null
-    points: number | null
-    secret: boolean
-    category: string
-    description?: string
-    spoiler?: string
-  })[]
-  /** Bestiary and bosstiary count a creature only once its progress is complete (see
-   * `STEP_MAX`); `holders` and `population` come from auctions that recorded each creature's
-   * step. `steps[s]`: characters at exactly step `s` (bestiary 0-4, 4 = completed; bosstiary 0-3:
-   * killed, Prowess, Expertise, Mastery). Pictures come from look atlases (`outfits/creatures.json`),
-   * not tibia.com library GIFs. */
-  /** `rare`: TibiaWiki "Very Rare" occurrence (double charm points, 5 kills). `loc`: places it lives. */
-  /** `animus`: characters with the creature's Animus Mastery (out of `animusPopulation`, or `animusPop`
-   * for creatures released after the sample began: the auctions with details captured since). */
-  /** `echo`: characters who killed the creature's Echo Warden (out of `echoPopulation`, or `echoPop`
-   * for creatures released later). */
-  /** `race`: the game's creature id; the Cyclopedia lists a class by it. */
-  bestiary: (Base & {
-    race?: number
-    class: string | null
-    difficulty: string | null
-    animus?: number
-    animusPop?: number
-    echo?: number
-    echoPop?: number
-    rare?: true
-    /** Rare or Very Rare: never spawns as an Echo Warden (see `canBeEchoWarden`). */
-    noEcho?: true
-    /** Hit points and experience (TibiaWiki), for sorting hunts. The rest is in `creatures.json`. */
-    hp?: number
-    exp?: number
-    loc?: string[]
-    steps: number[]
-    /** Wiki page title when `name` drops a parenthetical the game does not show. */
-    wiki?: string
-  })[]
-  bosstiary: (Base & {
-    race?: number
-    class: string | null
-    loc?: string[]
-    steps: number[]
-    /** Wiki page title when `name` drops a parenthetical the game does not show. */
-    wiki?: string
-  })[]
-  /** `ach`: achievements that prove the quest line is finished (any one of them). */
-  quest: (Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[]; loc?: string[]; log?: true })[]
-  outfit: (Base & {
-    male: number | null
-    female: number | null
-    type: string | null
-    /** Holders with addon 1, addon 2, both. */
-    addons: [number, number, number]
-    /** Achievements that prove this outfit and which addons (bits: 1, 2); `sex`: only for that sex. */
-    unlocks?: OutfitUnlock[]
-    /** Every character has it (Basic/Premium outfits, without addons). */
-    default?: true
-    /** What "complete" means: `none` the outfit has no addons, `one` only one of the two can be had;
-     * otherwise both addons. */
-    addonRule?: 'none' | 'one'
-  })[]
-  /** `ach`: achievement key that proves this mount. */
-  /** `ach`: achievement key that proves this mount. `achOneOf`: an achievement proving at least one
-   * of the mounts sharing it (the character picks which). */
-  mount: (Base & { ids: string[]; ach?: string; achOneOf?: string })[]
-  /** Outfits and mounts sold in the store: tracked as extras, no rarity (the bazaar doesn't list
-   * them, and anyone can buy them). */
-  storeOutfit: { key: string; name: string; male: number | null; female: number | null; gid?: number; did?: number; free?: true; how?: string }[]
-  storeMount: { key: string; name: string; ids: string[]; gid?: number; did?: number; free?: true; how?: string }[]
-  /** Every quest line (quest log entry), tracked or not, with the quests inside it (extras). */
-  questLine: QuestLineEntry[]
-  /** Quests, each inside a quest line (Draptor's list; extras: not scored). */
-  subquest: SubquestEntry[]
-  /** Charms (extras: no rarity). */
-  charm: CharmEntry[]
-  /** Fragment Workshop gem mods (TibiaWiki): bonus at grades I–IV; `voc` `Mage` is druids and sorcerers. */
-  gemMod: GemModEntry[]
-  /** Yearly events with their dates and what the wiki ties to them (see `events.ts`). */
-  event: EventEntry[]
-}
-
-/** Compact snapshot of one auctioned character (see `encodeBits`). */
-export type BazaarSnapshot = {
-  /** Char Bazaar auction id. */
-  i: number
-  n: string
-  w: string
-  v: string
-  l: number
-  s: 'm' | 'f'
-  /** Auction start date (YYYY-MM-DD); falls back to end when start was not captured. */
-  d: string
-  a?: string
-  b?: string
-  x?: string
-  q?: string
-  m?: string
-  /** One char per outfit index: `.` not owned, `0`–`3` addons. Trailing `.` trimmed. */
-  o?: string
-  /** Bestiary / bosstiary steps, one char per index like `o` (`.` none, else the step). Only for
-   * auctions that recorded steps; `b` / `x` still list the creatures with any progress. */
-  bs?: string
-  xs?: string
-  /** Titles and Animus Masteries (bitsets over `title` / `bestiary`); only auctions with details. */
-  t?: string
-  am?: string
-  /** Echo Wardens killed (bitset over `bestiary`); only auctions whose page has the column. */
-  ew?: string
-  /** Metrics this snapshot could not capture. */
-  u?: Metric[]
-}
-
-/**
- * "Who had it" lists. Every auction is stored once in `holders/auctions/<chunk>.json` (newest
- * first, `AUCTION_CHUNK` rows per file); each entry's `holders/<metric>/<key>.json` says which
- * auctions had it, in the cheapest of three encodings:
- *
- * - `{ n, rows }` — the rows themselves (rare entries; one fetch, no table needed)
- * - `{ n, d }`    — table indices as deltas (`d[0]` absolute, then gaps)
- * - `{ n, b }`    — base64url bitset over table indices (common entries)
- */
-export type AuctionRow = [auctionId: number, name: string, level: number, vocation: string, world: string, date: string]
-export type HolderFile = { n: number; rows?: AuctionRow[]; d?: number[]; b?: string }
-export const AUCTION_CHUNK = 2000
 export const COUNT_SAMPLE_MAX = 10_000
 
 /** At most `max` rows, evenly spaced (deterministic, so an unchanged input builds the same file). */
@@ -343,11 +144,6 @@ export function evenSample<T>(rows: T[], max: number): T[] {
   return Array.from({ length: max }, (_, i) => rows[Math.floor((i * rows.length) / max)]!)
 }
 const INLINE_MAX = 200
-
-/** Entry key → file-safe name (outfit/mount/quest keys are already safe; be defensive). */
-export function holderFileKey(key: string): string {
-  return key.replace(/[^A-Za-z0-9_-]/g, '_')
-}
 
 function encodeBits(indices: Iterable<number>, size: number): string | undefined {
   const bytes = new Uint8Array(Math.ceil(size / 8))
@@ -370,17 +166,6 @@ function quantiles(values: number[]): number[] {
 
 /** Named updates kept in the digest, newest first. */
 const UPDATE_DIGEST_SIZE = 8
-type DigestMetric = Metric | 'title'
-/** What a named update added (with the patches after it), by catalog key per list. */
-export type UpdateDigest = { name: string; version: string; date: string; keys: Partial<Record<DigestMetric, string[]>> }
-
-export type GemModEntry = { key: string; name: string; kind: 'basic' | 'supreme'; voc: string; grades: string[] }
-
-/**
- * `creatures.json`: each bestiary and bosstiary creature's combat numbers and loot (TibiaWiki), by
- * catalog key, for creature details and filters. Kept out of `catalog.json`, which every page loads.
- */
-export type CreaturesFile = Record<string, CreatureStats>
 
 function creatureStatsFile(): CreaturesFile {
   const out: CreaturesFile = {}
@@ -397,14 +182,12 @@ function creatureStatsFile(): CreaturesFile {
  * `spawns.json`: where each bestiary and bosstiary creature spawns (Crystal Server's world map,
  * counted per square), by catalog key, for the map. Lazy-loaded like `creatures.json`.
  */
-export type SpawnsFile = { source: string; cell: number; spawns: Record<string, number[][]> }
-
 function spawnsFile(): SpawnsFile {
   const known = new Set([...bestiaryWiki, ...bosstiaryWiki].map((c) => creatureKey(c.name)))
   const spawns: SpawnsFile['spawns'] = {}
   for (const [name, squares] of Object.entries(crystalSpawns.spawns)) {
     const key = creatureKey(name)
-    if (known.has(key)) spawns[key] = [...(spawns[key] ?? []), ...squares]
+    if (known.has(key)) spawns[key] = [...(spawns[key] ?? []), ...(squares as SpawnSquare[])]
   }
   return { source: crystalSpawns.source, cell: crystalSpawns.cell, spawns }
 }
@@ -1003,7 +786,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     return hit
   }
   const digest = new Map<string, UpdateDigest>()
-  const addTo = (day: string | null, metric: DigestMetric, key: string) => {
+  const addTo = (day: string | null, metric: Metric | 'title', key: string) => {
     const u = updateOf(day)
     if (!u) return
     let d = digest.get(u.name)
@@ -1222,7 +1005,6 @@ export function buildSiteData(options: { outDir?: string } = {}) {
  * achievements can fill those in. Mounts are left out when the achievement doesn't pin one down
  * ("a blue, green or red barrel"); sex-specific outfit achievements come from EXTRA_OUTFIT_UNLOCKS.
  */
-export type OutfitUnlock = { ach: string; addons: number; sex?: 'male' | 'female' }
 
 /**
  * Outfit/achievement pairs the wiki's outfit pages don't express (checked against the bazaar:
@@ -1330,7 +1112,6 @@ function stepString(steps: Map<number, number> | null, n: number): string | unde
 }
 
 /** The step that completes a creature: bestiary "completed" (4), bosstiary Mastery (3). */
-const STEP_MAX = { bestiary: 4, bosstiary: 3 } as const
 
 /** Outfits every character starts with (the bazaar lists them on every auction). */
 const DEFAULT_OUTFIT_TYPES = new Set(['Basic', 'Premium'])

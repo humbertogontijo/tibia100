@@ -22,6 +22,8 @@ const STAMP = join(OUT, '.inputs')
 const INPUTS = [
   join(ROOT, 'data'),
   join(ROOT, 'scrapers', 'tibia-wiki', 'generated', 'v1'),
+  // The wiki's event parser the builder runs.
+  join(ROOT, 'scrapers', 'tibia-wiki', 'src'),
   join(ROOT, 'scrapers', 'game-ids', 'generated'),
   join(ROOT, 'packages', 'bazaar-data', 'src'),
   // The completion point rules the site data's score distribution uses.

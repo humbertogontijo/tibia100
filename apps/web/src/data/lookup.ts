@@ -1,57 +1,13 @@
 /**
  * Character lookups: our Char Bazaar archive (static shards) and TibiaData (live, best-effort).
  */
+import { auctionShard, nameShard, normalizeName, type BazaarSnapshot } from '@tibia100/shared/siteData'
 import { assetUrl } from '../lib/paths'
 import type { Catalog, Metric } from './catalog'
 import { newCharacter, type Character, type Sex } from './characters'
 import { t } from '../i18n'
 
-const SHARD_COUNT = 256
-const AUCTION_SHARD_COUNT = 4096
-
-export function normalizeName(name: string): string {
-  return name.trim().toLowerCase().replace(/\s+/g, ' ')
-}
-
-/** Must match `nameShard` in packages/bazaar-data/src/site.ts. */
-function nameShard(name: string): string {
-  let h = 0x811c9dc5
-  for (const ch of normalizeName(name)) {
-    h ^= ch.codePointAt(0)!
-    h = Math.imul(h, 0x01000193) >>> 0
-  }
-  return (h % SHARD_COUNT).toString(16).padStart(2, '0')
-}
-
-/** Must match `auctionShard` in packages/bazaar-data/src/site.ts. */
-function auctionShard(auctionId: number): string {
-  const n = AUCTION_SHARD_COUNT
-  return (((auctionId % n) + n) % n).toString(16).padStart(3, '0')
-}
-
-type RawSnapshot = {
-  i?: number
-  n: string
-  w: string
-  v: string
-  l: number
-  s: 'm' | 'f'
-  d: string
-  a?: string
-  b?: string
-  x?: string
-  q?: string
-  m?: string
-  o?: string
-  /** Bestiary / bosstiary steps, one char per index (`.` none). */
-  bs?: string
-  xs?: string
-  t?: string
-  am?: string
-  /** Echo Wardens killed; only auctions whose page shows the column. */
-  ew?: string
-  u?: Metric[]
-}
+export { normalizeName }
 
 export type BazaarMatch = {
   auctionId: number
@@ -88,7 +44,7 @@ function decodeBits<T extends { key: string }>(b64: string | undefined, entries:
   return out
 }
 
-function decodeSnapshot(catalog: Catalog, s: RawSnapshot, auctionId: number): BazaarMatch {
+function decodeSnapshot(catalog: Catalog, s: BazaarSnapshot, auctionId: number): BazaarMatch {
   const outfit: Record<string, number> = {}
   ;(s.o ?? '').split('').forEach((ch, i) => {
     if (ch !== '.' && catalog.outfit[i]) outfit[catalog.outfit[i]!.key] = Number(ch) & 3
@@ -141,7 +97,7 @@ export async function findAuction(catalog: Catalog, auctionId: number): Promise<
   if (!Number.isInteger(auctionId) || auctionId <= 0) return null
   const res = await fetch(assetUrl(`data/auctions/${auctionShard(auctionId)}.json?v=${catalog.version}`))
   if (!res.ok) throw new Error(t('lookup.failed', { status: String(res.status) }))
-  const shard = (await res.json()) as { version: string; auctions: Record<string, RawSnapshot> }
+  const shard = (await res.json()) as { version: string; auctions: Record<string, BazaarSnapshot> }
   if (shard.version !== catalog.version) throw new Error(t('lookup.updating'))
   const s = shard.auctions[String(auctionId)]
   if (!s) return null

@@ -29,7 +29,6 @@ async function main(): Promise<void> {
     achievements: catalog.achievements.length,
     outfits: catalog.outfits.length,
     quests: catalog.quests.length,
-    items: catalog.items.length,
     mounts: catalog.mounts.length,
     bestiary: catalog.bestiary.length,
     bosstiary: catalog.bosstiary.length,

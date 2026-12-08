@@ -8,7 +8,7 @@ import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import { useSyncExternalStore } from 'react'
 import { STEP_MAX, isCreatureMetric, type Catalog, type Metric } from './catalog'
 import { hasComplete, stepOf, type Character } from './characters'
-import { ownedTitles } from '../lib/completion'
+import { ownedTitles } from '../lib/titles'
 import { appUrl } from '../lib/paths'
 
 export type CollectionKind = Metric | 'title'

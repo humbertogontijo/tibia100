@@ -1,5 +1,5 @@
 import { achievementSlugForStorage } from '../achievementSlug'
-import type { PublicWikiCatalog, QuestCatalogEntry } from './wikiCatalogTypes'
+import type { PublicWikiCatalog, QuestCatalogEntry } from '../types'
 
 /**
  * Bazaar stores {@link achievementSlugForStorage} of the Tibia HTML cell text; TibiaWiki catalog

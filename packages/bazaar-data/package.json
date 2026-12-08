@@ -9,10 +9,13 @@
   "scripts": {
     "sync": "bun run src/cli.ts sync",
     "rebuild-stats": "bun run src/cli.ts rebuild-stats",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
   },
   "dependencies": {
+    "@tibia100/game-ids": "workspace:*",
     "@tibia100/shared": "workspace:*",
+    "@tibia100/tibia-wiki": "workspace:*",
     "cheerio": "^1.1.2",
     "domhandler": "^5.0.3"
   },

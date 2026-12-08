@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import { normalizeLookup, STEP_LABEL, type Catalog } from '../data/catalog'
 import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
-import { bestiaryPlan, bossPlan } from '../lib/completion'
+import { bestiaryPlan, bossPlan } from '../lib/planner'
 import { CreatureArt } from './LookSprite'
 import { fmt, useT } from '../i18n'
 

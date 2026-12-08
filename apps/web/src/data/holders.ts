@@ -1,21 +1,18 @@
 /**
- * "Who had it" lists (see `HolderFile` in packages/bazaar-data/src/site.ts).
+ * "Who had it" lists (see `HolderFile` in `@tibia100/shared/siteData`).
  *
  * Every sold auction lives once in `holders/auctions/<chunk>.json`, newest first. An entry's file
  * either inlines its rows (rare entries) or names table rows by index (deltas or a bitset), so a
  * page of results only fetches the chunks it touches. Searching loads the chunks the entry spans.
  */
 import { assetUrl } from '../lib/paths'
+import { holderFileKey, type AuctionRow, type HolderFile } from '@tibia100/shared/siteData'
 import type { Catalog, Metric } from './catalog'
 
-export type AuctionRow = [auctionId: number, name: string, level: number, vocation: string, world: string, date: string]
-
-type HolderFile = { n: number; rows?: AuctionRow[]; d?: number[]; b?: string }
+export type { AuctionRow }
 
 /** All auctions that had an entry, newest first: inline rows or table indices. */
 export type HolderSet = { n: number; rows: AuctionRow[] } | { n: number; indices: Int32Array }
-
-const fileKey = (key: string) => key.replace(/[^A-Za-z0-9_-]/g, '_')
 
 function decodeBase64Url(s: string): Uint8Array {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)
@@ -52,7 +49,7 @@ export function loadHolderSet(catalog: Catalog, metric: Metric, key: string): Pr
   const id = `${catalog.version}/${metric}/${key}`
   let p = setCache.get(id)
   if (!p) {
-    p = fetch(assetUrl(`data/holders/${metric}/${fileKey(key)}.json?v=${catalog.version}`)).then(async (r) => {
+    p = fetch(assetUrl(`data/holders/${metric}/${holderFileKey(key)}.json?v=${catalog.version}`)).then(async (r) => {
       if (r.status === 404) return { n: 0, rows: [] }
       if (!r.ok) throw new Error(`HTTP ${r.status}`)
       return decode((await r.json()) as HolderFile)

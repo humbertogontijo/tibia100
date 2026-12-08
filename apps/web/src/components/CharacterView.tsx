@@ -19,14 +19,16 @@ import {
   type ListMetric,
 } from "../data/characters";
 import { auctionPath } from "../data/lookup";
-import { completionOf, PART_LABEL, provenTitles, type PartKey } from "../lib/completion";
+import { completionOf, PART_LABEL, type PartKey } from "../lib/completion";
+import { provenTitles } from "../lib/titles";
 import { partSources } from "../lib/partSources";
 import { useCountResets, useScoreParts } from "../data/prefs";
 import { Avatar, characterMeta, Showcase } from "./CharacterBits";
 import { CategoryPanel } from "./CategoryPanel";
 import { CompletionCard, SourceBanner } from "./Completion";
 import { IconCheck, IconEdit, IconImage, IconPlus, IconTrophy } from "./icons";
-import { AchievementImportDialog, AddItemsDialog } from "./ImportDialogs";
+import { AchievementImportDialog } from "./AchievementImportDialog";
+import { AddItemsDialog } from "./AddItemsDialog";
 import { AXIS_TABS, axisOfTab, CategoryNav, PART_METRIC, parsePart } from "./PartTabs";
 import { BoostedToday } from "./Planner";
 import { TitlesPanel } from "./TitlesPanel";

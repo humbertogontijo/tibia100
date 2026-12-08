@@ -6,12 +6,10 @@
     "typescript": "^6.0.3"
   },
   "exports": {
-    ".": "./src/index.ts",
-    "./catalog/creatureSlug": "./src/catalog/creatureSlug.ts",
-    "./catalog/events": "./src/catalog/events.ts",
-    "./catalog/wikiCatalogTypes": "./src/catalog/wikiCatalogTypes.ts",
-    "./catalog/achievementCatalogLookup": "./src/catalog/achievementCatalogLookup.ts",
-    "./completion": "./src/completion.ts"
+    "./completion": "./src/completion.ts",
+    "./creatureSlug": "./src/creatureSlug.ts",
+    "./events": "./src/events.ts",
+    "./siteData": "./src/siteData.ts"
   },
   "private": true,
   "scripts": {

@@ -18,7 +18,6 @@ type GeneratedModuleName =
   | 'bosstiary'
   | 'outfits'
   | 'mounts'
-  | 'items'
   | 'quests'
   | 'updates'
   | 'titles'
@@ -50,7 +49,6 @@ export async function writeGeneratedV1Modules(
     bosstiary: catalog.bosstiary,
     outfits: catalog.outfits,
     mounts: catalog.mounts,
-    items: catalog.items,
     quests: catalog.quests,
     updates: catalog.updates,
     titles,

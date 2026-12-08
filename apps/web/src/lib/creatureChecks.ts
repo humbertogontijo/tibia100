@@ -6,7 +6,7 @@
  * every viewer's timezone; the UI shows the resulting instants in the viewer's local time.
  */
 
-import { occurrenceOn, type EventWindow } from '@tibia100/shared/catalog/events'
+import { occurrenceOn, type EventWindow } from '@tibia100/shared/events'
 
 export const SERVER_TIMEZONE = 'Europe/Berlin'
 

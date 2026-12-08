@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { normalizeLookup, type Catalog, type SiteCatalog } from '../data/catalog'
+import { normalizeLookup, type Catalog } from '../data/catalog'
+import { testCatalog } from '../data/catalog.fixtures'
 import { unzlibSync } from 'fflate'
 import { bossStars, captionFits, cornerBadge, detailBadges, findBar, spriteGrid, killsFitStep, killsRangeFromBar, matchName, scanPage, spriteFrame, stepFromBar, stepFromLabel, type OcrWord, type Pixels } from './cyclopediaScan'
 import { AQUATIC, AQUATIC_WORDS, AQUATIC_WORDS_NO_TAB, BADGE_CELLS } from './cyclopediaScan.fixtures'
@@ -33,15 +34,8 @@ function catalog(creatures: [string, number, string][] = FROGS, cls = 'Amphibic'
     outfit: [],
     mount: [],
     title: [],
-  } as unknown as SiteCatalog
-  const index = {} as Catalog['index']
-  const byName = {} as Catalog['byName']
-  for (const m of ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount'] as const) {
-    const list = raw[m] as { key: string; name: string }[]
-    ;(index as Record<string, Map<string, unknown>>)[m] = new Map(list.map((e) => [e.key, e]))
-    ;(byName as Record<string, Map<string, string>>)[m] = new Map(list.map((e) => [normalizeLookup(e.name), e.key]))
   }
-  return { ...raw, title: [], titleIndex: new Map(), index, byName } as unknown as Catalog
+  return testCatalog(raw)
 }
 
 /** A dark grey canvas, the Cyclopedia's background. */

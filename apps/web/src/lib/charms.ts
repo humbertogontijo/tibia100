@@ -12,7 +12,8 @@
  */
 import type { Catalog, CharmEntry } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { charmPointsOf, maxParts } from './completion'
+import { maxParts } from './completion'
+import { charmPointsOf } from './progress'
 
 export const STAGES = 3
 /** Minor Charm Echoes a major charm gives at each stage it reaches. */

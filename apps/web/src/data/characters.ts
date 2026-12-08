@@ -4,7 +4,7 @@
  * and exported as character files (`characterFile.ts`: Tibia Draptor's layout, game ids).
  */
 import { useSyncExternalStore } from 'react'
-import { isCreatureMetric, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
+import { isCreatureMetric, METRICS, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
 import { outfitSides, questChoices, wornSide } from '../lib/questChoices'
 import { coerceLook, type CharacterLook } from '../lib/outfitLook'
 import { fromCharacterFile, isCharacterFile, toCharacterFile, type CharacterFile } from './characterFile'
@@ -234,7 +234,6 @@ export function getCharacter(id: string): Character | undefined {
   return read().find((c) => c.id === id)
 }
 
-const METRIC_KEYS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount']
 const ownedKeys = (c: Character, m: Metric): string[] => (m === 'outfit' ? Object.keys(c.outfit) : c[m])
 
 /**
@@ -246,7 +245,7 @@ function stampAdded(prev: Character | undefined, next: Character): Character['ad
   const base =
     !prev && next.source.kind === 'bazaar' ? Date.parse(`${next.source.auctionDate}T12:00:00Z`) || now : now
   const out: NonNullable<Character['added']> = {}
-  for (const m of METRIC_KEYS) {
+  for (const m of METRICS) {
     const had = prev ? new Set(ownedKeys(prev, m)) : null
     const old = next.added?.[m] ?? {}
     const stamps: Record<string, number> = {}
@@ -309,8 +308,6 @@ export function newCharacter(init: Partial<Character> & { name: string }): Chara
   }
 }
 
-/** How many tracked entries the character has (keys the catalog no longer lists, such as store
- * outfits/mounts saved before they were dropped, aren't counted). */
 /** Achievement points: the sum over the character's achievements (as tibia.com counts them). */
 export function achievementPoints(c: Character, catalog: Catalog): number {
   let n = 0

@@ -7,22 +7,8 @@
  * ones (`extra`). Quest "dangers" would add more, but they also list what you meet on the way
  * there (Rotworms and Snakes for Bewitched).
  */
-import type { EventWindow } from '@tibia100/shared/catalog/events'
-
-export type EventEntry = {
-  key: string
-  name: string
-  /** The wiki's own words for when it runs ("June 21st–25th (+10 days of rewards)"). */
-  time: string
-  /** Yearly windows, server save to server save; empty when the wiki gives no fixed dates. */
-  windows: EventWindow[]
-  /** Days of world rewards after it, when the wiki says. */
-  rewardDays?: number
-  /** Catalog keys of the achievements, bestiary and bosstiary creatures tied to it. */
-  achievement?: string[]
-  bestiary?: string[]
-  bosstiary?: string[]
-}
+import type { EventWindow } from '@tibia100/shared/events'
+import type { EventEntry } from '@tibia100/shared/siteData'
 
 type WikiEventRow = { slug: string; name: string; time: string; windows: EventWindow[]; rewardDays: number | null }
 type Linked = { key: string; text: (string | null | undefined)[] }

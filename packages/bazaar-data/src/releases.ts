@@ -8,7 +8,7 @@
  * Release days have one source, TibiaWiki's update pages (`generated/v1/updates`): every entry maps
  * to a game version (its wiki `implemented`, or its id neighbour's), and the version to a day.
  */
-import type { UpdateCatalogEntry } from '../../shared/src/catalog/wikiCatalogTypes.ts'
+import type { UpdateCatalogEntry } from '@tibia100/tibia-wiki/types'
 import type { AuctionFact } from './models.ts'
 
 /** The version line of a build: `15.40.bc14e9` → `15.40`, `7.8` → `7.8`. */
