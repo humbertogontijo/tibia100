@@ -48,7 +48,9 @@
       "name": "@tibia100/bazaar-data",
       "version": "0.1.0",
       "dependencies": {
+        "@tibia100/game-ids": "workspace:*",
         "@tibia100/shared": "workspace:*",
+        "@tibia100/tibia-wiki": "workspace:*",
         "cheerio": "^1.1.2",
         "domhandler": "^5.0.3",
       },

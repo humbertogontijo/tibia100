@@ -11,7 +11,7 @@
  * | mount       | client mount id                       | `"387"`                          |
  * | item        | client object id                      | `"3043"`                         |
  */
-import achievementsWiki from '../../../scrapers/tibia-wiki/generated/v1/achievements.ts'
+import achievementsWiki from '@tibia100/tibia-wiki/generated/v1/achievements'
 
 export function creatureKey(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '')

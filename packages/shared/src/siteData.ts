@@ -16,7 +16,7 @@
  * Snapshots and holder files reference catalog entries by **index** (bitsets), so they are only
  * valid for the catalog they were built with; both carry the same `version`.
  */
-import type { EventWindow } from './catalog/events'
+import type { EventWindow } from './events'
 
 // ---- categories --------------------------------------------------------------------------------
 

@@ -10,7 +10,7 @@ import type {
   AchievementCatalogEntry,
   PublicWikiCatalog,
   QuestCatalogEntry,
-} from './wikiCatalogTypes'
+} from '../types'
 
 export type AchievementQuestLinkMaps = {
   achievementIdToQuestSlugs: ReadonlyMap<string, readonly string[]>

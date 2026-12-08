@@ -9,7 +9,7 @@
  * - Hell Demonosaur (mount): "Use a Demon in a Red Box.", free account (Draptor mount 245).
  * - Polished Predator (title): bounty talisman upgrades (Draptor title 107).
  */
-import draptor from '../../../scrapers/game-ids/generated/draptor.json'
+import draptor from '@tibia100/game-ids/draptor'
 import type { SiteCatalog } from '@tibia100/shared/siteData'
 
 type Lists = Pick<SiteCatalog, 'outfit' | 'mount' | 'title' | 'storeOutfit' | 'storeMount'>

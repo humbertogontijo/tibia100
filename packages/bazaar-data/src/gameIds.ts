@@ -14,9 +14,9 @@
  *
  * Also builds the charm list (Draptor's names, types and stage costs; the client's ids).
  */
-import crystal from '../../../scrapers/game-ids/generated/crystal.json'
-import draptor from '../../../scrapers/game-ids/generated/draptor.json'
-import qtclient from '../../../scrapers/game-ids/generated/qtclient.json'
+import crystal from '@tibia100/game-ids/crystal'
+import draptor from '@tibia100/game-ids/draptor'
+import qtclient from '@tibia100/game-ids/qtclient'
 import type { CharmEntry, QuestLineEntry, SubquestEntry } from '@tibia100/shared/siteData'
 import { questKey } from './canon.ts'
 

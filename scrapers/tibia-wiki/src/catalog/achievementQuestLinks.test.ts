@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { getPublicWikiCatalog } from '../../../../scrapers/tibia-wiki/src/publicCatalog.ts'
+import { getPublicWikiCatalog } from '../publicCatalog'
 import {
   buildAchievementQuestLinkMaps,
   categoryFromLinkedQuests,

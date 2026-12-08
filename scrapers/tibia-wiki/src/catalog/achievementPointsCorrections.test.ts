@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { getPublicWikiCatalog } from '../../../../scrapers/tibia-wiki/src/publicCatalog.ts'
+import { getPublicWikiCatalog } from '../publicCatalog'
 import { correctedAchievementPoints } from './achievementPointsCorrections'
 
 describe('achievementPointsCorrections', () => {

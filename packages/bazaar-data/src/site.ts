@@ -11,25 +11,25 @@
 import { createHash } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import achievementsWiki from '../../../scrapers/tibia-wiki/generated/v1/achievements.ts'
-import bestiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bestiary.ts'
-import bosstiaryWiki from '../../../scrapers/tibia-wiki/generated/v1/bosstiary.ts'
-import mountsWiki from '../../../scrapers/tibia-wiki/generated/v1/mounts.ts'
-import outfitsWiki from '../../../scrapers/tibia-wiki/generated/v1/outfits.ts'
-import questsWiki from '../../../scrapers/tibia-wiki/generated/v1/quests.ts'
-import titlesWiki from '../../../scrapers/tibia-wiki/generated/v1/titles.ts'
-import updatesWiki from '../../../scrapers/tibia-wiki/generated/v1/updates.ts'
-import gemModsWiki from '../../../scrapers/tibia-wiki/generated/v1/gemMods.ts'
-import crystalSpawns from '../../../scrapers/game-ids/generated/spawns.json'
-import draptor from '../../../scrapers/game-ids/generated/draptor.json'
-import { wikiEvents } from '../../../scrapers/tibia-wiki/src/events.ts'
+import achievementsWiki from '@tibia100/tibia-wiki/generated/v1/achievements'
+import bestiaryWiki from '@tibia100/tibia-wiki/generated/v1/bestiary'
+import bosstiaryWiki from '@tibia100/tibia-wiki/generated/v1/bosstiary'
+import mountsWiki from '@tibia100/tibia-wiki/generated/v1/mounts'
+import outfitsWiki from '@tibia100/tibia-wiki/generated/v1/outfits'
+import questsWiki from '@tibia100/tibia-wiki/generated/v1/quests'
+import titlesWiki from '@tibia100/tibia-wiki/generated/v1/titles'
+import updatesWiki from '@tibia100/tibia-wiki/generated/v1/updates'
+import gemModsWiki from '@tibia100/tibia-wiki/generated/v1/gemMods'
+import crystalSpawns from '@tibia100/game-ids/spawns'
+import draptor from '@tibia100/game-ids/draptor'
+import { wikiEvents } from '@tibia100/tibia-wiki/events'
 import {
   SAMPLE_PARTS,
   canBeEchoWarden,
   outfitComplete,
   type CompletionParts,
-} from '../../shared/src/completion.ts'
-import { creatureDisplayName } from '@tibia100/shared/catalog/creatureSlug'
+} from '@tibia100/shared/completion'
+import { creatureDisplayName } from '@tibia100/shared/creatureSlug'
 import {
   AUCTION_CHUNK,
   auctionShard,

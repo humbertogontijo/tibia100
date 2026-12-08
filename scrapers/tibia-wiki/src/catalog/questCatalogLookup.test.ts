@@ -7,7 +7,7 @@ import {
   questPopulationPctForWikiEntry,
   wikiQuestStorageKeys,
 } from './questCatalogLookup'
-import type { PublicWikiCatalog, QuestCatalogEntry } from './wikiCatalogTypes'
+import type { PublicWikiCatalog, QuestCatalogEntry } from '../types'
 
 const iceIslandsQuest: QuestCatalogEntry = {
   slug: achievementSlugForStorage('The Ice Islands Quest'),

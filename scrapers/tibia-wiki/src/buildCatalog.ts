@@ -1,12 +1,8 @@
-import {
-  decodeHtmlEntities,
-  inferAchievementCategory,
-  normalizeAchievementTitleForSlug,
-  correctedAchievementPoints,
-  buildAchievementQuestLinkMaps,
-  categoryFromLinkedQuests,
-} from '@tibia100/shared'
-import { achievementSlugForStorage } from './slug'
+import { achievementSlugForStorage, normalizeAchievementTitleForSlug } from './achievementSlug'
+import { inferAchievementCategory } from './catalog/achievementCategory'
+import { correctedAchievementPoints } from './catalog/achievementPointsCorrections'
+import { buildAchievementQuestLinkMaps, categoryFromLinkedQuests } from './catalog/achievementQuestLinks'
+import { decodeHtmlEntities } from './htmlEntities'
 import type {
   AchievementCatalogEntry,
   BestiaryCatalogEntry,
