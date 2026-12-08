@@ -1,6 +1,17 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { animusPct, echoPct, holderPct, titlePct, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
-import { AXES, AXIS_PARTS, hasEcho, PART_LABEL, TABS, tileCounted, tileShare, type Axis, type Completion, type PartKey } from '../lib/completion'
+import {
+  AXES,
+  AXIS_PARTS,
+  PART_LABEL,
+  TABS,
+  tileCounted,
+  tileShare,
+  type Axis,
+  type Completion,
+  type PartKey,
+} from '../lib/completion'
+import { hasEcho } from '../lib/progress'
 import { outfitFullPct } from '../lib/insights'
 import { TIER_MAX_PCT } from '../lib/rarity'
 import { fmt, tr, useT } from '../i18n'

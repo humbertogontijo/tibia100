@@ -38,7 +38,7 @@ import {
   outfitPlan,
   questPlan,
   type PlanItem,
-} from '../lib/completion'
+} from '../lib/planner'
 import { blockedAchievements } from '../lib/questChoices'
 import { creatureEchoPoints } from '@tibia100/shared/completion'
 import { killThresholds } from '../data/characterFile'

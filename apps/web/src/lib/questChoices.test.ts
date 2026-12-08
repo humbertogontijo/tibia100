@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
 import type { Catalog } from '../data/catalog'
 import { testCatalog } from '../data/catalog.fixtures'
-import { achievementPlan, completionOf, maxParts } from './completion'
 import { withAchievementUnlocks, type Character } from '../data/characters'
+import { completionOf, maxParts } from './completion'
+import { achievementPlan } from './planner'
 import { blockedAchievements, resetOnlyCount, resetOnlyPoints } from './questChoices'
 
 const ach = (key: string, name: string, points: number) => ({ key, name, holders: 10, points, grade: 1, secret: false, category: 'quest' })

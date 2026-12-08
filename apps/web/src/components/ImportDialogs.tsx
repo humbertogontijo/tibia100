@@ -12,7 +12,7 @@ import {
   type OutfitEntry,
 } from '../data/catalog'
 import { withAchievementUnlocks, type Character } from '../data/characters'
-import { ownedTitles, titleName } from '../lib/completion'
+import { ownedTitles, titleName } from '../lib/titles'
 import {
   htmlFromClipboard,
   isTibiaAchievementPageText,

@@ -1,7 +1,8 @@
 import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { auctionPath } from '../data/lookup'
-import { bestiaryDone, type Completion, type PartKey } from './completion'
+import { type Completion, type PartKey } from './completion'
+import { bestiaryDone } from './progress'
 import { fmt, t } from '../i18n'
 
 /** auto: tibia.com keeps it current · done: filled in · check: may be stale · todo: needs the player. */

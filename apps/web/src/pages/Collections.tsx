@@ -27,7 +27,7 @@ import {
   type CollectionItem,
   type CollectionKind,
 } from '../data/collections'
-import { ownedTitles } from '../lib/completion'
+import { ownedTitles } from '../lib/titles'
 import { useT } from '../i18n'
 
 const CHAR_KEY = 'tibia100.collectionCharacter'

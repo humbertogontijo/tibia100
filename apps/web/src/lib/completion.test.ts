@@ -1,9 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import type { Catalog } from '../data/catalog'
 import { testCatalog } from '../data/catalog.fixtures'
-import { bestiaryPlan, bossPlan, completionOf, huntingAreas, maxParts, ownedTitles, provenTitles, titlePlan, outfitPlan, titleName } from './completion'
 import type { Character } from '../data/characters'
 import { charmBudget } from './charms'
+import { completionOf, maxParts } from './completion'
+import { bestiaryPlan, bossPlan, huntingAreas, titlePlan, outfitPlan } from './planner'
+import { ownedTitles, provenTitles, titleName } from './titles'
 
 function catalog(): Catalog {
   const raw = {

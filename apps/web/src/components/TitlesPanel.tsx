@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { normalizeLookup, titlePct, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { ownedTitles, titleName } from '../lib/completion'
+import { ownedTitles, titleName } from '../lib/titles'
 import { tierOf, type Tier } from '../lib/rarity'
 import { IconCrown } from './icons'
 import { CheckButton, RarityCell, Segmented } from './ui'
