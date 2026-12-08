@@ -140,61 +140,6 @@ export type QuestCatalogEntry = {
   timealloc: string | null
 }
 
-/**
- * TibiaWiki object (`Object` template) with a client `itemid`; bazaar filter keys via
- * {@link bazaarTradeItemKey}. Label/slot tint uses wiki `upgradeclass` when tiered.
- */
-export type ItemCatalogEntry = {
-  slug: string
-  name: string
-  /** TibiaWiki `actualname` (lowercase). */
-  actualname: string | null
-  /** Wiki `upgradeclass` when the item is tiered; otherwise null. */
-  upgradeclass: number | null
-  /** Primary client id when present (first id if the wiki lists several). */
-  itemid: string | null
-  levelrequired: number | null
-  primarytype: string | null
-  objectclass: string | null
-  slot: string | null
-}
-
-/**
- * Slug for `rarity_catalog` metric `mount` and bazaar mount pick values. Single-id mounts use that id;
- * multi-id wiki rows use comma-joined ids sorted numerically for a stable key.
- */
-export function bazaarMountRaritySlug(
-  entry: Pick<MountCatalogEntry, 'mount_client_ids'>,
-): string | null {
-  if (entry.mount_client_ids.length === 0) return null
-  if (entry.mount_client_ids.length === 1) return entry.mount_client_ids[0]!
-  const sorted = [...entry.mount_client_ids].sort(
-    (a, b) => Number(a) - Number(b) || a.localeCompare(b),
-  )
-  return sorted.join(',')
-}
-
-/** Split comma-separated mount tokens from filter/query lists into distinct client ids. */
-export function expandCommaSeparatedMountClientIds(tokens: string[]): string[] {
-  const out: string[] = []
-  const seen = new Set<string>()
-  for (const t of tokens) {
-    for (const part of t.split(',')) {
-      const id = part.trim()
-      if (!id || seen.has(id)) continue
-      seen.add(id)
-      out.push(id)
-    }
-  }
-  return out
-}
-
-/** Client object id stored in `auction_items.item_key` and `auction_featured_items.item_key`. */
-export function bazaarTradeItemKey(entry: ItemCatalogEntry): string | null {
-  const k = entry.itemid?.trim()
-  return k || null
-}
-
 /** JSON-safe shape for the web app (and SSR). */
 export type PublicWikiCatalog = {
   achievements: AchievementCatalogEntry[]
@@ -206,7 +151,6 @@ export type PublicWikiCatalog = {
   bosstiary: BosstiaryCatalogEntry[]
   outfits: OutfitCatalogEntry[]
   mounts: MountCatalogEntry[]
-  items: ItemCatalogEntry[]
   quests: QuestCatalogEntry[]
   /** Game builds and their release days, oldest first. */
   updates: UpdateCatalogEntry[]

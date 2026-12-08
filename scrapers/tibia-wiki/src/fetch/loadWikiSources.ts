@@ -35,7 +35,6 @@ function toCatalogSlices(raw: TibiaWikiRawSources): WikiCatalogSourceSlices {
     outfits: raw.outfits,
     mounts: raw.mounts,
     quests: raw.quests,
-    items: raw.items,
     updates: raw.updates,
     bestiary,
     bosstiary,
@@ -49,16 +48,15 @@ async function readJsonFile(path: string): Promise<unknown> {
 
 async function loadFromDataDir(dataDir: string): Promise<WikiCatalogSourceSlices> {
   console.log(`[tibia-wiki] loading JSON from ${dataDir}`)
-  const [achievements, outfits, mounts, quests, items, creatures, updates] = await Promise.all([
+  const [achievements, outfits, mounts, quests, creatures, updates] = await Promise.all([
     readJsonFile(join(dataDir, 'achievements.json')),
     readJsonFile(join(dataDir, 'outfits.json')),
     readJsonFile(join(dataDir, 'mounts.json')),
     readJsonFile(join(dataDir, 'quests.json')),
-    readJsonFile(join(dataDir, 'items.json')),
     readJsonFile(join(dataDir, 'creatures.json')),
     readJsonFile(join(dataDir, 'updates.json')),
   ])
-  return toCatalogSlices({ achievements, outfits, mounts, quests, items, creatures, updates })
+  return toCatalogSlices({ achievements, outfits, mounts, quests, creatures, updates })
 }
 
 /** Fetch TibiaWiki expand JSON or read equivalent `*.json` files from `TIBIA_WIKI_DATA_DIR`. */

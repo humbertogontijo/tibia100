@@ -51,7 +51,6 @@ describe('buildWikiQuestEntryByAuctionKeyMap', () => {
       bosstiary: [],
       outfits: [],
       mounts: [],
-      items: [],
       quests: [iceIslandsQuest],
       updates: [],
     }

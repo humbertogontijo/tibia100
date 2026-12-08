@@ -10,15 +10,6 @@ export const STATE_PATH = join(DATA_DIR, 'state.json')
 export const RARITY_JSON_GZ = join(STATS_DIR, 'rarity.json.gz')
 
 export const SCHEMA_VERSION = 1
-export const METRICS = [
-  'achievement',
-  'bestiary',
-  'bosstiary',
-  'quest',
-  'item',
-  'outfit',
-  'mount',
-] as const
 
 /**
  * One end-date partition: plain JSON lines sorted by auction id. Not gzipped on purpose: git stores

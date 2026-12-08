@@ -7,7 +7,6 @@ export type TibiaWikiExpandResource =
   | 'outfits'
   | 'mounts'
   | 'quests'
-  | 'items'
   | 'creatures'
   | 'updates'
 
@@ -16,7 +15,6 @@ export type TibiaWikiRawSources = {
   outfits: unknown
   mounts: unknown
   quests: unknown
-  items: unknown
   creatures: unknown
   updates: unknown
 }
@@ -48,7 +46,7 @@ async function fetchExpandJson(resource: TibiaWikiExpandResource): Promise<unkno
   const url = `${tibiaWikiApiBase()}/${resource}?expand=true`
   const res = await fetchWithRetry(url, resource)
   if (res.status === 413) {
-    // The API caps `expand` at a page count (items outgrew it). An empty slice tells
+    // The API caps `expand` at a page count. An empty slice tells
     // writeGeneratedV1Modules to keep the previously generated module.
     const body = await res.text()
     console.warn(`[tibia-wiki] ${resource} too large to expand, keeping previous data: ${body}`)
@@ -130,7 +128,6 @@ export async function fetchTibiaWikiRawSources(): Promise<TibiaWikiRawSources> {
     'outfits',
     'mounts',
     'quests',
-    'items',
     'creatures',
     'updates',
   ]

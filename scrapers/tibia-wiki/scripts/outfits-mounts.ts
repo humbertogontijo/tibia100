@@ -13,6 +13,6 @@ async function expand(resource: 'outfits' | 'mounts'): Promise<unknown> {
 const [outfits, mounts] = await Promise.all([expand('outfits'), expand('mounts')])
 // Empty slices keep the other modules as they are.
 await writeGeneratedV1Modules(
-  { achievements: [], outfits, mounts, quests: [], items: [], updates: [], bestiary: [], bosstiary: [] },
+  { achievements: [], outfits, mounts, quests: [], updates: [], bestiary: [], bosstiary: [] },
   [],
 )

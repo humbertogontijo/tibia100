@@ -2,7 +2,6 @@ import type {
   AchievementCatalogEntry,
   BestiaryCatalogEntry,
   BosstiaryCatalogEntry,
-  ItemCatalogEntry,
   MountCatalogEntry,
   OutfitCatalogEntry,
   QuestCatalogEntry,
@@ -13,7 +12,6 @@ export type {
   AchievementCatalogEntry,
   BestiaryCatalogEntry,
   BosstiaryCatalogEntry,
-  ItemCatalogEntry,
   MountCatalogEntry,
   OutfitCatalogEntry,
   QuestCatalogEntry,
@@ -28,7 +26,6 @@ export type WikiCatalog = {
   bosstiary: readonly BosstiaryCatalogEntry[]
   outfits: readonly OutfitCatalogEntry[]
   mounts: readonly MountCatalogEntry[]
-  items: readonly ItemCatalogEntry[]
   quests: readonly QuestCatalogEntry[]
   /** Game builds and their release days, oldest first. */
   updates: readonly UpdateCatalogEntry[]
@@ -37,6 +34,5 @@ export type WikiCatalog = {
   bestiaryByName: ReadonlyMap<string, BestiaryCatalogEntry>
   bosstiaryByName: ReadonlyMap<string, BosstiaryCatalogEntry>
   mountBySlug: ReadonlyMap<string, MountCatalogEntry>
-  itemBySlug: ReadonlyMap<string, ItemCatalogEntry>
   questBySlug: ReadonlyMap<string, QuestCatalogEntry>
 }

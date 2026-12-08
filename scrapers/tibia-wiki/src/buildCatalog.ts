@@ -11,7 +11,6 @@ import type {
   AchievementCatalogEntry,
   BestiaryCatalogEntry,
   BosstiaryCatalogEntry,
-  ItemCatalogEntry,
   MountCatalogEntry,
   OutfitCatalogEntry,
   QuestCatalogEntry,
@@ -130,49 +129,6 @@ function parseQuest(raw: Record<string, unknown>): QuestCatalogEntry | null {
   }
 }
 
-function parseItem(raw: Record<string, unknown>): ItemCatalogEntry | null {
-  if (raw.templateType !== 'Object') return null
-  const name = String(raw.name ?? '').trim()
-  if (!name) return null
-  const ucRaw = raw.upgradeclass
-  let upgradeclass: number | null = null
-  if (ucRaw != null && String(ucRaw).trim() !== '') {
-    const n = Number(ucRaw)
-    if (!Number.isNaN(n)) upgradeclass = n
-  }
-
-  const itemidRaw = raw.itemid
-  let itemid: string | null = null
-  if (Array.isArray(itemidRaw) && itemidRaw.length > 0) {
-    itemid = String(itemidRaw[0]).trim() || null
-  } else if (itemidRaw != null && String(itemidRaw).trim() !== '') {
-    itemid = String(itemidRaw).trim()
-  }
-  if (!itemid) return null
-
-  const lrRaw = raw.levelrequired
-  let levelrequired: number | null = null
-  if (lrRaw != null && String(lrRaw).trim() !== '') {
-    const m = String(lrRaw).match(/\d+/)
-    if (m) {
-      const n = Number(m[0])
-      if (Number.isFinite(n)) levelrequired = n
-    }
-  }
-
-  return {
-    slug: achievementSlugForStorage(name),
-    name,
-    actualname: strOrNull(raw.actualname),
-    upgradeclass,
-    itemid,
-    levelrequired,
-    primarytype: strOrNull(raw.primarytype),
-    objectclass: strOrNull(raw.objectclass),
-    slot: strOrNull(raw.slot),
-  }
-}
-
 function parseMount(raw: Record<string, unknown>): MountCatalogEntry | null {
   if (raw.templateType !== 'Mount') return null
   const name = String(raw.name ?? '').trim()
@@ -244,18 +200,6 @@ function dedupeBySlug<T extends { slug: string }>(rows: T[], getSlug: (r: T) => 
   return out
 }
 
-function dedupeItemsByClientId(rows: ItemCatalogEntry[]): ItemCatalogEntry[] {
-  const seen = new Set<string>()
-  const out: ItemCatalogEntry[] = []
-  for (const row of rows) {
-    const id = row.itemid?.trim()
-    if (!id || seen.has(id)) continue
-    seen.add(id)
-    out.push(row)
-  }
-  return out
-}
-
 function isBestiaryRow(o: unknown): o is BestiaryCatalogEntry {
   if (!o || typeof o !== 'object') return false
   const r = o as Record<string, unknown>
@@ -275,8 +219,6 @@ export type WikiCatalogSourceSlices = {
   bosstiary: unknown
   outfits: unknown
   mounts: unknown
-  /** Pickupable `Object` rows with a client `itemid` (TibiaWiki `/api/items?expand=true`). */
-  items: unknown
   quests: unknown
   /** `Update` pages (one per game build), for when each version went live. */
   updates: unknown
@@ -292,7 +234,6 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
     bosstiary: bosstiaryRaw,
     outfits: outfitsRaw,
     mounts: mountsRaw,
-    items: itemsRaw,
     quests: questsRaw,
     updates: updatesRaw,
   } = sources
@@ -301,7 +242,6 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
   if (!Array.isArray(bosstiaryRaw)) throw new Error('bosstiary must be an array')
   if (!Array.isArray(outfitsRaw)) throw new Error('outfits must be an array')
   if (!Array.isArray(mountsRaw)) throw new Error('mounts must be an array')
-  if (!Array.isArray(itemsRaw)) throw new Error('items must be an array')
   if (!Array.isArray(questsRaw)) throw new Error('quests must be an array')
   if (!Array.isArray(updatesRaw)) throw new Error('updates must be an array')
 
@@ -346,16 +286,6 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
     if (m) mountsScratch.push(m)
   }
   const mounts = dedupeBySlug(mountsScratch, (r) => r.slug).sort((a, b) =>
-    a.name.localeCompare(b.name),
-  )
-
-  const itemsScratch: ItemCatalogEntry[] = []
-  for (const row of itemsRaw) {
-    if (!row || typeof row !== 'object') continue
-    const it = parseItem(row as Record<string, unknown>)
-    if (it) itemsScratch.push(it)
-  }
-  const items = dedupeItemsByClientId(itemsScratch).sort((a, b) =>
     a.name.localeCompare(b.name),
   )
 
@@ -407,9 +337,6 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
   const mountBySlug = new Map<string, MountCatalogEntry>()
   for (const m of mounts) mountBySlug.set(m.slug, m)
 
-  const itemBySlug = new Map<string, ItemCatalogEntry>()
-  for (const it of items) itemBySlug.set(it.slug, it)
-
   const questBySlug = new Map<string, QuestCatalogEntry>()
   for (const q of quests) questBySlug.set(q.slug, q)
 
@@ -419,14 +346,12 @@ export function buildWikiCatalog(sources: WikiCatalogSourceSlices): WikiCatalog 
     bosstiary,
     outfits,
     mounts,
-    items,
     quests,
     updates,
     achievementBySlug,
     bestiaryByName,
     bosstiaryByName,
     mountBySlug,
-    itemBySlug,
     questBySlug,
   }
 }
@@ -446,7 +371,6 @@ export function toPublicCatalog(c: WikiCatalog): PublicWikiCatalog {
     bosstiary: [...c.bosstiary],
     outfits: [...c.outfits],
     mounts: [...c.mounts],
-    items: [...c.items],
     quests: [...c.quests],
     updates: [...c.updates],
   }
