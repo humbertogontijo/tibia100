@@ -28,7 +28,7 @@ Echo Wardens out, which auctions don't show.
 |------|------|
 | [`apps/web`](apps/web) | React + Vite SPA |
 | [`packages/bazaar-data`](packages/bazaar-data) | Scrapes finished Char Bazaar auctions → facts → site data |
-| [`data/facts`](data/facts) | One JSON line per finished auction (committed, append-only) |
+| [`data/auctions`](data/auctions) | One JSON line per finished auction (committed, append-only) |
 | [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes, creature rarity, titles from the Cyclopedia page) |
 | [`apps/observer-proxy`](apps/observer-proxy) | Cloudflare Worker that forwards the site's Observer calls to observer.tibia.com (which sends no CORS headers). Allowlisted endpoints and origins only; stores nothing. `bun run --cwd apps/observer-proxy deploy` (needs `wrangler login`). Also records server-save boot times on a cron (KV) and serves them at `/server-save/latest`. The site reads its URL from `VITE_WORKER_URL` |
 | [`packages/tibia-observer`](packages/tibia-observer) | Observer API client, the site's Observer request types, notification diffing |

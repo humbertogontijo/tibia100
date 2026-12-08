@@ -16,8 +16,8 @@
  *
  * Idempotent: running it on clean facts is a no-op.
  */
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { gunzipSync, gzipSync } from 'node:zlib'
+import { existsSync, readdirSync } from 'node:fs'
+import { join } from 'node:path'
 import {
   achievementNameById,
   creatureKey,
@@ -30,8 +30,9 @@ import {
 } from './canon.ts'
 import { canonicalizeCreatureKey, canonicalizeCreatureKeys } from './creatureResolve.ts'
 import type { AuctionDetails, AuctionFact } from './models.ts'
-import { rowToAuctionFact } from './models.ts'
-import { FACTS_DIR } from './paths.ts'
+import { auctionFactToRow, rowToAuctionFact } from './models.ts'
+import { AUCTIONS_DIR, AUCTIONS_FILE } from './paths.ts'
+import { readFactLines, writeFactLines } from './store.ts'
 
 /** Outfit/mount pages hold 30 entries; a broken-parser list of exactly that size was truncated. */
 const PAGE_SIZE = 30
@@ -143,27 +144,25 @@ export function repairAllFacts(options: { dryRun?: boolean } = {}): RepairReport
     achievementNamesAdded: 0,
     achievementNamesUnmapped: 0,
   }
-  if (!existsSync(FACTS_DIR)) return report
-  for (const dir of readdirSync(FACTS_DIR).filter((d) => d.startsWith('date=')).sort()) {
-    const path = `${FACTS_DIR}/${dir}/auctions.jsonl.gz`
-    if (!existsSync(path)) continue
-    const lines = gunzipSync(readFileSync(path)).toString('utf8').split('\n').filter(Boolean)
+  if (!existsSync(AUCTIONS_DIR)) return report
+  for (const dir of readdirSync(AUCTIONS_DIR).filter((d) => d.startsWith('date=')).sort()) {
+    const path = join(AUCTIONS_DIR, dir, AUCTIONS_FILE)
+    const lines = readFactLines(path)
+    if (!lines.length) continue
     let dirty = false
-    const out: string[] = []
+    const out: { id: number; line: string }[] = []
     for (const line of lines) {
       const before = rowToAuctionFact(JSON.parse(line) as Record<string, unknown>)
       const after = repairFact(before, report)
       report.facts += 1
-      const encoded = JSON.stringify(after)
-      if (encoded !== JSON.stringify(before)) {
+      const encoded = JSON.stringify(auctionFactToRow(after))
+      if (encoded !== line) {
         dirty = true
         report.changed += 1
       }
-      out.push(encoded)
+      out.push({ id: after.auction_id, line: encoded })
     }
-    if (dirty && !options.dryRun) {
-      writeFileSync(path, gzipSync(Buffer.from(`${out.join('\n')}\n`, 'utf8')))
-    }
+    if (dirty && !options.dryRun) writeFactLines(path, out)
   }
   return report
 }

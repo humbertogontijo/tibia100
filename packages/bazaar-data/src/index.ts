@@ -4,7 +4,7 @@ export { rebuildRarityStats, type RebuildResult } from './stats.ts'
 export { sync, type SyncOptions, type SyncResult } from './sync.ts'
 export {
   DATA_DIR,
-  FACTS_DIR,
+  AUCTIONS_DIR,
   MANIFEST_PATH,
   RARITY_JSON_GZ,
   STATE_PATH,

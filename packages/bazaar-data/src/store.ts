@@ -6,17 +6,18 @@ import {
   rmSync,
   writeFileSync,
 } from 'node:fs'
-import { dirname } from 'node:path'
-import { gzipSync, gunzipSync } from 'node:zlib'
+import { dirname, join } from 'node:path'
+import { gunzipSync } from 'node:zlib'
 import { isPlaceholderEntry } from './canon.ts'
 import type { AuctionFact } from './models.ts'
-import { FACT_SCHEMA, rowToAuctionFact, utcIsoNow } from './models.ts'
+import { FACT_SCHEMA, auctionFactToRow, rowToAuctionFact, utcIsoNow } from './models.ts'
 import {
-  FACTS_DIR,
+  AUCTIONS_DIR,
+  AUCTIONS_FILE,
   MANIFEST_PATH,
   SCHEMA_VERSION,
   STATE_PATH,
-  factsPartitionPath,
+  auctionsPartitionPath,
 } from './paths.ts'
 
 /** Sorted, non-overlapping inclusive id ranges: `[[from, to], …]`. */
@@ -139,23 +140,39 @@ export function refillCandidates(): AuctionFact[] {
   return out.sort((a, b) => b.auction_id - a.auction_id)
 }
 
-function readJsonlGz(path: string): AuctionFact[] {
-  if (!existsSync(path)) return []
-  const compressed = readFileSync(path)
-  const text = gunzipSync(compressed).toString('utf8')
-  const rows: AuctionFact[] = []
-  for (const line of text.split('\n')) {
-    const trimmed = line.trim()
-    if (!trimmed) continue
-    rows.push(rowToAuctionFact(JSON.parse(trimmed) as Record<string, unknown>))
-  }
-  return rows
+/**
+ * A partition's lines. Partitions written before facts went plain are `<path>.gz`; they are read
+ * as they are and replaced by the plain file the next time the partition is written.
+ */
+export function readFactLines(path: string): string[] {
+  let text: string
+  if (existsSync(path)) text = readFileSync(path, 'utf8')
+  else if (existsSync(`${path}.gz`)) text = gunzipSync(readFileSync(`${path}.gz`)).toString('utf8')
+  else return []
+  return text.split('\n').filter((l) => l.trim())
 }
 
-function writeJsonlGz(path: string, facts: AuctionFact[]): void {
+export function partitionExists(path: string): boolean {
+  return existsSync(path) || existsSync(`${path}.gz`)
+}
+
+function readJsonl(path: string): AuctionFact[] {
+  return readFactLines(path).map((l) => rowToAuctionFact(JSON.parse(l) as Record<string, unknown>))
+}
+
+/** Writes encoded rows sorted by auction id (stable diffs), dropping a legacy `.gz` copy. */
+export function writeFactLines(path: string, rows: { id: number; line: string }[]): void {
   mkdirSync(dirname(path), { recursive: true })
-  const body = facts.map((f) => JSON.stringify(f)).join('\n') + (facts.length ? '\n' : '')
-  writeFileSync(path, gzipSync(Buffer.from(body, 'utf8')))
+  const sorted = [...rows].sort((a, b) => a.id - b.id)
+  writeFileSync(path, sorted.map((r) => `${r.line}\n`).join(''))
+  rmSync(`${path}.gz`, { force: true })
+}
+
+function writeJsonl(path: string, facts: AuctionFact[]): void {
+  writeFactLines(
+    path,
+    facts.map((f) => ({ id: f.auction_id, line: JSON.stringify(auctionFactToRow(f)) })),
+  )
 }
 
 const LIST_FIELDS = [
@@ -220,7 +237,7 @@ function shiftDay(day: string, days: number): string {
  */
 export function writeFacts(
   facts: Iterable<AuctionFact>,
-  partitionPath: (day: string) => string = factsPartitionPath,
+  partitionPath: (day: string) => string = auctionsPartitionPath,
 ): number {
   const incoming = new Map<number, AuctionFact>()
   for (const fact of facts) incoming.set(fact.auction_id, fact)
@@ -236,8 +253,8 @@ export function writeFacts(
   const partitions = new Map<string, AuctionFact[]>()
   for (const day of [...days].sort()) {
     const path = partitionPath(day)
-    if (!existsSync(path)) continue
-    const rows = readJsonlGz(path)
+    if (!partitionExists(path)) continue
+    const rows = readJsonl(path)
     let touched = false
     for (const row of rows) {
       const next = incoming.get(row.auction_id)
@@ -271,7 +288,7 @@ export function writeFacts(
       rmSync(dirname(path), { recursive: true, force: true })
       continue
     }
-    writeJsonlGz(path, [...kept, ...rows])
+    writeJsonl(path, [...kept, ...rows])
     written += rows.length
     if (rows.length) console.log(`[facts] wrote ${rows.length} rows → ${path}`)
   }
@@ -279,12 +296,12 @@ export function writeFacts(
 }
 
 export function* iterAllFactRows(): Generator<Record<string, unknown>> {
-  if (!existsSync(FACTS_DIR)) return
-  const dates = readdirSync(FACTS_DIR)
+  if (!existsSync(AUCTIONS_DIR)) return
+  const dates = readdirSync(AUCTIONS_DIR)
     .filter((d) => d.startsWith('date='))
     .sort()
   for (const dateDir of dates) {
-    for (const fact of readJsonlGz(`${FACTS_DIR}/${dateDir}/auctions.jsonl.gz`)) {
+    for (const fact of readJsonl(join(AUCTIONS_DIR, dateDir, AUCTIONS_FILE))) {
       yield fact as unknown as Record<string, unknown>
     }
   }

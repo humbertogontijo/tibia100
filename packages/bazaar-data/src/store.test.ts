@@ -1,11 +1,11 @@
 import { describe, expect, test } from 'bun:test'
 import type { AuctionFact } from './models.ts'
 import { achievementIdsFromNames } from './canon.ts'
-import { rowToAuctionFact } from './models.ts'
-import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { auctionFactToRow, rowToAuctionFact } from './models.ts'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { gzipSync } from 'node:zlib'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { gunzipSync } from 'node:zlib'
 import { keepEarlierLists, needsRefill, writeFacts } from './store.ts'
 import { repairFact, type RepairReport } from './repair.ts'
 
@@ -147,11 +147,10 @@ describe('achievement titles', () => {
 describe('writeFacts', () => {
   const setup = () => {
     const dir = mkdtempSync(join(tmpdir(), 'facts-'))
-    const path = (day: string) => join(dir, `date=${day}`, 'auctions.jsonl.gz')
+    const path = (day: string) => join(dir, `date=${day}`, 'auctions.jsonl')
     const ids = (day: string) =>
       existsSync(path(day))
-        ? gunzipSync(readFileSync(path(day)))
-            .toString('utf8')
+        ? readFileSync(path(day), 'utf8')
             .split('\n')
             .filter(Boolean)
             .map((l) => JSON.parse(l) as AuctionFact)
@@ -187,5 +186,57 @@ describe('writeFacts', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+
+  test('a legacy gzip partition is read, then replaced by a plain file sorted by auction id', () => {
+    const { dir, path, ids } = setup()
+    try {
+      const day = '2026-09-27'
+      mkdirSync(join(dir, `date=${day}`), { recursive: true })
+      const legacy = [9, 3].map((id) => JSON.stringify(fact({ auction_id: id, auction_end_date: day })))
+      writeFileSync(`${path(day)}.gz`, gzipSync(Buffer.from(`${legacy.join('\n')}\n`)))
+      writeFacts([fact({ auction_id: 5, auction_end_date: day })], path)
+      expect(existsSync(`${path(day)}.gz`)).toBe(false)
+      expect(ids(day).map((f) => f.auction_id)).toEqual([3, 5, 9])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('stored rows', () => {
+  const details = (over: object) =>
+    ({ bestiary: { bat: [2, 52, 0], rat: [4, 500, 1] }, bosstiary: { heraldoffire: [0, 1] }, items: { '3031:t1': 5, '236': 2 }, ...over }) as never
+
+  test('lists rebuilt from details or names are left out, and come back on read', () => {
+    const f = rowToAuctionFact({
+      ...fact({ achievement_names: ['Sail Away!'], details: details({}) }),
+      bestiary_slugs: ['bat', 'rat'],
+      bosstiary_slugs: ['heraldoffire'],
+      item_keys: ['236', '3031'],
+    } as never)
+    const row = auctionFactToRow(f)
+    for (const k of ['achievement_ids', 'bestiary_slugs', 'bosstiary_slugs', 'item_keys']) expect(k in row).toBe(false)
+    expect(rowToAuctionFact(JSON.parse(JSON.stringify(row)))).toEqual(f)
+  })
+
+  test('a list that differs from its rebuild is stored as it is', () => {
+    const f = rowToAuctionFact({
+      ...fact({ details: details({ bestiary: {} }), details_partial: ['items'] }),
+      bestiary_slugs: ['bat'],
+      item_keys: ['236', '3031', '9999'],
+    } as never)
+    const row = auctionFactToRow(f)
+    expect(row.bestiary_slugs).toEqual(['bat'])
+    expect(row.item_keys).toEqual(['236', '3031', '9999'])
+    expect(rowToAuctionFact(JSON.parse(JSON.stringify(row)))).toEqual(f)
+  })
+
+  test('facts without details keep every list', () => {
+    const f = fact({ achievement_ids: ['20'], bestiary_slugs: ['bat'], item_keys: ['236'] })
+    const row = auctionFactToRow(f)
+    expect(row.achievement_ids).toEqual(['20'])
+    expect(row.bestiary_slugs).toEqual(['bat'])
+    expect(rowToAuctionFact(JSON.parse(JSON.stringify(row)))).toEqual(rowToAuctionFact(f as never))
   })
 })

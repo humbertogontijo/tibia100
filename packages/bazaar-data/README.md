@@ -6,10 +6,16 @@ Sync Tibia Char Bazaar auction facts and publish grouped rarity statistics for t
 
 | Path | Description |
 |------|-------------|
-| `data/facts/auctions/date=YYYY-MM-DD/auctions.jsonl.gz` | One `AuctionFact` JSON object per line (gzip) |
+| `data/auctions/date=YYYY-MM-DD/auctions.jsonl` | One `AuctionFact` JSON object per line, sorted by auction id. Plain text on purpose: git keeps a rewrite of a gzip file whole, but a plain file as the lines that changed. Older `auctions.jsonl.gz` partitions are still read and are replaced on their next write |
 | `data/stats/rarity.json.gz` | `{ population_n, min_auction_end_date, max_auction_end_date, rows }` |
 | `data/manifest.json` | Schema version, population bounds, metric list |
 | `data/state.json` | Scan bookkeeping: `epoch`, ids settled without a fact (`cancelled`, `dead` as id ranges), `running` auctions with their end time, summary fields |
+
+Facts keep what the auction page shows (names as listed, image ids), never ids looked up in a
+catalog: mappings to game ids happen when facts are read, so a better mapping never needs a
+re-fetch. Nothing is stored twice either: `bestiary_slugs`, `bosstiary_slugs` and `item_keys` are
+rebuilt from `details`, and `achievement_ids` from `achievement_names`, so a stored row leaves them
+out unless they differ (see `auctionFactToRow` / `rowToAuctionFact` in `src/models.ts`).
 
 ## Sync
 
@@ -24,7 +30,7 @@ The sync asks tibia.com for every auction id from the newest one on the bazaar d
 
 | tibia.com shows | recorded as |
 |---|---|
-| a finished auction (sold or not) | a fact in `data/facts` |
+| a finished auction (sold or not) | a fact in `data/auctions` |
 | a cancelled auction | `state.cancelled` |
 | its "internal error" page (unused id, or an auction it no longer serves) | `state.dead` |
 | an auction still running | `state.running` with its end time; asked again after it ends |

@@ -12,15 +12,18 @@ export type AuctionFact = {
   bid_value: number
   has_been_bidded: boolean
   /**
-   * Derived from `achievement_names` whenever those are stored (see `rowToAuctionFact`); the
-   * stored value is only a convenience copy. Facts older than schema 3 have ids only.
+   * Derived from `achievement_names` whenever those are stored (see `rowToAuctionFact`), and then
+   * not written (see `auctionFactToRow`). Facts older than schema 3 have ids only.
    */
   achievement_ids: string[]
   /** Achievement titles exactly as the page lists them (from {@link FACT_SCHEMA} 3). */
   achievement_names?: string[]
+  /** The keys of `details.bestiary` / `details.bosstiary` when there are details (not written then). */
   bestiary_slugs: string[]
   bosstiary_slugs: string[]
   quest_keys: string[]
+  /** Item ids of `details.items` (tier dropped) when there are details, unless an earlier fetch had
+   * more (see `details_partial`); written only when it differs. */
   item_keys: string[]
   outfit_slugs: string[]
   mount_ids: string[]
@@ -63,7 +66,11 @@ export type AuctionFact = {
  * so new achievements in the wiki catalog never need a re-fetch.
  *
  * Rule for new fields: store what the page shows (names, image ids), never something looked up in
- * a catalog at scrape time. Catalogs change; the page snapshot doesn't.
+ * a catalog at scrape time. Catalogs change; the page snapshot doesn't. Ids and other mappings are
+ * worked out when facts are read.
+ *
+ * Nor is anything stored twice: a top-level list that can be rebuilt from what is stored
+ * (`DERIVED`) is left out of the stored row and rebuilt by `rowToAuctionFact`.
  */
 export const FACT_SCHEMA = 3
 
@@ -122,8 +129,56 @@ export function utcIsoNow(): string {
   return d.toISOString().replace(/\.\d{3}Z$/, '+00:00')
 }
 
-export function auctionFactToRow(fact: AuctionFact): AuctionFact {
-  return fact
+const sortedUnique = (xs: Iterable<string>) => [...new Set(xs)].sort()
+const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i])
+
+/**
+ * Top-level lists that can be rebuilt from the rest of a stored row, and how. A stored row leaves a
+ * list out only when the rebuild gives it back exactly (see `auctionFactToRow`).
+ */
+const DERIVED = {
+  // Titles resolve with today's catalog, so they always win (stored ids would be ignored on read).
+  achievement_ids: (row: Record<string, unknown>) => {
+    const names = Array.isArray(row.achievement_names) ? stringArray(row.achievement_names) : []
+    return names.length ? achievementIdsFromNames(names).ids : null
+  },
+  bestiary_slugs: (row: Record<string, unknown>) => detailKeys(row, 'bestiary'),
+  bosstiary_slugs: (row: Record<string, unknown>) => detailKeys(row, 'bosstiary'),
+  item_keys: (row: Record<string, unknown>) => {
+    const items = detailsOf(row)?.items
+    return items ? sortedUnique(Object.keys(items).map((k) => k.split(':')[0]!)) : null
+  },
+} satisfies Record<string, (row: Record<string, unknown>) => string[] | null>
+
+function detailsOf(row: Record<string, unknown>): AuctionDetails | null {
+  return row.details && typeof row.details === 'object' ? (row.details as AuctionDetails) : null
+}
+
+function detailKeys(row: Record<string, unknown>, section: 'bestiary' | 'bosstiary'): string[] | null {
+  const map = detailsOf(row)?.[section]
+  return map ? sortedUnique(Object.keys(map)) : null
+}
+
+/**
+ * The row to store: the fact without the lists `rowToAuctionFact` rebuilds to the same value
+ * (`DERIVED`). A list that differs (kept from an earlier fetch, say) is stored as it is.
+ */
+export function auctionFactToRow(fact: AuctionFact): Record<string, unknown> {
+  const row: Record<string, unknown> = { ...fact }
+  for (const [field, derive] of Object.entries(DERIVED)) {
+    const value = fact[field as keyof typeof DERIVED]
+    const rebuilt = derive(row)
+    if (field === 'achievement_ids' ? rebuilt != null : rebuilt != null && sameList(rebuilt, value)) {
+      delete row[field]
+    }
+  }
+  return row
+}
+
+/** A stored list, or its rebuild (`DERIVED`) when the row left it out. */
+function listOf(row: Record<string, unknown>, field: keyof typeof DERIVED): string[] {
+  if (field === 'achievement_ids') return DERIVED.achievement_ids(row) ?? stringArray(row.achievement_ids)
+  return field in row ? stringArray(row[field]) : (DERIVED[field](row) ?? [])
 }
 
 export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
@@ -139,13 +194,12 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
     auction_end_date: String(row.auction_end_date ?? ''),
     bid_value: Number(row.bid_value ?? 0),
     has_been_bidded: Boolean(row.has_been_bidded),
-    // Titles win over stored ids: they resolve with today's catalog.
-    achievement_ids: names?.length ? achievementIdsFromNames(names).ids : stringArray(row.achievement_ids),
+    achievement_ids: listOf(row, 'achievement_ids'),
     ...(names ? { achievement_names: names } : {}),
-    bestiary_slugs: stringArray(row.bestiary_slugs),
-    bosstiary_slugs: stringArray(row.bosstiary_slugs),
+    bestiary_slugs: listOf(row, 'bestiary_slugs'),
+    bosstiary_slugs: listOf(row, 'bosstiary_slugs'),
     quest_keys: stringArray(row.quest_keys),
-    item_keys: stringArray(row.item_keys),
+    item_keys: listOf(row, 'item_keys'),
     outfit_slugs: stringArray(row.outfit_slugs),
     mount_ids: stringArray(row.mount_ids),
     ...(Array.isArray(row.unknown_metrics) && row.unknown_metrics.length
@@ -154,9 +208,7 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
     ...(row.live === true ? { live: true } : {}),
     ...(row.cancelled === true ? { cancelled: true } : {}),
     ...(row.schema != null ? { schema: Number(row.schema) } : {}),
-    ...(row.details && typeof row.details === 'object'
-      ? { details: row.details as AuctionDetails }
-      : {}),
+    ...(detailsOf(row) ? { details: detailsOf(row)! } : {}),
     ...(Array.isArray(row.details_partial) && row.details_partial.length
       ? { details_partial: stringArray(row.details_partial) }
       : {}),

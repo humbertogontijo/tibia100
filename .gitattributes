@@ -1,0 +1,3 @@
+# Auction facts: plain JSON lines so git stores each refill as a delta (gzip files are stored whole
+# on every rewrite). Hidden from diffs and language stats; still delta-compressed in packs.
+data/auctions/** -diff linguist-generated=true
