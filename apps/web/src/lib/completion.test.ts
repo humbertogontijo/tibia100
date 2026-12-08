@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import type { Catalog, SiteCatalog } from '../data/catalog'
+import type { Catalog } from '../data/catalog'
+import { testCatalog } from '../data/catalog.fixtures'
+import { bestiaryPlan, bossPlan, completionOf, huntingAreas, maxParts, ownedTitles, provenTitles, titlePlan, outfitPlan, titleName } from './completion'
 import type { Character } from '../data/characters'
 import { charmBudget } from './charms'
-import { bestiaryPlan, bossPlan, completionOf, huntingAreas, maxParts, ownedTitles, provenTitles, titlePlan, outfitPlan, titleName } from './completion'
 
 function catalog(): Catalog {
   const raw = {
@@ -48,11 +49,8 @@ function catalog(): Catalog {
       [0, 2, 2, 0, 0, 0, 0, 0],
       [0, 3, 0, 0, 0, 0, 0, 0],
     ],
-  } as unknown as SiteCatalog
-  const index = {} as Catalog['index']
-  for (const m of ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount'] as const)
-    (index as Record<string, Map<string, unknown>>)[m] = new Map((raw[m] as { key: string }[]).map((e) => [e.key, e]))
-  return { ...raw, title: raw.title!, titleIndex: new Map(raw.title!.map((t) => [t.key, t])), index, byName: {} as Catalog['byName'] }
+  }
+  return testCatalog(raw)
 }
 
 function character(patch: Partial<Character> = {}): Character {

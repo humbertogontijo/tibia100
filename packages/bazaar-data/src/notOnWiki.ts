@@ -10,7 +10,7 @@
  * - Polished Predator (title): bounty talisman upgrades (Draptor title 107).
  */
 import draptor from '../../../scrapers/game-ids/generated/draptor.json'
-import type { SiteCatalog } from './site.ts'
+import type { SiteCatalog } from '@tibia100/shared/siteData'
 
 type Lists = Pick<SiteCatalog, 'outfit' | 'mount' | 'title' | 'storeOutfit' | 'storeMount'>
 

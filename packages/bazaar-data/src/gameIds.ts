@@ -17,6 +17,7 @@
 import crystal from '../../../scrapers/game-ids/generated/crystal.json'
 import draptor from '../../../scrapers/game-ids/generated/draptor.json'
 import qtclient from '../../../scrapers/game-ids/generated/qtclient.json'
+import type { CharmEntry, QuestLineEntry, SubquestEntry } from '@tibia100/shared/siteData'
 import { questKey } from './canon.ts'
 
 type Row = { id: number; name: string }
@@ -93,7 +94,6 @@ function byName(entries: readonly Entry[]): Map<string, Entry> {
   return map
 }
 
-export type CharmEntry = { key: string; name: string; type: 'Major' | 'Minor'; costs: number[]; gid?: number; did: number }
 
 /** Every charm, by Draptor's list, with the client's id. */
 export function charmCatalog(): CharmEntry[] {
@@ -180,17 +180,6 @@ export function assignGameIds(cat: Lists): Partial<Record<IdSection, string[]>> 
   return missing
 }
 
-export type QuestLineEntry = {
-  key: string
-  name: string
-  /** The client's quest log id. */
-  gid?: number
-  /** Our tracked (scored) quest line with this key: the bazaar records it finished. */
-  tracked?: true
-  /** Its quests' keys, in name order. */
-  quests: string[]
-}
-export type SubquestEntry = { key: string; name: string; line: string; did: number }
 
 /**
  * Quest lines and the quests inside them. A quest line is a quest log entry (the client's quest

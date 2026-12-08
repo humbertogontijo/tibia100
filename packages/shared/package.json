@@ -11,7 +11,8 @@
     "./catalog/events": "./src/catalog/events.ts",
     "./catalog/wikiCatalogTypes": "./src/catalog/wikiCatalogTypes.ts",
     "./catalog/achievementCatalogLookup": "./src/catalog/achievementCatalogLookup.ts",
-    "./completion": "./src/completion.ts"
+    "./completion": "./src/completion.ts",
+    "./siteData": "./src/siteData.ts"
   },
   "private": true,
   "scripts": {

@@ -1,4 +1,7 @@
+import type { CreatureStats } from '../siteData'
 import type { AchievementCategory } from './achievementCategory'
+
+export { CREATURE_ELEMENTS, type CreatureElement, type CreatureStats } from '../siteData'
 
 /** TibiaWiki-derived catalog row shapes (split modules in `@tibia100/tibia-wiki/generated/v1`). */
 
@@ -21,22 +24,6 @@ export type AchievementCatalogEntry = {
   /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
   implemented?: string | null
 }
-
-/** Combat numbers from a creature's TibiaWiki infobox. Absent when the wiki leaves them blank or "?". */
-export type CreatureStats = {
-  hp?: number
-  exp?: number
-  armor?: number
-  speed?: number
-  mitigation?: number
-  /** Damage taken per element, in percent (100 = neutral, 0 = immune, over 100 = weak). */
-  res?: Partial<Record<CreatureElement, number>>
-  /** Loot: item name, and the wiki's rarity (`common`, `uncommon`, `semi-rare`, `rare`, `very rare`). */
-  loot?: [string, string | null][]
-}
-
-export const CREATURE_ELEMENTS = ['physical', 'fire', 'earth', 'energy', 'ice', 'holy', 'death', 'lifedrain', 'drown'] as const
-export type CreatureElement = (typeof CREATURE_ELEMENTS)[number]
 
 export type BestiaryCatalogEntry = CreatureStats & {
   slug: string

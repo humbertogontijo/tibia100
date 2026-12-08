@@ -169,7 +169,7 @@ function Welcome() {
         </section>
       )}
 
-      {catalog?.updates?.length ? <UpdateDigestList catalog={catalog} /> : null}
+      {catalog?.updates.length ? <UpdateDigestList catalog={catalog} /> : null}
 
       {showcase.length > 0 && (
         <section className="home-section" aria-labelledby="home-rare">

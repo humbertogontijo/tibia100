@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import { normalizeLookup, withExtras, type Catalog, type SiteCatalog } from '../data/catalog'
+import type { Catalog } from '../data/catalog'
+import { testCatalog } from '../data/catalog.fixtures'
 import type { Character } from '../data/characters'
 import { exportAs, readTransfer } from './transfer'
 
@@ -27,16 +28,8 @@ function catalog(): Catalog {
     charm: [{ key: 'curse', name: 'Curse', type: 'Major', costs: [360, 540, 1800], gid: 5, did: 5 }],
     storeOutfit: [{ key: 'arena_champion', name: 'Arena Champion', male: 884, female: 885, gid: 884, did: 54 }],
     storeMount: [{ key: '728', name: 'Batcat', ids: ['728'], gid: 77, did: 72 }],
-  } as unknown as SiteCatalog
-  const index = {} as Catalog['index']
-  const byName = {} as Catalog['byName']
-  for (const m of ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount'] as const) {
-    const list = raw[m] as { key: string; name: string }[]
-    ;(index as Record<string, Map<string, unknown>>)[m] = new Map(list.map((e) => [e.key, e]))
-    ;(byName as Record<string, Map<string, string>>)[m] = new Map(list.map((e) => [normalizeLookup(e.name), e.key]))
   }
-  const title = raw.title!
-  return withExtras({ ...raw, title, titleIndex: new Map(title.map((t) => [t.key, t])), index, byName })
+  return testCatalog(raw)
 }
 
 const zero: Character = {

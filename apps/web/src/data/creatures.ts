@@ -4,11 +4,11 @@
  * details and creature filters need it.
  */
 import { useEffect, useState } from 'react'
-import type { CreatureStats } from '@tibia100/shared/catalog/wikiCatalogTypes'
+import type { CreatureStats } from '@tibia100/shared/siteData'
 import { assetUrl } from '../lib/paths'
 
 export type { CreatureStats }
-export { CREATURE_ELEMENTS, type CreatureElement } from '@tibia100/shared/catalog/wikiCatalogTypes'
+export { CREATURE_ELEMENTS, type CreatureElement } from '@tibia100/shared/siteData'
 
 export type CreatureStatsMap = Record<string, CreatureStats>
 

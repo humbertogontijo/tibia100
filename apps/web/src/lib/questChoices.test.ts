@@ -1,7 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { normalizeLookup, type Catalog, type SiteCatalog } from '../data/catalog'
-import { withAchievementUnlocks, type Character } from '../data/characters'
+import type { Catalog } from '../data/catalog'
+import { testCatalog } from '../data/catalog.fixtures'
 import { achievementPlan, completionOf, maxParts } from './completion'
+import { withAchievementUnlocks, type Character } from '../data/characters'
 import { blockedAchievements, resetOnlyCount, resetOnlyPoints } from './questChoices'
 
 const ach = (key: string, name: string, points: number) => ({ key, name, holders: 10, points, grade: 1, secret: false, category: 'quest' })
@@ -34,15 +35,8 @@ function catalog(): Catalog {
     mount: [],
     title: [],
     population: { achievement: 100, bestiary: 100, bosstiary: 100, quest: 100, outfit: 100, mount: 100 },
-  } as unknown as SiteCatalog
-  const index = {} as Catalog['index']
-  const byName = {} as Catalog['byName']
-  for (const m of ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount'] as const) {
-    const list = raw[m] as { key: string; name: string }[]
-    ;(index as Record<string, Map<string, unknown>>)[m] = new Map(list.map((e) => [e.key, e]))
-    ;(byName as Record<string, Map<string, string>>)[m] = new Map(list.map((e) => [normalizeLookup(e.name), e.key]))
   }
-  return { ...raw, title: [], titleIndex: new Map(), index, byName }
+  return testCatalog(raw)
 }
 
 function character(achievement: string[]): Character {

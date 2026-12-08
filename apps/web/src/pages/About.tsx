@@ -154,7 +154,7 @@ export function AboutPage() {
         <li>
           {t('about.data3', { n: catalog ? fmt(catalog.characters) : t('about.tensOfThousands') })}
           {catalog?.countSample
-            ? ` ${t('about.data3Sample', { n: fmt(catalog.countSampleOf ?? catalog.countSample.length) })}`
+            ? ` ${t('about.data3Sample', { n: fmt(catalog.countSampleOf) })}`
             : ''}
           {' '}
           {t('about.data3Rest')}

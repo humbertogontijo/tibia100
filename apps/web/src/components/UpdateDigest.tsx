@@ -16,7 +16,7 @@ function nameOf(catalog: Catalog, metric: DigestMetric, key: string): string {
 
 export function UpdateDigestList({ catalog }: { catalog: Catalog }) {
   const t = useT()
-  const updates = catalog.updates ?? []
+  const updates = catalog.updates
   return (
     <section className="home-section" aria-labelledby="home-updates">
       <h2 id="home-updates" className="section-title">

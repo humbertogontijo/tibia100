@@ -5,9 +5,9 @@
 import { useEffect, useState } from 'react'
 import { assetUrl } from '../lib/paths'
 
-/** `[x, y, z, count]`: `count` spawns in the `cell`-wide square whose top-left tile is x, y. */
-export type SpawnSquare = [number, number, number, number]
-export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]> }
+import type { SpawnSquare, SpawnsFile } from '@tibia100/shared/siteData'
+
+export type { SpawnSquare, SpawnsFile }
 
 let pending: Promise<SpawnsFile> | null = null
 
