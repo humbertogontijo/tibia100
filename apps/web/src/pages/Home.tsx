@@ -40,7 +40,7 @@ function useBazaarAverage(catalog: Catalog | null) {
     const sample = catalog?.countSample
     if (!catalog || !sample?.length) return null
     const max = maxParts(catalog)
-    // Auctions don't show Echo Wardens: the average leaves that category out.
+    // The sample has no Echo Warden column yet (see `SAMPLE_PARTS`): the average leaves it out.
     const sum = Object.fromEntries(SAMPLE_PARTS.map((k) => [k, 0])) as Record<PartKey, number>
     for (const row of sample)
       SAMPLE_PARTS.forEach((k, i) => {

@@ -183,7 +183,8 @@ export const COMPLETION_PARTS: PartKey[] = ['achievements', 'charm', 'boss', 'an
 export type ScorePart = PartKey
 export const SCORE_PARTS: ScorePart[] = COMPLETION_PARTS
 
-/** Auctions don't show Echo Wardens, so the bazaar score sample leaves them out. */
+/** The bazaar score sample leaves Echo Wardens out: stored auctions are still being refilled with them
+ * (fact schema 4), and a sample needs every auction in it to have the column. */
 export const SAMPLE_PARTS: PartKey[] = COMPLETION_PARTS.filter((k) => k !== 'echo')
 
 /**

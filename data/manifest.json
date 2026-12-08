@@ -1,9 +1,9 @@
 {
   "schema_version": 1,
-  "generated_at": "2026-12-07T21:06:04+00:00",
-  "population_n": 93392,
+  "generated_at": "2026-12-08T15:17:45+00:00",
+  "population_n": 93692,
   "min_auction_end_date": "2026-03-23",
-  "max_auction_end_date": "2026-12-14",
+  "max_auction_end_date": "2027-01-05",
   "stats": {
     "rarity_json_gz": "data/stats/rarity.json.gz"
   },

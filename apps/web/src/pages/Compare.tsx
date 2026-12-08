@@ -13,17 +13,22 @@ import {
   isCreatureMetric,
   STEP_MAX,
   METRIC_LABEL,
-  METRICS,
   type AnyEntry,
   type Catalog,
   type Metric,
   type OutfitEntry,
+  type TitleEntry,
+  type BestiaryEntry,
+  titlePct,
+  animusPct,
+  echoPct,
 } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
-import { ownedCount, useCharacters, type Character } from '../data/characters'
+import { useCharacters, type Character } from '../data/characters'
 import { auctionRef, formatRef, localRef, parseRef, searchBazaar, useLookedUp, type CompareRef, type LookedUp } from '../data/lookedUp'
 import { characterFromBazaar, normalizeName, type BazaarMatch } from '../data/lookup'
-import { completionOf, formatCompletion, PART_LABEL, PARTS } from '../lib/completion'
+import { completionOf, formatCompletion, hasEcho, ownedTitles, PART_LABEL, PARTS, type PartKey } from '../lib/completion'
+import { PART_METRIC } from '../components/PartTabs'
 import { useCountResets, useScoreParts } from '../data/prefs'
 import { byRarity, outfitComplete, outfitPct, ownedSet } from '../lib/insights'
 import { tierOf } from '../lib/rarity'
@@ -32,13 +37,26 @@ import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { PageSkeleton } from './Character'
 import { fmt, fmtDate, useLang, useT } from '../i18n'
 
-type Item = { entry: AnyEntry; pct: number | null; addons?: number }
+/** The lists the comparison can show: a catalog metric, the character titles, or the bestiary's
+ * Echo Wardens and Animus Masteries. */
+type ListKind = Metric | 'title' | 'echo' | 'animus'
 
-/** Where the pair stands on an entry: both finished it, one did, neither has anything of it, or
- * one has started it (an outfit without every addon, a creature short of its last step). */
-type Group = 'everyone' | 'some' | 'nobody' | 'started'
-const GROUPS: Group[] = ['everyone', 'some', 'started', 'nobody']
+/** Lists held or not, with nothing in between to show as in progress. */
+const isBinaryList = (l: ListKind): l is 'title' | 'echo' | 'animus' => l === 'title' || l === 'echo' || l === 'animus'
+/** The catalog list behind a list's entries (Echo Wardens and Animus Masteries are creatures). */
+const entryMetric = (l: ListKind): Metric | 'title' => (l === 'echo' || l === 'animus' ? 'bestiary' : l)
+/** A list's heading. */
+const listLabel = (l: ListKind): string =>
+  l === 'title' ? PART_LABEL.titles : l === 'echo' ? PART_LABEL.echo : l === 'animus' ? PART_LABEL.animus : METRIC_LABEL[l]
+
+type Item = { entry: AnyEntry | TitleEntry; pct: number | null; addons?: number }
+
+/** Where a character stands on an entry: finished, started (an outfit without every addon, a
+ * creature short of its last step, an active quest), or nothing of it. */
 type Progress = 'done' | 'started' | 'none'
+
+/** What the comparison lists: who has each entry, who has it in progress, or what neither has. */
+type View = 'have' | 'started' | 'nobody'
 
 function progressOf(c: Character, metric: Metric, entry: AnyEntry): Progress {
   if (metric === 'outfit') {
@@ -54,15 +72,6 @@ function progressOf(c: Character, metric: Metric, entry: AnyEntry): Progress {
   return metric === 'quest' && (c.questActive ?? []).includes(entry.key) ? 'started' : 'none'
 }
 
-function groupOf(p: Progress[]): Group[] {
-  const done = p.filter((x) => x === 'done').length
-  const out: Group[] = []
-  if (done === p.length) out.push('everyone')
-  else if (done > 0) out.push('some')
-  if (p.includes('started')) out.push('started')
-  if (p.every((x) => x === 'none')) out.push('nobody')
-  return out
-}
 const COLUMN_LIMIT = 60
 const COMPARE_SLOT = 52
 
@@ -74,7 +83,7 @@ export function ComparePage() {
   const characters = useCharacters()
   const { catalog } = useCatalogState()
   const [params, setParams] = useSearchParams()
-  const [metric, setMetric] = useState<Metric>('achievement')
+  const [metric, setMetric] = useState<ListKind>('achievement')
   const [mobileCol, setMobileCol] = useState<'a' | 'both' | 'b'>('a')
   const t = useT()
 
@@ -183,14 +192,7 @@ export function ComparePage() {
         <PageSkeleton />
       ) : (
         <>
-          <CompareCompletion catalog={catalog} a={a} b={b} />
-          <div className="card card-pad" style={{ marginBottom: 24 }}>
-            <div className="score">
-              {METRICS.map((m) => (
-                <ScoreRow key={m} catalog={catalog} metric={m} a={a} b={b} active={metric === m} onClick={() => setMetric(m)} />
-              ))}
-            </div>
-          </div>
+          <CompareCompletion catalog={catalog} a={a} b={b} list={metric} onPick={setMetric} />
 
           <EntryDetailsProvider catalog={catalog} compare={[a, b]}>
             <Diff
@@ -558,15 +560,42 @@ function BazaarResult({
   )
 }
 
-function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; b: Character }) {
+/** The list a category's row opens. */
+function listOfPart(k: PartKey): ListKind {
+  return k === 'titles' ? 'title' : k === 'echo' ? 'echo' : k === 'animus' ? 'animus' : PART_METRIC[k]!
+}
+
+/**
+ * The pair's scores (radar and overall percent each) over one row per category the visitor counts:
+ * each side's finished entries against the category's total, as the score counts them. Picking a
+ * row shows its list below.
+ */
+function CompareCompletion({
+  catalog,
+  a,
+  b,
+  list,
+  onPick,
+}: {
+  catalog: Catalog
+  a: Character
+  b: Character
+  list: ListKind
+  onPick: (list: ListKind) => void
+}) {
   const [parts] = useScoreParts()
   const [resets] = useCountResets()
   useLang()
   const ca = completionOf(catalog, a, parts, resets)
   const cb = completionOf(catalog, b, parts, resets)
-  const pct = (c: typeof ca, k: (typeof PARTS)[number]) => (c.max[k] ? Math.floor((1000 * c.have[k]) / c.max[k]) / 10 : 0)
+  // Counted categories by the list they open (one each), in display order.
+  const groups = new Map<ListKind, PartKey[]>()
+  for (const k of PARTS.filter((k) => parts.includes(k))) {
+    const l = listOfPart(k)
+    groups.set(l, [...(groups.get(l) ?? []), k])
+  }
   return (
-    <div className="card card-pad compare-completion" style={{ marginBottom: 16 }}>
+    <div className="card card-pad compare-completion" style={{ marginBottom: 24 }}>
       {[
         [a, ca],
         [b, cb],
@@ -584,48 +613,36 @@ function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; 
           </div>
         )
       })}
-      <div className="cc-parts">
-        {PARTS.filter((k) => parts.includes(k)).map((k) => {
-          const x = pct(ca, k)
-          const y = pct(cb, k)
-          return (
-            <div key={k} className="cc-part">
-              <span className={x > y ? 'lead' : undefined}>{fmt(x)}%</span>
-              <span className="muted">{PART_LABEL[k]}</span>
-              <span className={y > x ? 'lead' : undefined}>{fmt(y)}%</span>
-            </div>
-          )
-        })}
+      <div className="score cc-parts">
+        {[...groups].map(([l, ks]) => (
+          <div
+            key={l}
+            className="score-group"
+            role="button"
+            tabIndex={0}
+            aria-current={list === l}
+            onClick={() => onPick(l)}
+            onKeyDown={(e) => e.key === 'Enter' && onPick(l)}
+          >
+            {ks.map((k) => (
+              <ScoreRow key={k} label={PART_LABEL[k]} total={ca.max[k]} na={ca.have[k]} nb={cb.have[k]} />
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   )
 }
 
-function ScoreRow({
-  catalog,
-  metric,
-  a,
-  b,
-  active,
-  onClick,
-}: {
-  catalog: Catalog
-  metric: Metric
-  a: Character
-  b: Character
-  active: boolean
-  onClick: () => void
-}) {
-  const na = ownedCount(a, metric, catalog)
-  const nb = ownedCount(b, metric, catalog)
+/** One category: each side's count and share of its total, with bars that grow outward. */
+function ScoreRow({ label, total, na, nb }: { label: string; total: number; na: number; nb: number }) {
   // Bars show real progress: each side against everything in the category, not against the leader.
-  const total = (catalog[metric] as AnyEntry[]).length
   const share = (n: number) => (total ? Math.min(100, (100 * n) / total) : 0)
   const pct = (n: number) => `${fmt(Math.floor(share(n) * 10) / 10)}%`
   const t = useT()
   useLang()
   return (
-    <div className="score-row" role="button" tabIndex={0} aria-current={active} onClick={onClick} onKeyDown={(e) => e.key === 'Enter' && onClick()}>
+    <div className="score-row">
       <span className={`score-val${na > nb ? ' win' : ''}`}>
         <b>{fmt(na)}</b>
         <small>{pct(na)}</small>
@@ -634,7 +651,7 @@ function ScoreRow({
         <span style={{ width: `${share(na)}%` }} />
       </div>
       <span className="score-label">
-        {METRIC_LABEL[metric]}
+        {label}
         <small>{t('cmp.ofTotal', { n: fmt(total) })}</small>
       </span>
       <div className="score-bar right">
@@ -657,96 +674,148 @@ function Diff({
   setMobileCol,
 }: {
   catalog: Catalog
-  metric: Metric
+  metric: ListKind
   a: Character
   b: Character
   mobileCol: 'a' | 'both' | 'b'
   setMobileCol: (v: 'a' | 'both' | 'b') => void
 }) {
-  const { onlyA, both, onlyB } = useMemo(() => {
-    const sa = ownedSet(a, metric)
-    const sb = ownedSet(b, metric)
-    const index = catalog.index[metric] as Map<string, AnyEntry>
-    const item = (key: string, addons?: number): Item | null => {
-      const entry = index.get(key)
-      if (!entry) return null
-      const pct =
-        metric === 'outfit' ? outfitPct(catalog, entry as never, addons) : holderPct(catalog, metric, entry)
-      return { entry, pct, ...(addons != null ? { addons } : {}) }
+  // What each side holds, as the score counts it: titles ticked or proven by the character's data,
+  // Echo Wardens of creatures that can have one, Animus Masteries of catalog creatures.
+  const owned = useMemo(() => {
+    const of = (c: Character): Set<string> => {
+      if (metric === 'title') return ownedTitles(catalog, c)
+      if (metric === 'echo') {
+        return new Set(
+          (c.echo ?? []).filter((k) => {
+            const e = catalog.index.bestiary.get(k)
+            return e != null && hasEcho(e)
+          }),
+        )
+      }
+      if (metric === 'animus') return new Set((c.animus ?? []).filter((k) => catalog.index.bestiary.has(k)))
+      return ownedSet(c, metric)
     }
-    const outfitAddons = (c: Character, key: string) => c.outfit[key]
-    const build = (keys: string[], addonsOf?: (key: string) => number | undefined) =>
-      keys
-        .map((k) => item(k, metric === 'outfit' && addonsOf ? addonsOf(k) : undefined))
-        .filter((x): x is Item => x != null)
-        .sort(byRarity)
-    return {
-      onlyA: build([...sa].filter((k) => !sb.has(k)), (k) => outfitAddons(a, k)),
-      // Shared outfits: bar shows addons both characters have.
-      both: build([...sa].filter((k) => sb.has(k)), (k) => (outfitAddons(a, k) ?? 0) & (outfitAddons(b, k) ?? 0)),
-      onlyB: build([...sb].filter((k) => !sa.has(k)), (k) => outfitAddons(b, k)),
-    }
+    return [of(a), of(b)]
   }, [catalog, metric, a, b])
-
-  const [group, setGroup] = useState<Group | 'all'>('all')
-  // Every entry, grouped by where the pair stands on it.
-  const grouped = useMemo(() => {
-    const out = new Map<Group, Item[]>(GROUPS.map((g) => [g, []]))
-    for (const entry of catalog[metric] as AnyEntry[]) {
-      const p = [progressOf(a, metric, entry), progressOf(b, metric, entry)]
-      const groups = groupOf(p)
-      if (!groups.length) continue
-      const pct = metric === 'outfit' ? outfitPct(catalog, entry as never, undefined) : holderPct(catalog, metric, entry)
-      for (const g of groups) out.get(g)!.push({ entry, pct })
+  const pctOf = useMemo(
+    () => (entry: AnyEntry | TitleEntry, addons?: number) =>
+      metric === 'title'
+        ? titlePct(catalog, entry as TitleEntry)
+        : metric === 'animus'
+          ? animusPct(catalog, entry as BestiaryEntry)
+          : metric === 'echo'
+            ? echoPct(catalog, entry as BestiaryEntry)
+            : metric === 'outfit'
+          ? outfitPct(catalog, entry as never, addons)
+          : holderPct(catalog, metric, entry as AnyEntry),
+    [catalog, metric],
+  )
+  const rarity = metric !== 'echo' || !!catalog.echoPopulation
+  const views = useMemo(() => {
+    const [sa, sb] = owned as [Set<string>, Set<string>]
+    const entries = (
+      metric === 'title'
+        ? catalog.title
+        : metric === 'echo'
+          ? catalog.bestiary.filter(hasEcho)
+          : catalog[entryMetric(metric) as Metric]
+    ) as (AnyEntry | TitleEntry)[]
+    const outfitAddons = (c: Character, key: string) => (metric === 'outfit' ? c.outfit[key] : undefined)
+    const item = (entry: AnyEntry | TitleEntry, addons?: number): Item => ({
+      entry,
+      pct: pctOf(entry, addons),
+      ...(addons != null ? { addons } : {}),
+    })
+    const progress = (c: Character, set: Set<string>, entry: AnyEntry | TitleEntry): Progress =>
+      isBinaryList(metric) ? (set.has(entry.key) ? 'done' : 'none') : progressOf(c, metric, entry as AnyEntry)
+    const out = {
+      have: { a: [] as Item[], both: [] as Item[], b: [] as Item[] },
+      started: { a: [] as Item[], both: [] as Item[], b: [] as Item[] },
+      nobody: [] as Item[],
     }
-    for (const list of out.values()) list.sort(byRarity)
+    for (const entry of entries) {
+      const k = entry.key
+      const [inA, inB] = [sa.has(k), sb.has(k)]
+      // Shared outfits: the bar shows the addons both characters have.
+      if (inA && inB) out.have.both.push(item(entry, metric === 'outfit' ? (outfitAddons(a, k) ?? 0) & (outfitAddons(b, k) ?? 0) : undefined))
+      else if (inA) out.have.a.push(item(entry, outfitAddons(a, k)))
+      else if (inB) out.have.b.push(item(entry, outfitAddons(b, k)))
+      const [pa, pb] = [progress(a, sa, entry), progress(b, sb, entry)]
+      if (pa === 'started' && pb === 'started') out.started.both.push(item(entry))
+      else if (pa === 'started') out.started.a.push(item(entry, outfitAddons(a, k)))
+      else if (pb === 'started') out.started.b.push(item(entry, outfitAddons(b, k)))
+      if (pa === 'none' && pb === 'none' && !inA && !inB) out.nobody.push(item(entry))
+    }
+    for (const group of [out.have, out.started]) for (const list of Object.values(group)) list.sort(byRarity)
+    out.nobody.sort(byRarity)
     return out
-  }, [catalog, metric, a, b])
+  }, [catalog, metric, a, b, owned, pctOf])
 
+  const [view, setView] = useState<View>('have')
+  // Titles, Echo Wardens and Animus Masteries are held or not: nothing to show in progress.
+  const shown: View = isBinaryList(metric) && view === 'started' ? 'have' : view
   const t = useT()
-  const cols = [
-    { id: 'a' as const, title: t('cmp.only', { name: a.name }), items: onlyA },
-    { id: 'both' as const, title: t('cmp.bothHave'), items: both },
-    { id: 'b' as const, title: t('cmp.only', { name: b.name }), items: onlyB },
-  ]
+  const sides = shown === 'nobody' ? null : views[shown]
+  const cols = sides
+    ? shown === 'have'
+      ? [
+          { id: 'a' as const, title: t('cmp.only', { name: a.name }), items: sides.a },
+          { id: 'both' as const, title: t('cmp.bothHave'), items: sides.both },
+          { id: 'b' as const, title: t('cmp.only', { name: b.name }), items: sides.b },
+        ]
+      : [
+          { id: 'a' as const, title: t('cmp.onlyStarted', { name: a.name }), items: sides.a },
+          { id: 'both' as const, title: t('cmp.bothStarted'), items: sides.both },
+          { id: 'b' as const, title: t('cmp.onlyStarted', { name: b.name }), items: sides.b },
+        ]
+    : null
+  const count = (v: Exclude<View, 'nobody'>) => views[v].a.length + views[v].both.length + views[v].b.length
 
   return (
     <section>
       <div className="row between wrap gap-12" style={{ marginBottom: 14 }}>
-        <h2 className="section-title">{METRIC_LABEL[metric]}</h2>
+        <h2 className="section-title">{listLabel(metric)}</h2>
         <Segmented
           label={t('cmp.group')}
-          value={group}
-          onChange={setGroup}
+          value={shown}
+          onChange={setView}
           options={[
-            { value: 'all' as const, label: t('cmp.groupAll') },
-            ...GROUPS.map((g) => ({ value: g, label: `${t(`cmp.group.${g}`)} · ${grouped.get(g)!.length}` })),
+            { value: 'have' as const, label: `${t('cmp.view.have')} · ${count('have')}` },
+            ...(isBinaryList(metric)
+              ? []
+              : [{ value: 'started' as const, label: `${t('cmp.view.started')} · ${count('started')}` }]),
+            { value: 'nobody' as const, label: `${t('cmp.view.nobody')} · ${views.nobody.length}` },
           ]}
         />
-        <div className="show-mobile-only" hidden={group !== 'all'}>
+        <div className="show-mobile-only" hidden={!cols}>
           <Segmented
             label={t('cmp.column')}
             value={mobileCol}
             onChange={setMobileCol}
-            options={cols.map((c) => ({ value: c.id, label: `${c.id === 'both' ? t('cmp.both') : c.id.toUpperCase()} · ${c.items.length}` }))}
+            options={(cols ?? []).map((c) => ({
+              value: c.id,
+              label: `${c.id === 'both' ? t('cmp.both') : c.id.toUpperCase()} · ${c.items.length}`,
+            }))}
           />
         </div>
       </div>
-      {group === 'all' ? (
+      {cols ? (
         <div className="venn">
           {cols.map((c) => (
-            <Column key={c.id} metric={metric} title={c.title} items={c.items} hiddenOnMobile={mobileCol !== c.id} />
+            <Column
+              key={c.id}
+              metric={metric}
+              title={c.title}
+              items={c.items}
+              hiddenOnMobile={mobileCol !== c.id}
+              rarity={rarity}
+            />
           ))}
         </div>
       ) : (
         <div className="venn venn-one">
-          <Column
-            key={group}
-            metric={metric}
-            title={t(`cmp.groupTitle.${group}`)}
-            items={grouped.get(group)!}
-            hiddenOnMobile={false}
-          />
+          <Column metric={metric} title={t('cmp.neitherTitle')} items={views.nobody} hiddenOnMobile={false} rarity={rarity} />
         </div>
       )}
     </section>
@@ -779,15 +848,20 @@ function Column({
   title,
   items,
   hiddenOnMobile,
+  rarity,
 }: {
-  metric: Metric
+  metric: ListKind
   title: string
   items: Item[]
   hiddenOnMobile: boolean
+  /** Whether the catalog has shares for this list (Echo Wardens only once auctions record them). */
+  rarity: boolean
 }) {
   const [all, setAll] = useState(false)
   const openEntry = useOpenEntry()
   const shown = all ? items : items.slice(0, COLUMN_LIMIT)
+  // Echo Wardens and Animus Masteries are creatures: drawn and opened as bestiary entries.
+  const base = entryMetric(metric)
   const t = useT()
   return (
     <div className={`venn-col${hiddenOnMobile ? ' hide-on-mobile' : ''}`}>
@@ -806,13 +880,13 @@ function Column({
               <div
                 key={entry.key}
                 className={`entry readonly tier-${tier}${metric === 'outfit' ? ' cmp-outfit' : ''}`}
-                {...openRowProps(openEntry ? () => openEntry({ metric, key: entry.key }) : null)}
+                {...openRowProps(openEntry && base !== 'title' ? () => openEntry({ metric: base, key: entry.key }) : null)}
               >
                 <div className="title" style={{ minWidth: 0 }}>
                   <span className="cmp-art">
                     <Slot tier={tier} size={COMPARE_SLOT}>
                       <EntryArt
-                        metric={metric}
+                        metric={base}
                         entry={entry}
                         addons={outfit ? (addons ?? 0) : undefined}
                       />
@@ -821,7 +895,7 @@ function Column({
                   </span>
                   <span className="nm">{entry.name}</span>
                 </div>
-                <RarityCell pct={pct} />
+                {rarity && <RarityCell pct={pct} />}
               </div>
             )
           })

@@ -247,8 +247,8 @@ function parseOtherSections($: CheerioAPI): AuctionDetails {
     charms[clean($(name).text())] = [clean($(type!).text()), int($(grade).text()), int($(cost!).text())]
   }
 
-  const bestiaryRows: { name: string; step: number; kills: number; mastery: number }[] = []
-  for (const [step, kills, name, mastery] of rowCells($, 'BestiaryProgress')) {
+  const bestiaryRows: { name: string; step: number; kills: number; mastery: number; echo?: number }[] = []
+  for (const [step, kills, name, mastery, echo] of rowCells($, 'BestiaryProgress')) {
     const s = int($(step!).text())
     if (!name || Number.isNaN(s)) continue
     bestiaryRows.push({
@@ -256,6 +256,8 @@ function parseOtherSections($: CheerioAPI): AuctionDetails {
       step: s,
       kills: int($(kills!).text()),
       mastery: mastery ? isYesIcon($, mastery) : 0,
+      // The "Echo Warden" column (killed / not killed); pages without it leave it out.
+      ...(echo ? { echo: isYesIcon($, echo) } : {}),
     })
   }
   const bestiary = resolveBestiaryProgress(bestiaryRows)

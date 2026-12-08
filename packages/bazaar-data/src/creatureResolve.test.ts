@@ -55,6 +55,15 @@ describe('resolveBestiaryProgress', () => {
       butterflyred: [3, 19, 0],
     })
   })
+
+  test('keeps the Echo Warden column when the page has it', () => {
+    expect(
+      resolveBestiaryProgress([
+        { name: 'Bat', step: 4, kills: 1359, mastery: 1, echo: 1 },
+        { name: 'Rat', step: 1, kills: 3, mastery: 0, echo: 0 },
+      ]),
+    ).toEqual({ bat: [4, 1359, 1, 1], rat: [1, 3, 0, 0] })
+  })
 })
 
 describe('resolveBosstiaryProgress', () => {

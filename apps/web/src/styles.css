@@ -1868,23 +1868,27 @@ main {
   display: grid;
   gap: 2px;
 }
+/* A block of categories that open the same list (one row, or bestiary + Echo Wardens + Animus). */
+.score-group {
+  padding: 4px 0;
+  border-top: 1px solid var(--border);
+  cursor: pointer;
+}
+.score-group:first-child {
+  border-top: 0;
+}
+.score-group:hover {
+  background: var(--surface-2);
+}
+.score-group[aria-current='true'] .score-label {
+  color: var(--accent);
+}
 .score-row {
   display: grid;
   grid-template-columns: 64px 1fr 130px 1fr 64px;
   gap: 10px;
   align-items: center;
-  padding: 10px 4px;
-  border-top: 1px solid var(--border);
-  cursor: pointer;
-}
-.score-row:first-child {
-  border-top: 0;
-}
-.score-row:hover {
-  background: var(--surface-2);
-}
-.score-row[aria-current='true'] .score-label {
-  color: var(--accent);
+  padding: 6px 4px;
 }
 .score-label {
   display: grid;
@@ -3865,28 +3869,11 @@ button.part-link:focus-visible {
   letter-spacing: -0.01em;
   font-variant-numeric: tabular-nums;
 }
-.cc-pct.lead,
-.cc-part .lead {
+.cc-pct.lead {
   color: var(--accent);
 }
 .cc-parts {
   grid-column: 1 / -1;
-  display: grid;
-  gap: 6px;
-}
-.cc-part {
-  display: grid;
-  grid-template-columns: 1fr auto 1fr;
-  gap: 12px;
-  font-size: 14px;
-  font-variant-numeric: tabular-nums;
-}
-.cc-part > :first-child {
-  font-weight: 600;
-}
-.cc-part > :last-child {
-  text-align: right;
-  font-weight: 600;
 }
 
 .s-auto,

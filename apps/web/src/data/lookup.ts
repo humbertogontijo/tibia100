@@ -48,6 +48,8 @@ type RawSnapshot = {
   xs?: string
   t?: string
   am?: string
+  /** Echo Wardens killed; only auctions whose page shows the column. */
+  ew?: string
   u?: Metric[]
 }
 
@@ -70,6 +72,8 @@ export type BazaarMatch = {
   /** Titles and Animus Masteries; null when the auction didn't record them. */
   title: string[] | null
   animus: string[] | null
+  /** Echo Wardens killed; null when the auction didn't record them. */
+  echo: string[] | null
   unknown: Metric[]
 }
 
@@ -114,6 +118,7 @@ function decodeSnapshot(catalog: Catalog, s: RawSnapshot, auctionId: number): Ba
     // Snapshots with steps come from auctions that kept every section: no bitset means none.
     title: s.t != null || s.bs != null ? decodeBits(s.t, catalog.title) : null,
     animus: s.am != null || s.bs != null ? decodeBits(s.am, catalog.bestiary) : null,
+    echo: s.ew != null ? decodeBits(s.ew, catalog.bestiary) : null,
     unknown: s.u ?? [],
   }
 }
@@ -164,6 +169,7 @@ export function characterFromBazaar(match: BazaarMatch): Character {
     steps: match.steps,
     ...(match.title ? { title: match.title } : {}),
     ...(match.animus ? { animus: match.animus } : {}),
+    ...(match.echo ? { echo: match.echo } : {}),
     createdAt: at,
     updatedAt: at,
   })

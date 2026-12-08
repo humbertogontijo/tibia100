@@ -9,7 +9,7 @@ import {
   type ParsedDetails,
 } from './details_html.ts'
 import type { TibiaHttp } from './http_client.ts'
-import type { AuctionFact } from './models.ts'
+import type { AuctionDetails, AuctionFact } from './models.ts'
 import { FACT_SCHEMA, utcIsoNow } from './models.ts'
 import { auctionDetailUrl, NEWEST_AUCTIONS_URL, PAST_TRADES_URL, TIBIA_SITE_ROOT } from './urls.ts'
 
@@ -191,6 +191,9 @@ export async function refillAuction(http: TibiaHttp, prev: AuctionFact): Promise
   if (!cancelled && header.auction_end.getTime() > Date.now()) return { kind: 'running' }
 
   const details = parseDetailsHtml(html)
+  if (prev.details && prev.schema === 3 && !prev.unknown_metrics?.length) {
+    return { kind: 'fact', fact: withEchoWardens(prev, details) }
+  }
   const itemsKnown = !prev.unknown_metrics?.includes('item') && prev.item_keys.length > 0
   const skipItems = itemsKnown && details.pages.ItemSummary > 1
   const partial = await fetchPagedExtras(
@@ -208,4 +211,20 @@ export async function refillAuction(http: TibiaHttp, prev: AuctionFact): Promise
   }
   if (cancelled) fact.cancelled = true
   return { kind: 'fact', fact }
+}
+
+/**
+ * Schema 3 → 4 needs only the bestiary's Echo Warden column, which is on the auction page itself:
+ * keep everything the stored fact has and take the bestiary rows from the page. Rows the page
+ * resolves to the same creatures keep their stored values plus the page's echo flag.
+ */
+function withEchoWardens(prev: AuctionFact, details: ParsedDetails): AuctionFact {
+  const stored = prev.details!.bestiary
+  const page = details.details.bestiary
+  const bestiary: AuctionDetails['bestiary'] = {}
+  for (const [key, v] of Object.entries(stored)) {
+    const echo = page[key]?.[3]
+    bestiary[key] = echo == null ? v : [v[0], v[1], v[2], echo]
+  }
+  return { ...prev, schema: FACT_SCHEMA, details: { ...prev.details!, bestiary } }
 }

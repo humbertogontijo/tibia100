@@ -157,7 +157,7 @@ describe('completion', () => {
     const noEcho = completionOf(cat, c, ['charm'])
     expect(noEcho.charmPoints).toBe(6)
     expect(noEcho.guildstats).toBeCloseTo(all.guildstats, 9)
-    // Auctions don't show Echo Wardens, so counting only them leaves nothing to compare.
+    // The sample has no Echo Warden column, so counting only them leaves nothing to compare.
     const echoOnly = completionOf(cat, c, ['echo'])
     expect(echoOnly.parts).toEqual(['echo'])
     expect(echoOnly.percentile).toBeNull()

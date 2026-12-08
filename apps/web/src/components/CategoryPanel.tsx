@@ -7,6 +7,7 @@
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import {
   animusPct,
+  echoPct,
   holderPct,
   isCreatureMetric,
   METRIC_LABEL,
@@ -1040,6 +1041,7 @@ function EntryRow({
     plan && (creature || outfit) ? plan.effort : null,
     sub,
     metric === 'bestiary' && !showOwned ? animusMeta(catalog, entry as BestiaryEntry) : null,
+    metric === 'bestiary' && !showOwned ? echoMeta(catalog, entry as BestiaryEntry) : null,
     plan && creature && plan.loc?.length ? plan.loc.join(', ') : null,
     creature && showOwned && (row.kills != null || row.left != null) && !editable ? killsText(row) : null,
     row.note && !editable ? <i key="note">“{row.note}”</i> : null,
@@ -1153,6 +1155,12 @@ function EntryRow({
 function animusMeta(catalog: Catalog, e: BestiaryEntry): string | null {
   const p = animusPct(catalog, e)
   return p == null ? null : t('cat.animusPct', { pct: formatPct(p) })
+}
+
+/** Explore: how many characters killed the creature's Echo Warden. */
+function echoMeta(catalog: Catalog, e: BestiaryEntry): string | null {
+  const p = echoPct(catalog, e)
+  return p == null ? null : t('cat.echoPct', { pct: formatPct(p) })
 }
 
 /** The Cyclopedia's own corner marks (20×20, from the game client). */

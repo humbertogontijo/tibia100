@@ -110,13 +110,19 @@ export function resolveCreatureProgress<T>(
   return out
 }
 
+/** `[step, kills, mastery]`, plus `echo` (Echo Warden killed, 0/1) when the page has that column. */
+export type BestiaryProgress = [number, number, number] | [number, number, number, number]
+
 export function resolveBestiaryProgress(
-  rows: readonly { name: string; step: number; kills: number; mastery: number }[],
-): Record<string, [number, number, number]> {
+  rows: readonly { name: string; step: number; kills: number; mastery: number; echo?: number }[],
+): Record<string, BestiaryProgress> {
   const resolved = resolveCreatureProgress(
     'bestiary',
-    rows.map((r) => ({ name: r.name, value: [r.step, r.kills, r.mastery] as [number, number, number] })),
-    ([step, kills, mastery]) => step * 1_000_000 + kills * 2 + mastery,
+    rows.map((r) => ({
+      name: r.name,
+      value: (r.echo == null ? [r.step, r.kills, r.mastery] : [r.step, r.kills, r.mastery, r.echo]) as BestiaryProgress,
+    })),
+    ([step, kills, mastery, echo]) => step * 1_000_000 + kills * 4 + mastery * 2 + (echo ?? 0),
   )
   return resolved
 }

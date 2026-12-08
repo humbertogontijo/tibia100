@@ -116,6 +116,21 @@ describe('parseDetailsHtml details (everything else on the page)', () => {
   })
 })
 
+describe('parseDetailsHtml (auction with the Echo Warden column)', () => {
+  const echo = parseDetailsHtml(
+    readFileSync(join(import.meta.dir, '..', 'fixtures', 'auction-details-echo.html'), 'utf8'),
+  ).details.bestiary
+  test('every bestiary row carries the Echo Warden flag', () => {
+    const rows = Object.values(echo)
+    expect(rows.every((r) => r.length === 4)).toBe(true)
+    expect(rows.filter((r) => r[3] === 1).length).toBe(145)
+    expect(echo.bat).toEqual([4, 1359, 1, 1])
+  })
+  test('pages from before the column leave it out', () => {
+    expect(Object.values(parsed.details.bestiary).every((r) => r.length === 3)).toBe(true)
+  })
+})
+
 describe('canon', () => {
   test('questKey matches the historic slug format', () => {
     expect(questKey('The Djinn War - Efreet Faction')).toBe('the_djinn_war__efreet_faction')

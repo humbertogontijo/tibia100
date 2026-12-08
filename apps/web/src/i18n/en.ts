@@ -332,8 +332,8 @@ export const en = {
   'src.titlesNoAnswer': 'Tibia.com didn’t answer for this character yet, so the score counts the {n} titles you marked.',
   'src.lblBestiary': 'the bestiary',
   'src.unitFinished': 'finished creatures',
-  'src.echoMarked': '{n} Echo Wardens marked: nothing public records them, so only you can.',
-  'src.noEcho': 'No Echo Wardens marked: nothing public records them, so only you can.',
+  'src.echoMarked': '{n} Echo Wardens marked: character pages don\'t show them, so only you can (a bazaar auction does).',
+  'src.noEcho': 'No Echo Wardens marked: character pages don\'t show them, so only you can (a bazaar auction does).',
   'src.lblBosstiary': 'the bosstiary',
   'src.unitBosses': 'bosses',
   'src.lblQuests': 'quest lines',
@@ -444,6 +444,7 @@ export const en = {
   'cat.echoTip': { one: 'You received {n} Charm Point for defeating an Echo Warden of this creature type for the first time.', other: 'You received {n} Charm Points for defeating an Echo Warden of this creature type for the first time.' },
   'cat.echoTipOff': { one: 'Echo Warden not defeated yet: the first one gives {n} Charm Point. Click to mark it as defeated.', other: 'Echo Warden not defeated yet: the first one gives {n} Charm Points. Click to mark it as defeated.' },
   'cat.animusPct': 'Animus {pct}',
+  'cat.echoPct': 'Echo Warden {pct}',
   'cat.notStarted': 'Not started',
   'cat.recent': 'Recently added',
   'cat.view': 'View',
@@ -906,15 +907,12 @@ export const en = {
   'cmp.bothHave': 'Both have',
   'cmp.column': 'Column',
   'cmp.group': 'Show',
-  'cmp.groupAll': 'Side by side',
-  'cmp.group.everyone': 'Both have it',
-  'cmp.group.some': 'One has it',
-  'cmp.group.started': 'Started',
-  'cmp.group.nobody': 'Neither has it',
-  'cmp.groupTitle.everyone': 'Both have it complete',
-  'cmp.groupTitle.some': 'Only one has it complete',
-  'cmp.groupTitle.started': 'Someone started it',
-  'cmp.groupTitle.nobody': 'Neither has any of it',
+  'cmp.view.have': 'Side by side',
+  'cmp.view.started': 'In progress',
+  'cmp.view.nobody': 'Neither has it',
+  'cmp.onlyStarted': 'Only {name} started',
+  'cmp.bothStarted': 'Both started',
+  'cmp.neitherTitle': 'Neither has any of it',
   'cmp.both': 'Both',
   'cmp.nothing': 'Nothing',
   'cmp.addonsNone': 'No addons',
@@ -943,7 +941,7 @@ export const en = {
   'explore.m5':
     "Outfits are ranked by having them complete: with both addons (or the one addon Yalaharian allows; outfits without addons by the outfit itself). Store outfits and mounts aren't tracked: anyone can buy them.",
   'explore.m6':
-    "Titles and Animus Masteries come from the auctions that list them (the newer ones), so they use a smaller sample. Echo Wardens aren't shown on auctions, so they have no rarity.",
+    "Titles and Animus Masteries come from the auctions that list them (the newer ones), so they use a smaller sample. Echo Wardens count only auctions listed since the Summer Update 2026 brought them.",
   'explore.m7': 'Bazaar characters skew towards higher levels, so “rare” means rare among characters people pay for.',
 
   // ---- snapshot
@@ -994,7 +992,7 @@ export const en = {
   'about.achText':
     "Tibia.com gives the achievement points and the number of titles, so those fill in on their own. It doesn't say which titles, so you tick them. Where your own data proves a title (every Demon entry finished, 30 mounts, 20 outfits, all Animus Masteries, the full Golden Outfit, Mastery on Morshabaal, level 300…), the planner suggests it.",
   'about.rarityText':
-    '"N% of characters" counts finished Char Bazaar auctions that have the thing. Auctions list titles and Animus Masteries, so those have rarity too. They don\'t list Echo Wardens, and nothing else public does, so Echo Wardens have none. Things added by an update count only the auctions listed after that update came out (dates from TibiaWiki), since older characters could not have them yet.',
+    '"N% of characters" counts finished Char Bazaar auctions that have the thing. Auctions list titles and Animus Masteries, so those have rarity too. So do Echo Wardens, counted from auctions listed since the Summer Update 2026. Things added by an update count only the auctions listed after that update came out (dates from TibiaWiki), since older characters could not have them yet.',
   'about.planTitle': 'How the plan is ranked',
   'about.plan1':
     "{b} are ranked by points per hour, using rough kill speeds for each difficulty and boss class. It's a starting order, not a promise: your vocation, level and team change it a lot.",

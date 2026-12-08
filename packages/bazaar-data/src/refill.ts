@@ -22,6 +22,8 @@ export type RefillOptions = {
   rate?: number
   /** Write facts + state every N refilled auctions. */
   flushEvery?: number
+  /** Stop asking at this time (ms since epoch); the rest waits for the next run. */
+  deadline?: number | null
   /** Rebuild rarity stats at the end (the sync turns this off and rebuilds once itself). */
   rebuildStats?: boolean
 }
@@ -92,6 +94,10 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
     for (const prev of todo) {
       if (stopping) break
       if (maxIds !== null && counts.asked >= maxIds) break
+      if (options.deadline != null && Date.now() >= options.deadline) {
+        console.log('[refill] time budget used up; the next run carries on')
+        break
+      }
       counts.asked++
       const id = prev.auction_id
       try {

@@ -73,6 +73,9 @@ export type BestiaryEntry = Base & {
    * auctions with details captured since the creature's release, for creatures newer than the sample). */
   animus?: number
   animusPop?: number
+  /** Bazaar characters who killed its Echo Warden, out of `echoPopulation` (or `echoPop`, as `animusPop`). */
+  echo?: number
+  echoPop?: number
   rare?: true
   /** Rare or Very Rare: never spawns as an Echo Warden. */
   noEcho?: true
@@ -207,6 +210,9 @@ export type SiteCatalog = {
   title?: TitleEntry[]
   titlePopulation?: number
   animusPopulation?: number
+  /** Auctions listed since Echo Wardens came out (`echoSince`) whose page shows them. */
+  echoPopulation?: number
+  echoSince?: string
   /** Extras (older data files lack them). */
   storeOutfit?: StoreOutfitEntry[]
   storeMount?: StoreMountEntry[]
@@ -332,6 +338,12 @@ export function holderPct(catalog: Catalog, metric: Metric, entry: Base): number
 export function titlePct(catalog: Catalog, t: TitleEntry): number | null {
   const pop = t.pop ?? catalog.titlePopulation ?? 0
   return t.holders != null && pop > 0 ? (100 * t.holders) / pop : null
+}
+
+/** Share of bazaar characters (percent) who killed the creature's Echo Warden; null when unknown. */
+export function echoPct(catalog: Catalog, e: BestiaryEntry): number | null {
+  const pop = e.echoPop ?? catalog.echoPopulation ?? 0
+  return e.echo != null && pop > 0 ? (100 * e.echo) / pop : null
 }
 
 /** Share of bazaar characters (percent) with the creature's Animus Mastery; null when unknown. */

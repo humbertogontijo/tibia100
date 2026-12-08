@@ -65,6 +65,9 @@ export type AuctionFact = {
  * 3: achievement titles are stored as shown (`achievement_names`) and resolved to ids on read,
  * so new achievements in the wiki catalog never need a re-fetch.
  *
+ * 4: the bestiary keeps the page's Echo Warden column (a fourth value per creature). Auction
+ * pages show it for every auction tibia.com still serves, from before Echo Wardens existed too.
+ *
  * Rule for new fields: store what the page shows (names, image ids), never something looked up in
  * a catalog at scrape time. Catalogs change; the page snapshot doesn't. Ids and other mappings are
  * worked out when facts are read.
@@ -72,7 +75,7 @@ export type AuctionFact = {
  * Nor is anything stored twice: a top-level list that can be rebuilt from what is stored
  * (`DERIVED`) is left out of the stored row and rebuilt by `rowToAuctionFact`.
  */
-export const FACT_SCHEMA = 3
+export const FACT_SCHEMA = 4
 
 /**
  * Item key: client object id, plus `:t<N>` for a tiered item (`"34097:t2"`).
@@ -108,8 +111,9 @@ export type AuctionDetails = {
   charms: Record<string, [string, number, number]>
   map_areas: string[]
   titles: string[]
-  /** Creature key (as `bestiary_slugs`) → `[step 0–4, kills, mastery 0/1]`. */
-  bestiary: Record<string, [number, number, number]>
+  /** Creature key (as `bestiary_slugs`) → `[step 0–4, kills, mastery 0/1]`, plus `echo 0/1` (Echo
+   * Warden killed) from {@link FACT_SCHEMA} 4: the page's own columns, in its order. */
+  bestiary: Record<string, [number, number, number] | [number, number, number, number]>
   /** Boss key (as `bosstiary_slugs`) → `[step, kills]`. */
   bosstiary: Record<string, [number, number]>
   /** Bounty Talisman block, same value rules as `general`. */

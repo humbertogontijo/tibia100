@@ -117,8 +117,9 @@ describe('needsRefill', () => {
   const details = {} as AuctionFact['details']
   test('facts without details or with unknown metrics; never live snapshots', () => {
     expect(needsRefill(fact({}))).toBe(true)
-    expect(needsRefill(fact({ schema: 3, details }))).toBe(false)
-    expect(needsRefill(fact({ schema: 3, details, unknown_metrics: ['outfit'] }))).toBe(true)
+    expect(needsRefill(fact({ schema: 4, details }))).toBe(false)
+    expect(needsRefill(fact({ schema: 3, details }))).toBe(true)
+    expect(needsRefill(fact({ schema: 4, details, unknown_metrics: ['outfit'] }))).toBe(true)
     expect(needsRefill(fact({ live: true }))).toBe(false)
   })
 })

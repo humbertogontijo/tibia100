@@ -53,6 +53,7 @@ describe('buildWikiQuestEntryByAuctionKeyMap', () => {
       mounts: [],
       items: [],
       quests: [iceIslandsQuest],
+      updates: [],
     }
     const m = buildWikiQuestEntryByAuctionKeyMap(catalog)
     expect(m.get('the_ice_islands')).toEqual(iceIslandsQuest)

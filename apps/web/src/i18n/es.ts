@@ -331,8 +331,8 @@ export const es: Messages = {
   'src.titlesNoAnswer': 'Tibia.com aún no respondió por este personaje, así que la puntuación cuenta los {n} títulos que marcaste.',
   'src.lblBestiary': 'el bestiario',
   'src.unitFinished': 'criaturas terminadas',
-  'src.echoMarked': '{n} Echo Wardens marcados: nada público los registra, así que solo tú puedes.',
-  'src.noEcho': 'Ningún Echo Warden marcado: nada público los registra, así que solo tú puedes.',
+  'src.echoMarked': '{n} Echo Wardens marcados: las páginas de personaje no los muestran, así que solo tú puedes (una subasta del bazaar sí).',
+  'src.noEcho': 'Ningún Echo Warden marcado: las páginas de personaje no los muestran, así que solo tú puedes (una subasta del bazaar sí).',
   'src.lblBosstiary': 'el bosstiary',
   'src.unitBosses': 'bosses',
   'src.lblQuests': 'misiones',
@@ -443,6 +443,7 @@ export const es: Messages = {
   'cat.echoTip': { one: 'Recibiste {n} Charm Point por derrotar por primera vez a un Echo Warden de esta criatura.', other: 'Recibiste {n} Charm Points por derrotar por primera vez a un Echo Warden de esta criatura.' },
   'cat.echoTipOff': { one: 'Echo Warden aún no derrotado: el primero da {n} Charm Point. Haz clic para marcarlo como derrotado.', other: 'Echo Warden aún no derrotado: el primero da {n} Charm Points. Haz clic para marcarlo como derrotado.' },
   'cat.animusPct': 'Animus {pct}',
+  'cat.echoPct': 'Echo Warden {pct}',
   'cat.notStarted': 'Sin empezar',
   'cat.recent': 'Añadidos recientemente',
   'cat.view': 'Vista',
@@ -905,15 +906,12 @@ export const es: Messages = {
   'cmp.bothHave': 'Ambos tienen',
   'cmp.column': 'Columna',
   'cmp.group': 'Mostrar',
-  'cmp.groupAll': 'Lado a lado',
-  'cmp.group.everyone': 'Ambos lo tienen',
-  'cmp.group.some': 'Uno lo tiene',
-  'cmp.group.started': 'Empezado',
-  'cmp.group.nobody': 'Ninguno lo tiene',
-  'cmp.groupTitle.everyone': 'Ambos lo tienen completo',
-  'cmp.groupTitle.some': 'Solo uno lo tiene completo',
-  'cmp.groupTitle.started': 'Alguien lo empezó',
-  'cmp.groupTitle.nobody': 'Ninguno tiene nada',
+  'cmp.view.have': 'Lado a lado',
+  'cmp.view.started': 'En progreso',
+  'cmp.view.nobody': 'Ninguno lo tiene',
+  'cmp.onlyStarted': 'Solo {name} lo empezó',
+  'cmp.bothStarted': 'Ambos lo empezaron',
+  'cmp.neitherTitle': 'Ninguno tiene nada',
   'cmp.both': 'Ambos',
   'cmp.nothing': 'Nada',
   'cmp.addonsNone': 'Sin addons',
@@ -942,7 +940,7 @@ export const es: Messages = {
   'explore.m5':
     'Los outfits se ordenan por tenerlos completos: con ambos addons (o el único addon que permite el Yalaharian; los outfits sin addons, por el outfit en sí). Los outfits y monturas de la Store no se registran: cualquiera puede comprarlos.',
   'explore.m6':
-    'Los títulos y las Animus Masteries salen de las subastas que los listan (las más nuevas), así que usan una muestra más pequeña. Los Echo Wardens no aparecen en las subastas, así que no tienen rareza.',
+    'Los títulos y las Animus Masteries salen de las subastas que los listan (las más nuevas), así que usan una muestra más pequeña. Los Echo Wardens solo cuentan las subastas listadas desde el Summer Update 2026, que los trajo.',
   'explore.m7': 'Los personajes del bazar tienden a niveles altos, así que “raro” significa raro entre los personajes por los que se paga.',
 
   // ---- snapshot
@@ -993,7 +991,7 @@ export const es: Messages = {
   'about.achText':
     'Tibia.com da los puntos de logro y el número de títulos, así que se completan solos. No dice qué títulos, así que los marcas tú. Cuando tus propios datos prueban un título (todas las entradas de Demon terminadas, 30 monturas, 20 outfits, todas las Animus Masteries, el Golden Outfit completo, Mastery en Morshabaal, nivel 300…), el planificador lo sugiere.',
   'about.rarityText':
-    '"N% de los personajes" cuenta las subastas terminadas del Char Bazaar que tienen esa cosa. Las subastas listan títulos y Animus Masteries, así que también tienen rareza. No listan los Echo Wardens, y nada público lo hace, así que los Echo Wardens no tienen. Lo que agrega una actualización solo cuenta las subastas listadas después de que salió (fechas de TibiaWiki), porque los personajes anteriores aún no podían tenerlo.',
+    '"N% de los personajes" cuenta las subastas terminadas del Char Bazaar que tienen esa cosa. Las subastas listan títulos y Animus Masteries, así que también tienen rareza. Los Echo Wardens también, contados desde las subastas listadas tras el Summer Update 2026. Lo que agrega una actualización solo cuenta las subastas listadas después de que salió (fechas de TibiaWiki), porque los personajes anteriores aún no podían tenerlo.',
   'about.planTitle': 'Cómo se ordena el plan',
   'about.plan1':
     '{b} se ordenan por puntos por hora, con velocidades de kill aproximadas para cada dificultad y clase de boss. Es un orden de partida, no una promesa: tu vocación, nivel y equipo lo cambian mucho.',

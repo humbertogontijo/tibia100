@@ -73,6 +73,12 @@ export function fillVersionsById(entries: readonly { id: number | null | undefin
   return out
 }
 
+/**
+ * Echo Wardens came with the Summer Update 2026 (15.30, released 2026-07-13). Auction pages show the
+ * column for older characters too (all "not killed"), so shares count only auctions listed since.
+ */
+export const ECHO_WARDEN_RELEASE = '2026-07-13'
+
 /** Calendar day the auction was listed (`details.auction_start`); end date if start was never stored. */
 export function auctionStartDay(f: Pick<AuctionFact, 'auction_end_date' | 'details'>): string {
   return f.details?.auction_start?.slice(0, 10) || f.auction_end_date

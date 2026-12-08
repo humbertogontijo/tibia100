@@ -35,7 +35,7 @@ import { addNotOnWiki, draptorOnly } from './notOnWiki.ts'
 import { assignGameIds, charmCatalog, questCatalog, type CharmEntry, type QuestLineEntry, type SubquestEntry } from './gameIds.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
-import { auctionStartDay, countSince, fillVersionsById, versionDates } from './releases.ts'
+import { auctionStartDay, countSince, ECHO_WARDEN_RELEASE, fillVersionsById, versionDates } from './releases.ts'
 import { iterAllFactRows } from './store.ts'
 
 /** Name index shards (`bazaar/<xx>.json`): each maps names to auction ids, a few KB. */
@@ -181,8 +181,8 @@ export type SiteCatalog = {
   /**
    * What each category counts (`SAMPLE_PARTS` order, see `packages/shared/src/completion.ts`) for
    * every auction that kept all detail sections (bestiary and bosstiary steps, titles, animus
-   * masteries): finished entries, as the score counts them. Echo Wardens aren't shown on auctions,
-   * so they have no column. The site scores these over the categories a visitor
+   * masteries): finished entries, as the score counts them. Echo Wardens have no column
+   * yet (see `SAMPLE_PARTS`). The site scores these over the categories a visitor
    * counts to place a character among them. At most {@link COUNT_SAMPLE_MAX} rows, spread evenly
    * over the eligible auctions (oldest to newest): the whole set was most of the catalog's bytes,
    * and this many rows place a character within about half a percentile.
@@ -201,6 +201,11 @@ export type SiteCatalog = {
   titlePopulation: number
   /** Auctions that recorded bestiary details, the base of each bestiary entry's `animus` count. */
   animusPopulation: number
+  /** Auctions listed since Echo Wardens came out ({@link ECHO_WARDEN_RELEASE}) whose bestiary has
+   * the Echo Warden column: the base of each bestiary entry's `echo` count. */
+  echoPopulation: number
+  /** First day Echo Wardens count from. */
+  echoSince: string
   worlds: string[]
   achievement: (Base & {
     grade: number | null
@@ -218,6 +223,8 @@ export type SiteCatalog = {
   /** `rare`: TibiaWiki "Very Rare" occurrence (double charm points, 5 kills). `loc`: places it lives. */
   /** `animus`: characters with the creature's Animus Mastery (out of `animusPopulation`, or `animusPop`
    * for creatures released after the sample began: the auctions with details captured since). */
+  /** `echo`: characters who killed the creature's Echo Warden (out of `echoPopulation`, or `echoPop`
+   * for creatures released later). */
   /** `race`: the game's creature id; the Cyclopedia lists a class by it. */
   bestiary: (Base & {
     race?: number
@@ -225,6 +232,8 @@ export type SiteCatalog = {
     difficulty: string | null
     animus?: number
     animusPop?: number
+    echo?: number
+    echoPop?: number
     rare?: true
     /** Rare or Very Rare: never spawns as an Echo Warden (see `canBeEchoWarden`). */
     noEcho?: true
@@ -303,6 +312,8 @@ export type BazaarSnapshot = {
   /** Titles and Animus Masteries (bitsets over `title` / `bestiary`); only auctions with details. */
   t?: string
   am?: string
+  /** Echo Wardens killed (bitset over `bestiary`); only auctions whose page has the column. */
+  ew?: string
   /** Metrics this snapshot could not capture. */
   u?: Metric[]
 }
@@ -651,6 +662,11 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   const titlePopulationByDay = new Map<string, number>()
   const animusPopulationByDay = new Map<string, number>()
   const animusCount = new Array<number>(bestiary.length).fill(0)
+  let echoPopulation = 0
+  const echoPopulationByDay = new Map<string, number>()
+  const echoCount = new Array<number>(bestiary.length).fill(0)
+  /** Earliest listing day of an auction with an Echo Warden killed: where the data starts to show. */
+  let echoFirstKill: { day: string; auction: number } | null = null
   const unmatchedTitles = new Map<string, number>()
   const countSample: number[][] = []
   const worlds = new Set<string>()
@@ -791,6 +807,22 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       }
       for (const i of animusSet) animusCount[i]! += 1
     }
+    // Echo Wardens: the page's fourth bestiary column, when it has one.
+    let echoSet: Set<number> | null = null
+    const bestiaryRows = f.details?.bestiary && !unknown.has('bestiary') ? Object.entries(f.details.bestiary) : []
+    if (bestiaryRows.some(([, row]) => row.length > 3)) {
+      echoSet = new Set()
+      for (const [key, row] of bestiaryRows) {
+        const i = bestiaryIdx.get(canonicalizeCreatureKey('bestiary', key))
+        if (i != null && row[3]) echoSet.add(i)
+      }
+      if (echoSet.size && (!echoFirstKill || day < echoFirstKill.day)) echoFirstKill = { day, auction: f.auction_id }
+      if (day >= ECHO_WARDEN_RELEASE) {
+        echoPopulation += 1
+        echoPopulationByDay.set(day, (echoPopulationByDay.get(day) ?? 0) + 1)
+        for (const i of echoSet) echoCount[i]! += 1
+      }
+    }
 
     if (!unknown.has('achievement')) {
       let pts = 0
@@ -860,6 +892,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       xs: stepString(steps.bosstiary, bosstiary.length),
       t: titleSet ? encodeBits(titleSet, title.length) : undefined,
       am: animusSet ? encodeBits(animusSet, bestiary.length) : undefined,
+      ew: echoSet ? encodeBits(echoSet, bestiary.length) : undefined,
       q: encodeBits(sets.quest, quest.length),
       m: encodeBits(sets.mount, mount.length),
       o: o || undefined,
@@ -917,11 +950,17 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     const pop = animusSince(bestiaryReleased[i] ?? null)
     if (pop) e.animusPop = pop
   })
+  const echoSince = capturedSince(echoPopulationByDay)
+  bestiary.forEach((e, i) => {
+    const pop = echoSince(bestiaryReleased[i] ?? null)
+    if (pop) e.echoPop = pop
+  })
 
   // Titles and animus come from auctions that kept every section, where the list is complete, so
   // zero there does mean nobody (unless no auction had the section at all).
   if (!titlePopulation) for (const t of title) t.holders = null
   if (animusPopulation) bestiary.forEach((e, i) => (e.animus = animusCount[i]!))
+  if (echoPopulation) bestiary.forEach((e, i) => (e.echo = echoCount[i]!))
 
   // Busts browser caches of shards/holder files whenever entries *or* their holders change.
   const version = createHash('sha256')
@@ -984,6 +1023,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     title,
     titlePopulation,
     animusPopulation,
+    echoPopulation,
+    echoSince: ECHO_WARDEN_RELEASE,
     worlds: [...worlds].sort(),
     achievement,
     bestiary,
@@ -1115,7 +1156,12 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       ...Object.fromEntries(METRICS.map((m) => [m, lists[m].filter((e) => e.pop != null).length])),
       title: title.filter((t) => t.pop != null).length,
       animus: bestiary.filter((e) => e.animusPop != null).length,
+      echo: bestiary.filter((e) => e.echoPop != null).length,
     },
+    /** Auctions listed since {@link ECHO_WARDEN_RELEASE} with the Echo Warden column, and the
+     * earliest auction (any listing day) showing a kill. */
+    echoPopulation,
+    echoFirstKill,
     /** Wiki versions the update pages don't list (→ how many entries): those entries count every
      * character. Run `bun run wiki:build`, or check the version on the wiki. */
     undatedVersions: Object.fromEntries([...undatedVersions].sort((a, b) => b[1] - a[1]).slice(0, 15)),

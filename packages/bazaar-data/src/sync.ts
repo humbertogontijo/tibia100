@@ -45,7 +45,16 @@ export type SyncOptions = {
   recheckDead?: boolean
   /** Refill incomplete facts before scanning (default true). */
   refill?: boolean
+  /** Time the refill phase may take per run, so the scan still gets its turn (default: until every
+   * fact is refilled). CI sets it: a fact schema bump (Echo Wardens, schema 4) can queue every stored
+   * fact, about two days of requests, and capped the daily job still scans new auctions and works
+   * through the backlog over several runs, newest first. */
+  refillMinutes?: number | null
+  /** Time the whole run may take; both phases stop asking then and save (default: no limit).
+   * CI sets it below the job's timeout so the data still gets committed. */
+  maxMinutes?: number | null
 }
+
 
 export type SyncResult = {
   /** The refill phase; `null` when it was turned off. */
@@ -75,13 +84,22 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
   const flushEvery = options.flushEvery ?? 100
   const maxIds = options.maxIds ?? null
   const recheckDead = options.recheckDead ?? false
+  const started = Date.now()
+  const minutes = (m: number | null | undefined) => (m == null ? Infinity : started + m * 60_000)
+  const deadline = minutes(options.maxMinutes)
 
   // Refill first: a request there upgrades a stored fact, a scan request is a third of a new one.
   // `--max-ids` caps each phase, so a quick check stays quick.
   const refilled =
     options.refill === false
       ? null
-      : await refill({ maxIds, rate: options.rate, flushEvery, rebuildStats: false })
+      : await refill({
+          maxIds,
+          rate: options.rate,
+          flushEvery,
+          deadline: Math.min(deadline, minutes(options.refillMinutes)),
+          rebuildStats: false,
+        })
   if (refilled?.stopped) return finishEarly(refilled)
 
   // Loaded after the refill, which saves its own progress to the state.
@@ -140,6 +158,10 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
       if (stopping) break
       if (isSettled(id)) continue
       if (maxIds !== null && counts.asked >= maxIds) break
+      if (Date.now() >= deadline) {
+        console.log('[scan] time budget used up; the next run carries on')
+        break
+      }
       counts.asked++
       try {
         const out = await fetchAuctionById(http, id)

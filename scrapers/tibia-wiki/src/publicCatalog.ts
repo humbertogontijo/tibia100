@@ -7,7 +7,7 @@ import outfits from '../generated/v1/outfits'
 import quests from '../generated/v1/quests'
 import updates from '../generated/v1/updates'
 
-import type { AchievementCatalogEntry, PublicWikiCatalog } from './types'
+import type { AchievementCatalogEntry, BestiaryCatalogEntry, BosstiaryCatalogEntry, PublicWikiCatalog } from './types'
 
 let cached: PublicWikiCatalog | undefined
 
@@ -24,8 +24,9 @@ export function getPublicWikiCatalog(): PublicWikiCatalog {
     achievements: [...(achievements as AchievementCatalogEntry[])],
     achievementBySlug,
     achievementById,
-    bestiary: [...bestiary],
-    bosstiary: [...bosstiary],
+    // JSON literals widen loot pairs to arrays; the generator writes them as pairs.
+    bestiary: [...(bestiary as BestiaryCatalogEntry[])],
+    bosstiary: [...(bosstiary as BosstiaryCatalogEntry[])],
     outfits: [...outfits],
     mounts: [...mounts],
     items: [...items],

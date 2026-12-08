@@ -19,7 +19,8 @@ Commands:
   refill            Only the sync's first phase: upgrade stored facts that are incomplete (older
                     format without the detail sections, or lists a page failed to load) for ~1
                     request each, newest first; later item pages are skipped. Takes --rate,
-                    --max-ids, --flush-every. Never run it alongside sync (same IP, same files).
+                    --max-ids, --max-minutes, --flush-every. Never run it alongside sync (same IP,
+                    same files).
   fetch ID [ID…]    Fetch these auctions now and store them (replacing what's stored); then run
                     rebuild-stats / build-site to see them. Doesn't touch the sync state.
                     --include-running also stores auctions that haven't ended (marked live, so
@@ -36,6 +37,9 @@ Sync options:
   --flush-every N    write facts + state every N auctions (default 100)
   --recheck-dead     ask again for ids recorded as dead
   --no-refill        skip the refill phase and go straight to the scan
+  --refill-minutes N stop the refill phase after N minutes and go on to the scan (default: no
+                     limit). CI sets it: a fact schema bump can queue every stored auction
+  --max-minutes N    stop both phases after N minutes in total and save (default: no limit)
 `)
 }
 
@@ -49,6 +53,13 @@ function readIntFlag(argv: string[], name: string): number | undefined {
   const raw = readFlag(argv, name)
   if (raw === undefined) return undefined
   return Number(raw)
+}
+
+/** A minutes flag: a number, `none` for no limit (null), or undefined when absent. */
+function minutesFlag(argv: string[], name: string): number | null | undefined {
+  const raw = readFlag(argv, name)
+  if (raw === undefined) return undefined
+  return raw === 'none' ? null : Number(raw)
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -68,6 +79,8 @@ async function main(argv: string[]): Promise<number> {
       flushEvery: readIntFlag(args, '--flush-every'),
       recheckDead: args.includes('--recheck-dead'),
       refill: !args.includes('--no-refill'),
+      refillMinutes: minutesFlag(args, '--refill-minutes') ?? null,
+      maxMinutes: minutesFlag(args, '--max-minutes') ?? null,
     })
     console.log(JSON.stringify(result, null, 2))
     return 0
@@ -79,6 +92,10 @@ async function main(argv: string[]): Promise<number> {
       maxIds: readIntFlag(args, '--max-ids') ?? null,
       rate: rate === undefined ? undefined : Number(rate),
       flushEvery: readIntFlag(args, '--flush-every'),
+      deadline: (() => {
+        const m = minutesFlag(args, '--max-minutes')
+        return m == null ? null : Date.now() + m * 60_000
+      })(),
     })
     console.log(JSON.stringify(result, null, 2))
     return 0

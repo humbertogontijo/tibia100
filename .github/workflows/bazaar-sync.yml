@@ -11,6 +11,8 @@ permissions:
 jobs:
   sync:
     runs-on: ubuntu-latest
+    # The sync stops itself well before this (--max-minutes) so the data still gets committed.
+    timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -20,7 +22,7 @@ jobs:
       - name: Sync bazaar facts + rarity
         env:
           TIBIA_FETCH_PROXY: ${{ secrets.TIBIA_FETCH_PROXY }}
-        run: bun run --cwd packages/bazaar-data src/cli.ts sync
+        run: bun run --cwd packages/bazaar-data src/cli.ts sync --refill-minutes 120 --max-minutes 300
       - name: Commit data
         run: |
           git config user.name "github-actions[bot]"
