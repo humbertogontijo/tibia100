@@ -40,7 +40,7 @@ import {
   type PlanItem,
 } from '../lib/planner'
 import { blockedAchievements } from '../lib/questChoices'
-import { creatureEchoPoints } from '@tibia100/shared/completion'
+import { BOSS_CLASSES, creatureEchoPoints, type BossClass } from '@tibia100/shared/completion'
 import { killThresholds } from '../data/characterFile'
 import { CREATURE_ELEMENTS, useCreatureStats, type CreatureElement, type CreatureStatsMap } from '../data/creatures'
 import { formatPct, tierOf, type Tier } from '../lib/rarity'
@@ -200,7 +200,6 @@ function facetOf(metric: Metric, e: AnyEntry): string | null {
 }
 
 /** Bosstiary categories, as the Cyclopedia's filter lists them. */
-const BOSS_CLASSES = ['Bane', 'Archfoe', 'Nemesis']
 
 const FACET_LABEL: Record<Metric, string> = labels({
   achievement: 'facet.category',
@@ -443,7 +442,7 @@ export function CategoryPanel({
     // Bane, Archfoe, Nemesis); the rest, the biggest first.
     const order =
       metric === 'bosstiary'
-        ? (a: [string, number], b: [string, number]) => BOSS_CLASSES.indexOf(a[0]) - BOSS_CLASSES.indexOf(b[0])
+        ? (a: [string, number], b: [string, number]) => BOSS_CLASSES.indexOf(a[0] as BossClass) - BOSS_CLASSES.indexOf(b[0] as BossClass)
         : metric === 'bestiary'
           ? (a: [string, number], b: [string, number]) => ordinal(a[0], b[0])
           : (a: [string, number], b: [string, number]) => b[1] - a[1]
