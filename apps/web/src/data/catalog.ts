@@ -279,7 +279,11 @@ let pending: Promise<Catalog> | null = null
 
 export function loadCatalog(): Promise<Catalog> {
   pending ??= (async () => {
-    const res = await fetch(assetUrl('data/catalog.json'))
+    // Revalidate every time (a 304 when unchanged): the code is hashed per deploy but this URL isn't,
+    // and the host caches it for 10 minutes, so a cached copy can predate fields the new code needs
+    // (it once lacked `gid` / `did`, and exports came out without ids). Other data files are
+    // versioned by `catalog.version`.
+    const res = await fetch(assetUrl('data/catalog.json'), { cache: 'no-cache' })
     if (!res.ok) throw new Error(`catalog.json: HTTP ${res.status}`)
     const raw = (await res.json()) as SiteCatalog
     const index = {} as Catalog['index']
