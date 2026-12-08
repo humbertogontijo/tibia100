@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { MapProvider } from './map/MapDialog'
 import { exportBackup, importBackup, isBackup, useCharacters } from '../data/characters'
 import { saveFile } from '../lib/saveFile'
 import { readTransfer, saveTransfer } from '../lib/transfer'
@@ -136,7 +137,9 @@ export function Layout() {
               <span>{t('layout.catalogError', { error })}</span>
             </div>
           )}
-          <Outlet />
+          <MapProvider>
+            <Outlet />
+          </MapProvider>
         </div>
       </main>
 

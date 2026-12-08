@@ -4,6 +4,7 @@
  * (editable), shared characters (read-only) and Explore (no character). Bestiary rows also carry
  * the creature's Echo Warden and Animus Mastery, as the Cyclopedia shows them on its entry.
  */
+import { MapLink, PlaceMapLink } from './map/MapDialog'
 import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
 import {
   holderPct,
@@ -888,6 +889,13 @@ export function CategoryPanel({
         </div>
       ) : areaView ? (
         <div className="area-groups">
+          {character && metric === 'bestiary' && (
+            <p className="area-groups-map">
+              <MapLink to={{ ch: character.id, tab: 'spots' }} className="btn btn-sm">
+                {t('map.huntOnMap')}
+              </MapLink>
+            </p>
+          )}
           {areas.slice(0, limit).map((a) => (
             <details key={a.place} className="area-group card">
               <summary>
@@ -900,6 +908,7 @@ export function CategoryPanel({
                     {a.hours != null ? `${t('planner.hunting', { time: formatHours(a.hours) })} · ` : ''}
                     {a.rows.map((r) => r.entry.name).join(', ')}
                   </div>
+                  <PlaceMapLink place={a.place} />
                 </div>
                 {a.gain > 0 && <span className="gain">+{fmt(a.gain)}</span>}
               </summary>

@@ -8,14 +8,10 @@ import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
 import { bestiaryPlan, bossPlan } from '../lib/planner'
 import { CreatureArt } from './LookSprite'
-import { fmt, useT } from '../i18n'
+import { CreatureMapLink } from './map/MapDialog'
+import { useT } from '../i18n'
 
-/** A rough duration: minutes under an hour, else hours. */
-export function formatHours(h: number): string {
-  if (h < 1) return `${Math.max(5, Math.round((h * 60) / 5) * 5)} min`
-  if (h < 10) return `${fmt(h, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`
-  return `${Math.round(h)} h`
-}
+export { formatHours } from '../lib/planner'
 
 /** Today's boosted creature and boss, and what each is worth to this character. */
 export function BoostedToday({
@@ -64,6 +60,7 @@ export function BoostedToday({
                     ? t('boosted.creatureDone')
                     : t('boosted.notBestiary')}
             </span>
+            {creature && <CreatureMapLink creature={creature.key} className="linkish small" />}
           </div>
         </div>
       )}
@@ -84,6 +81,7 @@ export function BoostedToday({
                     ? t('boosted.bossDone')
                     : t('boosted.bossAny')}
             </span>
+            {boss && <CreatureMapLink creature={boss.key} className="linkish small" />}
           </div>
         </div>
       )}

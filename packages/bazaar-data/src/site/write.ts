@@ -1,16 +1,20 @@
 /**
  * Write the bundle: name and auction shards, holder files, and the catalog with the files the web
- * app lazy-loads (`creatures.json`, `spawns.json`).
+ * app lazy-loads (`creatures.json`, `spawns.json`, `areas.json`).
  */
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import bestiaryWiki from '@tibia100/tibia-wiki/generated/v1/bestiary'
 import bosstiaryWiki from '@tibia100/tibia-wiki/generated/v1/bosstiary'
 import crystalSpawns from '@tibia100/game-ids/spawns'
+import mapdata from '@tibia100/game-ids/mapdata'
+import npcLooks from '@tibia100/game-ids/npcs'
 import {
   AUCTION_CHUNK,
   auctionShard,
   AUCTION_SHARD_COUNT,
+  type AreasFile,
+  type MapTile,
   holderFileKey,
   METRICS,
   nameShard,
@@ -53,6 +57,50 @@ function spawnsFile(): SpawnsFile {
     if (known.has(key)) spawns[key] = [...(spawns[key] ?? []), ...(squares as SpawnSquare[])]
   }
   return { source: crystalSpawns.source, cell: crystalSpawns.cell, spawns }
+}
+
+/**
+ * `areas.json`: the Cyclopedia map's areas, subareas (with their shapes) and NPCs, and the bestiary
+ * and bosstiary creatures spawning in each subarea, by catalog key. Lazy-loaded by the map.
+ */
+function areasFile(): AreasFile {
+  const known = new Set([...bestiaryWiki, ...bosstiaryWiki].map((c) => creatureKey(c.name)))
+  const bySubarea = crystalSpawns.subareas as Record<string, Record<string, number>>
+  const tile = (t: number[] | null) => (t ? (t as MapTile) : null)
+  const looks = new Map(Object.entries(npcLooks.npcs as Record<string, number[]>).map(([name, look]) => [name.toLowerCase(), look]))
+  return {
+    source: { map: mapdata.source.map, spawns: crystalSpawns.source, npcs: npcLooks.source },
+    subareaFloor: 7,
+    areas: mapdata.area.map((a) => ({ id: a.id, name: a.name, label: tile(a.label), subareas: a.subareas })),
+    subareas: mapdata.subarea.map((s) => {
+      const creatures = new Map<string, number>()
+      for (const [name, n] of Object.entries(bySubarea[s.id] ?? {})) {
+        const key = creatureKey(name)
+        if (known.has(key)) creatures.set(key, (creatures.get(key) ?? 0) + n)
+      }
+      return {
+        id: s.id,
+        name: s.name,
+        area: s.area,
+        label: tile(s.label),
+        origin: tile(s.origin),
+        runs: (s.runs as number[][]).flat(),
+        creatures: [...creatures].sort(([a, n], [b, m]) => m - n || a.localeCompare(b)),
+      }
+    }),
+    npcs: mapdata.npc.flatMap((n): AreasFile['npcs'] => {
+      if (!n.at) return []
+      const look = looks.get(n.name.toLowerCase())
+      return [look ? [n.name, n.at[0]!, n.at[1]!, n.at[2]!, n.subarea, look] : [n.name, n.at[0]!, n.at[1]!, n.at[2]!, n.subarea]]
+    }),
+    travelers: Object.entries(npcLooks.travelers as Record<string, { at: number[]; town: string; day?: number }[]>).map(
+      ([name, spots]) => ({
+        name,
+        look: looks.get(name.toLowerCase()) ?? null,
+        spots: spots.map((p) => ({ ...p, at: p.at as MapTile })),
+      }),
+    ),
+  }
 }
 
 /** "Who had it" (see `HolderFile`): the auction rows inline when few, else row deltas or the bitset. */
@@ -143,6 +191,7 @@ export function writeBundle(
   writeFileSync(join(stage, 'catalog.json'), JSON.stringify(b.catalog))
   writeFileSync(join(stage, 'creatures.json'), JSON.stringify(creatureStatsFile()))
   writeFileSync(join(stage, 'spawns.json'), JSON.stringify(spawnsFile()))
+  writeFileSync(join(stage, 'areas.json'), JSON.stringify(areasFile()))
 
   // Swap in: folders first, the catalog (which names the version the shards carry) last.
   for (const dir of ['bazaar', 'auctions', 'holders']) {
@@ -153,6 +202,7 @@ export function writeBundle(
   }
   renameSync(join(stage, 'creatures.json'), join(outDir, 'creatures.json'))
   renameSync(join(stage, 'spawns.json'), join(outDir, 'spawns.json'))
+  renameSync(join(stage, 'areas.json'), join(outDir, 'areas.json'))
   renameSync(join(stage, 'catalog.json'), join(outDir, 'catalog.json'))
   rmSync(stage, { recursive: true, force: true })
 

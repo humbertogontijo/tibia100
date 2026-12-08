@@ -37,11 +37,15 @@ const reducedMotion = () =>
 export function LookSprite({
   look,
   animate = false,
+  still = false,
   fallback,
   alt,
 }: {
   look: CharacterLook
   animate?: boolean
+  /** Standing, without the idle animation, drawn once per look and shown as a shared image (for
+   * pages that show hundreds of looks: a canvas each is slow to create). */
+  still?: boolean
   fallback?: string | string[] | null
   alt: string
 }) {
@@ -49,7 +53,7 @@ export function LookSprite({
   const [loaded, setLoaded] = useState<LoadedLook | null>(null)
   const [frame, setFrame] = useState<LookFrame>({ idleAt: 0 })
   const ok = loaded?.outfit != null
-  const idleMs = loaded && !animate && !reducedMotion() ? idleTick(loaded, look.mounted) : null
+  const idleMs = loaded && !animate && !still && !reducedMotion() ? idleTick(loaded, look.mounted) : null
 
   useEffect(() => {
     let live = true
@@ -74,16 +78,49 @@ export function LookSprite({
   }, [animate, idleMs])
 
   // Sprites sit in the bottom-right of their box (the game draws them from that corner), so the
-  // figure is centred by where its pixels are, measured once per look so it doesn't jitter.
-  const [shift, setShift] = useState<{ x: number; y: number } | null>(null)
+  // figure is centred by where its pixels are, measured once per look (colours don't move pixels)
+  // so it doesn't jitter, and shared so a page of the same creature reads its pixels once.
+  const shapeKey = `${look.outfit}|${look.addons}|${look.mounted ? look.mount : 0}`
+  const [shift, setShift] = useState<Shift | null>(() => shifts.get(shapeKey) ?? null)
   const measured = useRef<LoadedLook | null>(null)
   useEffect(() => {
     const canvas = ref.current
-    if (!canvas || !loaded || !drawLook(canvas, look, loaded, frame)) return
+    if (still || !canvas || !loaded || !drawLook(canvas, look, loaded, frame)) return
     if (measured.current === loaded) return
     measured.current = loaded
-    setShift(centreShift(canvas))
-  }, [look, loaded, frame])
+    if (!shifts.has(shapeKey)) shifts.set(shapeKey, centreShift(canvas))
+    setShift(shifts.get(shapeKey)!)
+  }, [look, loaded, frame]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const picKey = still ? `${shapeKey}|${colorKey(look.colors)}|${look.mounted ? colorKey(look.mountColors) : ''}` : ''
+  const [pic, setPic] = useState<Picture | null>(() => (still ? (pictures.get(picKey) ?? null) : null))
+  useEffect(() => {
+    if (!still || !loaded?.outfit) return
+    let p = pictures.get(picKey)
+    if (!p) {
+      const canvas = document.createElement('canvas')
+      drawLook(canvas, look, loaded)
+      p = { src: canvas.toDataURL(), size: canvas.width, shift: centreShift(canvas) }
+      pictures.set(picKey, p)
+    }
+    setPic(p)
+  }, [picKey, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (still) {
+    if (pic)
+      return (
+        <img
+          src={pic.src}
+          width={pic.size}
+          height={pic.size}
+          alt={alt}
+          className="look-canvas"
+          draggable={false}
+          style={pic.shift ? { transform: `translate(${pic.shift.x}%, ${pic.shift.y}%)` } : undefined}
+        />
+      )
+    return loaded && !ok ? <Sprite src={fallback !== undefined ? fallback : outfitSprite(look.outfit, look.addons)} alt={alt} /> : null
+  }
 
   return (
     <>
@@ -105,11 +142,18 @@ export function LookSprite({
   )
 }
 
+type Shift = { x: number; y: number } | null
+const shifts = new Map<string, Shift>()
+/** Still looks, drawn once each. */
+type Picture = { src: string; size: number; shift: Shift }
+const pictures = new Map<string, Picture>()
+const colorKey = (c: CharacterLook['colors']) => `${c.head},${c.torso},${c.legs},${c.detail}`
+
 /**
  * How far to move a drawn canvas (as % of its size) so its visible pixels sit in the middle.
  * Null when it can't be read or is empty.
  */
-function centreShift(canvas: HTMLCanvasElement): { x: number; y: number } | null {
+function centreShift(canvas: HTMLCanvasElement): Shift {
   const { width: w, height: h } = canvas
   let data: Uint8ClampedArray
   try {
@@ -178,13 +222,15 @@ function useCreatureLooks(): CreatureLooks | null {
 export function CreatureArt({
   metric,
   entry,
+  still,
 }: {
   metric: 'bestiary' | 'bosstiary'
   entry: { key: string; name: string; wiki?: string; race?: number }
+  still?: boolean
 }) {
   const looks = useCreatureLooks()
   if (!looks) return <Sprite src={null} alt={entry.name} />
   const v = lookForCreature(looks, metric, entry)
   if (!v) return <Sprite src={null} alt={entry.name} />
-  return <LookSprite look={creatureLook(v)} fallback={null} alt={entry.name} />
+  return <LookSprite look={creatureLook(v)} still={still} fallback={null} alt={entry.name} />
 }

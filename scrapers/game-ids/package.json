@@ -6,6 +6,8 @@
   "exports": {
     "./crystal": "./generated/crystal.json",
     "./draptor": "./generated/draptor.json",
+    "./mapdata": "./generated/mapdata.json",
+    "./npcs": "./generated/npcs.json",
     "./qtclient": "./generated/qtclient.json",
     "./spawns": "./generated/spawns.json"
   },
@@ -13,6 +15,8 @@
     "qtclient": "bun run scripts/qtclient.ts",
     "crystal": "bun run scripts/crystal.ts",
     "draptor": "bun run scripts/draptor.ts",
+    "mapdata": "bun run scripts/mapdata.ts",
+    "npcs": "bun run scripts/npcs.ts",
     "typecheck": "tsc --noEmit",
     "spawns": "bun run scripts/spawns.ts"
   },

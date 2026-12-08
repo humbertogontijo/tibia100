@@ -16,6 +16,7 @@ import { CreatureArt } from '../components/LookSprite'
 import { Sprite } from '../components/ui'
 import { IconCheck, IconChevronDown, IconCrown, IconMount, IconScroll, IconShirt, IconSkull, IconTrophy } from '../components/icons'
 import { ObserverHint, OBSERVER_PATH } from './ObserverPromo'
+import { MapLink, PlaceMapLink } from '../components/map/MapDialog'
 import { useObserverLive } from './useObserver'
 import { locale, useT, type MessageKey } from '../i18n'
 
@@ -153,6 +154,16 @@ function Panel({ catalog, row: { item, offers, missing }, name }: { catalog: Cat
   return (
     <div className="world-now-panel">
       {about && <p className="world-now-about">{about}</p>}
+      {item.kind === 'raid' && item.detail && (
+        <p className="world-now-about">
+          <PlaceMapLink place={item.detail}>{t('map.raidOnMap')}</PlaceMapLink>
+        </p>
+      )}
+      {item.kind === 'miniWorldChange' && /oriental|yasir/i.test(item.text) && (
+        <p className="world-now-about">
+          <MapLink to={{ n: 'Yasir' }} className="linkish small" />
+        </p>
+      )}
       {offers.length ? (
         <>
           <div className="world-now-panel-label">

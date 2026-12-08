@@ -3,7 +3,6 @@
  * bazaar characters that had it (each linking to its finished auction on tibia.com).
  */
 import { createContext, useContext, useDeferredValue, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
-import { Link } from 'react-router-dom'
 import {
   entryPopulation,
   entryWikiName,
@@ -32,6 +31,7 @@ import { CreatureArt } from './LookSprite'
 import { CREATURE_ELEMENTS, useCreatureStats } from '../data/creatures'
 import { creatureCharmPoints, creatureEchoPoints } from '@tibia100/shared/completion'
 import { Dialog, Sprite, StepBar, TierBadge } from './ui'
+import { CreatureMapLink } from './map/MapDialog'
 import { fmt, fmtDate, t, useLang, useT } from '../i18n'
 
 const WIKI = 'https://tibia.fandom.com/wiki/'
@@ -534,10 +534,7 @@ function CreatureFacts({ metric, entry }: { metric: CreatureMetric; entry: AnyEn
       {facts.length > 0 && (
         <p className="muted small">
           {facts.join(' · ')}
-          {' · '}
-          <Link to={`/map?c=${encodeURIComponent(entry.key)}`} className="linkish">
-            {t('map.show')}
-          </Link>
+          <CreatureMapLink creature={entry.key} className="linkish map-link-sep" />
         </p>
       )}
       {s?.res && (

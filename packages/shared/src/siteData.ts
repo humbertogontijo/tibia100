@@ -9,6 +9,7 @@
  *   holders/<metric>/<k>.json who had an entry (`HolderFile`), over `holders/auctions/<chunk>.json`
  *   creatures.json            creature combat numbers and loot (`CreaturesFile`)
  *   spawns.json               where creatures spawn (`SpawnsFile`)
+ *   areas.json                the Cyclopedia map's areas, subareas and NPCs (`AreasFile`)
  *
  * Data and code ship together (the site is built with its data), so the reader takes the shapes
  * below as they are: no fallbacks for files written by older builders.
@@ -369,3 +370,44 @@ export type SpawnSquare = [number, number, number, number]
 /** `spawns.json`: where each creature spawns (Crystal Server's world map, counted per `cell`-sized
  * square), by catalog key. */
 export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]> }
+
+// ---- areas.json ----------------------------------------------------------------------------------
+
+/** `[x, y, z]`, a tile. */
+export type MapTile = [number, number, number]
+/** An area of the Cyclopedia map (a region: Thais, Edron, ...), with its subareas by id. */
+export type MapArea = { id: number; name: string; label: MapTile | null; subareas: number[] }
+/**
+ * A subarea of the Cyclopedia map. Only surface subareas have a shape (`origin`, `runs`): the client's
+ * masks are drawn on floor 7 and the site keeps them for the floors above too; underground subareas
+ * are names only. `runs` is flat `row, column, length` triples from `origin`, the tiles it covers.
+ */
+export type MapSubarea = {
+  id: number
+  name: string
+  /** The area listing it (the first, for one listed by several). */
+  area: number
+  label: MapTile | null
+  origin: MapTile | null
+  runs: number[]
+  /** Catalog key and spawn count (Crystal Server's spawns on floors 0-7 within the shape), most first. */
+  creatures: [string, number][]
+}
+/** `[name, x, y, z, subarea id, look]`; `look` is `[look type, head, body, legs, feet, addons]`
+ * (Crystal Server's NPC scripts), absent for an NPC it doesn't dress. */
+export type MapNpc = [string, number, number, number, number, number[]?]
+/** `areas.json`: the Cyclopedia map's areas, subareas and NPCs (the client's `map.dat`), for the map. */
+/** Where a travelling NPC can stand: Rashid by weekday (`day`, 0 Sunday, from server save to server
+ * save), Yasir in one of a few towns while the Oriental Trader mini world change is on. */
+export type MapTravelerSpot = { at: MapTile; town: string; day?: number }
+export type MapTraveler = { name: string; look: number[] | null; spots: MapTravelerSpot[] }
+export type AreasFile = {
+  source: { map: string; spawns: string; npcs: string }
+  /** The deepest floor with subareas. */
+  subareaFloor: number
+  areas: MapArea[]
+  subareas: MapSubarea[]
+  npcs: MapNpc[]
+  /** NPCs that move around (not in `npcs`, which are where the map has them). */
+  travelers: MapTraveler[]
+}

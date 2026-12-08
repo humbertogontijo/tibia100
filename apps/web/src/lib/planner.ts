@@ -38,7 +38,7 @@ const SECONDS_PER_KILL: Record<BestiaryDifficulty, number> = {
 }
 const VERY_RARE_SEARCH_HOURS = 3
 /** Getting to a creature's spawn and back, once per creature (or once per hunting area). */
-const TRAVEL_HOURS = 0.25
+export const TRAVEL_HOURS = 0.25
 /** Rough hours per boss kill (getting there, the fight), by class. */
 const HOURS_PER_BOSS_KILL: Record<BossClass, number> = { Bane: 0.15, Archfoe: 0.5, Nemesis: 1.5 }
 
@@ -298,6 +298,13 @@ export function animusPlan(catalog: Catalog, c: Character): PlanItem[] {
       note: e.difficulty ?? undefined,
     }))
     .sort((a, b) => Number(b.ready) - Number(a.ready) || (b.pct ?? -1) - (a.pct ?? -1))
+}
+
+/** A rough duration: minutes under an hour, else hours. */
+export function formatHours(h: number): string {
+  if (h < 1) return `${Math.max(5, Math.round((h * 60) / 5) * 5)} min`
+  if (h < 10) return `${fmt(h, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h`
+  return `${Math.round(h)} h`
 }
 
 /** Points per hour, for "best value" ordering (items without an estimate go last). */

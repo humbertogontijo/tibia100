@@ -168,7 +168,8 @@ export function drawLook(
   const riding = look.mounted && mount != null
   const size = Math.max(outfit.size, mount?.size ?? 0)
   if (canvas.width !== size) canvas.width = canvas.height = size
-  const ctx = canvas.getContext('2d')!
+  // Small and read back once to centre it (see LookSprite), which is slow from a GPU canvas.
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })!
   ctx.clearRect(0, 0, size, size)
   // Atlas rows: mount state (unmounted, mounted) × addon layer (base, first, second).
   const first = riding ? 3 : 0

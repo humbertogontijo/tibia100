@@ -4,7 +4,6 @@ import { SAMPLE_PARTS } from '@tibia100/shared/completion'
 import { RareTile } from '../components/CharacterBits'
 import { Radar, type RadarShares } from '../components/Completion'
 import { IconArrowRight, IconSearch } from '../components/icons'
-import { BoostedToday } from '../components/Planner'
 import { UpdateDigestList } from '../components/UpdateDigest'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -165,12 +164,6 @@ function Welcome() {
       </p>
 
       <ObserverPromo className="home-section" />
-
-      {catalog && (
-        <section className="home-section">
-          <BoostedToday catalog={catalog} />
-        </section>
-      )}
 
       {catalog?.updates.length ? <UpdateDigestList catalog={catalog} /> : null}
 

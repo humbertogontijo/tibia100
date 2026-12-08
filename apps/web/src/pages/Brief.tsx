@@ -10,6 +10,7 @@ import { worldActivity, type CharacterData, type WorldActivity } from '@tibia100
 import { Avatar, characterMeta } from '../components/CharacterBits'
 import { EntryDetailsProvider } from '../components/EntryDetails'
 import { BoostedToday } from '../components/Planner'
+import { Traders } from '../components/map/Traders'
 import { CharacterCollections } from '../components/CharacterCollections'
 import { IconAlert, IconArrowRight, IconCheck, IconChevronDown, IconGift, IconSun } from '../components/icons'
 import { Menu } from '../components/ui'
@@ -226,6 +227,10 @@ function Brief({ catalog, character, list, setParams }: { catalog: Catalog; char
         }
       >
         <BoostedToday catalog={catalog} character={character} historyLink={false} />
+      </BriefSection>
+
+      <BriefSection title={t('map.tradersTitle')}>
+        <Traders world={world} characterId={character.id} />
       </BriefSection>
 
       {!world ? (
