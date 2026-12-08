@@ -1,7 +1,8 @@
 /**
  * Tibia Draptor's own ids (tibiadraptor.com), so its character files can be read and written by
  * id. Draptor numbers every list itself (Toad is 1, not race 262), and its lists are public.
- * The build joins these to the catalog by name once (see `site.ts`), so imports don't guess.
+ * The build joins these to the catalog by name once (see `packages/bazaar-data/src/gameIds.ts`),
+ * so imports don't guess.
  *
  * Usage: `bun run draptor`. Run it when Draptor adds content (new creatures, mounts, …).
  */

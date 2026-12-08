@@ -1,5 +1,5 @@
 /**
- * The site data bundle: what the data pipeline (`packages/bazaar-data/src/site.ts`) writes to
+ * The site data bundle: what the data pipeline (`packages/bazaar-data/src/site/`) writes to
  * `apps/web/public/data` and the web app reads. This file is the contract between the two; both
  * sides import it, so a field added or renamed here is checked on both ends.
  *

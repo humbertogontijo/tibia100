@@ -4,7 +4,7 @@ Date: 2026-12-08 · Status: accepted
 
 ## Context
 
-`packages/bazaar-data/src/site.ts` writes `apps/web/public/data` and the web app reads it. Both
+`packages/bazaar-data/src/site/` writes `apps/web/public/data` and the web app reads it. Both
 sides kept their own copy of every shape (`SiteCatalog` and its entries, `BazaarSnapshot`,
 `HolderFile`, `SpawnsFile`, shard hashing), held together by "must match" comments. They had already
 drifted: the reader made fields optional "for older data files" that the writer always wrote.
