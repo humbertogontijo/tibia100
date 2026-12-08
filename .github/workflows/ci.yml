@@ -18,18 +18,10 @@ jobs:
         with:
           bun-version: '1.3.11'
       - run: bun install --frozen-lockfile
-      - name: Typecheck bazaar-data
-        run: bun run --cwd packages/bazaar-data typecheck
-      - name: Test bazaar parser
-        run: bun test --cwd packages/bazaar-data
-      - name: Test server-save watcher
-        run: bun test --cwd scrapers/server-save
-      - name: Test Observer client
-        run: bun test --cwd packages/tibia-observer
-      - name: Typecheck + test Worker (Observer proxy, server-save cron)
-        run: |
-          bun run --cwd apps/observer-proxy typecheck
-          bun test --cwd apps/observer-proxy
+      - name: Typecheck every workspace
+        run: bun run typecheck
+      - name: Test every workspace
+        run: bun run test
       - name: Build site data
         run: bun run site:data
       - name: Build web
