@@ -1,6 +1,6 @@
 /**
  * Where creatures spawn (`spawns.json`: Crystal Server's world map counted per square; see the data
- * pipeline's `site.ts`), by bestiary / bosstiary key. Loaded by the map only.
+ * pipeline's `site/write.ts`), by bestiary / bosstiary key. Loaded by the map only.
  */
 import { useEffect, useState } from 'react'
 import { assetUrl } from '../lib/paths'

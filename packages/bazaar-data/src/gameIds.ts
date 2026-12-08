@@ -28,7 +28,7 @@ type Entry = {
   female?: string | number | null
   gid?: number
   did?: number
-  /** A free account can get it (see `site.ts`). */
+  /** A free account can get it (see `site/catalog.ts`). */
   free?: true
   /** Quests: the game's quest log lists it. */
   log?: true

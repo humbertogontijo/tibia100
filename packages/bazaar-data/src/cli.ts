@@ -1,6 +1,6 @@
 #!/usr/bin/env bun
 import { repairAllFacts } from './repair.ts'
-import { buildSiteData } from './site.ts'
+import { buildSiteData } from './site/index.ts'
 import { rebuildRarityStats } from './stats.ts'
 import { loadState, saveState } from './store.ts'
 import { refill } from './refill.ts'

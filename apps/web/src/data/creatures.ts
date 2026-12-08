@@ -1,6 +1,6 @@
 /**
  * Creature combat numbers and loot (`creatures.json`, from TibiaWiki; see the data pipeline's
- * `site.ts`), by bestiary / bosstiary key. Loaded the first time something asks for it: only creature
+ * `site/write.ts`), by bestiary / bosstiary key. Loaded the first time something asks for it: only creature
  * details and creature filters need it.
  */
 import { useEffect, useState } from 'react'
