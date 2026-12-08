@@ -16,7 +16,7 @@ let pending: Promise<CreatureStatsMap> | null = null
 let loaded: CreatureStatsMap | null = null
 
 export function loadCreatureStats(): Promise<CreatureStatsMap> {
-  pending ??= fetch(assetUrl('data/creatures.json'))
+  pending ??= fetch(assetUrl('data/creatures.json'), { cache: 'no-cache' })
     .then((res) => {
       if (!res.ok) throw new Error(`creatures.json: HTTP ${res.status}`)
       return res.json() as Promise<CreatureStatsMap>

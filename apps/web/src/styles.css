@@ -2511,7 +2511,8 @@ a > svg,
   border-radius: var(--radius);
   background: var(--surface-2);
 }
-.checker-sprite img {
+.checker-sprite img,
+.checker-sprite .look-canvas {
   max-width: 40px;
   max-height: 40px;
   image-rendering: pixelated;

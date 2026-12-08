@@ -1156,8 +1156,8 @@ function animusMeta(catalog: Catalog, e: BestiaryEntry): string | null {
 }
 
 /** The Cyclopedia's own corner marks (20×20, from the game client). */
-const BADGE_ANIMUS = assetUrl('sprites/cyclopedia/indicator_soulcore.png')
-const BADGE_ECHO = assetUrl('sprites/cyclopedia/indicator_charmpoints.png')
+const BADGE_ANIMUS = assetUrl('cip/rcc/images/indicator_soulcore.png')
+const BADGE_ECHO = assetUrl('cip/rcc/images/indicator_charmpoints.png')
 
 /**
  * A bestiary row's Animus Mastery (top left) and Echo Warden (top right), pinned to the creature's

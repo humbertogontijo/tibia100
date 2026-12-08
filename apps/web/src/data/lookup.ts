@@ -7,6 +7,7 @@ import { newCharacter, type Character, type Sex } from './characters'
 import { t } from '../i18n'
 
 const SHARD_COUNT = 256
+const AUCTION_SHARD_COUNT = 4096
 
 export function normalizeName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ')
@@ -24,7 +25,8 @@ function nameShard(name: string): string {
 
 /** Must match `auctionShard` in packages/bazaar-data/src/site.ts. */
 function auctionShard(auctionId: number): string {
-  return (((auctionId % SHARD_COUNT) + SHARD_COUNT) % SHARD_COUNT).toString(16).padStart(2, '0')
+  const n = AUCTION_SHARD_COUNT
+  return (((auctionId % n) + n) % n).toString(16).padStart(3, '0')
 }
 
 type RawSnapshot = {
@@ -121,12 +123,12 @@ export async function findInBazaar(catalog: Catalog, name: string): Promise<Baza
   if (!key) return null
   const res = await fetch(assetUrl(`data/bazaar/${nameShard(key)}.json?v=${catalog.version}`))
   if (!res.ok) throw new Error(t('lookup.failed', { status: String(res.status) }))
-  const shard = (await res.json()) as { version: string; characters: Record<string, RawSnapshot> }
-  const s = shard.characters[key]
-  if (!s) return null
+  // Name → auction id of the character's latest snapshot, which `auctions/` holds.
+  const shard = (await res.json()) as { version: string; characters: Record<string, number> }
+  const auctionId = shard.characters[key]
+  if (!auctionId) return null
   if (shard.version !== catalog.version) throw new Error(t('lookup.updating'))
-  const auctionId = typeof s.i === 'number' && s.i > 0 ? s.i : 0
-  return decodeSnapshot(catalog, s, auctionId)
+  return findAuction(catalog, auctionId)
 }
 
 /** Full Char Bazaar archive snapshot for one auction id. */

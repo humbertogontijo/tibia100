@@ -5,9 +5,14 @@
  * gives charm ids. This is the source we trust first; Crystal (`crystal.ts`) only fills what the
  * client doesn't ship (title ids).
  *
+ * Monsters and bosses also carry the look the Cyclopedia draws them with (`look`: look type, head,
+ * body, legs, feet, addons; or `lookEx`: an item id), which `apps/web/scripts/outfit-sprites.py`
+ * takes first. Asset files are found through `catalog-content.json`, the client's own index: an
+ * update leaves stale hashed files beside the current ones.
+ *
  * Usage: `bun run qtclient [path to apps/qtclient]` (default: a tibiajs checkout next to this repo).
  */
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 
 const ROOT = resolve(process.argv[2] ?? join(import.meta.dir, '../../../../tibiajs/apps/qtclient'))
@@ -47,16 +52,37 @@ function fields(buf: Uint8Array): Map<number, (number | Uint8Array)[]> {
 }
 
 const text = new TextDecoder()
-/** `{id, name}` rows of a repeated `StaticData` field whose messages start `id = 1; name = 2`. */
-function rows(data: Map<number, (number | Uint8Array)[]>, field: number): { id: number; name: string }[] {
+const first = (f: Map<number, (number | Uint8Array)[]>, n: number) => f.get(n)?.[0]
+
+type Look = { look?: [number, number, number, number, number, number]; lookEx?: number }
+
+/** `Outfit` (look_type 1, colors 2 {head, body, legs, feet}, addons 3, look_type_ex 4). */
+function look(buf: Uint8Array | undefined): Look {
+  if (!buf) return {}
+  const o = fields(buf)
+  const type = (first(o, 1) as number) ?? 0
+  if (type) {
+    const c = first(o, 2) ? fields(first(o, 2) as Uint8Array) : new Map()
+    const n = (k: number) => (first(c, k) as number) ?? 0
+    return { look: [type, n(1), n(2), n(3), n(4), (first(o, 3) as number) ?? 0] }
+  }
+  const ex = (first(o, 4) as number) ?? 0
+  return ex ? { lookEx: ex } : {}
+}
+
+/** `{id, name}` rows of a repeated `StaticData` field whose messages start `id = 1; name = 2`;
+ * `withLook`: the message's field 3 is an `Outfit` (monsters and bosses). */
+function rows(data: Map<number, (number | Uint8Array)[]>, field: number, withLook = false) {
   return (data.get(field) ?? []).map((m) => {
     const f = fields(m as Uint8Array)
-    return { id: (f.get(1)?.[0] as number) ?? 0, name: text.decode(f.get(2)?.[0] as Uint8Array) }
+    const row = { id: (first(f, 1) as number) ?? 0, name: text.decode(first(f, 2) as Uint8Array) }
+    return withLook ? { ...row, ...look(first(f, 3) as Uint8Array | undefined) } : row
   })
 }
 
-const file = readdirSync(ASSETS).find((f) => /^staticdata-[0-9a-f]+\.dat$/.test(f))
-if (!file) throw new Error(`no staticdata-*.dat in ${ASSETS}`)
+const index = JSON.parse(readFileSync(join(ASSETS, 'catalog-content.json'), 'utf8')) as { type: string; file: string }[]
+const file = index.find((e) => e.type === 'staticdata')?.file
+if (!file) throw new Error(`no staticdata entry in ${ASSETS}/catalog-content.json`)
 const data = fields(new Uint8Array(readFileSync(join(ASSETS, file))))
 const agents = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
 const version = agents.match(/\b(\d+\.\d+\.[0-9a-f]+)\b/)?.[1] ?? null
@@ -70,13 +96,21 @@ const charms = JSON.parse(readFileSync(join(ASSETS, 'game-tables', 'charms.json'
 const result = {
   source: { client: version, staticdata: file },
   // StaticData: 1 monster, 2 monster_class, 3 achievement, 4 house, 5 boss, 6 quest.
-  monster: rows(data, 1),
+  monster: rows(data, 1, true),
   achievement: rows(data, 3),
-  boss: rows(data, 5),
+  boss: rows(data, 5, true),
   quest: rows(data, 6),
   charm: charms.map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
 }
-writeFileSync(OUT, JSON.stringify(result, null, 1) + '\n')
+// One row per line: an update's diff reads as the list of what changed.
+const body = Object.entries(result)
+  .map(([k, v]) =>
+    Array.isArray(v)
+      ? `"${k}": [\n${v.map((r) => `  ${JSON.stringify(r)}`).join(',\n')}\n]`
+      : `"${k}": ${JSON.stringify(v)}`,
+  )
+  .join(',\n')
+writeFileSync(OUT, `{\n${body}\n}\n`)
 console.log(
   Object.entries(result)
     .filter(([k]) => k !== 'source')

@@ -6,7 +6,6 @@ import { NavLink, Navigate, useParams } from 'react-router-dom'
 import { IconBell, IconBellOff } from '../components/icons'
 import { BoostedHistory } from '../components/BoostedHistory'
 import { CreatureArt } from '../components/LookSprite'
-import { Sprite } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCharacters } from '../data/characters'
 import { useServerSave } from '../data/serverSave'
@@ -32,7 +31,6 @@ import {
   type BootTime,
   type CreatureCheck,
 } from '../lib/creatureChecks'
-import { assetUrl } from '../lib/paths'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
 import { locale, useT } from '../i18n'
@@ -486,15 +484,10 @@ function CheckSprite({ check }: { check: CreatureCheck }) {
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, '')
   const boss = catalog?.index.bosstiary.get(key)
   const creature = catalog?.index.bestiary.get(key)
+  const entry = boss ?? creature ?? { key, name }
   return (
     <span className="checker-sprite">
-      {boss ? (
-        <CreatureArt metric="bosstiary" entry={boss} />
-      ) : creature ? (
-        <CreatureArt metric="bestiary" entry={creature} />
-      ) : (
-        <Sprite src={assetUrl(`sprites/checks/${key}.gif`)} alt={name} />
-      )}
+      <CreatureArt metric={boss ? 'bosstiary' : 'bestiary'} entry={entry} />
     </span>
   )
 }

@@ -23,8 +23,17 @@ type GeneratedModuleName =
   | 'updates'
   | 'titles'
 
-function moduleBody(data: unknown): string {
-  return `${GENERATED_HEADER}\nexport default ${JSON.stringify(data)}\n`
+/**
+ * A generated module. Arrays are written one entry per line, so a wiki refresh diffs as the
+ * entries that changed rather than as one rewritten line.
+ */
+export function moduleBody(data: unknown): string {
+  const body = Array.isArray(data)
+    ? data.length
+      ? `[\n${data.map((e) => `  ${JSON.stringify(e)},`).join('\n')}\n]`
+      : '[]'
+    : JSON.stringify(data)
+  return `${GENERATED_HEADER}\nexport default ${body}\n`
 }
 
 /** Writes parsed `generated/v1/*.ts` slices consumed by {@link getPublicWikiCatalog}. */

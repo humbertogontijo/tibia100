@@ -2,8 +2,8 @@
  * Build the web app's static data bundle from auction facts + the TibiaWiki catalog.
  *
  *   <out>/catalog.json       every trackable thing, with readable names and bazaar holder counts
- *   <out>/bazaar/<xx>.json   latest auction snapshot per character name, sharded by name hash
- *   <out>/auctions/<xx>.json every auction snapshot, sharded by auction id
+ *   <out>/bazaar/<xx>.json    character name → auction id of its latest snapshot, sharded by name hash
+ *   <out>/auctions/<xxx>.json every auction snapshot, sharded by auction id
  *
  * Shards reference catalog entries by **index** (bitsets), so a shard is only valid for the
  * catalog it was built with; both carry the same `version`.
@@ -38,7 +38,10 @@ import { REPO_ROOT } from './paths.ts'
 import { auctionStartDay, countSince, fillVersionsById, versionDates } from './releases.ts'
 import { iterAllFactRows } from './store.ts'
 
+/** Name index shards (`bazaar/<xx>.json`): each maps names to auction ids, a few KB. */
 export const SHARD_COUNT = 256
+/** Snapshot shards (`auctions/<xxx>.json`): about 25 snapshots, ~10 KB gzipped, each. */
+export const AUCTION_SHARD_COUNT = 4096
 
 /** FNV-1a over the normalized name; the web app computes the same shard. */
 export function nameShard(name: string): string {
@@ -52,7 +55,8 @@ export function nameShard(name: string): string {
 
 /** Auction-id shard; the web app computes the same. */
 export function auctionShard(auctionId: number): string {
-  return (((auctionId % SHARD_COUNT) + SHARD_COUNT) % SHARD_COUNT).toString(16).padStart(2, '0')
+  const n = AUCTION_SHARD_COUNT
+  return (((auctionId % n) + n) % n).toString(16).padStart(3, '0')
 }
 
 export function normalizeName(name: string): string {
@@ -179,9 +183,13 @@ export type SiteCatalog = {
    * every auction that kept all detail sections (bestiary and bosstiary steps, titles, animus
    * masteries): finished entries, as the score counts them. Echo Wardens aren't shown on auctions,
    * so they have no column. The site scores these over the categories a visitor
-   * counts to place a character among them.
+   * counts to place a character among them. At most {@link COUNT_SAMPLE_MAX} rows, spread evenly
+   * over the eligible auctions (oldest to newest): the whole set was most of the catalog's bytes,
+   * and this many rows place a character within about half a percentile.
    */
   countSample: number[][]
+  /** Eligible auctions `countSample` was drawn from. */
+  countSampleOf: number
   /** Character titles. `holders` / `titlePopulation`: auctions that list their titles (`since` /
    * `pop` as for other entries, for titles released after the sample began). */
   title: (Base & {
@@ -311,6 +319,13 @@ export type BazaarSnapshot = {
 export type AuctionRow = [auctionId: number, name: string, level: number, vocation: string, world: string, date: string]
 export type HolderFile = { n: number; rows?: AuctionRow[]; d?: number[]; b?: string }
 export const AUCTION_CHUNK = 2000
+export const COUNT_SAMPLE_MAX = 10_000
+
+/** At most `max` rows, evenly spaced (deterministic, so an unchanged input builds the same file). */
+export function evenSample<T>(rows: T[], max: number): T[] {
+  if (rows.length <= max) return rows
+  return Array.from({ length: max }, (_, i) => rows[Math.floor((i * rows.length) / max)]!)
+}
 const INLINE_MAX = 200
 
 /** Entry key → file-safe name (outfit/mount/quest keys are already safe; be defensive). */
@@ -964,7 +979,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       number[]
     >,
     pointsDistribution: quantiles(pointCounts),
-    countSample,
+    countSample: evenSample(countSample, COUNT_SAMPLE_MAX),
+    countSampleOf: countSample.length,
     title,
     titlePopulation,
     animusPopulation,
@@ -992,11 +1008,13 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   mkdirSync(stage)
   const shardDir = join(stage, 'bazaar')
   mkdirSync(shardDir, { recursive: true })
-  const shards = new Map<string, Record<string, BazaarSnapshot>>()
+  // Names point at the auction's snapshot rather than repeating it: the snapshot already lives in
+  // `auctions/`, and the name shards stay a few KB.
+  const shards = new Map<string, Record<string, number>>()
   for (const [nameKey, snap] of latestByName) {
     const shard = nameShard(nameKey)
     const bucket = shards.get(shard) ?? {}
-    bucket[nameKey] = snap
+    bucket[nameKey] = snap.i
     shards.set(shard, bucket)
   }
   const auctionDir = join(stage, 'auctions')
@@ -1046,8 +1064,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     writeFileSync(join(shardDir, `${id}.json`), body)
   }
   let auctionBytes = 0
-  for (let i = 0; i < SHARD_COUNT; i++) {
-    const id = i.toString(16).padStart(2, '0')
+  for (let i = 0; i < AUCTION_SHARD_COUNT; i++) {
+    const id = i.toString(16).padStart(3, '0')
     const body = JSON.stringify({ version, auctions: auctionShards.get(id) ?? {} })
     auctionBytes += body.length
     writeFileSync(join(auctionDir, `${id}.json`), body)

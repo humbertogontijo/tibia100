@@ -1,0 +1,155 @@
+#!/usr/bin/env python3
+"""Copy the Tibia client's interface graphics we use out of `graphics_resources.rcc`, keeping the
+client's own paths.
+
+The RCC is a Qt resource bundle: the client's interface graphics (skins, Cyclopedia and Bosstiary
+icons, cursors, tutorial art), about a thousand files under paths like `images/indicator_soulcore.png`
+(`:/images/indicator_soulcore.png` in the client). Game sprites are not in it; they come from the
+appearances and sprite sheets (see `outfit-sprites.py`).
+
+  scripts/cip-rcc-keep.txt        what we keep: one RCC path or glob per line (`images/icon-*.png`)
+  public/cip/rcc/<rcc path>       each kept file, byte for byte, at its RCC path
+  scripts/generated/cip-rcc.json  client version, RCC hash, and a hash per kept file
+
+To use another file, add its path (or a glob) to the keep list and rerun. After a client update,
+rerun: it reports which kept files changed and which the new RCC no longer has, and removes files
+the keep list no longer matches.
+
+Usage (from apps/web): python3 scripts/cip-rcc.py <graphics_resources.rcc, or a folder holding it>
+  e.g. ../../../tibiajs/apps/cipsoft-data/assets  or  ../../../tibiajs/apps/qtclient/data/assets
+  --list prints every path in the RCC (with sizes) instead, to pick from.
+"""
+from __future__ import annotations
+
+import fnmatch
+import hashlib
+import json
+import re
+import struct
+import sys
+import zlib
+from pathlib import Path
+
+WEB = Path(__file__).resolve().parent.parent
+KEEP = WEB / "scripts/cip-rcc-keep.txt"
+DEST = WEB / "public/cip/rcc"
+MANIFEST = WEB / "scripts/generated/cip-rcc.json"
+
+FLAG_ZLIB, FLAG_DIR, FLAG_ZSTD = 1, 2, 4
+
+
+def read_rcc(data: bytes) -> dict[str, bytes]:
+    """Every file in a Qt RCC (format 1-3), by path without the leading `:/`."""
+    if data[:4] != b"qres":
+        raise ValueError("not a Qt RCC file (no 'qres' magic)")
+    version, tree, payload, names = struct.unpack(">IIII", data[4:20])
+    node_size = 14 if version == 1 else 22  # format 2+ adds a last-modified stamp
+
+    def name(offset: int) -> str:
+        (length,) = struct.unpack(">H", data[names + offset : names + offset + 2])
+        start = names + offset + 6  # length, then a 4-byte hash, then UTF-16 BE
+        return data[start : start + 2 * length].decode("utf-16-be")
+
+    out: dict[str, bytes] = {}
+
+    def walk(index: int, path: str) -> None:
+        at = tree + index * node_size
+        name_offset, flags = struct.unpack(">IH", data[at : at + 6])
+        here = f"{path}/{name(name_offset)}" if index else ""
+        if flags & FLAG_DIR:
+            count, first = struct.unpack(">II", data[at + 6 : at + 14])
+            for k in range(count):
+                walk(first + k, here)
+            return
+        (offset,) = struct.unpack(">I", data[at + 10 : at + 14])
+        (size,) = struct.unpack(">I", data[payload + offset : payload + offset + 4])
+        body = data[payload + offset + 4 : payload + offset + 4 + size]
+        if flags & FLAG_ZLIB:
+            body = zlib.decompress(body[4:])  # qCompress: 4-byte expected length, then zlib
+        elif flags & FLAG_ZSTD:
+            raise ValueError(f"{here}: zstd-compressed entries are not supported")
+        out[here.lstrip("/")] = body
+
+    walk(0, "")
+    return out
+
+
+def find_rcc(arg: Path) -> Path:
+    if arg.is_file():
+        return arg
+    hits = sorted(arg.rglob("graphics_resources.rcc"))
+    if not hits:
+        sys.exit(f"no graphics_resources.rcc under {arg}")
+    return hits[0]
+
+
+def client_version(rcc: Path) -> str | None:
+    """The client version the RCC came from, when the dump says (cipsoft-data's MANIFEST.json,
+    or the version qtclient's AGENTS.md pins)."""
+    for parent in rcc.parents:
+        manifest = parent / "MANIFEST.json"
+        if manifest.exists():
+            pin = json.loads(manifest.read_text()).get("pin") or {}
+            if pin.get("cip_version"):
+                return str(pin["cip_version"])
+        agents = parent / "AGENTS.md"
+        if agents.exists():
+            m = re.search(r"\b(\d+\.\d+\.[0-9a-f]+)\b", agents.read_text())
+            if m:
+                return m.group(1)
+    return None
+
+
+def keep_patterns() -> list[str]:
+    lines = (l.split("#", 1)[0].strip() for l in KEEP.read_text().splitlines())
+    return [l.lstrip("/") for l in lines if l]
+
+
+def sha(data: bytes) -> str:
+    return hashlib.sha256(data).hexdigest()[:16]
+
+
+def main() -> None:
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    if len(args) != 1:
+        sys.exit(__doc__)
+    rcc = find_rcc(Path(args[0]).resolve())
+    raw = rcc.read_bytes()
+    files = read_rcc(raw)
+    if "--list" in sys.argv:
+        for path in sorted(files):
+            print(f"{len(files[path]):8d}  {path}")
+        return
+
+    patterns = keep_patterns()
+    kept = {p: files[p] for p in sorted(files) if any(fnmatch.fnmatchcase(p, g) for g in patterns)}
+    unmatched = [g for g in patterns if not any(fnmatch.fnmatchcase(p, g) for p in files)]
+
+    before = json.loads(MANIFEST.read_text()).get("files", {}) if MANIFEST.exists() else {}
+    hashes = {p: sha(b) for p, b in kept.items()}
+    added = [p for p in hashes if p not in before]
+    changed = [p for p in hashes if p in before and before[p] != hashes[p]]
+    removed = [p for p in before if p not in hashes]
+
+    for path, body in kept.items():
+        target = DEST / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(body)
+    for path in removed:
+        (DEST / path).unlink(missing_ok=True)
+
+    MANIFEST.parent.mkdir(parents=True, exist_ok=True)
+    manifest = {"client": client_version(rcc), "rcc": sha(raw), "files": hashes}
+    MANIFEST.write_text(json.dumps(manifest, indent=1) + "\n")
+
+    print(f"{rcc}: {len(files)} files, kept {len(kept)} → {DEST}")
+    for label, paths in (("added", added), ("changed", changed), ("removed", removed)):
+        if paths:
+            print(f"{label}: {', '.join(paths)}")
+    if unmatched:
+        print(f"WARNING: not in this RCC (renamed or dropped by the client?): {', '.join(unmatched)}")
+        sys.exit(1)
+
+
+if __name__ == "__main__":
+    main()

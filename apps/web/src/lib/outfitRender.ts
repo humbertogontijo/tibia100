@@ -19,7 +19,8 @@ let indexPromise: Promise<AtlasIndex> | null = null
 const atlases = new Map<number, Promise<HTMLImageElement | null>>()
 
 export function loadAtlasIndex(): Promise<AtlasIndex> {
-  indexPromise ??= fetch(assetUrl('outfits/index.json'))
+  // Revalidated (ETag) on each load, like the catalog: the atlas URLs below are versioned by it.
+  indexPromise ??= fetch(assetUrl('outfits/index.json'), { cache: 'no-cache' })
     .then((r) => (r.ok ? (r.json() as Promise<AtlasIndex>) : {}))
     .catch(() => {
       indexPromise = null
@@ -28,7 +29,8 @@ export function loadAtlasIndex(): Promise<AtlasIndex> {
   return indexPromise
 }
 
-function loadAtlas(look: number): Promise<HTMLImageElement | null> {
+/** `meta` (the look's index row) versions the URL, so a cached atlas never meets a newer layout. */
+function loadAtlas(look: number, meta: AtlasIndex[string]): Promise<HTMLImageElement | null> {
   let p = atlases.get(look)
   if (!p) {
     p = new Promise((resolve) => {
@@ -38,7 +40,7 @@ function loadAtlas(look: number): Promise<HTMLImageElement | null> {
         atlases.delete(look)
         resolve(null)
       }
-      img.src = assetUrl(`outfits/${look}.png`)
+      img.src = assetUrl(`outfits/${look}.png?v=${meta.join('.')}`)
     })
     atlases.set(look, p)
   }
@@ -64,7 +66,7 @@ export async function loadLook(look: Pick<CharacterLook, 'outfit' | 'mount' | 'm
   const part = async (id: number) => {
     const meta = id ? index[id] : undefined
     if (!meta) return null
-    const img = await loadAtlas(id)
+    const img = await loadAtlas(id, meta)
     return img ? { img, frames: meta[0], size: meta[1], idle: meta[3] ?? 0, idleMs: meta[4] ?? 100 } : null
   }
   const [outfit, mount] = await Promise.all([part(look.outfit), look.mounted ? part(look.mount) : null])
@@ -204,7 +206,7 @@ let creaturesPromise: Promise<CreatureLooks> | null = null
 let creaturesLoaded: CreatureLooks | null = null
 
 export function loadCreatureLooks(): Promise<CreatureLooks> {
-  creaturesPromise ??= fetch(assetUrl('outfits/creatures.json'))
+  creaturesPromise ??= fetch(assetUrl('outfits/creatures.json'), { cache: 'no-cache' })
     .then((r) => (r.ok ? (r.json() as Promise<CreatureLooks>) : {}))
     .catch(() => {
       creaturesPromise = null

@@ -5,6 +5,8 @@ dist
 .turbo
 *.log
 .DS_Store
+__pycache__/
+*.py[cod]
 
 # Wiki generated sources (track only v1 .ts)
 scrapers/tibia-wiki/generated/*
@@ -18,6 +20,4 @@ apps/web/public/data/**
 !apps/web/public/data/.gitkeep
 
 # Local secrets
-.cursor/mcp.json
-.mcp.json
 .env

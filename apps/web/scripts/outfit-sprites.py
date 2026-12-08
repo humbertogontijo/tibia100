@@ -17,16 +17,25 @@ mounts):
                                     "race": {"<raceId>": [looktype, head, body, legs, feet, addons]}
                                   }
 
-Creatures (bestiary and bosstiary) get their looks from crystalserver's monster files
-(`monster.outfit = { lookType = … }`, matched to the catalog by `monster.raceId` / catalog `race`,
-then by name) when the crystalserver folder is given; creatures shown as an item (`lookTypeEx`)
-keep their GIF. The `race` map lets the UI resolve looks when several wiki rows share a display name.
+Creatures (bestiary and bosstiary) get their looks first from the game client's own static data
+(`scrapers/game-ids/generated/qtclient.json`, refreshed by `bun run --cwd scrapers/game-ids
+qtclient`): the look the Cyclopedia draws for each race id, colours and addons included. A creature
+the client shows as an item (`lookEx`) gets no look. What the client doesn't list falls back to
+crystalserver's monster files
+(`monster.outfit = { lookType = … }`, matched to the catalog by `monster.raceId` /
+`bosstiary.bossRaceId` / catalog `race`, then by name) when the crystalserver folder is given;
+creatures shown as an item (`lookTypeEx`) have no outfit frames. Gaps crystalserver doesn't
+cover are filled from `scripts/generated/tibiagg-looks.json` (tibia.gg Look Types list; refresh
+with `python3 scripts/fetch-tibiagg-looks.py`), plus a few `EXTRA_LOOKS` for non-catalog
+creatures the UI still draws (e.g. Mystic Jaguar). The `race` map lets the UI resolve looks when
+several wiki rows share a display name.
 
 The extracted frames are the walk animation only. The idle animation is read straight from the CIP
 assets next to them (`<qtclient>/data/assets`, via `<qtclient>/tools/extract/cip_sprites.py`);
 without those, looktypes get no idle frames.
 
-Usage (from apps/web, after `bun run site:data` so the catalog exists):
+Usage (from apps/web, after `bun run site:data` so the catalog exists; crystalserver is optional):
+  python3 scripts/fetch-tibiagg-looks.py
   python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
     [../../../tibiajs/apps/crystalserver]
 """
@@ -142,17 +151,54 @@ def pack(src_root: Path, idle_src: IdleSource, look: int, kind: str) -> tuple[in
 
 
 LOOK_FIELDS = ("lookType", "lookHead", "lookBody", "lookLegs", "lookFeet", "lookAddons")
+TIBIAGG_LOOKS = Path(__file__).resolve().parent / "generated" / "tibiagg-looks.json"
+CLIENT_IDS = WEB.parent.parent / "scrapers/game-ids/generated/qtclient.json"
+
+# A race id the client lists with an item look (`lookEx`): drawn as an item, so no outfit frames.
+ITEM_LOOK: list[int] = []
+
+
+def client_looks() -> dict[str, dict[int, list[int]]]:
+    """`monster` / `boss` race id → look (or `ITEM_LOOK`), from the client's static data."""
+    if not CLIENT_IDS.exists():
+        print(f"no {CLIENT_IDS}: creature looks come from crystalserver and tibia.gg only")
+        return {"monster": {}, "boss": {}}
+    raw = json.loads(CLIENT_IDS.read_text())
+    out: dict[str, dict[int, list[int]]] = {}
+    for table in ("monster", "boss"):
+        out[table] = {}
+        for r in raw.get(table) or []:
+            if r.get("look"):
+                out[table][int(r["id"])] = [int(v) for v in r["look"]]
+            elif r.get("lookEx"):
+                out[table][int(r["id"])] = ITEM_LOOK
+    return out
+
+# Non-catalog creatures the UI still draws (creature checker), keyed like catalog entries.
+EXTRA_LOOKS: dict[str, list[int]] = {
+    "mysticjaguar": [1720, 0, 0, 0, 0, 0],
+}
 
 
 def norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.lower())
 
 
+def load_tibiagg_looks() -> dict[str, list[int]]:
+    """Normalized name/slug → [lookType, 0, 0, 0, 0, 0] from `fetch-tibiagg-looks.py`."""
+    if not TIBIAGG_LOOKS.exists():
+        print(f"no {TIBIAGG_LOOKS.name}: run scripts/fetch-tibiagg-looks.py to fill crystalserver gaps")
+        return {}
+    raw = json.loads(TIBIAGG_LOOKS.read_text()).get("byName") or {}
+    return {k: [int(v), 0, 0, 0, 0, 0] for k, v in raw.items() if str(v).isdigit() and int(v) > 0}
+
+
 def monster_looks(server: Path) -> tuple[dict[int, list[int]], dict[str, list[int]]]:
-    """raceId → look, and normalized monster name → look (outfit looks only).
+    """raceId / bossRaceId → look, and normalized monster name → look (outfit looks only).
 
     Prefer `data-global` (retail race ids); other `data-*` packs only fill gaps — crystalserver's
-    crystal pack disagrees with global on a few race ids (horses, butterflies).
+    crystal pack disagrees with global on a few race ids (horses, butterflies). Bosstiary bosses
+    often set `bossRaceId` without `raceId`; both are indexed.
     """
     by_race: dict[int, list[int]] = {}
     by_name: dict[str, list[int]] = {}
@@ -173,16 +219,37 @@ def monster_looks(server: Path) -> tuple[dict[int, list[int]], dict[str, list[in
             race = re.search(r"monster\.raceId\s*=\s*(\d+)", text)
             if race:
                 by_race.setdefault(int(race.group(1)), vec)
+            boss = re.search(r"bossRaceId\s*=\s*(\d+)", text)
+            if boss:
+                by_race.setdefault(int(boss.group(1)), vec)
     return by_race, by_name
 
 
-def catalog_look(entry: dict, by_race: dict[int, list[int]], by_name: dict[str, list[int]]) -> list[int] | None:
+def catalog_look(
+    entry: dict,
+    metric: str,
+    client: dict[str, dict[int, list[int]]],
+    by_race: dict[int, list[int]],
+    by_name: dict[str, list[int]],
+    tibiagg: dict[str, list[int]],
+) -> list[int] | None:
     race = entry.get("race")
+    if isinstance(race, int):
+        tables = ("boss", "monster") if metric == "bosstiary" else ("monster", "boss")
+        for table in tables:
+            if race in client[table]:
+                return client[table][race] or None
     if isinstance(race, int) and race in by_race:
         return by_race[race]
     for label in (entry.get("wiki"), entry.get("name"), entry.get("key")):
         if isinstance(label, str) and norm(label) in by_name:
             return by_name[norm(label)]
+    key = entry.get("key")
+    if isinstance(key, str) and key in EXTRA_LOOKS:
+        return EXTRA_LOOKS[key]
+    for label in (entry.get("key"), entry.get("name"), entry.get("wiki")):
+        if isinstance(label, str) and norm(label) in tibiagg:
+            return tibiagg[norm(label)]
     return None
 
 
@@ -193,12 +260,15 @@ def main() -> None:
     catalog = json.loads(CATALOG.read_text())
     creatures: dict[str, dict[str, list[int]]] = {}
     race_looks: dict[str, list[int]] = {}
-    if len(sys.argv) == 3:
-        by_race, by_name = monster_looks(Path(sys.argv[2]).resolve())
+    client = client_looks()
+    if len(sys.argv) == 3 or client["monster"]:
+        by_race, by_name = monster_looks(Path(sys.argv[2]).resolve()) if len(sys.argv) == 3 else ({}, {})
+        tibiagg = load_tibiagg_looks()
+        print(f"client: {len(client['monster'])} monster and {len(client['boss'])} boss looks")
         for metric in ("bestiary", "bosstiary"):
             found: dict[str, list[int]] = {}
             for e in catalog[metric]:
-                look = catalog_look(e, by_race, by_name)
+                look = catalog_look(e, metric, client, by_race, by_name, tibiagg)
                 if not look:
                     continue
                 found[e["key"]] = look
@@ -207,7 +277,15 @@ def main() -> None:
                     race_looks.setdefault(str(race), look)
             creatures[metric] = found
             print(f"{metric}: {len(found)} of {len(catalog[metric])} matched to a monster outfit")
+        # Non-catalog keys the UI still draws (creature checker).
+        catalog_keys = {e["key"] for m in ("bestiary", "bosstiary") for e in catalog[m]}
+        extra = creatures.setdefault("bestiary", {})
+        for key, look in EXTRA_LOOKS.items():
+            if key not in catalog_keys:
+                extra.setdefault(key, look)
         print(f"race: {len(race_looks)} race ids with an outfit look")
+        if tibiagg:
+            print(f"tibia.gg: {len(tibiagg)} name→look overrides loaded")
     looks: dict[int, str] = {}
     for o in catalog["outfit"]:
         for sex in ("male", "female"):

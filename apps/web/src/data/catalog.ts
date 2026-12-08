@@ -201,6 +201,8 @@ export type SiteCatalog = {
   /** What each category counts (`SAMPLE_PARTS` order: every category but Echo Wardens) for bazaar
    * characters (see `completion.ts`). Older data files lack it. */
   countSample?: number[][]
+  /** Eligible auctions `countSample` was drawn from (older data files: all of them are in it). */
+  countSampleOf?: number
   worlds: string[]
   title?: TitleEntry[]
   titlePopulation?: number

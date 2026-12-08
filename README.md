@@ -43,9 +43,10 @@ Echo Wardens out, which auctions don't show.
 2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`:
    - `catalog.json`: every trackable entry with a readable name and holder counts, the titles list,
      and the bazaar distribution of completion points
-   - `bazaar/<xx>.json`: the latest snapshot per character name, sharded by name hash, which powers
-     "find my character" one-click import
-   - `auctions/<xx>.json`: every auction snapshot, sharded by auction id, which powers the read-only
+   - `bazaar/<xx>.json`: character name → auction id of its latest snapshot (256 shards by name
+     hash), which powers "find my character" one-click import together with `auctions/`
+   - `auctions/<xxx>.json`: every auction snapshot (4096 shards by auction id, ~10 KB gzipped
+     each), which powers the read-only
      `/snapshot/auction#<id>` page
 3. Pages builds the SPA with that data baked in.
 
@@ -73,12 +74,29 @@ turns this off; CI builds the data explicitly.
 picture is drawn from: one PNG per looktype, with each frame and its colour template, plus
 `creatures.json` (bestiary / bosstiary key and race id → monster looktype and colours). They are
 packed from the frames tibiajs's qtclient extracts from the game assets, and creature looks come
-from crystalserver's monster files (matched by `raceId`); rerun after outfits, mounts or creatures
-are added to the catalog:
+from crystalserver's monster files (matched by `raceId` / `bossRaceId`) with tibia.gg Look Types
+filling the gaps; rerun after outfits, mounts or creatures are added to the catalog:
+
+Creature looks come first from the client's own static data (`scrapers/game-ids/generated/qtclient.json`,
+`bun run --cwd scrapers/game-ids qtclient`); crystalserver and tibia.gg only fill what it doesn't list.
 
 ```bash
-cd apps/web && python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
+cd apps/web
+python3 scripts/fetch-tibiagg-looks.py
+python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
   ../../../tibiajs/apps/crystalserver
+```
+
+`apps/web/public/cip/rcc` (committed) holds the interface graphics we use from the client's
+`graphics_resources.rcc`, at the RCC's own paths (`images/indicator_soulcore.png` is the client's
+`:/images/indicator_soulcore.png`). `apps/web/scripts/cip-rcc-keep.txt` lists what we keep; add a
+path or glob there and rerun to take more. After a client update, rerun: it reports changed and
+missing files against `scripts/generated/cip-rcc.json`.
+
+```bash
+cd apps/web
+python3 scripts/cip-rcc.py ../../../tibiajs/apps/cipsoft-data/assets          # copy the kept files
+python3 scripts/cip-rcc.py ../../../tibiajs/apps/cipsoft-data/assets --list   # every path in the RCC
 ```
 
 ## Data jobs
