@@ -8,9 +8,16 @@ import { labels } from '../i18n'
  * alarms queued and tops the queue up from a timer; a late timer only delays the top-up, never a
  * sound.
  *
- * Autoplay policy: an AudioContext only runs after a user gesture on the page. The scheduler can
- * start any time but queues nothing until audio is running (sounds queued on a suspended clock
- * would play late), so callers should `unlockAudio()` from a click and show `audioLocked()`.
+ * Keep-alive: a bare AudioContext in a hidden, quiet tab can be suspended (Safari, audio-device
+ * changes) or the tab frozen or discarded (Chrome Memory Saver), silencing everything queued. While
+ * a scheduler runs, a looping clip plays through the context: a 20 Hz tone at about -55 dBFS, far
+ * below hearing at that pitch, but loud enough (Chrome's cutoff is about -72 dBFS) that the browser
+ * treats the tab as playing audio and leaves it running. A watchdog resumes the context and the
+ * loop when either stops, and `audioLocked()` reports true when it cannot.
+ *
+ * Autoplay policy: audio only starts after a user gesture on the page. The scheduler can start any
+ * time but queues nothing until audio is running (sounds queued on a suspended clock would play
+ * late), so callers should `unlockAudio()` from a click and show `audioLocked()`.
  */
 
 export type AlarmSound = 'pulse' | 'chime' | 'bell' | 'horn'
@@ -28,31 +35,129 @@ const REPEAT_GAP_S = 0.9
 const DURATION_S: Record<AlarmSound, number> = { chime: 0.55, pulse: 0.65, bell: 0.85, horn: 1.15 }
 
 let shared: AudioContext | null = null
+const listeners = new Set<() => void>()
+const notify = () => listeners.forEach((fn) => fn())
 
 function context(): AudioContext | null {
   if (shared && shared.state !== 'closed') return shared
   const Ctx =
     window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   shared = Ctx ? new Ctx() : null
+  shared?.addEventListener('statechange', () => {
+    watchdog()
+    notify()
+  })
   return shared
 }
 
+// ---- keep-alive loop ----
+
+const KEEP_ALIVE_HZ = 20
+const KEEP_ALIVE_AMPLITUDE = 60 // of 32767: about -55 dBFS peak
+
+let keepAliveWanted = 0
+let loop: HTMLAudioElement | null = null
+let loopSource: MediaElementAudioSourceNode | null = null
+let loopUrl: string | null = null
+
+/** One second of a quiet 20 Hz sine as 16-bit mono WAV; whole cycles, so it loops seamlessly. */
+function keepAliveClipUrl(): string {
+  if (loopUrl) return loopUrl
+  const rate = 8000
+  const samples = rate
+  const view = new DataView(new ArrayBuffer(44 + samples * 2))
+  const text = (at: number, str: string) => [...str].forEach((c, i) => view.setUint8(at + i, c.charCodeAt(0)))
+  text(0, 'RIFF')
+  view.setUint32(4, 36 + samples * 2, true)
+  text(8, 'WAVE')
+  text(12, 'fmt ')
+  view.setUint32(16, 16, true)
+  view.setUint16(20, 1, true) // PCM
+  view.setUint16(22, 1, true) // mono
+  view.setUint32(24, rate, true)
+  view.setUint32(28, rate * 2, true)
+  view.setUint16(32, 2, true)
+  view.setUint16(34, 16, true)
+  text(36, 'data')
+  view.setUint32(40, samples * 2, true)
+  for (let i = 0; i < samples; i++)
+    view.setInt16(44 + i * 2, Math.round(KEEP_ALIVE_AMPLITUDE * Math.sin((2 * Math.PI * KEEP_ALIVE_HZ * i) / rate)), true)
+  loopUrl = URL.createObjectURL(new Blob([view.buffer], { type: 'audio/wav' }))
+  return loopUrl
+}
+
+function startLoop(ctx: AudioContext): void {
+  if (loopSource && loopSource.context !== ctx) stopLoop() // a source is bound to one context for life
+  if (!loop) {
+    loop = new Audio(keepAliveClipUrl())
+    loop.loop = true
+    loop.preload = 'auto'
+    loop.addEventListener('pause', () => {
+      watchdog()
+      notify()
+    })
+    loop.addEventListener('playing', notify)
+    loopSource = ctx.createMediaElementSource(loop)
+    loopSource.connect(ctx.destination)
+  }
+  if (loop.paused) void loop.play().catch(() => notify())
+}
+
+function stopLoop(): void {
+  try {
+    loopSource?.disconnect()
+  } catch {
+    /* already disconnected */
+  }
+  loopSource = null
+  if (loop) {
+    const el = loop
+    loop = null // before pause(), so its pause event doesn't restart it
+    el.pause()
+    el.removeAttribute('src')
+    el.load()
+  }
+  if (loopUrl) URL.revokeObjectURL(loopUrl)
+  loopUrl = null
+}
+
+/** Resume whatever stopped: the context, and the keep-alive loop while a scheduler wants it. */
+function watchdog(): void {
+  const ctx = shared
+  if (!ctx || ctx.state === 'closed') return
+  if (ctx.state !== 'running') void ctx.resume().catch(() => {})
+  if (keepAliveWanted > 0) startLoop(ctx)
+}
+
+if (typeof document !== 'undefined')
+  document.addEventListener('visibilitychange', () => {
+    watchdog()
+    notify()
+  })
+
 /** Resume audio; call from a user gesture (click, key press). */
 export function unlockAudio(): void {
-  void context()?.resume()
+  const ctx = context()
+  if (!ctx) return
+  void ctx.resume().catch(() => {})
+  if (keepAliveWanted > 0) startLoop(ctx)
 }
 
-/** True while the browser holds audio back until the user interacts with the page. */
+/**
+ * True while audio can't play: the browser holds it back until the user interacts with the page,
+ * or something stopped it (the OS, a media key pausing the keep-alive loop).
+ */
 export function audioLocked(): boolean {
   const ctx = context()
-  return !!ctx && ctx.state !== 'running'
+  if (!ctx) return false
+  return ctx.state !== 'running' || (keepAliveWanted > 0 && (!loop || loop.paused))
 }
 
-/** Subscribe to audio running/suspended changes. */
+/** Subscribe to changes in whether audio can play. */
 export function onAudioStateChange(fn: () => void): () => void {
-  const ctx = context()
-  ctx?.addEventListener('statechange', fn)
-  return () => ctx?.removeEventListener('statechange', fn)
+  context()
+  listeners.add(fn)
+  return () => listeners.delete(fn)
 }
 
 type Tracked = Set<AudioScheduledSourceNode>
@@ -117,7 +222,7 @@ function playAlarm(ctx: AudioContext, nodes: Tracked | null, s: AlarmSettings, t
 export function previewAlarm(s: AlarmSettings): void {
   const ctx = context()
   if (!ctx) return
-  void ctx.resume()
+  void ctx.resume().catch(() => {})
   playAlarm(ctx, null, s, ctx.currentTime + 0.05)
 }
 
@@ -141,14 +246,18 @@ export class AlarmScheduler {
   start(times: () => number[], settings: AlarmSettings): boolean {
     const ctx = context()
     if (!ctx) return false
-    void ctx.resume()
+    void ctx.resume().catch(() => {})
     if (this.timer == null) {
+      keepAliveWanted++
+      startLoop(ctx)
       this.timer = window.setInterval(() => this.topUp(), TOP_UP_EVERY_MS)
-      // Re-queue when audio (re)starts: anything queued on a suspended clock would be late.
-      this.unsubscribe = onAudioStateChange(() => {
+      // Re-queue when the audio clock (re)starts: anything queued on a suspended clock would be late.
+      const requeue = () => {
         this.clearQueue()
         this.topUp()
-      })
+      }
+      ctx.addEventListener('statechange', requeue)
+      this.unsubscribe = () => ctx.removeEventListener('statechange', requeue)
     }
     this.update(times, settings)
     return true
@@ -167,7 +276,10 @@ export class AlarmScheduler {
   }
 
   stop(): void {
-    if (this.timer != null) window.clearInterval(this.timer)
+    if (this.timer != null) {
+      window.clearInterval(this.timer)
+      if (--keepAliveWanted === 0) stopLoop()
+    }
     this.timer = null
     this.unsubscribe?.()
     this.unsubscribe = null
@@ -189,10 +301,8 @@ export class AlarmScheduler {
   private topUp(): void {
     const ctx = context()
     if (!ctx) return
-    if (ctx.state !== 'running') {
-      void ctx.resume()
-      return
-    }
+    watchdog()
+    if (ctx.state !== 'running') return
     const now = Date.now()
     for (const at of this.times()) {
       if (at < now - 500 || at > now + QUEUE_AHEAD_MS || this.queued.has(at)) continue
