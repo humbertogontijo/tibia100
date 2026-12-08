@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
-import { exportBackup, importBackup, useCharacters } from '../data/characters'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { exportBackup, importBackup, isBackup, useCharacters } from '../data/characters'
+import { saveFile } from '../lib/saveFile'
+import { readTransfer, saveTransfer } from '../lib/transfer'
 import { useCatalogState } from '../data/CatalogProvider'
 import { CharacterSwitcher } from './CharacterSwitcher'
 import { BrandMark, IconAlert, IconMoon, IconSun } from './icons'
@@ -50,24 +52,32 @@ export function Layout() {
   useSyncSiteCharacters(characters)
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
+  const navigate = useNavigate()
 
   function download() {
-    const blob = new Blob([exportBackup()], { type: 'application/json' })
-    const url = URL.createObjectURL(blob)
-    const a = document.createElement('a')
-    a.href = url
-    a.download = `tibia100-backup-${new Date().toISOString().slice(0, 10)}.json`
-    a.click()
-    URL.revokeObjectURL(url)
+    saveFile(exportBackup(catalog), `Tibia100-backup-${new Date().toISOString().slice(0, 10)}.json`)
   }
 
   async function restore(file: File) {
+    const text = await file.text()
+    let parsed: unknown = null
     try {
-      const n = importBackup(await file.text())
-      toast(t('layout.restored', { n }))
+      parsed = JSON.parse(text)
     } catch {
-      toast(t('layout.notBackup'))
+      /* not JSON: not a backup */
     }
+    if (isBackup(parsed)) {
+      const n = importBackup(parsed, catalog)
+      return toast(t('layout.restored', { n }))
+    }
+    // A single character (ours or Draptor's): the same as importing it.
+    const read = readTransfer(text, catalog, file.name)
+    if (!read || read.kind === 'auction' || read.kind === 'link' || read.kind === 'wrongFormat') return toast(t('layout.notBackup'))
+    if (read.kind === 'needsCatalog') return toast(t('layout.draptorNoCatalog'))
+    if (read.kind === 'draptor' && !read.name) return toast(t('layout.draptorNoName'))
+    const { character, updated } = await saveTransfer(read, catalog)
+    toast(updated ? t('share.updated', { name: character.name }) : t('share.added', { name: character.name }))
+    navigate(`/c/${character.id}`)
   }
 
   return (
@@ -86,6 +96,8 @@ export function Layout() {
             </NavItem>
             <NavItem to="/compare">{t('nav.compare')}</NavItem>
             <NavItem to="/explore">{t('nav.explore')}</NavItem>
+            <NavItem to="/map">{t('nav.map')}</NavItem>
+            <NavItem to="/collections">{t('nav.collections')}</NavItem>
             <NavItem to="/tools">{t('nav.tools')}</NavItem>
             <NavItem to="/about">{t('nav.about')}</NavItem>
           </nav>
@@ -111,6 +123,7 @@ export function Layout() {
         </NavItem>
         <NavItem to="/compare">{t('nav.compare')}</NavItem>
         <NavItem to="/explore">{t('nav.explore')}</NavItem>
+        <NavItem to="/map">{t('nav.map')}</NavItem>
         <NavItem to="/tools">{t('nav.tools')}</NavItem>
       </nav>
 
@@ -140,7 +153,7 @@ export function Layout() {
             <button type="button" className="linkish" onClick={download} disabled={!characters.length}>
               {t('layout.download')}
             </button>
-            <button type="button" className="linkish" onClick={() => fileRef.current?.click()}>
+            <button type="button" className="linkish" onClick={() => fileRef.current?.click()} title={t('layout.restoreHint')}>
               {t('layout.restore')}
             </button>
             <input

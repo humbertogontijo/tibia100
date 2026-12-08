@@ -22,7 +22,23 @@ export type AchievementCatalogEntry = {
   implemented?: string | null
 }
 
-export type BestiaryCatalogEntry = {
+/** Combat numbers from a creature's TibiaWiki infobox. Absent when the wiki leaves them blank or "?". */
+export type CreatureStats = {
+  hp?: number
+  exp?: number
+  armor?: number
+  speed?: number
+  mitigation?: number
+  /** Damage taken per element, in percent (100 = neutral, 0 = immune, over 100 = weak). */
+  res?: Partial<Record<CreatureElement, number>>
+  /** Loot: item name, and the wiki's rarity (`common`, `uncommon`, `semi-rare`, `rare`, `very rare`). */
+  loot?: [string, string | null][]
+}
+
+export const CREATURE_ELEMENTS = ['physical', 'fire', 'earth', 'energy', 'ice', 'holy', 'death', 'lifedrain', 'drown'] as const
+export type CreatureElement = (typeof CREATURE_ELEMENTS)[number]
+
+export type BestiaryCatalogEntry = CreatureStats & {
   slug: string
   /** TibiaWiki creature `name` (title case). */
   name: string
@@ -38,7 +54,7 @@ export type BestiaryCatalogEntry = {
   implemented?: string | null
 }
 
-export type BosstiaryCatalogEntry = {
+export type BosstiaryCatalogEntry = CreatureStats & {
   slug: string
   name: string
   bosstiaryClass: string | null
@@ -64,6 +80,9 @@ export type OutfitCatalogEntry = {
   store?: boolean | null
   /** Whether the outfit has addons at all (the wiki `addons` field is missing or "unavailable" when not). */
   has_addons?: boolean
+  /** TibiaWiki `outfit` / `addons`: how to get the outfit and its addons (wiki markup). */
+  obtain?: string | null
+  addons_obtain?: string | null
   /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
   implemented?: string | null
 }
@@ -81,6 +100,8 @@ export type MountCatalogEntry = {
   speed: number | null
   achievement: string | null
   bought: boolean | null
+  /** TibiaWiki `taming_method`: how to get the mount (wiki markup). */
+  obtain?: string | null
   /** TibiaWiki `implemented`: the game version that added it (`15.40.bc14e9`, `7.8`). */
   implemented?: string | null
 }

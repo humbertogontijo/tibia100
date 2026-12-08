@@ -1,10 +1,10 @@
 /**
- * Tibia Observer in the site itself, running in the page. Observer calls go through the tibia100 Worker proxy (observer.tibia.com sends
+ * Tibia Observer in the site itself, running in the page. Observer calls go through the Tibia100 Worker proxy (observer.tibia.com sends
  * no CORS headers). The session lives in this browser's localStorage and never reaches our servers
  * beyond passing through the proxy.
  *
  * One open tab polls (Web Locks elect it); every tab hears about changes through `storage` events.
- * Nothing polls while no tibia100 tab is open.
+ * Nothing polls while no Tibia100 tab is open.
  */
 import {
   BridgeError,
@@ -64,7 +64,7 @@ type Stored = {
   seen?: string[] | null
   lastPoll?: { at: string; error: string | null }
   siteCharacters?: SiteCharacter[]
-  /** Observer rule ids tibia100 created (removed again when their world stops being watched). */
+  /** Observer rule ids Tibia100 created (removed again when their world stops being watched). */
   managedRuleIds?: string[]
   watch?: WatchStatus
   advanced?: boolean
@@ -348,7 +348,7 @@ function tick() {
 
 let started = false
 
-/** Start polling from this tab when no other tibia100 tab is (call once at startup). */
+/** Start polling from this tab when no other Tibia100 tab is (call once at startup). */
 export function startObserver() {
   if (started || typeof window === 'undefined') return
   started = true
@@ -440,7 +440,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       await refresh()
       return state()
     case 'saveSettings':
-      // Saved through the managed-rule pass, so an edit can't switch off what tibia100 watches.
+      // Saved through the managed-rule pass, so an edit can't switch off what Tibia100 watches.
       await syncManaged(req.settings)
       return state()
     case 'syncSiteCharacters': {

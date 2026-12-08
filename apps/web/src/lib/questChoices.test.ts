@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { normalizeLookup, type Catalog, type SiteCatalog } from '../data/catalog'
 import { withAchievementUnlocks, type Character } from '../data/characters'
 import { achievementPlan, completionOf, maxParts } from './completion'
-import { blockedAchievements, resetOnlyPoints } from './questChoices'
+import { blockedAchievements, resetOnlyCount, resetOnlyPoints } from './questChoices'
 
 const ach = (key: string, name: string, points: number) => ({ key, name, holders: 10, points, grade: 1, secret: false, category: 'quest' })
 
@@ -69,10 +69,12 @@ describe('quest choices', () => {
   const cat = catalog()
 
   test('the maximum counts one side per choice unless resets count', () => {
-    // Djinn: 3 of 6; Dreamer's: 15 of 30.
+    // Points: Djinn 3 of 6; Dreamer's 15 of 30; Yalahari 2 of 4.
     expect(resetOnlyPoints(cat)).toBe(3 + 15 + 2)
-    expect(maxParts(cat).achievements).toBe(5 + 3 + 15 + 2)
-    expect(maxParts(cat, true).achievements).toBe(5 + 6 + 30 + 4)
+    // Counts: one achievement per Djinn and Yalahari side, three per Dreamer's side.
+    expect(resetOnlyCount(cat)).toBe(1 + 3 + 1)
+    expect(maxParts(cat).achievements).toBe(11 - 5)
+    expect(maxParts(cat, true).achievements).toBe(11)
   })
 
   test('taking a side blocks the whole other side', () => {
@@ -92,8 +94,9 @@ describe('quest choices', () => {
 
   test('holding both sides raises the maximum instead of passing 100%', () => {
     const r = completionOf(cat, character(['32', '31']), ['achievements'])
-    expect(r.max.achievements).toBe(5 + 6 + 15 + 2)
-    expect(r.ratio).toBeCloseTo(6 / 28, 6)
+    expect(r.max.achievements).toBe(6 + 1)
+    expect(r.exact).toBeCloseTo(2 / 7, 6)
+    expect(r.ratio).toBe(0.29)
   })
 })
 

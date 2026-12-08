@@ -1,43 +1,91 @@
 /**
- * Share a character without a backend: the whole record, deflated, in the URL fragment
- * (`/snapshot/local#<payload>`). Fragments never reach a server, and catalog keys are stable across data
- * updates, so links keep working.
+ * Share a character without a backend: the character file (`data/characterFile.ts`), packed and
+ * deflated, in the URL fragment (`/snapshot/local#<payload>`). Fragments never reach a server.
+ *
+ * The packed form is the file with short names and nothing that can be worked out again: sections
+ * keep their entries in order, an entry is its catalog `key` (ids and names come back from the
+ * catalog), or `{ k, …extras }` when it carries more (a step, kills, addons, a quest in progress, a
+ * charm's stage, a store item's mark). Entries we can't place (`foreign`) travel as they came. `added` stamps are left
+ * out: a link is a snapshot.
  */
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
+import {
+  SECTIONS,
+  fromCharacterFile,
+  toCharacterFile,
+  type CharacterFile,
+  type FileEntry,
+  type Section,
+} from '../data/characterFile'
 import { getCharacters, newCharacter, saveCharacter, type Character } from '../data/characters'
 import { normalizeName } from '../data/lookup'
 import { appUrl } from './paths'
-import { coerceLook, type CharacterLook } from './outfitLook'
+import { coerceLook } from './outfitLook'
+
+const VERSION = 2
+
+/** Section → its short name in a link. */
+const SHORT: Record<Section, string> = {
+  achievements: 'a',
+  bestiary: 'b',
+  echo_wardens: 'e',
+  bosstiary: 'x',
+  charms: 'ch',
+  gem_mods: 'gm',
+  animus_mastery: 'am',
+  mounts: 'm',
+  outfits: 'o',
+  quest_lines: 'ql',
+  quests: 'q',
+  titles: 't',
+}
+
+/** A packed entry: the key alone, the key with extras, or a foreign entry as it came (no `k`). */
+type Packed = string | ({ k?: string } & Record<string, unknown>)
 
 type Payload = {
-  v: 1
+  v: typeof VERSION
   n: string
-  w: string
-  c: string
-  l: number | null
-  s: 'm' | 'f'
-  a: string[]
-  b: string[]
-  x: string[]
-  q: string[]
-  m: string[]
-  o: Record<string, number>
-  /** Bestiary / bosstiary steps (added later; older links lack them). */
-  bs?: Record<string, number>
-  xs?: Record<string, number>
-  /** Titles and Echo Wardens (added later). */
-  t?: string[]
-  /** Proven titles taken off (`titleOff`). */
+  w?: string
+  c?: string
+  l?: number | null
+  s?: 'f'
+  /** Proven titles taken off (`titleOff`), showcase (`metric:key`), outfit-editor look. */
   to?: string[]
-  e?: string[]
-  /** Animus Masteries. */
-  am?: string[]
-  /** Showcased rare things (`metric:key`). */
   sc?: string[]
-  /** The look picked in the outfit editor. */
-  lk?: CharacterLook
+  lk?: unknown
   /** tibia.com profile totals: achievement points, titles, when checked. */
   p?: [number | null, number | null, string]
+  /** Map areas explored, and the map's area count then. */
+  ma?: [number, number | null]
+  /** The character's other details, as the file has them (promotion, charm expansion, …). */
+  d?: Record<string, unknown>
+} & Partial<Record<string, Packed[] | unknown>>
+
+/** Entry fields a link drops: ids and names (from the catalog), what follows from the section. */
+const DERIVED = new Set(['id', 'name', 'key', 'added', 'status', 'line'])
+
+function pack(section: Section, e: FileEntry): Packed {
+  if (typeof e.key !== 'string') return e
+  const extra: Record<string, unknown> = {}
+  for (const [f, v] of Object.entries(e)) {
+    if (DERIVED.has(f) || v == null) continue
+    // The usual stage is implied (a quest done, a mastery unlocked); progress follows from kills.
+    if ((section === 'quests' || section === 'quest_lines' || section === 'animus_mastery') && f === 'stage' && v === 2) continue
+    if ((section === 'bestiary' || section === 'bosstiary') && f === 'progress') continue
+    extra[f] = v
+  }
+  return Object.keys(extra).length ? { k: e.key, ...extra } : e.key
+}
+
+function unpack(section: Section, p: Packed): FileEntry | null {
+  if (typeof p === 'string') p = { k: p }
+  if (!p || typeof p !== 'object') return null
+  if (typeof p.k !== 'string') return p as FileEntry
+  const { k, ...extra } = p
+  const e: FileEntry = { id: null, name: '', key: k, ...extra }
+  if ((section === 'quests' || section === 'quest_lines' || section === 'animus_mastery') && e.stage == null) e.stage = 2
+  return e
 }
 
 function toB64Url(bytes: Uint8Array): string {
@@ -51,64 +99,83 @@ function fromB64Url(s: string): Uint8Array {
   return Uint8Array.from(bin, (c) => c.charCodeAt(0))
 }
 
+/** File fields a link writes in short form, or leaves out (a link is a snapshot, not a record). */
+const SHORTENED = new Set([
+  'version', 'exported_at', 'ids', 'sections', 'id', 'source', 'createdAt', 'updatedAt',
+  'name', 'world', 'vocation', 'level', 'sex', 'titleOff', 'showcase', 'look', 'profile', 'mapAreas', 'mapAreaTotal',
+])
+
 export function shareLink(c: Character): string {
-  const payload: Payload = {
-    v: 1,
-    n: c.name,
-    w: c.world,
-    c: c.vocation,
-    l: c.level,
-    s: c.sex === 'female' ? 'f' : 'm',
-    a: [...c.achievement].sort(),
-    b: [...c.bestiary].sort(),
-    x: [...c.bosstiary].sort(),
-    q: [...c.quest].sort(),
-    m: [...c.mount].sort(),
-    o: c.outfit,
-    bs: c.steps?.bestiary,
-    xs: c.steps?.bosstiary,
-    t: c.title?.length ? [...c.title].sort() : undefined,
-    to: c.titleOff?.length ? [...c.titleOff].sort() : undefined,
-    e: c.echo?.length ? [...c.echo].sort() : undefined,
-    am: c.animus?.length ? [...c.animus].sort() : undefined,
-    sc: c.showcase?.length ? c.showcase : undefined,
-    lk: c.look,
-    p: c.profile ? [c.profile.achievementPoints, c.profile.titles, c.profile.checkedAt] : undefined,
+  const file = toCharacterFile(c, null)
+  const payload: Payload = { v: VERSION, n: c.name }
+  if (c.world) payload.w = c.world
+  if (c.vocation) payload.c = c.vocation
+  if (c.level != null) payload.l = c.level
+  if (c.sex === 'female') payload.s = 'f'
+  if (c.titleOff?.length) payload.to = [...c.titleOff].sort()
+  if (c.showcase?.length) payload.sc = c.showcase
+  if (c.look) payload.lk = c.look
+  if (c.profile) payload.p = [c.profile.achievementPoints, c.profile.titles, c.profile.checkedAt]
+  if (c.mapAreas != null) payload.ma = [c.mapAreas, c.mapAreaTotal ?? null]
+  // Every other detail as it is in the file, so new character fields travel without a format change.
+  const rest: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(file)) if (!SHORTENED.has(k) && v != null) rest[k] = v
+  if (Object.keys(rest).length) payload.d = rest
+  for (const section of SECTIONS) {
+    const entries = (file.sections[section] ?? []).map((e) => pack(section, e))
+    // Sorted keys deflate better; foreign entries keep their order after them.
+    entries.sort((a, b) => (typeof a === 'string' && typeof b === 'string' ? a.localeCompare(b) : typeof a === 'string' ? -1 : typeof b === 'string' ? 1 : 0))
+    if (entries.length) payload[SHORT[section]] = entries
   }
   const packed = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 })
   return `${appUrl('snapshot/local')}#${toB64Url(packed)}`
 }
 
-export function decodeShare(fragment: string): Character | null {
+/** A share link's payload as a character file (game ids unknown: the link carries keys). */
+export function shareToFile(fragment: string): CharacterFile | null {
   try {
     const p = JSON.parse(strFromU8(inflateSync(fromB64Url(fragment.replace(/^#/, ''))))) as Payload
-    if (p.v !== 1 || typeof p.n !== 'string') return null
-    return newCharacter({
+    if (p.v !== VERSION || typeof p.n !== 'string') return null
+    const sections: CharacterFile['sections'] = {}
+    for (const section of SECTIONS) {
+      const raw = p[SHORT[section]]
+      if (!Array.isArray(raw)) continue
+      sections[section] = raw.map((x) => unpack(section, x as Packed)).filter((e): e is FileEntry => e != null)
+    }
+    const file: CharacterFile = {
+      version: 1,
+      exported_at: new Date().toISOString(),
+      ids: 'game',
+      ...(p.d && typeof p.d === 'object' && !Array.isArray(p.d) ? (p.d as Partial<CharacterFile>) : {}),
       name: p.n,
-      world: p.w ?? '',
-      vocation: p.c ?? '',
-      level: p.l ?? null,
+      world: typeof p.w === 'string' ? p.w : '',
+      vocation: typeof p.c === 'string' ? p.c : '',
+      level: typeof p.l === 'number' ? p.l : null,
       sex: p.s === 'f' ? 'female' : 'male',
-      source: { kind: 'shared', sharedAt: new Date().toISOString() },
-      achievement: p.a ?? [],
-      bestiary: p.b ?? [],
-      bosstiary: p.x ?? [],
-      quest: p.q ?? [],
-      mount: p.m ?? [],
-      outfit: p.o ?? {},
-      steps: { bestiary: p.bs ?? {}, bosstiary: p.xs ?? {} },
-      title: p.t ?? [],
-      ...(p.to?.length ? { titleOff: p.to } : {}),
-      echo: p.e ?? [],
-      animus: p.am ?? [],
+      ...(Array.isArray(p.to) ? { titleOff: p.to.filter((x) => typeof x === 'string') } : {}),
       ...(Array.isArray(p.sc) ? { showcase: p.sc.filter((x) => typeof x === 'string').slice(0, 3) } : {}),
       ...(coerceLook(p.lk) ? { look: coerceLook(p.lk) } : {}),
       ...(Array.isArray(p.p) && typeof p.p[2] === 'string'
         ? { profile: { achievementPoints: p.p[0] ?? null, titles: p.p[1] ?? null, checkedAt: p.p[2] } }
         : {}),
-    })
+      ...(Array.isArray(p.ma) && typeof p.ma[0] === 'number'
+        ? { mapAreas: p.ma[0], ...(typeof p.ma[1] === 'number' ? { mapAreaTotal: p.ma[1] } : {}) }
+        : {}),
+      sections,
+    }
+    return file
   } catch {
     return null
+  }
+}
+
+export function decodeShare(fragment: string): Character | null {
+  const file = shareToFile(fragment)
+  if (!file) return null
+  const { data, details } = fromCharacterFile(file, null)
+  return {
+    ...newCharacter({ name: file.name!, ...details, source: { kind: 'shared', sharedAt: new Date().toISOString() } }),
+    ...data,
   }
 }
 

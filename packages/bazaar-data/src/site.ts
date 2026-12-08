@@ -19,15 +19,20 @@ import outfitsWiki from '../../../scrapers/tibia-wiki/generated/v1/outfits.ts'
 import questsWiki from '../../../scrapers/tibia-wiki/generated/v1/quests.ts'
 import titlesWiki from '../../../scrapers/tibia-wiki/generated/v1/titles.ts'
 import updatesWiki from '../../../scrapers/tibia-wiki/generated/v1/updates.ts'
+import gemModsWiki from '../../../scrapers/tibia-wiki/generated/v1/gemMods.ts'
+import crystalSpawns from '../../../scrapers/game-ids/generated/spawns.json'
 import {
-  COMPLETION_PARTS,
-  bossPointsAt,
-  charmPointsFor,
-  outfitItems,
+  SAMPLE_PARTS,
+  canBeEchoWarden,
+  outfitComplete,
+  type CompletionParts,
 } from '../../shared/src/completion.ts'
 import { creatureDisplayName } from '@tibia100/shared/catalog/creatureSlug'
+import type { CreatureStats } from '@tibia100/shared/catalog/wikiCatalogTypes'
 import { achievementIdsFromNames, creatureKey, isJunkEntry, normalizeSex, normalizeVocation, questKey } from './canon.ts'
 import { canonicalizeCreatureKey } from './creatureResolve.ts'
+import { addNotOnWiki, draptorOnly } from './notOnWiki.ts'
+import { assignGameIds, charmCatalog, questCatalog, type CharmEntry, type QuestLineEntry, type SubquestEntry } from './gameIds.ts'
 import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
 import { auctionStartDay, countSince, fillVersionsById, versionDates } from './releases.ts'
@@ -82,6 +87,24 @@ export function wikiPlaces(raw: string | null | undefined, max = 4): string[] | 
   return out.length ? out : undefined
 }
 
+/**
+ * A wiki "how to get" field as one line: plain text, without the account type it leads with
+ * ("[[Premium Account]], see [[Afflicted Outfits Quest]]." → "See Afflicted Outfits Quest.").
+ * Undefined when that's all it says.
+ */
+export function howText(raw: string | null | undefined): string | undefined {
+  const text = wikiText(raw)?.replace(/^(?:Free|Premium) Account\b[\s,.;:]*/i, '')
+  return text ? text[0]!.toUpperCase() + text.slice(1) : undefined
+}
+
+/** An outfit's "how to get": the outfit's line, and the addons' when they differ. */
+function outfitHow(o: { obtain?: string | null; addons_obtain?: string | null }): { how?: string } {
+  const outfit = howText(o.obtain)
+  const addons = howText(o.addons_obtain)
+  const how = addons && addons !== outfit ? (outfit ? `${outfit} Addons: ${addons}` : `Addons: ${addons}`) : outfit
+  return how ? { how } : {}
+}
+
 /** Matches auction title names to the wiki's: the game spells a few differently
  * ("Beastrider" vs. the wiki's "Beaststrider", "Armourer" vs. "Armorer"). */
 export function titleLookupKey(name: string): string {
@@ -119,10 +142,28 @@ const METRICS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'out
  * release day and `pop` the auctions listed on or after it, the base of the entry's share
  * instead of the metric's `population` (its `addons` counts and creature `steps` too).
  */
-type Base = { key: string; name: string; holders: number | null; since?: string; pop?: number }
+/** `gid`: the game's id, `did`: Tibia Draptor's (see `gameIds.ts`). */
+type Base = {
+  key: string
+  name: string
+  holders: number | null
+  since?: string
+  pop?: number
+  gid?: number
+  did?: number
+  /**
+   * A free account can get it: Tibia Draptor's flag for achievements, creatures, bosses and mounts,
+   * TibiaWiki's for outfits and quests. Titles have no source, so none is flagged (see `freeParts`).
+   */
+  free?: true
+  /** How to get it, in a line of plain text (mounts and outfits; the others have `spoiler`, `loc`…). */
+  how?: string
+}
 
 export type SiteCatalog = {
   version: string
+  /** The latest named updates and what each added (see `UpdateDigest`). */
+  updates: UpdateDigest[]
   generatedAt: string
   window: { from: string | null; to: string | null }
   characters: number
@@ -134,13 +175,13 @@ export type SiteCatalog = {
   /** Achievement points (sum over earned achievements) at percentiles 0..100. */
   pointsDistribution: number[]
   /**
-   * Completion points per part (`COMPLETION_PARTS` order, see `packages/shared/src/completion.ts`)
-   * for every auction that kept all detail sections (bestiary and bosstiary steps, titles, animus
-   * masteries), each in its own unit (see `CompletionParts`). Echo Wardens aren't shown on
-   * auctions, so `charm` leaves them out. The site scores these over the categories a visitor
+   * What each category counts (`SAMPLE_PARTS` order, see `packages/shared/src/completion.ts`) for
+   * every auction that kept all detail sections (bestiary and bosstiary steps, titles, animus
+   * masteries): finished entries, as the score counts them. Echo Wardens aren't shown on auctions,
+   * so they have no column. The site scores these over the categories a visitor
    * counts to place a character among them.
    */
-  scoreSample: number[][]
+  countSample: number[][]
   /** Character titles. `holders` / `titlePopulation`: auctions that list their titles (`since` /
    * `pop` as for other entries, for titles released after the sample began). */
   title: (Base & {
@@ -177,6 +218,11 @@ export type SiteCatalog = {
     animus?: number
     animusPop?: number
     rare?: true
+    /** Rare or Very Rare: never spawns as an Echo Warden (see `canBeEchoWarden`). */
+    noEcho?: true
+    /** Hit points and experience (TibiaWiki), for sorting hunts. The rest is in `creatures.json`. */
+    hp?: number
+    exp?: number
     loc?: string[]
     steps: number[]
     /** Wiki page title when `name` drops a parenthetical the game does not show. */
@@ -191,7 +237,7 @@ export type SiteCatalog = {
     wiki?: string
   })[]
   /** `ach`: achievements that prove the quest line is finished (any one of them). */
-  quest: (Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] })[]
+  quest: (Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[]; loc?: string[]; log?: true })[]
   outfit: (Base & {
     male: number | null
     female: number | null
@@ -210,6 +256,18 @@ export type SiteCatalog = {
   /** `ach`: achievement key that proves this mount. `achOneOf`: an achievement proving at least one
    * of the mounts sharing it (the character picks which). */
   mount: (Base & { ids: string[]; ach?: string; achOneOf?: string })[]
+  /** Outfits and mounts sold in the store: tracked as extras, no rarity (the bazaar doesn't list
+   * them, and anyone can buy them). */
+  storeOutfit: { key: string; name: string; male: number | null; female: number | null; gid?: number; did?: number; free?: true; how?: string }[]
+  storeMount: { key: string; name: string; ids: string[]; gid?: number; did?: number; free?: true; how?: string }[]
+  /** Every quest line (quest log entry), tracked or not, with the quests inside it (extras). */
+  questLine: QuestLineEntry[]
+  /** Quests, each inside a quest line (Draptor's list; extras: not scored). */
+  subquest: SubquestEntry[]
+  /** Charms (extras: no rarity). */
+  charm: CharmEntry[]
+  /** Fragment Workshop gem mods (TibiaWiki): bonus at grades I–IV; `voc` `Mage` is druids and sorcerers. */
+  gemMod: GemModEntry[]
 }
 
 /** Compact snapshot of one auctioned character (see `encodeBits`). */
@@ -279,6 +337,47 @@ function quantiles(values: number[]): number[] {
   )
 }
 
+/** Named updates kept in the digest, newest first. */
+const UPDATE_DIGEST_SIZE = 8
+type DigestMetric = Metric | 'title'
+/** What a named update added (with the patches after it), by catalog key per list. */
+export type UpdateDigest = { name: string; version: string; date: string; keys: Partial<Record<DigestMetric, string[]>> }
+
+export type GemModEntry = { key: string; name: string; kind: 'basic' | 'supreme'; voc: string; grades: string[] }
+
+/**
+ * `creatures.json`: each bestiary and bosstiary creature's combat numbers and loot (TibiaWiki), by
+ * catalog key, for creature details and filters. Kept out of `catalog.json`, which every page loads.
+ */
+export type CreaturesFile = Record<string, CreatureStats>
+
+function creatureStatsFile(): CreaturesFile {
+  const out: CreaturesFile = {}
+  for (const c of [...bestiaryWiki, ...bosstiaryWiki]) {
+    const { hp, exp, armor, speed, mitigation, res, loot } = c
+    const stats: CreatureStats = { hp, exp, armor, speed, mitigation, res, loot: loot as CreatureStats['loot'] }
+    for (const k of Object.keys(stats) as (keyof CreatureStats)[]) if (stats[k] == null) delete stats[k]
+    if (Object.keys(stats).length) out[creatureKey(c.name)] = { ...out[creatureKey(c.name)], ...stats }
+  }
+  return out
+}
+
+/**
+ * `spawns.json`: where each bestiary and bosstiary creature spawns (Crystal Server's world map,
+ * counted per square), by catalog key, for the map. Lazy-loaded like `creatures.json`.
+ */
+export type SpawnsFile = { source: string; cell: number; spawns: Record<string, number[][]> }
+
+function spawnsFile(): SpawnsFile {
+  const known = new Set([...bestiaryWiki, ...bosstiaryWiki].map((c) => creatureKey(c.name)))
+  const spawns: SpawnsFile['spawns'] = {}
+  for (const [name, squares] of Object.entries(crystalSpawns.spawns)) {
+    const key = creatureKey(name)
+    if (known.has(key)) spawns[key] = [...(spawns[key] ?? []), ...squares]
+  }
+  return { source: crystalSpawns.source, cell: crystalSpawns.cell, spawns }
+}
+
 export function buildSiteData(options: { outDir?: string } = {}) {
   const outDir = options.outDir ?? join(REPO_ROOT, 'apps', 'web', 'public', 'data')
 
@@ -340,6 +439,9 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     class: b.bestiaryClass ?? null,
     difficulty: b.bestiaryLevel ?? null,
     ...(b.occurrence === 'Very Rare' ? { rare: true as const } : {}),
+    ...(canBeEchoWarden(b.occurrence) ? {} : { noEcho: true as const }),
+    ...(b.hp != null ? { hp: b.hp } : {}),
+    ...(b.exp != null ? { exp: b.exp } : {}),
     ...placesOf(b.location),
     steps: new Array(STEP_MAX.bestiary + 1).fill(0),
   }), bestiaryVersion.get(b), b.implemented))
@@ -364,6 +466,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       male: OUTFIT_LOOK_FIXES[o.name]?.male ?? (o.male_id ? Number(o.male_id) : null),
       female: OUTFIT_LOOK_FIXES[o.name]?.female ?? (o.female_id ? Number(o.female_id) : null),
       type: o.primarytype ?? null,
+      ...(o.premium === false ? { free: true as const } : {}),
+      ...outfitHow(o),
       addons: [0, 0, 0],
       ...outfitUnlock(o.name, o.achievement, o.primarytype),
       ...(o.has_addons === false ? { addonRule: 'none' as const } : ONE_ADDON_ONLY.has(o.name) ? { addonRule: 'one' as const } : {}),
@@ -376,8 +480,29 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       holders: 0,
       // Corrected ids first: the sprite uses ids[0]. The key stays the wiki id (saved characters use it).
       ids: [...new Set([...(MOUNT_ID_FIXES[m.name] ?? []), ...(m.mount_client_ids ?? []), ...(m.mount_id ? [m.mount_id] : [])])],
+      ...(howText(m.obtain) ? { how: howText(m.obtain) } : {}),
       ...mountUnlock(m.achievement ?? MOUNT_ACHIEVEMENT_FIXES[m.name]),
     }, mountVersion.get(m), m.implemented))
+
+  const storeOutfit: SiteCatalog['storeOutfit'] = outfitsWiki
+    .filter((o) => (o.male_id || o.female_id) && o.bought === true && o.store !== false)
+    .map((o) => ({
+      key: questKey(o.name),
+      name: o.name,
+      male: OUTFIT_LOOK_FIXES[o.name]?.male ?? (o.male_id ? Number(o.male_id) : null),
+      female: OUTFIT_LOOK_FIXES[o.name]?.female ?? (o.female_id ? Number(o.female_id) : null),
+      ...outfitHow(o),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+  const storeMount: SiteCatalog['storeMount'] = mountsWiki
+    .filter((m) => (m.mount_client_ids?.length || m.mount_id) && m.bought === true)
+    .map((m) => ({
+      key: String(m.mount_id ?? m.mount_client_ids[0]),
+      name: m.name,
+      ids: [...new Set([...(m.mount_client_ids ?? []), ...(m.mount_id ? [m.mount_id] : [])])],
+      ...(howText(m.obtain) ? { how: howText(m.obtain) } : {}),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name))
 
   const byKey = <T extends Base>(list: T[]) => {
     const map = new Map<string, number>()
@@ -435,8 +560,10 @@ export function buildSiteData(options: { outDir?: string } = {}) {
           : titleCaseQuest(key),
         holders: 0,
         premium: wiki?.premium ?? null,
+        ...(wiki?.premium === false ? { free: true as const } : {}),
         level: wiki?.lvl != null ? String(wiki.lvl) : null,
         ...(wiki ? { wiki: wiki.name } : {}),
+        ...placesOf(wiki?.location),
       }, wiki?.implemented, wiki?.implemented)
     })
   const questIdx = byKey(quest)
@@ -510,7 +637,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   const animusPopulationByDay = new Map<string, number>()
   const animusCount = new Array<number>(bestiary.length).fill(0)
   const unmatchedTitles = new Map<string, number>()
-  const scoreSample: number[][] = []
+  const countSample: number[][] = []
   const worlds = new Set<string>()
   let minEnd: string | null = null
   let maxEnd: string | null = null
@@ -655,14 +782,24 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       for (const i of sets.achievement) pts += achievement[i]!.points ?? 0
       pointCounts.push(pts)
       if (steps.bestiary && steps.bosstiary && titleSet && animusSet && !unknown.has('quest') && !unknown.has('outfit') && !unknown.has('mount')) {
-        const p = { charm: 0, boss: 0, achievements: pts, titles: titleSet.size, quests: sets.quest.size, outfits: 0, mounts: sets.mount.size, animus: animusSet.size }
-        for (const [i, step] of steps.bestiary) {
-          const e = bestiary[i]!
-          if (step === STEP_MAX.bestiary) p.charm += charmPointsFor(e.difficulty, e.rare)
+        // Counts, as the score counts them (see `CompletionParts`).
+        const p: CompletionParts = {
+          achievements: sets.achievement.size,
+          charm: 0,
+          boss: 0,
+          animus: animusSet.size,
+          echo: 0,
+          outfits: 0,
+          mounts: sets.mount.size,
+          quests: sets.quest.size,
+          titles: titleSet.size,
         }
-        for (const [i, step] of steps.bosstiary) p.boss += bossPointsAt(bosstiary[i]!.class, step)
-        for (const [i, addons] of outfitAddons) p.outfits += outfitItems(addons, outfit[i]!.addonRule, outfit[i]!.default)
-        scoreSample.push(COMPLETION_PARTS.map((k) => p[k]))
+        for (const step of steps.bestiary.values()) if (step === STEP_MAX.bestiary) p.charm++
+        for (const step of steps.bosstiary.values()) if (step === STEP_MAX.bosstiary) p.boss++
+        outfit.forEach((o, i) => {
+          if (outfitComplete(outfitAddons.get(i) ?? null, o.addonRule, o.default)) p.outfits++
+        })
+        countSample.push(SAMPLE_PARTS.map((k) => p[k]))
       }
     }
     for (const [metric, list, set] of lists) {
@@ -782,8 +919,41 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     .digest('hex')
     .slice(0, 12)
 
+  // What each recent update added: entries grouped under the named update (Winter Update 2026) that
+  // their release falls in, patches after it included.
+  const named = updatesWiki.filter(
+    (u): u is typeof u & { name: string } => Boolean(u.date) && !!(u as { name?: string }).name && !/^patch\b/i.test((u as { name: string }).name),
+  )
+  const updateOf = (day: string | null) => {
+    if (!day) return null
+    let hit: (typeof named)[number] | null = null
+    for (const u of named) if (u.date <= day && (!hit || u.date > hit.date)) hit = u
+    return hit
+  }
+  const digest = new Map<string, UpdateDigest>()
+  const addTo = (day: string | null, metric: DigestMetric, key: string) => {
+    const u = updateOf(day)
+    if (!u) return
+    let d = digest.get(u.name)
+    if (!d) digest.set(u.name, (d = { name: u.name, version: u.version, date: u.date, keys: {} }))
+    ;(d.keys[metric] ??= []).push(key)
+  }
+  for (const metric of METRICS) for (const e of lists[metric]) addTo(releasedOn(wikiVersion.get(e)), metric, e.key)
+  title.forEach((t, i) => addTo(releasedOn(titlesWiki[i]!.implemented), 'title', t.key))
+  const updates = [...digest.values()].sort((a, b) => b.date.localeCompare(a.date)).slice(0, UPDATE_DIGEST_SIZE)
+
+  // Before the ids, so they get their Draptor id (and free flag) like the rest.
+  addNotOnWiki({ outfit, mount, title, storeOutfit, storeMount })
+  const noDraptorId = assignGameIds({ achievement, bestiary, bosstiary, quest, outfit, mount, title, storeOutfit, storeMount })
+  for (const [section, names] of Object.entries(draptorOnly({ outfit, mount, title, storeOutfit, storeMount })))
+    console.log(`on Draptor, not in the catalog: ${names.length} ${section}: ${names.slice(0, 12).join(', ')}`)
+  for (const [section, names] of Object.entries(noDraptorId))
+    if (names?.length) console.log(`no Draptor id for ${names.length} ${section}: ${names.slice(0, 12).join(', ')}`)
+  const { questLine, subquest } = questCatalog(quest)
+
   const catalog: SiteCatalog = {
     version,
+    updates,
     generatedAt: new Date().toISOString(),
     window: { from: minEnd, to: maxEnd },
     characters: uniqueFacts.length,
@@ -794,7 +964,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       number[]
     >,
     pointsDistribution: quantiles(pointCounts),
-    scoreSample,
+    countSample,
     title,
     titlePopulation,
     animusPopulation,
@@ -805,6 +975,12 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     quest,
     outfit,
     mount,
+    storeOutfit,
+    storeMount,
+    questLine,
+    subquest,
+    charm: charmCatalog(),
+    gemMod: gemModsWiki.map((m) => ({ key: m.slug, name: m.name, kind: m.kind as GemModEntry['kind'], voc: m.vocation, grades: m.grades })),
   }
 
   // ---- write --------------------------------------------------------------------------------
@@ -877,6 +1053,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     writeFileSync(join(auctionDir, `${id}.json`), body)
   }
   writeFileSync(join(stage, 'catalog.json'), JSON.stringify(catalog))
+  writeFileSync(join(stage, 'creatures.json'), JSON.stringify(creatureStatsFile()))
+  writeFileSync(join(stage, 'spawns.json'), JSON.stringify(spawnsFile()))
 
   // Swap in: folders first, the catalog (which names the version the shards carry) last.
   for (const dir of ['bazaar', 'auctions', 'holders']) {
@@ -885,6 +1063,8 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     if (existsSync(live)) renameSync(live, old)
     renameSync(join(stage, dir), live)
   }
+  renameSync(join(stage, 'creatures.json'), join(outDir, 'creatures.json'))
+  renameSync(join(stage, 'spawns.json'), join(outDir, 'spawns.json'))
   renameSync(join(stage, 'catalog.json'), join(outDir, 'catalog.json'))
   rmSync(stage, { recursive: true, force: true })
 
@@ -926,7 +1106,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
      * add the version on TibiaWiki. */
     noImplemented: Object.fromEntries(
       [...Object.entries(lists), ['title', title] as const]
-        .map(([m, list]) => [m, (list as Base[]).filter((e, i) => (m === 'title' ? !titlesWiki[i]!.implemented : noImplemented.has(e))).map((e) => e.name)] as const)
+        .map(([m, list]) => [m, (list as Base[]).filter((e, i) => (m === 'title' ? !titlesWiki[i]?.implemented : noImplemented.has(e))).map((e) => e.name)] as const)
         .filter(([, names]) => names.length),
     ),
     /** Ids seen on auctions → how many, for ids no wiki entry has (check them on an auction page). */

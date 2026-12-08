@@ -15,7 +15,8 @@
     "./generated/v1/items": "./generated/v1/items.ts",
     "./generated/v1/quests": "./generated/v1/quests.ts",
     "./generated/v1/updates": "./generated/v1/updates.ts",
-    "./generated/v1/titles": "./generated/v1/titles.ts"
+    "./generated/v1/titles": "./generated/v1/titles.ts",
+    "./generated/v1/gemMods": "./generated/v1/gemMods.ts"
   },
   "dependencies": {
     "@tibia100/shared": "workspace:*"
@@ -23,7 +24,9 @@
   "scripts": {
     "build-catalog": "bun run scripts/build-catalog.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src"
+    "test": "bun test src",
+    "gem-mods": "bun run scripts/gem-mods.ts",
+    "outfits-mounts": "bun run scripts/outfits-mounts.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.3.13",

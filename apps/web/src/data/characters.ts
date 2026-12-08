@@ -1,13 +1,18 @@
 /**
- * Characters live only in this browser (localStorage). One record per character; every
- * category is a list of canonical catalog keys (see the data pipeline's `canon.ts`).
+ * Characters live only in this browser (localStorage). In memory, one record per character where
+ * every category is a list of canonical catalog keys (see the data pipeline's `canon.ts`). Stored
+ * and exported as character files (`characterFile.ts`: Tibia Draptor's layout, game ids).
  */
 import { useSyncExternalStore } from 'react'
 import { isCreatureMetric, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
 import { outfitSides, questChoices, wornSide } from '../lib/questChoices'
 import { coerceLook, type CharacterLook } from '../lib/outfitLook'
+import { fromCharacterFile, isCharacterFile, toCharacterFile, type CharacterFile } from './characterFile'
 
 export type Sex = 'male' | 'female'
+
+/** A character-file entry we can't place (a charm, a store outfit, a quest in progress…). */
+export type ForeignEntry = { [field: string]: unknown }
 
 export type CharacterSource =
   | { kind: 'manual' }
@@ -25,10 +30,32 @@ export type Character = {
   achievement: string[]
   bestiary: string[]
   bosstiary: string[]
+  /** Finished quest lines (they count toward the score). */
   quest: string[]
+  /** Quest lines started but not finished (`quest` keys; never also in `quest`). */
+  questActive?: string[]
   mount: string[]
   /** Outfit key → addons bitmask (0 = base only, 1 = first, 2 = second, 3 = both). */
   outfit: Record<string, number>
+  /**
+   * Extras, outside rarity and the score: store outfits (key → addons, as `outfit`), store mounts,
+   * and charm key → stage (1-3).
+   */
+  storeOutfit?: Record<string, number>
+  storeMount?: string[]
+  charms?: Record<string, number>
+  /** Fragment Workshop: gem mod key → grade (1–4). */
+  gemMods?: Record<string, number>
+  /** Quests inside quest lines (`Catalog.subquest` keys) → 1 in progress, 2 done. An extra: the
+   * score counts quest lines (`quest`), not these. */
+  subquest?: Record<string, number>
+  /** Promoted vocation: 100 Minor Charm Echoes. */
+  promoted?: boolean
+  /** The store's Charm Expansion: every unlocked charm can be assigned at once. */
+  charmExpansion?: boolean
+  /** Outfits the player marked as out of reach (retired, or the other side of a quest): left
+   * out of the score's outfit maximum and the planner. */
+  unobtainable?: string[]
   /** Title keys (see `Catalog.title`). Older records lack it. */
   title?: string[]
   /** Titles the data proves (see `provenTitles`) that the player says the character doesn't have. */
@@ -62,6 +89,16 @@ export type Character = {
    * from before this existed have no stamp (see `addedAt` for the fallback).
    */
   added?: Partial<Record<Metric, Record<string, number>>>
+  /** Bestiary / bosstiary key → kill count, when a file said (Tibia Draptor tracks kills). */
+  kills?: Partial<Record<CreatureMetric, Record<string, number>>>
+  /** Notes from Tibia Draptor, by `metric:key` (quests only so far). */
+  notes?: Record<string, string>
+  /** Character-file entries we can't place (not in the catalog), by file section; written back as
+   * they came. */
+  foreign?: Record<string, ForeignEntry[]>
+  /** Fields of placed entries that we don't use (a boss's Draptor `stage`, an Animus Mastery's
+   * `soul_cores`…), by file section then key; written back as they came. */
+  extra?: Record<string, Record<string, ForeignEntry>>
   createdAt: string
   updatedAt: string
 }
@@ -81,7 +118,9 @@ export type TibiaProfile = {
 /** Profile totals older than this are refetched when the character is opened. */
 export const PROFILE_MAX_AGE_MS = 6 * 3600_000
 
-const KEY = 'ttf.characters.v2'
+const KEY = 'ttf.characters.v3'
+/** Before character files: the `Character` records themselves. Read once to migrate, then left. */
+const LEGACY_KEY = 'ttf.characters.v2'
 
 const EMPTY: Character[] = []
 let snapshot: Character[] = EMPTY
@@ -96,12 +135,38 @@ function safeGet(key: string): string | null {
   }
 }
 
+/** Set once the catalog loads: files then carry game ids and names (see `attachCatalog`). */
+let catalogForFiles: Catalog | null = null
+
+function decodeStored(raw: string): Character[] {
+  const files = JSON.parse(raw) as unknown
+  if (!Array.isArray(files)) return EMPTY
+  return coerceList(files.filter(isCharacterFile).map((f) => fileToCharacter(f, catalogForFiles)))
+}
+
 function read(): Character[] {
-  const raw = safeGet(KEY)
+  let raw = safeGet(KEY)
+  if (raw == null) {
+    const legacy = safeGet(LEGACY_KEY)
+    if (legacy != null && legacy !== snapshotRaw) {
+      // First run with character files: convert the old records once.
+      try {
+        const list = coerceList(JSON.parse(legacy))
+        snapshotRaw = legacy
+        snapshot = list.length ? list : EMPTY
+        if (list.length) write(list)
+      } catch {
+        snapshotRaw = legacy
+        snapshot = EMPTY
+      }
+      return snapshot
+    }
+    if (legacy != null) return snapshot
+  }
   if (raw === snapshotRaw) return snapshot
   snapshotRaw = raw
   try {
-    snapshot = raw ? coerceList(JSON.parse(raw)) : EMPTY
+    snapshot = raw ? decodeStored(raw) : EMPTY
   } catch {
     snapshot = EMPTY
   }
@@ -109,7 +174,7 @@ function read(): Character[] {
 }
 
 function write(next: Character[]) {
-  const raw = JSON.stringify(next)
+  const raw = JSON.stringify(next.map((c) => toCharacterFile(c, catalogForFiles)))
   try {
     localStorage.setItem(KEY, raw)
   } catch {
@@ -118,6 +183,26 @@ function write(next: Character[]) {
   snapshotRaw = raw
   snapshot = next.length ? next : EMPTY
   for (const l of listeners) l()
+}
+
+/**
+ * Called when the catalog loads. Stored files written before it lack game ids and names; rewrite
+ * them once it's here.
+ */
+export function attachCatalog(catalog: Catalog): void {
+  if (catalogForFiles === catalog) return
+  catalogForFiles = catalog
+  const all = read()
+  const raw = JSON.stringify(all.map((c) => toCharacterFile(c, catalog)))
+  // `exported_at` differs on every write; compare without it.
+  const strip = (r: string | null) => r?.replace(/"exported_at":"[^"]*",/g, '')
+  if (all.length && strip(raw) !== strip(safeGet(KEY))) write(all)
+}
+
+/** A character file → a `Character` (ours keep their id and details; others get new ones). */
+export function fileToCharacter(file: CharacterFile, catalog: Catalog | null): Character {
+  const { data, details } = fromCharacterFile(file, catalog)
+  return { ...newCharacter({ name: '?', ...details }), ...data }
 }
 
 function subscribe(fn: () => void) {
@@ -185,6 +270,8 @@ export function saveCharacter(c: Character): Character {
   const all = read()
   const i = all.findIndex((x) => x.id === c.id)
   const next = { ...c, added: stampAdded(i >= 0 ? all[i] : undefined, c), updatedAt: new Date().toISOString() }
+  // A finished quest isn't in progress any more.
+  if (next.questActive?.length) next.questActive = next.questActive.filter((k) => !next.quest.includes(k))
   write(i >= 0 ? all.map((x, j) => (j === i ? next : x)) : [...all, next])
   return next
 }
@@ -272,16 +359,24 @@ export function toggleKey(list: string[], key: string, on?: boolean): string[] {
 
 // ---- backup -------------------------------------------------------------------------------
 
-export function exportBackup(): string {
-  return JSON.stringify({ app: 'tibia100', version: 2, characters: read() }, null, 2)
+/** Every character as a character file, in one backup. */
+export function exportBackup(catalog: Catalog | null): string {
+  return JSON.stringify({ app: 'Tibia100', version: 3, characters: read().map((c) => toCharacterFile(c, catalog)) }, null, 1)
+}
+
+/** True for a backup made by `exportBackup` (or the version before character files). */
+export function isBackup(v: unknown): boolean {
+  const o = v as { app?: unknown; version?: unknown; characters?: unknown } | null
+  return o?.app === 'Tibia100' && (o.version === 2 || o.version === 3) && Array.isArray(o.characters)
 }
 
 /** Accepts a backup made by `exportBackup`. Merges by id. */
-export function importBackup(text: string): number {
-  const parsed = JSON.parse(text) as { app?: unknown; version?: unknown; characters?: unknown } | null
-  if (parsed?.app !== 'tibia100' || parsed.version !== 2 || !Array.isArray(parsed.characters))
-    throw new Error('Not a tibia100 backup')
-  const incoming = coerceList(parsed.characters)
+export function importBackup(parsed: unknown, catalog: Catalog | null): number {
+  if (!isBackup(parsed)) throw new Error('Not a Tibia100 backup')
+  const o = parsed as { version: number; characters: unknown[] }
+  const incoming = coerceList(
+    o.version === 2 ? o.characters : o.characters.filter(isCharacterFile).map((f) => fileToCharacter(f, catalog)),
+  )
   const byId = new Map(read().map((c) => [c.id, c]))
   for (const c of incoming) byId.set(c.id, c)
   write([...byId.values()])
@@ -293,6 +388,15 @@ export function importBackup(text: string): number {
 function strList(v: unknown): string[] {
   if (!Array.isArray(v)) return []
   return [...new Set(v.filter((x): x is string => typeof x === 'string' && x.trim() !== ''))]
+}
+
+/** `{ key: n }` with n an integer in 0..max; undefined when empty. */
+function numMap(v: unknown, max: number): Record<string, number> | undefined {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined
+  const out: Record<string, number> = {}
+  for (const [k, n] of Object.entries(v as Record<string, unknown>))
+    if (typeof n === 'number' && Number.isInteger(n)) out[k] = Math.max(0, Math.min(max, n))
+  return Object.keys(out).length ? out : undefined
 }
 
 function coerceSteps(v: unknown): Character['steps'] {
@@ -366,6 +470,7 @@ function coerce(v: unknown): Character | null {
     animus: strList(o.animus),
     ...(coerceProfile(o.profile) ? { profile: coerceProfile(o.profile) } : {}),
     ...(coerceLook(o.look) ? { look: coerceLook(o.look) } : {}),
+    ...(strList(o.showcase).length ? { showcase: strList(o.showcase).slice(0, 3) } : {}),
     steps: coerceSteps(o.steps),
     ...(typeof o.mapAreas === 'number' && Number.isFinite(o.mapAreas) && o.mapAreas >= 0
       ? { mapAreas: Math.trunc(o.mapAreas) }
@@ -374,6 +479,21 @@ function coerce(v: unknown): Character | null {
       ? { mapAreaTotal: Math.trunc(o.mapAreaTotal) }
       : {}),
     ...(o.added && typeof o.added === 'object' ? { added: o.added as Character['added'] } : {}),
+    ...(o.kills && typeof o.kills === 'object' ? { kills: o.kills as Character['kills'] } : {}),
+    ...(strList(o.questActive).length ? { questActive: strList(o.questActive) } : {}),
+    ...(numMap(o.storeOutfit, 3) ? { storeOutfit: numMap(o.storeOutfit, 3) } : {}),
+    ...(strList(o.storeMount).length ? { storeMount: strList(o.storeMount) } : {}),
+    ...(numMap(o.charms, 3) ? { charms: numMap(o.charms, 3) } : {}),
+    ...(numMap(o.gemMods, 4) ? { gemMods: numMap(o.gemMods, 4) } : {}),
+    ...(numMap(o.subquest, 2) ? { subquest: Object.fromEntries(Object.entries(numMap(o.subquest, 2)!).filter(([, n]) => n > 0)) } : {}),
+    ...(o.promoted === true ? { promoted: true } : {}),
+    ...(o.charmExpansion === true ? { charmExpansion: true } : {}),
+    ...(strList(o.unobtainable).length ? { unobtainable: strList(o.unobtainable) } : {}),
+    ...(o.notes && typeof o.notes === 'object' && Object.keys(o.notes).length ? { notes: o.notes as Character['notes'] } : {}),
+    ...(o.foreign && typeof o.foreign === 'object' && Object.keys(o.foreign).length
+      ? { foreign: o.foreign as Character['foreign'] }
+      : {}),
+    ...(o.extra && typeof o.extra === 'object' && Object.keys(o.extra).length ? { extra: o.extra as Character['extra'] } : {}),
     createdAt: typeof o.createdAt === 'string' ? o.createdAt : now,
     updatedAt: typeof o.updatedAt === 'string' ? o.updatedAt : now,
   }

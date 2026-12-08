@@ -2,6 +2,7 @@
  * Planning pieces the category lists share: rough trip durations and today's boosted creature and
  * boss.
  */
+import { Link } from 'react-router-dom'
 import { normalizeLookup, STEP_LABEL, type Catalog } from '../data/catalog'
 import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
@@ -83,6 +84,9 @@ export function BoostedToday({
           </div>
         </div>
       )}
+      <Link to="/tools/boosted" className="linkish small boosted-history-link">
+        {t('boostHist.link')}
+      </Link>
     </section>
   )
 }

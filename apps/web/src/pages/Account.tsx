@@ -1,12 +1,13 @@
 /**
- * The visitor's "account": everything that is theirs on tibia100, kept in this browser. Their
+ * The visitor's "account": everything that is theirs on Tibia100, kept in this browser. Their
  * saved characters, and Tibia Observer, which watches those characters' worlds. With Observer
- * linked, the characters on the Tibia account that aren't on tibia100 yet can be added from here.
+ * linked, the characters on the Tibia account that aren't on Tibia100 yet can be added from here.
  */
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CharacterCard } from '../components/CharacterBits'
-import { IconPlus } from '../components/icons'
+import { ExportCharacterDialog, ImportCharacterDialog } from '../components/CharacterTransfer'
+import { IconDownload, IconExport, IconPlus } from '../components/icons'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCharacters } from '../data/characters'
 import { observerSend, onObserverChange } from '../observer/engine'
@@ -32,6 +33,7 @@ export function AccountPage() {
   )
   const t = useT()
   const onAccount = useMemo(() => new Set(fromObserver.map((o) => o.name.toLowerCase())), [fromObserver])
+  const [dialog, setDialog] = useState<'import' | 'export' | null>(null)
 
   return (
     <div>
@@ -47,10 +49,22 @@ export function AccountPage() {
           <h2 id="account-chars" className="section-title">
             {t('account.characters')}
           </h2>
-          <Link to="/add" className="btn btn-sm">
-            <IconPlus /> {t('acct.addCharacter')}
-          </Link>
+          <div className="row gap-8 wrap">
+            <button type="button" className="btn btn-sm" onClick={() => setDialog('import')}>
+              <IconDownload /> {t('account.import')}
+            </button>
+            <button type="button" className="btn btn-sm" disabled={mine.length === 0} onClick={() => setDialog('export')}>
+              <IconExport /> {t('account.export')}
+            </button>
+            <Link to="/add" className="btn btn-sm">
+              <IconPlus /> {t('acct.addCharacter')}
+            </Link>
+          </div>
         </div>
+        <ImportCharacterDialog open={dialog === 'import'} onClose={() => setDialog(null)} />
+        {mine.length > 0 && (
+          <ExportCharacterDialog open={dialog === 'export'} onClose={() => setDialog(null)} characters={mine} />
+        )}
         {mine.length === 0 && notAdded.length === 0 && (
           <p className="muted">{t('account.none')}</p>
         )}

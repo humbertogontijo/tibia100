@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { Catalog, SiteCatalog } from '../data/catalog'
 import type { Character } from '../data/characters'
+import { charmBudget } from './charms'
 import { bestiaryPlan, bossPlan, completionOf, huntingAreas, maxParts, ownedTitles, provenTitles, titlePlan, outfitPlan, titleName } from './completion'
 
 function catalog(): Catalog {
@@ -35,13 +36,17 @@ function catalog(): Catalog {
       { key: 'mage', name: 'Mage', holders: 10, addons: [0, 0, 0], male: 5, female: 6, type: null, addonRule: 'none' },
     ],
     mount: [{ key: 'horse', name: 'Horse', holders: 30, ids: [] }],
+    charm: [
+      { key: 'curse', name: 'Curse', type: 'Major', costs: [360, 540, 1800] },
+      { key: 'gut', name: 'Gut', type: 'Minor', costs: [100, 150, 225] },
+    ],
     population: { achievement: 100, bestiary: 100, bosstiary: 100, quest: 100, outfit: 100, mount: 100 },
-    // Points per part, in COMPLETION_PARTS order (charm, boss, achievements, titles, quests, outfits, mounts, animus).
-    scoreSample: [
+    // Counts per category, in SAMPLE_PARTS order (achievements, charm, boss, animus, outfits, mounts, quests, titles).
+    countSample: [
       [0, 0, 0, 0, 0, 0, 0, 0],
-      [50, 50, 0, 0, 0, 0, 0, 0],
-      [100, 100, 0, 0, 0, 0, 0, 0],
-      [400, 0, 0, 0, 0, 0, 0, 0],
+      [0, 1, 1, 0, 0, 0, 0, 0],
+      [0, 2, 2, 0, 0, 0, 0, 0],
+      [0, 3, 0, 0, 0, 0, 0, 0],
     ],
   } as unknown as SiteCatalog
   const index = {} as Catalog['index']
@@ -74,23 +79,21 @@ function character(patch: Partial<Character> = {}): Character {
 describe('completion', () => {
   const cat = catalog()
 
-  test('maxima over the catalog, each category in its own unit', () => {
-    // charm 1 + 15 + 50, echo 1 + 5 + 10; boss 50 + 100; 8 achievement points; 5 titles; 2 quests;
-    // outfit items: starting outfit only its 2 addons, Golden 3, Mage (no addons) 1; 1 mount;
-    // one Animus Mastery per creature.
+  test('maxima count entries, one per category item', () => {
     expect(maxParts(cat)).toEqual({
-      charm: 82,
-      boss: 150,
-      achievements: 8,
-      titles: 5,
-      quests: 2,
-      outfits: 6,
-      mounts: 1,
+      achievements: 2,
+      charm: 3,
+      boss: 2,
       animus: 3,
+      echo: 3,
+      outfits: 3,
+      mounts: 1,
+      quests: 2,
+      titles: 5,
     })
   })
 
-  test('only completed bestiary entries and boss steps count', () => {
+  test('only completed bestiary entries and mastered bosses count; points sit beside them', () => {
     const c = character({
       bestiary: ['rat', 'wolf'],
       bosstiary: ['zug', 'ferumbras'],
@@ -100,64 +103,77 @@ describe('completion', () => {
       echo: ['wolf'],
     })
     const r = completionOf(cat, c)
-    expect(r.have).toEqual({ charm: 1 + 5, boss: 20, achievements: 3, titles: 1, quests: 0, outfits: 0, mounts: 0, animus: 0 })
-    expect(r.counts.bestiary).toBe(1)
-    expect(r.counts.titles).toBe(1)
-    // Averaged per area (bestiary: charm, animus · bosses · feats: achievements, titles, quests ·
-    // collection: outfits, mounts), then over the four areas.
-    expect(r.ratio).toBeCloseTo(((6 / 82 + 0) / 2 + 20 / 150 + (3 / 8 + 1 / 5 + 0) / 3 + 0) / 4, 6)
+    expect(r.have).toEqual({ achievements: 1, charm: 1, boss: 0, animus: 0, echo: 1, outfits: 0, mounts: 0, quests: 0, titles: 1 })
+    expect(r.counts).toMatchObject({ bestiary: 1, bosses: 2, bossesMastered: 0, titles: 1 })
+    expect(r.points).toEqual({
+      charm: { have: 1, max: 66 },
+      echo: { have: 5, max: 16 },
+      boss: { have: 20, max: 150 },
+      achievements: { have: 3, max: 8 },
+    })
+    // Tibia Draptor: each category to a whole percent (50, 33, 0, 0, 33, 0, 0, 0, 20), then the
+    // average of the nine (15.1) rounded again.
+    expect(r.ratio).toBe(0.15)
+    expect(r.exact).toBeCloseTo((1 / 2 + 1 / 3 + 1 / 3 + 1 / 5) / 9, 9)
     // GuildStats: (charm + boss + achievement points × 10 + titles × 100) ÷ the same maxima.
     expect(r.guildstats).toBeCloseTo((6 + 20 + 30 + 100) / (82 + 150 + 80 + 500), 6)
-    // Leaving Echo Wardens out (auctions don't show them): about 9%, which only beats the empty
-    // sample (the others average 11.8%, 20.8% and 12.5%).
-    expect(r.percentile).toBe(25)
+    // Echo Wardens left out on both sides: 12.9% beats the empty sample, 10.4% and 12.5%.
+    expect(r.percentile).toBe(75)
   })
 
-  test('collection parts: quests, outfits with addons, mounts, animus', () => {
+  test('collection parts: quests, complete outfits, mounts, animus', () => {
     const c = character({ quest: ['q1'], outfit: { citizen: 1, golden: 0, mage: 0 }, mount: ['horse'], animus: ['wolf', 'panther'] })
     const r = completionOf(cat, c)
-    // Citizen (starting outfit): one addon; Golden: the outfit; Mage: the outfit (no addons).
-    expect(r.have).toMatchObject({ quests: 1, outfits: 1 + 1 + 1, mounts: 1, animus: 2 })
+    // Only Mage is complete: it has no addons. Citizen needs its second addon, Golden both.
+    expect(r.have).toMatchObject({ quests: 1, outfits: 1, mounts: 1, animus: 2 })
     expect(r.counts).toMatchObject({ outfits: 3, outfitsComplete: 1, animus: 2 })
   })
 
-  test('left-out categories drop out of the ratio and the percentile', () => {
+  test('left-out categories drop out of the average and the percentile', () => {
     const c = character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } }, bosstiary: ['zug'] })
-    const withBoss = completionOf(cat, { ...c, steps: { bestiary: { rat: 4 }, bosstiary: { zug: 2 } } }, ['charm', 'boss'])
+    const withBoss = completionOf(cat, { ...c, steps: { bestiary: { rat: 4 }, bosstiary: { zug: 3 } } }, ['charm', 'boss'])
     expect(withBoss.parts).toEqual(['charm', 'boss'])
-    // Echo Wardens not ticked: charm points are bestiary entries only (1 + 15 + 50).
-    expect(withBoss.ratio).toBeCloseTo((1 / 66 + 20 / 150) / 2, 6)
-    // Only charm: 1 point beats the one sample with 0.
+    // 33% and 50%: 41.5, rounded to 42.
+    expect(withBoss.ratio).toBe(0.42)
+    // Only the bestiary: 1 creature beats the one sample with none.
     expect(completionOf(cat, c, ['charm']).percentile).toBe(25)
     // An empty selection counts everything.
-    expect(completionOf(cat, c, []).parts.length).toBe(8)
+    expect(completionOf(cat, c, []).parts.length).toBe(9)
   })
 
-  test('a left-out category makes the rest of its area a bigger share, not the other areas', () => {
+  test('every counted category weighs the same', () => {
     const c = character({ quest: ['q1', 'q2'], mount: ['horse'] })
-    // Feats (achievements, titles, quests) and collection (outfits, mounts) each count half.
-    expect(completionOf(cat, c, ['quests', 'mounts', 'outfits']).ratio).toBeCloseTo((1 + (0 + 1) / 2) / 2, 6)
-    // With outfits out, mounts are the whole collection area.
-    expect(completionOf(cat, c, ['quests', 'mounts']).ratio).toBeCloseTo((1 + 1) / 2, 6)
-    // Quests sit with achievements and titles: all three are one area (level 60 proves 1 of 5 titles).
-    expect(completionOf(cat, c, ['quests', 'achievements', 'titles']).ratio).toBeCloseTo((1 + 0 + 1 / 5) / 3, 6)
+    expect(completionOf(cat, c, ['quests', 'mounts', 'outfits']).ratio).toBe(0.67)
+    expect(completionOf(cat, c, ['quests', 'mounts']).ratio).toBe(1)
+    // Level 60 proves 1 of 5 titles.
+    expect(completionOf(cat, c, ['quests', 'achievements', 'titles']).ratio).toBe(0.4)
   })
 
-  test('Echo Wardens can be counted or left out of the charm points on their own', () => {
+  test('Echo Wardens are their own category', () => {
     const c = character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } }, echo: ['wolf'] })
     const all = completionOf(cat, c)
-    expect(all.have.charm).toBe(1 + 5)
-    expect(all.max.charm).toBe(82)
-    const noEcho = completionOf(cat, c, ['charm'])
-    expect([noEcho.have.charm, noEcho.max.charm]).toEqual([1, 66])
-    const echoOnly = completionOf(cat, c, ['echo'])
-    expect(echoOnly.parts).toEqual(['charm'])
-    expect([echoOnly.have.charm, echoOnly.max.charm]).toEqual([5, 16])
+    expect([all.have.charm, all.max.charm, all.have.echo, all.max.echo]).toEqual([1, 3, 1, 3])
     // Titles and GuildStats go by every charm point earned, whatever counts.
+    const noEcho = completionOf(cat, c, ['charm'])
     expect(noEcho.charmPoints).toBe(6)
     expect(noEcho.guildstats).toBeCloseTo(all.guildstats, 9)
-    // Auctions don't show Echo Wardens, so with charm points only from them there is no comparison.
+    // Auctions don't show Echo Wardens, so counting only them leaves nothing to compare.
+    const echoOnly = completionOf(cat, c, ['echo'])
+    expect(echoOnly.parts).toEqual(['echo'])
     expect(echoOnly.percentile).toBeNull()
+  })
+
+  test('the free-account score counts only free entries, titles left out', () => {
+    const free = catalog()
+    const mark = <T extends { key: string }>(list: T[], keys: string[]) =>
+      list.map((e) => (keys.includes(e.key) ? Object.assign(e, { free: true as const }) : e))
+    mark(free.quest, ['q1'])
+    mark(free.bestiary, ['rat'])
+    const r = completionOf(free, character({ quest: ['q1', 'q2'], bestiary: ['rat'], steps: { bestiary: { rat: 4 } } }), ['quests', 'charm', 'titles'])
+    expect(r.free.max).toMatchObject({ quests: 1, charm: 1, titles: 0 })
+    expect(r.free.have).toMatchObject({ quests: 1, charm: 1, titles: 0 })
+    // Titles have no maximum, so they drop out: 100% of the rest.
+    expect(r.free.ratio).toBe(1)
   })
 
   test('outfit plan lists what each outfit still needs', () => {
@@ -172,14 +188,15 @@ describe('completion', () => {
   test('tibia.com profile totals count when they are higher than the lists', () => {
     const c = character({ achievement: ['1'], title: ['huntsman'], profile: { achievementPoints: 7, titles: 2, checkedAt: '' } })
     const r = completionOf(cat, c)
-    expect(r.have.achievements).toBe(7)
+    expect(r.points.achievements.have).toBe(7)
+    expect(r.have.achievements).toBe(1)
     expect(r.have.titles).toBe(2)
     // Huntsman ticked, Trolltrasher proven by the level.
     expect(r.counts.titlesOwned).toBe(2)
     expect(r.fromProfile).toEqual({ achievements: true, titles: true })
     // An older profile never lowers what the lists prove.
     const behind = completionOf(cat, character({ achievement: ['1', '2'], profile: { achievementPoints: 3, titles: null, checkedAt: '' } }))
-    expect(behind.have.achievements).toBe(8)
+    expect(behind.points.achievements.have).toBe(8)
     expect(behind.fromProfile.achievements).toBe(false)
   })
 
@@ -187,10 +204,10 @@ describe('completion', () => {
     const now = Date.parse('2026-12-05T12:00:00Z')
     const c = character({ achievement: ['1', '2'], profile: { achievementPoints: 6, titles: null, checkedAt: '2026-12-05T08:00:00Z' } })
     const r = completionOf(cat, c, undefined, false, now)
-    expect(r.have.achievements).toBe(6)
+    expect(r.points.achievements.have).toBe(6)
     expect(r.fromProfile.achievements).toBe(true)
     // A day-old profile no longer lowers what the list proves.
-    expect(completionOf(cat, c, undefined, false, now + 2 * 24 * 3600_000).have.achievements).toBe(8)
+    expect(completionOf(cat, c, undefined, false, now + 2 * 24 * 3600_000).points.achievements.have).toBe(8)
   })
 
   test('bestiary plan counts kills left from the step reached', () => {
@@ -324,5 +341,45 @@ describe('completion', () => {
     expect(completionOf(cat, off).have.titles).toBe(1)
     // A title the data stops proving goes away (it was never stored).
     expect(ownedTitles(cat, character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } } })).has('huntsman')).toBe(false)
+  })
+})
+
+describe('Echo Wardens, charm corrections and out-of-reach outfits', () => {
+  test('a creature that cannot be an Echo Warden gives no echo points and leaves the maximum', () => {
+    const cat = catalog()
+    const before = maxParts(cat).echo
+    const wolf = cat.index.bestiary.get('wolf')!
+    const noEcho = { ...cat, bestiary: cat.bestiary.map((b) => (b.key === 'wolf' ? { ...wolf, noEcho: true as const } : b)) }
+    noEcho.index = { ...cat.index, bestiary: new Map(noEcho.bestiary.map((b) => [b.key, b])) }
+    expect(maxParts(noEcho).echo).toBe(before - 1)
+    const c = character({ echo: ['wolf'] })
+    expect(completionOf(noEcho, c).have.echo).toBe(0)
+    expect(completionOf(cat, c).have.echo).toBe(1)
+  })
+
+  test("an unobtainable outfit leaves the maximum, less what's held of it", () => {
+    const cat = catalog()
+    const full = completionOf(cat, character()).max.outfits
+    const golden = completionOf(cat, character({ unobtainable: ['golden'] })).max.outfits
+    expect(golden).toBeLessThan(full)
+    // A completed one stays in the maximum.
+    const held = completionOf(cat, character({ unobtainable: ['golden'], outfit: { golden: 3 } }))
+    expect(held.max.outfits).toBe(full)
+    expect(outfitPlan(cat, character({ unobtainable: ['golden'] })).some((p) => p.key === 'golden')).toBe(false)
+  })
+})
+
+describe('charm budget', () => {
+  test('major stages cost charm points and give Minor Charm Echoes; promotion adds 100', () => {
+    const cat = catalog()
+    // Wolf (Easy) done: 15 points.
+    const c = character({ bestiary: ['wolf'], steps: { bestiary: { wolf: 4 } }, charms: { curse: 2, gut: 1 }, promoted: true })
+    const b = charmBudget(cat, c)
+    expect(b.points).toMatchObject({ earned: 15, spent: 900, available: -885 })
+    // Curse II: 50 + 100, promotion 100; Gut I costs 100.
+    expect(b.echoes).toMatchObject({ earned: 250, spent: 100, available: 150, max: 450 })
+    const curse = b.charms.find((r) => r.charm.key === 'curse')!
+    expect(curse).toMatchObject({ stage: 2, next: 1800, affordable: false })
+    expect(b.charms.find((r) => r.charm.key === 'gut')).toMatchObject({ stage: 1, next: 150, affordable: true })
   })
 })

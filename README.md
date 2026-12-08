@@ -1,4 +1,4 @@
-# tibia100
+# Tibia100
 
 The road to 100% in Tibia. A fan site that scores how complete a character is (bestiary, bosstiary,
 achievements and titles) and plans what to do next: where to hunt, which bosses to push, which
@@ -9,18 +9,20 @@ visitor's browser.
 
 ## The score
 
-Eight categories (bestiary, bosstiary, achievements, titles, quest lines, outfits and addons,
-mounts, Animus Masteries), each as "what you have ÷ everything there is", grouped into four areas
-(the radar's axes): bestiary (charm points, Animus Masteries), bosses, feats (achievements, titles,
-quest lines) and collection (outfits, mounts). The score averages each area's categories, then the
-areas, so every area is a quarter. Every category counts in its own unit: charm points (Echo Warden
-bonus included), boss points and achievement points where the game has them, plain counts
-elsewhere. Visitors can leave categories out, and Echo Wardens on their own. GuildStats' "Tibia
-Completed" (achievement points × 10, titles × 100) is shown alongside for reference. The rules live
-in [`packages/shared/src/completion.ts`](packages/shared/src/completion.ts); the maxima are summed
-over the catalog, so they follow game updates. The character score, the planner and the title
-suggestions are in [`apps/web/src/lib/completion.ts`](apps/web/src/lib/completion.ts). Bazaar
-percentiles leave Echo Wardens out, which auctions don't show.
+Nine categories, as Tibia Draptor's Overall Progress counts them: achievements, bestiary (completed
+entries), bosstiary (bosses at Mastery), Animus Masteries, Echo Wardens (creatures that can have
+one), outfits (with every addon), mounts, quests and titles. Each is a count of finished entries over
+everything there is, rounded to a whole percent; the score is their average, rounded again (Draptor's
+formula, so the two numbers match). Every category weighs the same; the radar groups them in four
+areas (bestiary, bosses, feats, collection) only to draw them. Charm points, boss points and
+achievement points are shown beside the counts. A second score counts only what a free account can
+get (the Draptor and wiki free flags; titles have none and are left out). Visitors can leave
+categories out. GuildStats' "Tibia Completed" (achievement points × 10, titles × 100) is shown
+alongside for reference. The rules live in
+[`packages/shared/src/completion.ts`](packages/shared/src/completion.ts); the maxima are counted over
+the catalog, so they follow game updates. The character score, the planner and the title suggestions
+are in [`apps/web/src/lib/completion.ts`](apps/web/src/lib/completion.ts). Bazaar percentiles leave
+Echo Wardens out, which auctions don't show.
 
 | Path | Role |
 |------|------|

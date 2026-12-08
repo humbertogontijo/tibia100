@@ -18,7 +18,7 @@ export const PART_METRIC: Partial<Record<PartKey, Metric>> = {
 /** Reads a `?tab=` / `?cat=` value: a tab's category key, else the fallback. Animus Masteries
  * (older links) open the bestiary tab, where their list is. */
 export function parsePart(v: string | null, fallback: PartKey): PartKey {
-  if (v === 'animus') return 'charm'
+  if (v === 'animus' || v === 'echo') return 'charm'
   return v && (TABS as string[]).includes(v) ? (v as PartKey) : fallback
 }
 

@@ -25,13 +25,18 @@ import { useCountResets, useScoreParts } from "../data/prefs";
 import { Avatar, characterMeta, Showcase } from "./CharacterBits";
 import { CategoryPanel } from "./CategoryPanel";
 import { CompletionCard, SourceBanner } from "./Completion";
-import { IconCheck, IconEdit, IconPlus, IconTrophy } from "./icons";
+import { IconCheck, IconEdit, IconImage, IconPlus, IconTrophy } from "./icons";
 import { AchievementImportDialog, AddItemsDialog } from "./ImportDialogs";
 import { AXIS_TABS, axisOfTab, CategoryNav, PART_METRIC, parsePart } from "./PartTabs";
 import { BoostedToday } from "./Planner";
 import { TitlesPanel } from "./TitlesPanel";
 import { OutfitEditor } from "./OutfitEditor";
-import { useToast } from "./ui";
+import { ExtrasPanel } from "./ExtrasPanel";
+import { QuestsPanel } from "./QuestsPanel";
+import { CharmsPanel } from "./CharmsPanel";
+import { bestiaryStepFromKills, bossStepFromKills, killThresholds } from "../data/characterFile";
+import { Dialog, useToast } from "./ui";
+import { ScreenshotImport } from "./ScreenshotImport";
 import { WorldNow } from "../observer/WorldNow";
 import { t, tr, useLang } from '../i18n'
 
@@ -40,6 +45,12 @@ import { t, tr, useLang } from '../i18n'
  * Everything about one character. Editable for your own characters; read-only for shared ones.
  * `onChange` receives the full next record; the caller persists it.
  */
+/**
+ * Tabs the Tibia.com achievement import can change: achievements, what they unlock (outfits, mounts,
+ * quests) and the titles proven from those.
+ */
+const IMPORT_TABS = new Set<PartKey>(["achievements", "quests", "outfits", "mounts", "titles"]);
+
 export function CharacterView({
   catalog,
   character: saved,
@@ -63,8 +74,8 @@ export function CharacterView({
   const tabsRef = useRef<HTMLDivElement>(null);
   const go = (next: PartKey, scroll = false) => {
     const p = new URLSearchParams(params);
-    // Animus Masteries show on the bestiary tab's rows.
-    p.set("tab", next === "animus" ? "charm" : next);
+    // Echo Wardens and Animus Masteries show on the bestiary tab's rows.
+    p.set("tab", next === "animus" || next === "echo" ? "charm" : next);
     // Older links opened Echo Wardens or Animus Masteries as their own list.
     p.delete("sub");
     // Older links carried the To do / All view, now one list.
@@ -83,7 +94,7 @@ export function CharacterView({
   };
   const metric = PART_METRIC[part];
   const toast = useToast();
-  const [dialog, setDialog] = useState<"achievements" | "add" | null>(null);
+  const [dialog, setDialog] = useState<"achievements" | "add" | "scan" | null>(null);
   const [lookOpen, setLookOpen] = useState(false);
   const { sentinelRef, stuck } = useStickyHead();
   // Edits go to a draft that only reaches the saved character on Apply.
@@ -188,8 +199,29 @@ export function CharacterView({
     commit(setStep(character, metric, key, step));
   }
 
+  /** A kill count sets the step it implies (and the creature as started once killed). */
+  function setKills(metric: CreatureMetric, key: string, kills: number | null) {
+    const all = { ...character.kills, [metric]: { ...character.kills?.[metric] } };
+    if (kills == null) delete all[metric]![key];
+    else all[metric]![key] = kills;
+    let next: Character = { ...character, kills: all };
+    const th = killThresholds(catalog, metric, key);
+    if (kills != null && th && (metric === "bosstiary" || kills > 0)) {
+      const step = metric === "bestiary" ? bestiaryStepFromKills(kills, th) : bossStepFromKills(kills, th);
+      next = setStep(next, metric, key, step);
+    }
+    commit(next);
+  }
+
+  function setNote(key: string, note: string) {
+    const notes = { ...character.notes };
+    if (note) notes[`quest:${key}`] = note;
+    else delete notes[`quest:${key}`];
+    commit({ ...character, notes });
+  }
+
   function toggleList(
-    field: "echo" | "animus",
+    field: "echo" | "animus" | "questActive" | "unobtainable",
     key: string,
     on: boolean,
   ) {
@@ -404,9 +436,44 @@ export function CharacterView({
                   isCreatureMetric(metric) && changeStep(metric, key, step)
                 }
                 onExtra={(key, field, on) => toggleList(field, key, on)}
+                onKills={isCreatureMetric(metric) ? (key, kills) => setKills(metric, key, kills) : undefined}
+                onNote={metric === "quest" ? setNote : undefined}
                 actions={tabActions}
+                store={
+                  metric === "outfit" || metric === "mount"
+                    ? {
+                        count: (metric === "outfit" ? catalog.storeOutfit : catalog.storeMount).length,
+                        render: (all: boolean) => (
+                          <ExtrasPanel
+                            catalog={catalog}
+                            character={character}
+                            kind={metric === "outfit" ? "storeOutfit" : "storeMount"}
+                            editable={editing}
+                            onChange={(next) => commit(next)}
+                            all={all}
+                          />
+                        ),
+                      }
+                    : undefined
+                }
                 />
             )
+          )}
+          {metric === "quest" && part !== "titles" && (
+            <QuestsPanel
+              catalog={catalog}
+              character={character}
+              editable={editing}
+              onChange={(next) => commit(next)}
+            />
+          )}
+          {part === "charm" && (
+            <CharmsPanel
+              catalog={catalog}
+              character={character}
+              editable={editing}
+              onChange={(next) => commit(next)}
+            />
           )}
         </section>
 
@@ -424,13 +491,25 @@ export function CharacterView({
                 </span>
               </span>
             </span>
-            <button
-              type="button"
-              className="btn btn-accent edit-bar-import"
-              onClick={() => setDialog("achievements")}
-            >
-              <IconTrophy /> <span>{t("view.import")}</span>
-            </button>
+            {IMPORT_TABS.has(part) && (
+              <button
+                type="button"
+                className="btn btn-accent edit-bar-import"
+                onClick={() => setDialog("achievements")}
+              >
+                <IconTrophy /> <span>{t("view.import")}</span>
+              </button>
+            )}
+            {/* Bestiary and bosstiary progress can be read off Cyclopedia screenshots. */}
+            {metric && isCreatureMetric(metric) && (
+              <button
+                type="button"
+                className="btn btn-accent edit-bar-import"
+                onClick={() => setDialog("scan")}
+              >
+                <IconImage /> <span>{t("scan.title")}</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-ghost"
@@ -491,6 +570,27 @@ export function CharacterView({
                   setDialog("achievements");
                 }}
               />
+            )}
+            {metric && isCreatureMetric(metric) && (
+              <Dialog
+                open={dialog === "scan"}
+                onClose={() => setDialog(null)}
+                title={`${t("scan.title")} · ${METRIC_LABEL[metric]}`}
+                wide
+              >
+                {dialog === "scan" && (
+                  <ScreenshotImport
+                    key={metric}
+                    catalog={catalog}
+                    character={character}
+                    metric={metric}
+                    onApply={(next, n) => {
+                      setDialog(null);
+                      commit(next, t("scan.inDraft", { n }));
+                    }}
+                  />
+                )}
+              </Dialog>
             )}
           </>
         )}

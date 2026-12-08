@@ -150,6 +150,8 @@ export function OutfitArt({ outfit, sex = 'male', addons = 0 }: { outfit: Outfit
 /** A mount on its own, in the default colours. */
 export function MountArt({ mount }: { mount: MountEntry }) {
   const id = Number(mount.ids[0] ?? mount.key)
+  // Mounts the wiki doesn't document yet have no look type.
+  if (!Number.isFinite(id)) return <Sprite src={null} alt={mount.name} />
   return (
     <LookSprite
       look={{ outfit: id, addons: 0, colors: DEFAULT_COLORS, mount: 0, mountColors: DEFAULT_COLORS, mounted: false }}

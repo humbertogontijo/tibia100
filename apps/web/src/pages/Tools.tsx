@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, Navigate, useParams } from 'react-router-dom'
 import { IconBell, IconBellOff } from '../components/icons'
+import { BoostedHistory } from '../components/BoostedHistory'
 import { CreatureArt } from '../components/LookSprite'
 import { Sprite } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -36,7 +37,10 @@ import { ObserverHint } from '../observer/ObserverPromo'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
 import { locale, useT } from '../i18n'
 
-const TOOLS = [{ id: 'creature-checker', label: 'tools.checker' }] as const
+const TOOLS = [
+  { id: 'creature-checker', label: 'tools.checker' },
+  { id: 'boosted', label: 'tools.boosted' },
+] as const
 
 export function ToolsPage() {
   const { tool } = useParams()
@@ -58,8 +62,15 @@ export function ToolsPage() {
         ))}
       </div>
       {tool === 'creature-checker' && <CreatureChecker />}
+      {tool === 'boosted' && <BoostedHistoryTab />}
     </div>
   )
+}
+
+function BoostedHistoryTab() {
+  const { catalog } = useCatalogState()
+  const t = useT()
+  return catalog ? <BoostedHistory catalog={catalog} /> : <p className="muted">{t('common.loading')}</p>
 }
 
 // ---- creature checker ---------------------------------------------------------------------

@@ -3,13 +3,15 @@ import type { CharacterData } from '@tibia100/tibia-observer'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar, characterMeta } from '../components/CharacterBits'
 import { CompletionRadar } from '../components/Completion'
-import { IconAlert, IconChevronDown, IconPaste, IconPlus, IconSearch, IconShare, IconSwap } from '../components/icons'
+import { IconAlert, IconChevronDown, IconPaste, IconPlus, IconSearch, IconExport, IconSwap } from '../components/icons'
 import { EntryDetailsProvider, openRowProps, useOpenEntry } from '../components/EntryDetails'
-import { PasteCharacterDialog, ShareDialog } from '../components/ShareCharacter'
+import { ImportCharacterDialog, ExportCharacterDialog } from '../components/CharacterTransfer'
 import { Menu, RarityCell, Segmented } from '../components/ui'
 import { EntryArt, Slot } from '../components/Slot'
 import {
   holderPct,
+  isCreatureMetric,
+  STEP_MAX,
   METRIC_LABEL,
   METRICS,
   type AnyEntry,
@@ -23,7 +25,7 @@ import { auctionRef, formatRef, localRef, parseRef, searchBazaar, useLookedUp, t
 import { characterFromBazaar, normalizeName, type BazaarMatch } from '../data/lookup'
 import { completionOf, formatCompletion, PART_LABEL, PARTS } from '../lib/completion'
 import { useCountResets, useScoreParts } from '../data/prefs'
-import { byRarity, outfitPct, ownedSet } from '../lib/insights'
+import { byRarity, outfitComplete, outfitPct, ownedSet } from '../lib/insights'
 import { tierOf } from '../lib/rarity'
 import { useObserverStatus } from '../observer/ObserverPromo'
 import { useObserverCharacters } from '../observer/useObserverCharacters'
@@ -31,6 +33,36 @@ import { PageSkeleton } from './Character'
 import { fmt, fmtDate, useLang, useT } from '../i18n'
 
 type Item = { entry: AnyEntry; pct: number | null; addons?: number }
+
+/** Where the pair stands on an entry: both finished it, one did, neither has anything of it, or
+ * one has started it (an outfit without every addon, a creature short of its last step). */
+type Group = 'everyone' | 'some' | 'nobody' | 'started'
+const GROUPS: Group[] = ['everyone', 'some', 'started', 'nobody']
+type Progress = 'done' | 'started' | 'none'
+
+function progressOf(c: Character, metric: Metric, entry: AnyEntry): Progress {
+  if (metric === 'outfit') {
+    const addons = c.outfit[entry.key]
+    if (addons == null) return 'none'
+    return outfitComplete(entry as OutfitEntry, addons) ? 'done' : 'started'
+  }
+  if (isCreatureMetric(metric)) {
+    if (!c[metric].includes(entry.key)) return (c.kills?.[metric]?.[entry.key] ?? 0) > 0 ? 'started' : 'none'
+    return c.steps?.[metric]?.[entry.key] === STEP_MAX[metric] ? 'done' : 'started'
+  }
+  if (c[metric].includes(entry.key)) return 'done'
+  return metric === 'quest' && (c.questActive ?? []).includes(entry.key) ? 'started' : 'none'
+}
+
+function groupOf(p: Progress[]): Group[] {
+  const done = p.filter((x) => x === 'done').length
+  const out: Group[] = []
+  if (done === p.length) out.push('everyone')
+  else if (done > 0) out.push('some')
+  if (p.includes('started')) out.push('started')
+  if (p.every((x) => x === 'none')) out.push('nobody')
+  return out
+}
 const COLUMN_LIMIT = 60
 const COMPARE_SLOT = 52
 
@@ -209,21 +241,24 @@ function CompareSlot({
   const [parts] = useScoreParts()
   const [resets] = useCountResets()
   const [pasting, setPasting] = useState(false)
-  const [sharing, setSharing] = useState(false)
+  const [exporting, setExporting] = useState(false)
   const [query, setQuery] = useState('')
   const t = useT()
 
   const found = useBazaarSearch(catalog, query)
 
   const scored = useMemo(
-    () => characters.map((c) => ({ c, ratio: catalog ? completionOf(catalog, c, parts, resets).ratio : null })),
+    () => characters.map((c) => {
+      const r = catalog ? completionOf(catalog, c, parts, resets) : null
+      return { c, ratio: r?.ratio ?? null, exact: r?.exact ?? null }
+    }),
     [catalog, characters, parts, resets],
   )
   // Typing filters the lists below; the Char Bazaar result, if any, goes on top.
   const q = normalizeName(query)
   const hit = (name: string) => !q || normalizeName(name).includes(q)
   const shown = scored.filter((x) => hit(x.c.name))
-  const mine = shown.filter((x) => x.c.source.kind !== 'shared').sort((x, y) => (y.ratio ?? 0) - (x.ratio ?? 0))
+  const mine = shown.filter((x) => x.c.source.kind !== 'shared').sort((x, y) => (y.exact ?? 0) - (x.exact ?? 0))
   const friends = shown.filter((x) => x.c.source.kind === 'shared')
   const account = notAdded.filter((o) => hit(o.name))
   const close = () => {
@@ -267,7 +302,7 @@ function CompareSlot({
   )
 
   return (
-    <div className="cmp-slot">
+    <div className={`cmp-slot cmp-${slot}`}>
       <span className="field-label">{slot === 'a' ? t('cmp.charA') : t('cmp.charB')}</span>
       <div className="cmp-slot-row">
         <Menu
@@ -425,23 +460,23 @@ function CompareSlot({
           <button
             type="button"
             className="btn btn-icon"
-            aria-label={t('share.shareName', { name: character.name })}
-            title={t('share.shareName', { name: character.name })}
-            onClick={() => setSharing(true)}
+            aria-label={t('share.exportName', { name: character.name })}
+            title={t('share.exportName', { name: character.name })}
+            onClick={() => setExporting(true)}
           >
-            <IconShare />
+            <IconExport />
           </button>
         )}
       </div>
-      <PasteCharacterDialog
+      <ImportCharacterDialog
         open={pasting}
         onClose={() => setPasting(false)}
         onAdded={(c) => onPick(localRef(c.id))}
         onAuction={(id) => onPick(auctionRef(id))}
       />
-      {character && <ShareDialog
-          open={sharing}
-          onClose={() => setSharing(false)}
+      {character && <ExportCharacterDialog
+          open={exporting}
+          onClose={() => setExporting(false)}
           character={character}
           auctionId={match?.auctionId}
         />}
@@ -540,11 +575,11 @@ function CompareCompletion({ catalog, a, b }: { catalog: Catalog; a: Character; 
         const cc = comp as typeof ca
         const other = i === 0 ? cb : ca
         return (
-          <div key={ch.id} className={`cc-side${i === 1 ? ' cc-right' : ''}`}>
+          <div key={ch.id} className={`cc-side cmp-${i === 0 ? 'a' : 'b'}${i === 1 ? ' cc-right' : ''}`}>
             <CompletionRadar completion={cc} size={72} />
             <div>
               <div className="muted small">{ch.name}</div>
-              <div className={`cc-pct${cc.ratio > other.ratio ? ' lead' : ''}`}>{formatCompletion(cc.ratio)}</div>
+              <div className={`cc-pct${cc.exact > other.exact ? ' lead' : ''}`}>{formatCompletion(cc.ratio)}</div>
             </div>
           </div>
         )
@@ -653,6 +688,21 @@ function Diff({
     }
   }, [catalog, metric, a, b])
 
+  const [group, setGroup] = useState<Group | 'all'>('all')
+  // Every entry, grouped by where the pair stands on it.
+  const grouped = useMemo(() => {
+    const out = new Map<Group, Item[]>(GROUPS.map((g) => [g, []]))
+    for (const entry of catalog[metric] as AnyEntry[]) {
+      const p = [progressOf(a, metric, entry), progressOf(b, metric, entry)]
+      const groups = groupOf(p)
+      if (!groups.length) continue
+      const pct = metric === 'outfit' ? outfitPct(catalog, entry as never, undefined) : holderPct(catalog, metric, entry)
+      for (const g of groups) out.get(g)!.push({ entry, pct })
+    }
+    for (const list of out.values()) list.sort(byRarity)
+    return out
+  }, [catalog, metric, a, b])
+
   const t = useT()
   const cols = [
     { id: 'a' as const, title: t('cmp.only', { name: a.name }), items: onlyA },
@@ -664,7 +714,16 @@ function Diff({
     <section>
       <div className="row between wrap gap-12" style={{ marginBottom: 14 }}>
         <h2 className="section-title">{METRIC_LABEL[metric]}</h2>
-        <div className="show-mobile-only">
+        <Segmented
+          label={t('cmp.group')}
+          value={group}
+          onChange={setGroup}
+          options={[
+            { value: 'all' as const, label: t('cmp.groupAll') },
+            ...GROUPS.map((g) => ({ value: g, label: `${t(`cmp.group.${g}`)} · ${grouped.get(g)!.length}` })),
+          ]}
+        />
+        <div className="show-mobile-only" hidden={group !== 'all'}>
           <Segmented
             label={t('cmp.column')}
             value={mobileCol}
@@ -673,11 +732,23 @@ function Diff({
           />
         </div>
       </div>
-      <div className="venn">
-        {cols.map((c) => (
-          <Column key={c.id} metric={metric} title={c.title} items={c.items} hiddenOnMobile={mobileCol !== c.id} />
-        ))}
-      </div>
+      {group === 'all' ? (
+        <div className="venn">
+          {cols.map((c) => (
+            <Column key={c.id} metric={metric} title={c.title} items={c.items} hiddenOnMobile={mobileCol !== c.id} />
+          ))}
+        </div>
+      ) : (
+        <div className="venn venn-one">
+          <Column
+            key={group}
+            metric={metric}
+            title={t(`cmp.groupTitle.${group}`)}
+            items={grouped.get(group)!}
+            hiddenOnMobile={false}
+          />
+        </div>
+      )}
     </section>
   )
 }

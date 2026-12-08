@@ -51,7 +51,7 @@ export async function readCycle(env: ServerSaveEnv, date: string): Promise<Serve
 
 async function fetchSnapshot() {
   const res = await fetch(TIBIADATA_WORLDS_URL, {
-    headers: { accept: 'application/json', 'user-agent': 'tibia100 server-save watcher' },
+    headers: { accept: 'application/json', 'user-agent': 'Tibia100 server-save watcher' },
     signal: AbortSignal.timeout(20_000),
   })
   if (!res.ok) throw new Error(`TibiaData HTTP ${res.status}`)

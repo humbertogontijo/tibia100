@@ -18,8 +18,6 @@ export type PartSource = {
   action?: { label: string; run: () => void }
 }
 
-const RANK: Record<SourceStatus, number> = { auto: 0, done: 1, check: 2, todo: 3 }
-
 function ago(iso: string): string {
   const ms = Date.now() - Date.parse(iso)
   if (!Number.isFinite(ms)) return ''
@@ -115,18 +113,17 @@ export function partSources(
         }
 
   const finished = c.bestiary.filter((k) => bestiaryDone(c, k)).length
-  const bestiary = listed('charm', t('src.lblBestiary'), finished, t('src.unitFinished'))
-  const echo = c.echo?.length ?? 0
+  const charm = listed('charm', t('src.lblBestiary'), finished, t('src.unitFinished'))
+  const echoCount = c.echo?.length ?? 0
   // Echo Wardens: nothing public records them, but having none is normal, so it's only a hint.
-  const charm: PartSource = {
-    ...bestiary,
-    status: RANK[bestiary.status] >= RANK.check || echo ? bestiary.status : 'check',
-    detail: `${bestiary.detail} ${echo ? t('src.echoMarked', { n: echo }) : t('src.noEcho')}`,
-  }
+  const echo: PartSource = echoCount
+    ? { status: 'done', source: t('src.you'), detail: t('src.echoMarked', { n: echoCount }), action: open('echo', t('src.tick')) }
+    : { status: 'check', source: t('src.you'), detail: t('src.noEcho'), action: open('echo', t('src.tick')) }
 
   const animusCount = c.animus?.length ?? 0
   return {
     charm,
+    echo,
     boss: listed('boss', t('src.lblBosstiary'), c.bosstiary.length, t('src.unitBosses')),
     achievements,
     titles,

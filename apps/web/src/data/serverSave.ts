@@ -1,5 +1,5 @@
 /**
- * Boot times from the server-save watcher: the tibia100 Worker's cron records them around each
+ * Boot times from the server-save watcher: the Tibia100 Worker's cron records them around each
  * server save (apps/observer-proxy/src/serverSave.ts) and serves the current cycle.
  */
 import { useEffect, useState } from 'react'

@@ -149,7 +149,7 @@ export function schedule(
   return { anchorMs, untilMs, checks }
 }
 
-// ---- detected boots (recorded by the server-save watcher in the tibia100 Worker) -------------
+// ---- detected boots (recorded by the server-save watcher in the Tibia100 Worker) -------------
 
 export type ServerSaveWorld = { offlineAt: string | null; lastOfflineAt: string | null; bootedAt: string | null }
 

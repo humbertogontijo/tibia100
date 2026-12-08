@@ -8,8 +8,11 @@ import { AboutPage } from './pages/About'
 import { AccountPage } from './pages/Account'
 import { AddCharacterPage } from './pages/AddCharacter'
 import { CharacterPage, SharedCharacterPage } from './pages/Character'
+import { CharacterBuildPage, OldCharacterToolRedirect } from './pages/CharacterTool'
 import { ComparePage } from './pages/Compare'
 import { ExplorePage } from './pages/Explore'
+import { MapPage } from './pages/Map'
+import { CollectionPage, CollectionsPage, SharedCollectionPage } from './pages/Collections'
 import { HomePage } from './pages/Home'
 import { SnapshotPage } from './pages/Snapshot'
 import { ToolsPage } from './pages/Tools'
@@ -33,10 +36,17 @@ export default function App() {
               <Route index element={<HomePage />} />
               <Route path="add" element={<AddCharacterPage />} />
               <Route path="c/:id" element={<CharacterPage />} />
+              <Route path="c/:id/build" element={<CharacterBuildPage />} />
+              <Route path="c/:id/build/:planner" element={<CharacterBuildPage />} />
+              <Route path="c/:id/:tool" element={<OldCharacterToolRedirect />} />
               <Route path="snapshot/local" element={<SharedCharacterPage />} />
               <Route path="snapshot/auction" element={<SnapshotPage />} />
               <Route path="compare" element={<ComparePage />} />
               <Route path="explore" element={<ExplorePage />} />
+              <Route path="map" element={<MapPage />} />
+              <Route path="collections" element={<CollectionsPage />} />
+              <Route path="collections/shared" element={<SharedCollectionPage />} />
+              <Route path="collections/:id" element={<CollectionPage />} />
               <Route path="account" element={<AccountPage />} />
               <Route path="tools" element={<ToolsPage />} />
               <Route path="tools/:tool" element={<ToolsPage />} />

@@ -79,6 +79,33 @@ export function resetOnlyPoints(catalog: Catalog): number {
   return n
 }
 
+/**
+ * Achievements no character can have without a reset: every side but the largest one, summed over
+ * choices. `free`: only those a free account can get.
+ */
+export function resetOnlyCount(catalog: Catalog, free = false): number {
+  const n = (keys: string[]) => (free ? keys.filter((k) => catalog.index.achievement.get(k)?.free).length : keys.length)
+  let out = 0
+  for (const ch of questChoices(catalog)) {
+    const sizes = ch.sides.map(n)
+    out += sizes.reduce((a, b) => a + b, 0) - Math.max(...sizes)
+  }
+  return out
+}
+
+/** Achievements a character holds beyond one side of each choice (they took sides after a reset). */
+export function countBeyondOneSide(catalog: Catalog, owned: Iterable<string>, free = false): number {
+  const have = owned instanceof Set ? (owned as Set<string>) : new Set(owned)
+  let out = 0
+  for (const ch of questChoices(catalog)) {
+    const ok = (k: string) => have.has(k) && (!free || catalog.index.achievement.get(k)?.free)
+    const held = ch.sides.flat().filter(ok).length
+    const largest = Math.max(...ch.sides.map((s) => (free ? s.filter((k) => catalog.index.achievement.get(k)?.free).length : s.length)))
+    out += Math.max(0, held - largest)
+  }
+  return out
+}
+
 export type ChoiceBlock = {
   quest: string
   resets: number

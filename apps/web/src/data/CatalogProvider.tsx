@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
 import { loadCatalog, type Catalog } from './catalog'
+import { attachCatalog } from './characters'
 
 type State = { catalog: Catalog | null; error: string | null }
 
@@ -10,7 +11,10 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true
     loadCatalog().then(
-      (catalog) => live && setState({ catalog, error: null }),
+      (catalog) => {
+        attachCatalog(catalog)
+        if (live) setState({ catalog, error: null })
+      },
       (e: unknown) => live && setState({ catalog: null, error: e instanceof Error ? e.message : String(e) }),
     )
     return () => {

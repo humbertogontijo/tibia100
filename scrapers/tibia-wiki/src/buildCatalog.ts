@@ -97,6 +97,8 @@ function parseOutfit(raw: Record<string, unknown>): OutfitCatalogEntry | null {
     bought: bought === 'yes' || raw.store === 'yes' ? true : bought === 'no' ? false : null,
     store: raw.store === 'yes' ? true : raw.store === 'no' ? false : null,
     has_addons: raw.addons != null && String(raw.addons).trim() !== '' && !/unavailable/i.test(String(raw.addons)),
+    obtain: strOrNull(raw.outfit),
+    addons_obtain: strOrNull(raw.addons),
     implemented: implementedOf(raw),
   }
 }
@@ -201,6 +203,7 @@ function parseMount(raw: Record<string, unknown>): MountCatalogEntry | null {
         ? String(raw.achievement).trim()
         : null,
     bought: bought === 'yes' ? true : bought === 'no' ? false : null,
+    obtain: strOrNull(raw.taming_method) ?? strOrNull(raw.notes),
     implemented: implementedOf(raw),
   }
 }

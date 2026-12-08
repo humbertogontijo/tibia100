@@ -1,0 +1,7269 @@
+{
+ "source": {
+  "client": "15.33.0aa90c",
+  "staticdata": "staticdata-174bb6cf49114cde17fdc1a2e2a3dbdca5521dea086f670f8cbb04954ba1d3d8.dat"
+ },
+ "monster": [
+  {
+   "id": 2,
+   "name": "orc warlord"
+  },
+  {
+   "id": 3,
+   "name": "war wolf"
+  },
+  {
+   "id": 4,
+   "name": "orc rider"
+  },
+  {
+   "id": 5,
+   "name": "orc"
+  },
+  {
+   "id": 6,
+   "name": "orc shaman"
+  },
+  {
+   "id": 7,
+   "name": "orc warrior"
+  },
+  {
+   "id": 8,
+   "name": "orc berserker"
+  },
+  {
+   "id": 9,
+   "name": "necromancer"
+  },
+  {
+   "id": 10,
+   "name": "warlock"
+  },
+  {
+   "id": 11,
+   "name": "hunter"
+  },
+  {
+   "id": 12,
+   "name": "valkyrie"
+  },
+  {
+   "id": 13,
+   "name": "black sheep"
+  },
+  {
+   "id": 14,
+   "name": "sheep"
+  },
+  {
+   "id": 15,
+   "name": "troll"
+  },
+  {
+   "id": 16,
+   "name": "bear"
+  },
+  {
+   "id": 17,
+   "name": "bonelord"
+  },
+  {
+   "id": 18,
+   "name": "ghoul"
+  },
+  {
+   "id": 19,
+   "name": "slime"
+  },
+  {
+   "id": 20,
+   "name": "squidgy slime"
+  },
+  {
+   "id": 21,
+   "name": "rat"
+  },
+  {
+   "id": 22,
+   "name": "cyclops"
+  },
+  {
+   "id": 23,
+   "name": "minotaur mage"
+  },
+  {
+   "id": 24,
+   "name": "minotaur archer"
+  },
+  {
+   "id": 25,
+   "name": "minotaur"
+  },
+  {
+   "id": 26,
+   "name": "rotworm"
+  },
+  {
+   "id": 27,
+   "name": "wolf"
+  },
+  {
+   "id": 28,
+   "name": "snake"
+  },
+  {
+   "id": 29,
+   "name": "minotaur guard"
+  },
+  {
+   "id": 30,
+   "name": "spider"
+  },
+  {
+   "id": 31,
+   "name": "deer"
+  },
+  {
+   "id": 32,
+   "name": "dog"
+  },
+  {
+   "id": 33,
+   "name": "skeleton"
+  },
+  {
+   "id": 34,
+   "name": "dragon"
+  },
+  {
+   "id": 35,
+   "name": "demon"
+  },
+  {
+   "id": 36,
+   "name": "poison spider"
+  },
+  {
+   "id": 37,
+   "name": "demon skeleton"
+  },
+  {
+   "id": 38,
+   "name": "giant spider"
+  },
+  {
+   "id": 39,
+   "name": "dragon lord"
+  },
+  {
+   "id": 40,
+   "name": "fire devil"
+  },
+  {
+   "id": 41,
+   "name": "lion"
+  },
+  {
+   "id": 42,
+   "name": "polar bear"
+  },
+  {
+   "id": 43,
+   "name": "scorpion"
+  },
+  {
+   "id": 44,
+   "name": "wasp"
+  },
+  {
+   "id": 45,
+   "name": "bug"
+  },
+  {
+   "id": 47,
+   "name": "wild warrior"
+  },
+  {
+   "id": 48,
+   "name": "ghost"
+  },
+  {
+   "id": 49,
+   "name": "fire elemental"
+  },
+  {
+   "id": 50,
+   "name": "orc spearman"
+  },
+  {
+   "id": 51,
+   "name": "green djinn"
+  },
+  {
+   "id": 52,
+   "name": "winter wolf"
+  },
+  {
+   "id": 53,
+   "name": "frost troll"
+  },
+  {
+   "id": 54,
+   "name": "witch"
+  },
+  {
+   "id": 55,
+   "name": "behemoth"
+  },
+  {
+   "id": 56,
+   "name": "cave rat"
+  },
+  {
+   "id": 57,
+   "name": "monk"
+  },
+  {
+   "id": 58,
+   "name": "priestess"
+  },
+  {
+   "id": 59,
+   "name": "orc leader"
+  },
+  {
+   "id": 60,
+   "name": "pig"
+  },
+  {
+   "id": 61,
+   "name": "goblin"
+  },
+  {
+   "id": 62,
+   "name": "elf"
+  },
+  {
+   "id": 63,
+   "name": "elf arcanist"
+  },
+  {
+   "id": 64,
+   "name": "elf scout"
+  },
+  {
+   "id": 65,
+   "name": "mummy"
+  },
+  {
+   "id": 66,
+   "name": "dwarf geomancer"
+  },
+  {
+   "id": 67,
+   "name": "stone golem"
+  },
+  {
+   "id": 68,
+   "name": "vampire"
+  },
+  {
+   "id": 69,
+   "name": "dwarf"
+  },
+  {
+   "id": 70,
+   "name": "dwarf guard"
+  },
+  {
+   "id": 71,
+   "name": "dwarf soldier"
+  },
+  {
+   "id": 72,
+   "name": "stalker"
+  },
+  {
+   "id": 73,
+   "name": "hero"
+  },
+  {
+   "id": 74,
+   "name": "rabbit"
+  },
+  {
+   "id": 76,
+   "name": "swamp troll"
+  },
+  {
+   "id": 77,
+   "name": "amazon"
+  },
+  {
+   "id": 78,
+   "name": "banshee"
+  },
+  {
+   "id": 79,
+   "name": "ancient scarab"
+  },
+  {
+   "id": 80,
+   "name": "blue djinn"
+  },
+  {
+   "id": 81,
+   "name": "cobra"
+  },
+  {
+   "id": 82,
+   "name": "larva"
+  },
+  {
+   "id": 83,
+   "name": "scarab"
+  },
+  {
+   "id": 94,
+   "name": "hyaena"
+  },
+  {
+   "id": 95,
+   "name": "gargoyle"
+  },
+  {
+   "id": 99,
+   "name": "lich"
+  },
+  {
+   "id": 100,
+   "name": "crypt shambler"
+  },
+  {
+   "id": 101,
+   "name": "bonebeast"
+  },
+  {
+   "id": 103,
+   "name": "efreet"
+  },
+  {
+   "id": 104,
+   "name": "marid"
+  },
+  {
+   "id": 105,
+   "name": "badger"
+  },
+  {
+   "id": 106,
+   "name": "skunk"
+  },
+  {
+   "id": 108,
+   "name": "elder bonelord"
+  },
+  {
+   "id": 109,
+   "name": "gazer"
+  },
+  {
+   "id": 110,
+   "name": "yeti"
+  },
+  {
+   "id": 111,
+   "name": "chicken"
+  },
+  {
+   "id": 112,
+   "name": "crab"
+  },
+  {
+   "id": 113,
+   "name": "lizard templar"
+  },
+  {
+   "id": 114,
+   "name": "lizard sentinel"
+  },
+  {
+   "id": 115,
+   "name": "lizard snakecharmer"
+  },
+  {
+   "id": 116,
+   "name": "kongra"
+  },
+  {
+   "id": 117,
+   "name": "merlkin"
+  },
+  {
+   "id": 118,
+   "name": "sibang"
+  },
+  {
+   "id": 119,
+   "name": "crocodile"
+  },
+  {
+   "id": 120,
+   "name": "carniphila"
+  },
+  {
+   "id": 121,
+   "name": "hydra"
+  },
+  {
+   "id": 122,
+   "name": "bat"
+  },
+  {
+   "id": 123,
+   "name": "panda"
+  },
+  {
+   "id": 124,
+   "name": "centipede"
+  },
+  {
+   "id": 125,
+   "name": "tiger"
+  },
+  {
+   "id": 211,
+   "name": "elephant"
+  },
+  {
+   "id": 212,
+   "name": "flamingo"
+  },
+  {
+   "id": 213,
+   "name": "butterfly"
+  },
+  {
+   "id": 214,
+   "name": "dworc voodoomaster"
+  },
+  {
+   "id": 215,
+   "name": "dworc fleshhunter"
+  },
+  {
+   "id": 216,
+   "name": "dworc venomsniper"
+  },
+  {
+   "id": 217,
+   "name": "parrot"
+  },
+  {
+   "id": 218,
+   "name": "terror bird"
+  },
+  {
+   "id": 219,
+   "name": "tarantula"
+  },
+  {
+   "id": 220,
+   "name": "serpent spawn"
+  },
+  {
+   "id": 221,
+   "name": "spit nettle"
+  },
+  {
+   "id": 222,
+   "name": "smuggler"
+  },
+  {
+   "id": 223,
+   "name": "bandit"
+  },
+  {
+   "id": 224,
+   "name": "assassin"
+  },
+  {
+   "id": 225,
+   "name": "dark monk"
+  },
+  {
+   "id": 227,
+   "name": "butterfly"
+  },
+  {
+   "id": 228,
+   "name": "butterfly"
+  },
+  {
+   "id": 236,
+   "name": "water elemental"
+  },
+  {
+   "id": 237,
+   "name": "quara predator"
+  },
+  {
+   "id": 238,
+   "name": "quara predator scout"
+  },
+  {
+   "id": 239,
+   "name": "quara constrictor"
+  },
+  {
+   "id": 240,
+   "name": "quara constrictor scout"
+  },
+  {
+   "id": 241,
+   "name": "quara mantassin"
+  },
+  {
+   "id": 242,
+   "name": "quara mantassin scout"
+  },
+  {
+   "id": 243,
+   "name": "quara hydromancer"
+  },
+  {
+   "id": 244,
+   "name": "quara hydromancer scout"
+  },
+  {
+   "id": 245,
+   "name": "quara pincher"
+  },
+  {
+   "id": 246,
+   "name": "quara pincher scout"
+  },
+  {
+   "id": 247,
+   "name": "pirate marauder"
+  },
+  {
+   "id": 248,
+   "name": "pirate cutthroat"
+  },
+  {
+   "id": 249,
+   "name": "pirate buccaneer"
+  },
+  {
+   "id": 250,
+   "name": "pirate corsair"
+  },
+  {
+   "id": 251,
+   "name": "carrion worm"
+  },
+  {
+   "id": 252,
+   "name": "enlightened of the cult"
+  },
+  {
+   "id": 253,
+   "name": "acolyte of the cult"
+  },
+  {
+   "id": 254,
+   "name": "adept of the cult"
+  },
+  {
+   "id": 255,
+   "name": "novice of the cult"
+  },
+  {
+   "id": 256,
+   "name": "pirate skeleton"
+  },
+  {
+   "id": 257,
+   "name": "pirate ghost"
+  },
+  {
+   "id": 258,
+   "name": "tortoise"
+  },
+  {
+   "id": 259,
+   "name": "thornback tortoise"
+  },
+  {
+   "id": 260,
+   "name": "mammoth"
+  },
+  {
+   "id": 261,
+   "name": "blood crab"
+  },
+  {
+   "id": 262,
+   "name": "toad"
+  },
+  {
+   "id": 264,
+   "name": "seagull"
+  },
+  {
+   "id": 265,
+   "name": "son of verminor"
+  },
+  {
+   "id": 267,
+   "name": "green frog"
+  },
+  {
+   "id": 268,
+   "name": "azure frog"
+  },
+  {
+   "id": 269,
+   "name": "coral frog"
+  },
+  {
+   "id": 270,
+   "name": "crimson frog"
+  },
+  {
+   "id": 271,
+   "name": "orchid frog"
+  },
+  {
+   "id": 277,
+   "name": "island troll"
+  },
+  {
+   "id": 279,
+   "name": "massive water elemental"
+  },
+  {
+   "id": 281,
+   "name": "hand of cursed fate"
+  },
+  {
+   "id": 282,
+   "name": "undead dragon"
+  },
+  {
+   "id": 283,
+   "name": "lost soul"
+  },
+  {
+   "id": 284,
+   "name": "betrayed wraith"
+  },
+  {
+   "id": 285,
+   "name": "dark torturer"
+  },
+  {
+   "id": 286,
+   "name": "spectre"
+  },
+  {
+   "id": 287,
+   "name": "destroyer"
+  },
+  {
+   "id": 288,
+   "name": "diabolic imp"
+  },
+  {
+   "id": 289,
+   "name": "defiler"
+  },
+  {
+   "id": 290,
+   "name": "wyvern"
+  },
+  {
+   "id": 291,
+   "name": "fury"
+  },
+  {
+   "id": 292,
+   "name": "phantasm"
+  },
+  {
+   "id": 294,
+   "name": "hellhound"
+  },
+  {
+   "id": 295,
+   "name": "hellfire fighter"
+  },
+  {
+   "id": 296,
+   "name": "juggernaut"
+  },
+  {
+   "id": 298,
+   "name": "blightwalker"
+  },
+  {
+   "id": 299,
+   "name": "nightmare"
+  },
+  {
+   "id": 310,
+   "name": "nomad"
+  },
+  {
+   "id": 313,
+   "name": "massive fire elemental"
+  },
+  {
+   "id": 314,
+   "name": "plaguesmith"
+  },
+  {
+   "id": 317,
+   "name": "frost dragon"
+  },
+  {
+   "id": 318,
+   "name": "penguin"
+  },
+  {
+   "id": 319,
+   "name": "chakoya tribewarden"
+  },
+  {
+   "id": 321,
+   "name": "braindeath"
+  },
+  {
+   "id": 322,
+   "name": "barbarian skullhunter"
+  },
+  {
+   "id": 323,
+   "name": "barbarian bloodwalker"
+  },
+  {
+   "id": 324,
+   "name": "frost giant"
+  },
+  {
+   "id": 325,
+   "name": "husky"
+  },
+  {
+   "id": 326,
+   "name": "ice golem"
+  },
+  {
+   "id": 327,
+   "name": "silver rabbit"
+  },
+  {
+   "id": 328,
+   "name": "chakoya toolshaper"
+  },
+  {
+   "id": 329,
+   "name": "chakoya windcaller"
+  },
+  {
+   "id": 330,
+   "name": "crystal spider"
+  },
+  {
+   "id": 331,
+   "name": "ice witch"
+  },
+  {
+   "id": 332,
+   "name": "barbarian brutetamer"
+  },
+  {
+   "id": 333,
+   "name": "barbarian headsplitter"
+  },
+  {
+   "id": 334,
+   "name": "frost giantess"
+  },
+  {
+   "id": 335,
+   "name": "dire penguin"
+  },
+  {
+   "id": 371,
+   "name": "dark magician"
+  },
+  {
+   "id": 372,
+   "name": "dark apprentice"
+  },
+  {
+   "id": 376,
+   "name": "poacher"
+  },
+  {
+   "id": 377,
+   "name": "goblin leader"
+  },
+  {
+   "id": 379,
+   "name": "dwarf henchman"
+  },
+  {
+   "id": 383,
+   "name": "dryad"
+  },
+  {
+   "id": 384,
+   "name": "squirrel"
+  },
+  {
+   "id": 385,
+   "name": "dragon hatchling"
+  },
+  {
+   "id": 386,
+   "name": "dragon lord hatchling"
+  },
+  {
+   "id": 387,
+   "name": "cat"
+  },
+  {
+   "id": 388,
+   "name": "undead jester"
+  },
+  {
+   "id": 389,
+   "name": "cyclops smith"
+  },
+  {
+   "id": 391,
+   "name": "cyclops drone"
+  },
+  {
+   "id": 392,
+   "name": "troll champion"
+  },
+  {
+   "id": 393,
+   "name": "grynch clan goblin"
+  },
+  {
+   "id": 402,
+   "name": "frost dragon hatchling"
+  },
+  {
+   "id": 437,
+   "name": "deepsea blood crab"
+  },
+  {
+   "id": 438,
+   "name": "sea serpent"
+  },
+  {
+   "id": 439,
+   "name": "young sea serpent"
+  },
+  {
+   "id": 446,
+   "name": "skeleton warrior"
+  },
+  {
+   "id": 455,
+   "name": "massive earth elemental"
+  },
+  {
+   "id": 456,
+   "name": "massive energy elemental"
+  },
+  {
+   "id": 457,
+   "name": "energy elemental"
+  },
+  {
+   "id": 458,
+   "name": "earth elemental"
+  },
+  {
+   "id": 460,
+   "name": "bog raider"
+  },
+  {
+   "id": 461,
+   "name": "wyrm"
+  },
+  {
+   "id": 462,
+   "name": "wisp"
+  },
+  {
+   "id": 463,
+   "name": "goblin assassin"
+  },
+  {
+   "id": 464,
+   "name": "goblin scavenger"
+  },
+  {
+   "id": 465,
+   "name": "grim reaper"
+  },
+  {
+   "id": 483,
+   "name": "vampire bride"
+  },
+  {
+   "id": 502,
+   "name": "mutated rat"
+  },
+  {
+   "id": 503,
+   "name": "worker golem"
+  },
+  {
+   "id": 508,
+   "name": "undead gladiator"
+  },
+  {
+   "id": 509,
+   "name": "mutated bat"
+  },
+  {
+   "id": 510,
+   "name": "werewolf"
+  },
+  {
+   "id": 511,
+   "name": "haunted treeling"
+  },
+  {
+   "id": 512,
+   "name": "zombie"
+  },
+  {
+   "id": 513,
+   "name": "acid blob"
+  },
+  {
+   "id": 514,
+   "name": "death blob"
+  },
+  {
+   "id": 515,
+   "name": "mercury blob"
+  },
+  {
+   "id": 516,
+   "name": "mutated tiger"
+  },
+  {
+   "id": 518,
+   "name": "nightmare scion"
+  },
+  {
+   "id": 519,
+   "name": "hellspawn"
+  },
+  {
+   "id": 520,
+   "name": "nightstalker"
+  },
+  {
+   "id": 521,
+   "name": "mutated human"
+  },
+  {
+   "id": 523,
+   "name": "gozzler"
+  },
+  {
+   "id": 524,
+   "name": "damaged worker golem"
+  },
+  {
+   "id": 525,
+   "name": "crazed beggar"
+  },
+  {
+   "id": 526,
+   "name": "gang member"
+  },
+  {
+   "id": 527,
+   "name": "gladiator"
+  },
+  {
+   "id": 528,
+   "name": "mad scientist"
+  },
+  {
+   "id": 529,
+   "name": "infernalist"
+  },
+  {
+   "id": 533,
+   "name": "war golem"
+  },
+  {
+   "id": 540,
+   "name": "furious troll"
+  },
+  {
+   "id": 541,
+   "name": "troll legionnaire"
+  },
+  {
+   "id": 555,
+   "name": "evil sheep"
+  },
+  {
+   "id": 556,
+   "name": "evil sheep lord"
+  },
+  {
+   "id": 557,
+   "name": "hot dog"
+  },
+  {
+   "id": 558,
+   "name": "vampire pig"
+  },
+  {
+   "id": 559,
+   "name": "doom deer"
+  },
+  {
+   "id": 560,
+   "name": "killer rabbit"
+  },
+  {
+   "id": 561,
+   "name": "berserker chicken"
+  },
+  {
+   "id": 562,
+   "name": "demon parrot"
+  },
+  {
+   "id": 563,
+   "name": "infernal frog"
+  },
+  {
+   "id": 570,
+   "name": "medusa"
+  },
+  {
+   "id": 578,
+   "name": "acolyte of darkness"
+  },
+  {
+   "id": 579,
+   "name": "nightslayer"
+  },
+  {
+   "id": 580,
+   "name": "bane of light"
+  },
+  {
+   "id": 581,
+   "name": "duskbringer"
+  },
+  {
+   "id": 582,
+   "name": "shadow hound"
+  },
+  {
+   "id": 583,
+   "name": "doomsday cultist"
+  },
+  {
+   "id": 584,
+   "name": "midnight spawn"
+  },
+  {
+   "id": 585,
+   "name": "midnight warrior"
+  },
+  {
+   "id": 586,
+   "name": "herald of gloom"
+  },
+  {
+   "id": 587,
+   "name": "bride of night"
+  },
+  {
+   "id": 594,
+   "name": "undead mine worker"
+  },
+  {
+   "id": 595,
+   "name": "undead prospector"
+  },
+  {
+   "id": 614,
+   "name": "orc marauder"
+  },
+  {
+   "id": 615,
+   "name": "eternal guardian"
+  },
+  {
+   "id": 616,
+   "name": "lizard zaogun"
+  },
+  {
+   "id": 617,
+   "name": "draken warmaster"
+  },
+  {
+   "id": 618,
+   "name": "draken spellweaver"
+  },
+  {
+   "id": 620,
+   "name": "lizard chosen"
+  },
+  {
+   "id": 621,
+   "name": "insect swarm"
+  },
+  {
+   "id": 623,
+   "name": "lizard dragon priest"
+  },
+  {
+   "id": 624,
+   "name": "lizard legionnaire"
+  },
+  {
+   "id": 625,
+   "name": "lizard high guard"
+  },
+  {
+   "id": 627,
+   "name": "killer caiman"
+  },
+  {
+   "id": 630,
+   "name": "gnarlhound"
+  },
+  {
+   "id": 631,
+   "name": "terramite"
+  },
+  {
+   "id": 632,
+   "name": "wailing widow"
+  },
+  {
+   "id": 633,
+   "name": "lancer beetle"
+  },
+  {
+   "id": 641,
+   "name": "sandcrawler"
+  },
+  {
+   "id": 643,
+   "name": "ghastly dragon"
+  },
+  {
+   "id": 655,
+   "name": "lizard magistratus"
+  },
+  {
+   "id": 656,
+   "name": "lizard noble"
+  },
+  {
+   "id": 672,
+   "name": "draken elite"
+  },
+  {
+   "id": 673,
+   "name": "draken abomination"
+  },
+  {
+   "id": 674,
+   "name": "brimstone bug"
+  },
+  {
+   "id": 675,
+   "name": "souleater"
+  },
+  {
+   "id": 679,
+   "name": "bane bringer"
+  },
+  {
+   "id": 680,
+   "name": "cake golem"
+  },
+  {
+   "id": 691,
+   "name": "berrypest"
+  },
+  {
+   "id": 693,
+   "name": "boar"
+  },
+  {
+   "id": 694,
+   "name": "stampor"
+  },
+  {
+   "id": 695,
+   "name": "draptor"
+  },
+  {
+   "id": 696,
+   "name": "undead cavebear"
+  },
+  {
+   "id": 697,
+   "name": "crustacea gigantica"
+  },
+  {
+   "id": 698,
+   "name": "midnight panther"
+  },
+  {
+   "id": 700,
+   "name": "iron servant"
+  },
+  {
+   "id": 701,
+   "name": "golden servant"
+  },
+  {
+   "id": 702,
+   "name": "diamond servant"
+  },
+  {
+   "id": 704,
+   "name": "ghoulish hyaena"
+  },
+  {
+   "id": 705,
+   "name": "sandstone scorpion"
+  },
+  {
+   "id": 706,
+   "name": "clay guardian"
+  },
+  {
+   "id": 707,
+   "name": "grave guard"
+  },
+  {
+   "id": 708,
+   "name": "tomb servant"
+  },
+  {
+   "id": 709,
+   "name": "sacred spider"
+  },
+  {
+   "id": 710,
+   "name": "death priest"
+  },
+  {
+   "id": 711,
+   "name": "elder mummy"
+  },
+  {
+   "id": 712,
+   "name": "honour guard"
+  },
+  {
+   "id": 717,
+   "name": "yielothax"
+  },
+  {
+   "id": 719,
+   "name": "feverish citizen"
+  },
+  {
+   "id": 720,
+   "name": "white deer"
+  },
+  {
+   "id": 723,
+   "name": "starving wolf"
+  },
+  {
+   "id": 724,
+   "name": "shaburak demon"
+  },
+  {
+   "id": 725,
+   "name": "shaburak lord"
+  },
+  {
+   "id": 726,
+   "name": "shaburak prince"
+  },
+  {
+   "id": 727,
+   "name": "askarak demon"
+  },
+  {
+   "id": 728,
+   "name": "askarak lord"
+  },
+  {
+   "id": 729,
+   "name": "askarak prince"
+  },
+  {
+   "id": 730,
+   "name": "wild horse"
+  },
+  {
+   "id": 731,
+   "name": "slug"
+  },
+  {
+   "id": 732,
+   "name": "insectoid scout"
+  },
+  {
+   "id": 733,
+   "name": "dromedary"
+  },
+  {
+   "id": 734,
+   "name": "deepling scout"
+  },
+  {
+   "id": 735,
+   "name": "filth toad"
+  },
+  {
+   "id": 737,
+   "name": "firestarter"
+  },
+  {
+   "id": 738,
+   "name": "bog frog"
+  },
+  {
+   "id": 739,
+   "name": "thornfire wolf"
+  },
+  {
+   "id": 740,
+   "name": "crystal wolf"
+  },
+  {
+   "id": 741,
+   "name": "elf overseer"
+  },
+  {
+   "id": 745,
+   "name": "troll guard"
+  },
+  {
+   "id": 750,
+   "name": "horse"
+  },
+  {
+   "id": 751,
+   "name": "horse"
+  },
+  {
+   "id": 752,
+   "name": "horse"
+  },
+  {
+   "id": 769,
+   "name": "deepling warrior"
+  },
+  {
+   "id": 770,
+   "name": "deepling guard"
+  },
+  {
+   "id": 771,
+   "name": "terrified elephant"
+  },
+  {
+   "id": 772,
+   "name": "deepling spellsinger"
+  },
+  {
+   "id": 776,
+   "name": "nomad"
+  },
+  {
+   "id": 777,
+   "name": "nomad"
+  },
+  {
+   "id": 778,
+   "name": "ladybug"
+  },
+  {
+   "id": 779,
+   "name": "manta ray"
+  },
+  {
+   "id": 780,
+   "name": "calamary"
+  },
+  {
+   "id": 781,
+   "name": "jellyfish"
+  },
+  {
+   "id": 782,
+   "name": "shark"
+  },
+  {
+   "id": 783,
+   "name": "northern pike"
+  },
+  {
+   "id": 784,
+   "name": "fish"
+  },
+  {
+   "id": 786,
+   "name": "crawler"
+  },
+  {
+   "id": 787,
+   "name": "spidris"
+  },
+  {
+   "id": 788,
+   "name": "kollos"
+  },
+  {
+   "id": 790,
+   "name": "swarmer"
+  },
+  {
+   "id": 791,
+   "name": "spitter"
+  },
+  {
+   "id": 792,
+   "name": "waspoid"
+  },
+  {
+   "id": 795,
+   "name": "deepling worker"
+  },
+  {
+   "id": 796,
+   "name": "insectoid worker"
+  },
+  {
+   "id": 797,
+   "name": "spidris elite"
+  },
+  {
+   "id": 801,
+   "name": "hive overseer"
+  },
+  {
+   "id": 859,
+   "name": "deepling brawler"
+  },
+  {
+   "id": 860,
+   "name": "deepling master librarian"
+  },
+  {
+   "id": 861,
+   "name": "deepling tyrant"
+  },
+  {
+   "id": 862,
+   "name": "deepling elite"
+  },
+  {
+   "id": 867,
+   "name": "grave robber"
+  },
+  {
+   "id": 868,
+   "name": "crypt defiler"
+  },
+  {
+   "id": 869,
+   "name": "crystalcrusher"
+  },
+  {
+   "id": 870,
+   "name": "mushroom sniffer"
+  },
+  {
+   "id": 872,
+   "name": "water buffalo"
+  },
+  {
+   "id": 873,
+   "name": "enraged crystal golem"
+  },
+  {
+   "id": 874,
+   "name": "damaged crystal golem"
+  },
+  {
+   "id": 877,
+   "name": "modified gnarlhound"
+  },
+  {
+   "id": 878,
+   "name": "drillworm"
+  },
+  {
+   "id": 879,
+   "name": "stone devourer"
+  },
+  {
+   "id": 880,
+   "name": "armadile"
+  },
+  {
+   "id": 881,
+   "name": "humongous fungus"
+  },
+  {
+   "id": 882,
+   "name": "weeper"
+  },
+  {
+   "id": 883,
+   "name": "orewalker"
+  },
+  {
+   "id": 884,
+   "name": "lava golem"
+  },
+  {
+   "id": 885,
+   "name": "magma crawler"
+  },
+  {
+   "id": 886,
+   "name": "enslaved dwarf"
+  },
+  {
+   "id": 888,
+   "name": "lost berserker"
+  },
+  {
+   "id": 889,
+   "name": "cliff strider"
+  },
+  {
+   "id": 890,
+   "name": "ironblight"
+  },
+  {
+   "id": 891,
+   "name": "hideous fungus"
+  },
+  {
+   "id": 894,
+   "name": "dragonling"
+  },
+  {
+   "id": 897,
+   "name": "infected weeper"
+  },
+  {
+   "id": 898,
+   "name": "vulcongra"
+  },
+  {
+   "id": 899,
+   "name": "wiggler"
+  },
+  {
+   "id": 912,
+   "name": "emerald damselfly"
+  },
+  {
+   "id": 913,
+   "name": "salamander"
+  },
+  {
+   "id": 914,
+   "name": "marsh stalker"
+  },
+  {
+   "id": 915,
+   "name": "pigeon"
+  },
+  {
+   "id": 916,
+   "name": "corym charlatan"
+  },
+  {
+   "id": 917,
+   "name": "corym skirmisher"
+  },
+  {
+   "id": 918,
+   "name": "corym vanguard"
+  },
+  {
+   "id": 919,
+   "name": "swampling"
+  },
+  {
+   "id": 920,
+   "name": "little corym charlatan"
+  },
+  {
+   "id": 922,
+   "name": "adventurer"
+  },
+  {
+   "id": 924,
+   "name": "lost husher"
+  },
+  {
+   "id": 925,
+   "name": "lost basher"
+  },
+  {
+   "id": 926,
+   "name": "lost thrower"
+  },
+  {
+   "id": 958,
+   "name": "vampire viscount"
+  },
+  {
+   "id": 959,
+   "name": "vicious manbat"
+  },
+  {
+   "id": 960,
+   "name": "shadow pupil"
+  },
+  {
+   "id": 961,
+   "name": "blood priest"
+  },
+  {
+   "id": 962,
+   "name": "white shade"
+  },
+  {
+   "id": 963,
+   "name": "elder wyrm"
+  },
+  {
+   "id": 973,
+   "name": "nightfiend"
+  },
+  {
+   "id": 974,
+   "name": "blood hand"
+  },
+  {
+   "id": 975,
+   "name": "gravedigger"
+  },
+  {
+   "id": 976,
+   "name": "tarnished spirit"
+  },
+  {
+   "id": 978,
+   "name": "rorc"
+  },
+  {
+   "id": 979,
+   "name": "leaf golem"
+  },
+  {
+   "id": 980,
+   "name": "forest fury"
+  },
+  {
+   "id": 981,
+   "name": "roaring lion"
+  },
+  {
+   "id": 982,
+   "name": "wilting leaf golem"
+  },
+  {
+   "id": 1000,
+   "name": "furious fire elemental"
+  },
+  {
+   "id": 1004,
+   "name": "shock head"
+  },
+  {
+   "id": 1012,
+   "name": "sight of surrender"
+  },
+  {
+   "id": 1013,
+   "name": "guzzlemaw"
+  },
+  {
+   "id": 1014,
+   "name": "silencer"
+  },
+  {
+   "id": 1015,
+   "name": "choking fear"
+  },
+  {
+   "id": 1016,
+   "name": "terrorsleep"
+  },
+  {
+   "id": 1018,
+   "name": "retching horror"
+  },
+  {
+   "id": 1019,
+   "name": "demon outcast"
+  },
+  {
+   "id": 1021,
+   "name": "feversleep"
+  },
+  {
+   "id": 1022,
+   "name": "frazzlemaw"
+  },
+  {
+   "id": 1038,
+   "name": "glooth golem"
+  },
+  {
+   "id": 1039,
+   "name": "metal gargoyle"
+  },
+  {
+   "id": 1040,
+   "name": "blood beast"
+  },
+  {
+   "id": 1041,
+   "name": "rustheap golem"
+  },
+  {
+   "id": 1042,
+   "name": "glooth anemone"
+  },
+  {
+   "id": 1043,
+   "name": "walker"
+  },
+  {
+   "id": 1044,
+   "name": "moohtant"
+  },
+  {
+   "id": 1045,
+   "name": "minotaur amazon"
+  },
+  {
+   "id": 1046,
+   "name": "execowtioner"
+  },
+  {
+   "id": 1051,
+   "name": "mooh'tah warrior"
+  },
+  {
+   "id": 1052,
+   "name": "minotaur hunter"
+  },
+  {
+   "id": 1053,
+   "name": "worm priestess"
+  },
+  {
+   "id": 1054,
+   "name": "glooth blob"
+  },
+  {
+   "id": 1055,
+   "name": "rot elemental"
+  },
+  {
+   "id": 1056,
+   "name": "devourer"
+  },
+  {
+   "id": 1067,
+   "name": "muglex clan footman"
+  },
+  {
+   "id": 1078,
+   "name": "muglex clan assassin"
+  },
+  {
+   "id": 1096,
+   "name": "seacrest serpent"
+  },
+  {
+   "id": 1097,
+   "name": "renegade quara constrictor"
+  },
+  {
+   "id": 1098,
+   "name": "renegade quara hydromancer"
+  },
+  {
+   "id": 1099,
+   "name": "renegade quara mantassin"
+  },
+  {
+   "id": 1100,
+   "name": "renegade quara pincher"
+  },
+  {
+   "id": 1101,
+   "name": "renegade quara predator"
+  },
+  {
+   "id": 1105,
+   "name": "abyssal calamary"
+  },
+  {
+   "id": 1109,
+   "name": "minotaur invader"
+  },
+  {
+   "id": 1116,
+   "name": "high voltage elemental"
+  },
+  {
+   "id": 1118,
+   "name": "noble lion"
+  },
+  {
+   "id": 1119,
+   "name": "glooth bandit"
+  },
+  {
+   "id": 1120,
+   "name": "glooth brigand"
+  },
+  {
+   "id": 1121,
+   "name": "raging fire"
+  },
+  {
+   "id": 1134,
+   "name": "dawnfire asura"
+  },
+  {
+   "id": 1135,
+   "name": "midnight asura"
+  },
+  {
+   "id": 1137,
+   "name": "tainted soul"
+  },
+  {
+   "id": 1138,
+   "name": "redeemed soul"
+  },
+  {
+   "id": 1139,
+   "name": "gloom wolf"
+  },
+  {
+   "id": 1141,
+   "name": "omnivora"
+  },
+  {
+   "id": 1142,
+   "name": "werebear"
+  },
+  {
+   "id": 1143,
+   "name": "wereboar"
+  },
+  {
+   "id": 1144,
+   "name": "werebadger"
+  },
+  {
+   "id": 1145,
+   "name": "vicious squire"
+  },
+  {
+   "id": 1146,
+   "name": "renegade knight"
+  },
+  {
+   "id": 1147,
+   "name": "vile grandmaster"
+  },
+  {
+   "id": 1148,
+   "name": "ghost wolf"
+  },
+  {
+   "id": 1157,
+   "name": "elder forest fury"
+  },
+  {
+   "id": 1161,
+   "name": "ogre brute"
+  },
+  {
+   "id": 1162,
+   "name": "ogre savage"
+  },
+  {
+   "id": 1163,
+   "name": "ogre shaman"
+  },
+  {
+   "id": 1174,
+   "name": "clomp"
+  },
+  {
+   "id": 1196,
+   "name": "grimeleech"
+  },
+  {
+   "id": 1197,
+   "name": "vexclaw"
+  },
+  {
+   "id": 1198,
+   "name": "hellflayer"
+  },
+  {
+   "id": 1224,
+   "name": "reality reaver"
+  },
+  {
+   "id": 1234,
+   "name": "sparkion"
+  },
+  {
+   "id": 1235,
+   "name": "breach brood"
+  },
+  {
+   "id": 1260,
+   "name": "dread intruder"
+  },
+  {
+   "id": 1264,
+   "name": "instable sparkion"
+  },
+  {
+   "id": 1265,
+   "name": "instable breach brood"
+  },
+  {
+   "id": 1266,
+   "name": "stabilizing reality reaver"
+  },
+  {
+   "id": 1267,
+   "name": "stabilizing dread intruder"
+  },
+  {
+   "id": 1307,
+   "name": "cave parrot"
+  },
+  {
+   "id": 1314,
+   "name": "orclops doomhauler"
+  },
+  {
+   "id": 1320,
+   "name": "orclops ravager"
+  },
+  {
+   "id": 1321,
+   "name": "broken shaper"
+  },
+  {
+   "id": 1322,
+   "name": "twisted shaper"
+  },
+  {
+   "id": 1325,
+   "name": "iron servant replica"
+  },
+  {
+   "id": 1326,
+   "name": "diamond servant replica"
+  },
+  {
+   "id": 1327,
+   "name": "golden servant replica"
+  },
+  {
+   "id": 1376,
+   "name": "haunted dragon"
+  },
+  {
+   "id": 1380,
+   "name": "ice dragon"
+  },
+  {
+   "id": 1394,
+   "name": "shaper matriarch"
+  },
+  {
+   "id": 1395,
+   "name": "stone rhino"
+  },
+  {
+   "id": 1412,
+   "name": "misguided bully"
+  },
+  {
+   "id": 1413,
+   "name": "misguided thief"
+  },
+  {
+   "id": 1415,
+   "name": "putrid mummy"
+  },
+  {
+   "id": 1434,
+   "name": "faun"
+  },
+  {
+   "id": 1435,
+   "name": "pooka"
+  },
+  {
+   "id": 1436,
+   "name": "twisted pooka"
+  },
+  {
+   "id": 1437,
+   "name": "swan maiden"
+  },
+  {
+   "id": 1438,
+   "name": "pixie"
+  },
+  {
+   "id": 1439,
+   "name": "boogy"
+  },
+  {
+   "id": 1442,
+   "name": "weakened frazzlemaw"
+  },
+  {
+   "id": 1443,
+   "name": "enfeebled silencer"
+  },
+  {
+   "id": 1481,
+   "name": "goldhanded cultist"
+  },
+  {
+   "id": 1482,
+   "name": "goldhanded cultist bride"
+  },
+  {
+   "id": 1485,
+   "name": "nymph"
+  },
+  {
+   "id": 1486,
+   "name": "barkless devotee"
+  },
+  {
+   "id": 1488,
+   "name": "barkless fanatic"
+  },
+  {
+   "id": 1496,
+   "name": "dark faun"
+  },
+  {
+   "id": 1503,
+   "name": "orc cultist"
+  },
+  {
+   "id": 1504,
+   "name": "orc cult priest"
+  },
+  {
+   "id": 1505,
+   "name": "orc cult inquisitor"
+  },
+  {
+   "id": 1506,
+   "name": "orc cult fanatic"
+  },
+  {
+   "id": 1507,
+   "name": "orc cult minion"
+  },
+  {
+   "id": 1508,
+   "name": "minotaur cult follower"
+  },
+  {
+   "id": 1509,
+   "name": "minotaur cult prophet"
+  },
+  {
+   "id": 1510,
+   "name": "minotaur cult zealot"
+  },
+  {
+   "id": 1512,
+   "name": "cult believer"
+  },
+  {
+   "id": 1513,
+   "name": "cult enforcer"
+  },
+  {
+   "id": 1514,
+   "name": "cult scholar"
+  },
+  {
+   "id": 1525,
+   "name": "stonerefiner"
+  },
+  {
+   "id": 1529,
+   "name": "lost exile"
+  },
+  {
+   "id": 1531,
+   "name": "deepworm"
+  },
+  {
+   "id": 1532,
+   "name": "diremaw"
+  },
+  {
+   "id": 1544,
+   "name": "cave devourer"
+  },
+  {
+   "id": 1545,
+   "name": "tunnel tyrant"
+  },
+  {
+   "id": 1546,
+   "name": "chasm spawn"
+  },
+  {
+   "id": 1548,
+   "name": "fox"
+  },
+  {
+   "id": 1549,
+   "name": "werefox"
+  },
+  {
+   "id": 1563,
+   "name": "lava lurker"
+  },
+  {
+   "id": 1569,
+   "name": "ravenous lava lurker"
+  },
+  {
+   "id": 1570,
+   "name": "mole"
+  },
+  {
+   "id": 1619,
+   "name": "frost flower asura"
+  },
+  {
+   "id": 1620,
+   "name": "true dawnfire asura"
+  },
+  {
+   "id": 1621,
+   "name": "true midnight asura"
+  },
+  {
+   "id": 1622,
+   "name": "true frost flower asura"
+  },
+  {
+   "id": 1626,
+   "name": "arctic faun"
+  },
+  {
+   "id": 1637,
+   "name": "floating savant"
+  },
+  {
+   "id": 1646,
+   "name": "falcon knight"
+  },
+  {
+   "id": 1647,
+   "name": "falcon paladin"
+  },
+  {
+   "id": 1653,
+   "name": "brain squid"
+  },
+  {
+   "id": 1654,
+   "name": "flying book"
+  },
+  {
+   "id": 1655,
+   "name": "cursed book"
+  },
+  {
+   "id": 1656,
+   "name": "biting book"
+  },
+  {
+   "id": 1658,
+   "name": "ink blob"
+  },
+  {
+   "id": 1659,
+   "name": "guardian of tales"
+  },
+  {
+   "id": 1663,
+   "name": "burning book"
+  },
+  {
+   "id": 1664,
+   "name": "icecold book"
+  },
+  {
+   "id": 1665,
+   "name": "energetic book"
+  },
+  {
+   "id": 1666,
+   "name": "energuardian of tales"
+  },
+  {
+   "id": 1667,
+   "name": "deathling scout"
+  },
+  {
+   "id": 1668,
+   "name": "rage squid"
+  },
+  {
+   "id": 1669,
+   "name": "squid warden"
+  },
+  {
+   "id": 1670,
+   "name": "knowledge elemental"
+  },
+  {
+   "id": 1671,
+   "name": "animated feather"
+  },
+  {
+   "id": 1674,
+   "name": "skeleton elite warrior"
+  },
+  {
+   "id": 1675,
+   "name": "undead elite gladiator"
+  },
+  {
+   "id": 1677,
+   "name": "deathling spellsinger"
+  },
+  {
+   "id": 1721,
+   "name": "lumbering carnivor"
+  },
+  {
+   "id": 1722,
+   "name": "spiky carnivor"
+  },
+  {
+   "id": 1723,
+   "name": "menacing carnivor"
+  },
+  {
+   "id": 1724,
+   "name": "ripper spectre"
+  },
+  {
+   "id": 1725,
+   "name": "gazer spectre"
+  },
+  {
+   "id": 1726,
+   "name": "burster spectre"
+  },
+  {
+   "id": 1728,
+   "name": "thanatursus"
+  },
+  {
+   "id": 1729,
+   "name": "arachnophobica"
+  },
+  {
+   "id": 1730,
+   "name": "crazed winter vanguard"
+  },
+  {
+   "id": 1731,
+   "name": "crazed winter rearguard"
+  },
+  {
+   "id": 1732,
+   "name": "crazed summer vanguard"
+  },
+  {
+   "id": 1733,
+   "name": "crazed summer rearguard"
+  },
+  {
+   "id": 1734,
+   "name": "soul-broken harbinger"
+  },
+  {
+   "id": 1735,
+   "name": "insane siren"
+  },
+  {
+   "id": 1736,
+   "name": "lacewing moth"
+  },
+  {
+   "id": 1737,
+   "name": "hibernal moth"
+  },
+  {
+   "id": 1740,
+   "name": "percht"
+  },
+  {
+   "id": 1741,
+   "name": "schiach"
+  },
+  {
+   "id": 1742,
+   "name": "baleful bunny"
+  },
+  {
+   "id": 1751,
+   "name": "animated snowman"
+  },
+  {
+   "id": 1775,
+   "name": "cobra assassin"
+  },
+  {
+   "id": 1776,
+   "name": "cobra scout"
+  },
+  {
+   "id": 1798,
+   "name": "burning gladiator"
+  },
+  {
+   "id": 1799,
+   "name": "priestess of the wild sun"
+  },
+  {
+   "id": 1800,
+   "name": "black sphinx acolyte"
+  },
+  {
+   "id": 1805,
+   "name": "crypt warden"
+  },
+  {
+   "id": 1806,
+   "name": "lamassu"
+  },
+  {
+   "id": 1807,
+   "name": "feral sphinx"
+  },
+  {
+   "id": 1808,
+   "name": "sphinx"
+  },
+  {
+   "id": 1816,
+   "name": "manticore"
+  },
+  {
+   "id": 1817,
+   "name": "young goanna"
+  },
+  {
+   "id": 1818,
+   "name": "adult goanna"
+  },
+  {
+   "id": 1819,
+   "name": "gryphon"
+  },
+  {
+   "id": 1820,
+   "name": "ogre ruffian"
+  },
+  {
+   "id": 1821,
+   "name": "ogre rowdy"
+  },
+  {
+   "id": 1822,
+   "name": "ogre sage"
+  },
+  {
+   "id": 1824,
+   "name": "cobra vizier"
+  },
+  {
+   "id": 1841,
+   "name": "orger"
+  },
+  {
+   "id": 1855,
+   "name": "roast pork"
+  },
+  {
+   "id": 1856,
+   "name": "cow"
+  },
+  {
+   "id": 1857,
+   "name": "loricate orger"
+  },
+  {
+   "id": 1858,
+   "name": "bellicose orger"
+  },
+  {
+   "id": 1864,
+   "name": "flimsy lost soul"
+  },
+  {
+   "id": 1865,
+   "name": "mean lost soul"
+  },
+  {
+   "id": 1866,
+   "name": "freakish lost soul"
+  },
+  {
+   "id": 1880,
+   "name": "cursed prospector"
+  },
+  {
+   "id": 1885,
+   "name": "evil prospector"
+  },
+  {
+   "id": 1926,
+   "name": "bony sea devil"
+  },
+  {
+   "id": 1927,
+   "name": "many faces"
+  },
+  {
+   "id": 1928,
+   "name": "cloak of terror"
+  },
+  {
+   "id": 1929,
+   "name": "vibrant phantom"
+  },
+  {
+   "id": 1930,
+   "name": "brachiodemon"
+  },
+  {
+   "id": 1931,
+   "name": "branchy crawler"
+  },
+  {
+   "id": 1932,
+   "name": "capricious phantom"
+  },
+  {
+   "id": 1933,
+   "name": "infernal phantom"
+  },
+  {
+   "id": 1938,
+   "name": "infernal demon"
+  },
+  {
+   "id": 1939,
+   "name": "rotten golem"
+  },
+  {
+   "id": 1940,
+   "name": "turbulent elemental"
+  },
+  {
+   "id": 1941,
+   "name": "courage leech"
+  },
+  {
+   "id": 1945,
+   "name": "mould phantom"
+  },
+  {
+   "id": 1946,
+   "name": "druid's apparition"
+  },
+  {
+   "id": 1947,
+   "name": "knight's apparition"
+  },
+  {
+   "id": 1948,
+   "name": "paladin's apparition"
+  },
+  {
+   "id": 1949,
+   "name": "sorcerer's apparition"
+  },
+  {
+   "id": 1962,
+   "name": "distorted phantom"
+  },
+  {
+   "id": 1963,
+   "name": "werehyaena"
+  },
+  {
+   "id": 1964,
+   "name": "werehyaena shaman"
+  },
+  {
+   "id": 1965,
+   "name": "werelion"
+  },
+  {
+   "id": 1966,
+   "name": "werelioness"
+  },
+  {
+   "id": 1967,
+   "name": "white lion"
+  },
+  {
+   "id": 1972,
+   "name": "usurper knight"
+  },
+  {
+   "id": 1973,
+   "name": "usurper archer"
+  },
+  {
+   "id": 1974,
+   "name": "usurper warlock"
+  },
+  {
+   "id": 1979,
+   "name": "agrestic chicken"
+  },
+  {
+   "id": 1995,
+   "name": "crypt warrior"
+  },
+  {
+   "id": 2024,
+   "name": "exotic cave spider"
+  },
+  {
+   "id": 2036,
+   "name": "pirat cutthroat"
+  },
+  {
+   "id": 2037,
+   "name": "pirat scoundrel"
+  },
+  {
+   "id": 2038,
+   "name": "pirat bombardier"
+  },
+  {
+   "id": 2039,
+   "name": "pirat mate"
+  },
+  {
+   "id": 2051,
+   "name": "exotic bat"
+  },
+  {
+   "id": 2088,
+   "name": "lavaworm"
+  },
+  {
+   "id": 2089,
+   "name": "tremendous tyrant"
+  },
+  {
+   "id": 2090,
+   "name": "varnished diremaw"
+  },
+  {
+   "id": 2091,
+   "name": "streaked devourer"
+  },
+  {
+   "id": 2092,
+   "name": "eyeless devourer"
+  },
+  {
+   "id": 2093,
+   "name": "blemished spawn"
+  },
+  {
+   "id": 2094,
+   "name": "afflicted strider"
+  },
+  {
+   "id": 2095,
+   "name": "lavafungus"
+  },
+  {
+   "id": 2096,
+   "name": "cave chimera"
+  },
+  {
+   "id": 2098,
+   "name": "venerable girtablilu"
+  },
+  {
+   "id": 2099,
+   "name": "girtablilu warrior"
+  },
+  {
+   "id": 2100,
+   "name": "bashmu"
+  },
+  {
+   "id": 2101,
+   "name": "juvenile bashmu"
+  },
+  {
+   "id": 2107,
+   "name": "hulking carnisylvan"
+  },
+  {
+   "id": 2108,
+   "name": "poisonous carnisylvan"
+  },
+  {
+   "id": 2109,
+   "name": "dark carnisylvan"
+  },
+  {
+   "id": 2256,
+   "name": "parder"
+  },
+  {
+   "id": 2257,
+   "name": "jungle moa"
+  },
+  {
+   "id": 2258,
+   "name": "two-headed turtle"
+  },
+  {
+   "id": 2259,
+   "name": "foam stalker"
+  },
+  {
+   "id": 2260,
+   "name": "naga archer"
+  },
+  {
+   "id": 2261,
+   "name": "naga warrior"
+  },
+  {
+   "id": 2262,
+   "name": "makara"
+  },
+  {
+   "id": 2264,
+   "name": "sulphider"
+  },
+  {
+   "id": 2265,
+   "name": "sulphur spouter"
+  },
+  {
+   "id": 2266,
+   "name": "gore horn"
+  },
+  {
+   "id": 2267,
+   "name": "sabretooth"
+  },
+  {
+   "id": 2268,
+   "name": "emerald tortoise"
+  },
+  {
+   "id": 2269,
+   "name": "undertaker"
+  },
+  {
+   "id": 2270,
+   "name": "nighthunter"
+  },
+  {
+   "id": 2271,
+   "name": "hulking prehemoth"
+  },
+  {
+   "id": 2272,
+   "name": "stalking stalk"
+  },
+  {
+   "id": 2274,
+   "name": "mantosaurus"
+  },
+  {
+   "id": 2275,
+   "name": "headpecker"
+  },
+  {
+   "id": 2276,
+   "name": "noxious ripptor"
+  },
+  {
+   "id": 2277,
+   "name": "gorerilla"
+  },
+  {
+   "id": 2278,
+   "name": "shrieking cry-stal"
+  },
+  {
+   "id": 2279,
+   "name": "mercurial menace"
+  },
+  {
+   "id": 2337,
+   "name": "crape man"
+  },
+  {
+   "id": 2338,
+   "name": "liodile"
+  },
+  {
+   "id": 2339,
+   "name": "boar man"
+  },
+  {
+   "id": 2340,
+   "name": "harpy"
+  },
+  {
+   "id": 2341,
+   "name": "carnivostrich"
+  },
+  {
+   "id": 2342,
+   "name": "rhindeer"
+  },
+  {
+   "id": 2343,
+   "name": "iks pututu"
+  },
+  {
+   "id": 2344,
+   "name": "iks aucar"
+  },
+  {
+   "id": 2345,
+   "name": "iks chuka"
+  },
+  {
+   "id": 2347,
+   "name": "cursed ape"
+  },
+  {
+   "id": 2349,
+   "name": "iks ahpututu"
+  },
+  {
+   "id": 2350,
+   "name": "iks churrascan"
+  },
+  {
+   "id": 2375,
+   "name": "mycobiontic beetle"
+  },
+  {
+   "id": 2376,
+   "name": "meandering mushroom"
+  },
+  {
+   "id": 2377,
+   "name": "oozing carcass"
+  },
+  {
+   "id": 2378,
+   "name": "darklight construct"
+  },
+  {
+   "id": 2379,
+   "name": "converter"
+  },
+  {
+   "id": 2380,
+   "name": "darklight matter"
+  },
+  {
+   "id": 2381,
+   "name": "oozing corpus"
+  },
+  {
+   "id": 2382,
+   "name": "darklight emitter"
+  },
+  {
+   "id": 2386,
+   "name": "weretiger"
+  },
+  {
+   "id": 2387,
+   "name": "white weretiger"
+  },
+  {
+   "id": 2388,
+   "name": "werecrocodile"
+  },
+  {
+   "id": 2389,
+   "name": "feral werecrocodile"
+  },
+  {
+   "id": 2390,
+   "name": "werepanther"
+  },
+  {
+   "id": 2391,
+   "name": "white tiger"
+  },
+  {
+   "id": 2392,
+   "name": "bloated man-maggot"
+  },
+  {
+   "id": 2393,
+   "name": "rotten man-maggot"
+  },
+  {
+   "id": 2394,
+   "name": "walking pillar"
+  },
+  {
+   "id": 2395,
+   "name": "wandering pillar"
+  },
+  {
+   "id": 2396,
+   "name": "sopping carcass"
+  },
+  {
+   "id": 2397,
+   "name": "sopping corpus"
+  },
+  {
+   "id": 2398,
+   "name": "darklight source"
+  },
+  {
+   "id": 2399,
+   "name": "darklight striker"
+  },
+  {
+   "id": 2403,
+   "name": "cunning werepanther"
+  },
+  {
+   "id": 2416,
+   "name": "albino dragon"
+  },
+  {
+   "id": 2417,
+   "name": "rabid wolf"
+  },
+  {
+   "id": 2418,
+   "name": "ragged rabid wolf"
+  },
+  {
+   "id": 2437,
+   "name": "iks yapunac"
+  },
+  {
+   "id": 2447,
+   "name": "bulltaur brute"
+  },
+  {
+   "id": 2448,
+   "name": "bulltaur alchemist"
+  },
+  {
+   "id": 2449,
+   "name": "bulltaur forgepriest"
+  },
+  {
+   "id": 2456,
+   "name": "dragolisk"
+  },
+  {
+   "id": 2458,
+   "name": "wardragon"
+  },
+  {
+   "id": 2459,
+   "name": "mega dragon"
+  },
+  {
+   "id": 2460,
+   "name": "mitmah scout"
+  },
+  {
+   "id": 2461,
+   "name": "mitmah seer"
+  },
+  {
+   "id": 2531,
+   "name": "nibblemaw"
+  },
+  {
+   "id": 2533,
+   "name": "candy floss elemental"
+  },
+  {
+   "id": 2534,
+   "name": "goggle cake"
+  },
+  {
+   "id": 2535,
+   "name": "candy horror"
+  },
+  {
+   "id": 2538,
+   "name": "rootthing bug tracker"
+  },
+  {
+   "id": 2539,
+   "name": "rootthing amber shaper"
+  },
+  {
+   "id": 2540,
+   "name": "rootthing nutshell"
+  },
+  {
+   "id": 2541,
+   "name": "quara raider"
+  },
+  {
+   "id": 2542,
+   "name": "quara plunderer"
+  },
+  {
+   "id": 2543,
+   "name": "quara looter"
+  },
+  {
+   "id": 2544,
+   "name": "wafer paper butterfly"
+  },
+  {
+   "id": 2547,
+   "name": "truffle"
+  },
+  {
+   "id": 2548,
+   "name": "sugar cube"
+  },
+  {
+   "id": 2549,
+   "name": "gingerbread man"
+  },
+  {
+   "id": 2550,
+   "name": "chocolate blob"
+  },
+  {
+   "id": 2551,
+   "name": "honey elemental"
+  },
+  {
+   "id": 2552,
+   "name": "angry sugar fairy"
+  },
+  {
+   "id": 2563,
+   "name": "truffle cook"
+  },
+  {
+   "id": 2565,
+   "name": "fruit drop"
+  },
+  {
+   "id": 2567,
+   "name": "sugar cube worker"
+  },
+  {
+   "id": 2568,
+   "name": "cream blob"
+  },
+  {
+   "id": 2599,
+   "name": "spellreaper inferniarch"
+  },
+  {
+   "id": 2600,
+   "name": "hellhunter inferniarch"
+  },
+  {
+   "id": 2601,
+   "name": "brinebrute inferniarch"
+  },
+  {
+   "id": 2602,
+   "name": "sineater inferniarch"
+  },
+  {
+   "id": 2603,
+   "name": "broodrider inferniarch"
+  },
+  {
+   "id": 2604,
+   "name": "gorger inferniarch"
+  },
+  {
+   "id": 2636,
+   "name": "monk's apparition"
+  },
+  {
+   "id": 2639,
+   "name": "ink splash"
+  },
+  {
+   "id": 2664,
+   "name": "norcferatu heartless"
+  },
+  {
+   "id": 2665,
+   "name": "varg"
+  },
+  {
+   "id": 2666,
+   "name": "norcferatu nightweaver"
+  },
+  {
+   "id": 2667,
+   "name": "dworc shadowstalker"
+  },
+  {
+   "id": 2668,
+   "name": "orclops bloodbreaker"
+  },
+  {
+   "id": 2669,
+   "name": "gloom maw"
+  },
+  {
+   "id": 2670,
+   "name": "cinder wyrmling"
+  },
+  {
+   "id": 2671,
+   "name": "bramble wyrmling"
+  },
+  {
+   "id": 2672,
+   "name": "headwalker"
+  },
+  {
+   "id": 2673,
+   "name": "bluebeak"
+  },
+  {
+   "id": 2674,
+   "name": "hawk hopper"
+  },
+  {
+   "id": 2675,
+   "name": "shell drake"
+  },
+  {
+   "id": 2677,
+   "name": "crusader"
+  },
+  {
+   "id": 2678,
+   "name": "lion hydra"
+  },
+  {
+   "id": 2708,
+   "name": "corrupted ghost"
+  },
+  {
+   "id": 2709,
+   "name": "corrupted skeleton"
+  },
+  {
+   "id": 2750,
+   "name": "raubritter skirmisher"
+  },
+  {
+   "id": 2751,
+   "name": "raubritter marksman"
+  },
+  {
+   "id": 2752,
+   "name": "raubritter chastener"
+  },
+  {
+   "id": 2757,
+   "name": "cyclursus"
+  },
+  {
+   "id": 2758,
+   "name": "crypt fiend"
+  },
+  {
+   "id": 2759,
+   "name": "walking dread"
+  },
+  {
+   "id": 2760,
+   "name": "crypt construct"
+  },
+  {
+   "id": 2762,
+   "name": "haunted hunter"
+  },
+  {
+   "id": 2763,
+   "name": "creepy crawler"
+  },
+  {
+   "id": 2764,
+   "name": "night harpy"
+  },
+  {
+   "id": 2765,
+   "name": "roaming dread"
+  },
+  {
+   "id": 2766,
+   "name": "crypt mage"
+  },
+  {
+   "id": 2774,
+   "name": "stag"
+  },
+  {
+   "id": 2775,
+   "name": "imperial"
+  },
+  {
+   "id": 2776,
+   "name": "pirate navigator"
+  },
+  {
+   "id": 2777,
+   "name": "pirate gunner"
+  },
+  {
+   "id": 2778,
+   "name": "pirate cook"
+  },
+  {
+   "id": 2779,
+   "name": "pirate quartermaster"
+  },
+  {
+   "id": 2780,
+   "name": "sea captain"
+  },
+  {
+   "id": 2781,
+   "name": "lizard henchman"
+  },
+  {
+   "id": 2782,
+   "name": "lizard magician"
+  },
+  {
+   "id": 2783,
+   "name": "lizard swordmaster"
+  },
+  {
+   "id": 2784,
+   "name": "lizard executioner"
+  },
+  {
+   "id": 2785,
+   "name": "lizard commander"
+  },
+  {
+   "id": 2786,
+   "name": "infernoid blob"
+  },
+  {
+   "id": 2787,
+   "name": "infernoid hound"
+  },
+  {
+   "id": 2788,
+   "name": "infernoid soul"
+  },
+  {
+   "id": 2789,
+   "name": "infernoid spiritual"
+  },
+  {
+   "id": 2802,
+   "name": "winged jaracal"
+  },
+  {
+   "id": 2803,
+   "name": "iceplume strider"
+  },
+  {
+   "id": 2804,
+   "name": "silverfrost sentinel"
+  },
+  {
+   "id": 2805,
+   "name": "true feverbloom asura"
+  },
+  {
+   "id": 2839,
+   "name": "radiant warden"
+  },
+  {
+   "id": 2840,
+   "name": "devoted radiant warden"
+  },
+  {
+   "id": 2841,
+   "name": "radiant paragon"
+  },
+  {
+   "id": 2842,
+   "name": "devoted radiant paragon"
+  },
+  {
+   "id": 2843,
+   "name": "radiant acolyte"
+  },
+  {
+   "id": 2844,
+   "name": "devoted radiant acolyte"
+  },
+  {
+   "id": 2845,
+   "name": "radiant templar"
+  },
+  {
+   "id": 2846,
+   "name": "devoted radiant templar"
+  },
+  {
+   "id": 2847,
+   "name": "radiant inquisitor"
+  },
+  {
+   "id": 2848,
+   "name": "devoted radiant inquisitor"
+  },
+  {
+   "id": 2849,
+   "name": "radiant zealot"
+  },
+  {
+   "id": 2850,
+   "name": "devoted radiant zealot"
+  },
+  {
+   "id": 2851,
+   "name": "moonspawn blightspitter"
+  },
+  {
+   "id": 2852,
+   "name": "moonspawn oozecrown"
+  },
+  {
+   "id": 2856,
+   "name": "jaracal"
+  },
+  {
+   "id": 2857,
+   "name": "moonstone excavator"
+  },
+  {
+   "id": 2858,
+   "name": "moonstone overseer"
+  },
+  {
+   "id": 2883,
+   "name": "omega bulwark"
+  },
+  {
+   "id": 2884,
+   "name": "omega bastion"
+  },
+  {
+   "id": 2885,
+   "name": "omega battler"
+  },
+  {
+   "id": 2886,
+   "name": "omega moonbreaker"
+  },
+  {
+   "id": 2887,
+   "name": "omega cinderflayer"
+  },
+  {
+   "id": 2888,
+   "name": "omega rampart"
+  },
+  {
+   "id": 2896,
+   "name": "giant rat"
+  },
+  {
+   "id": 2897,
+   "name": "greedcarrier rat"
+  },
+  {
+   "id": 2898,
+   "name": "hoarder rat"
+  },
+  {
+   "id": 2899,
+   "name": "greed elemental"
+  },
+  {
+   "id": 2900,
+   "name": "greedweaver"
+  },
+  {
+   "id": 2901,
+   "name": "greater greed"
+  }
+ ],
+ "achievement": [
+  {
+   "id": 2,
+   "name": "Chorister"
+  },
+  {
+   "id": 3,
+   "name": "The Milkman"
+  },
+  {
+   "id": 4,
+   "name": "Vive la Resistance"
+  },
+  {
+   "id": 5,
+   "name": "Culinary Master"
+  },
+  {
+   "id": 10,
+   "name": "Nightmare Knight"
+  },
+  {
+   "id": 11,
+   "name": "Bone Brother"
+  },
+  {
+   "id": 12,
+   "name": "Blessed!"
+  },
+  {
+   "id": 13,
+   "name": "Recognised Trader"
+  },
+  {
+   "id": 15,
+   "name": "Lord of the Elements"
+  },
+  {
+   "id": 16,
+   "name": "Beach Tamer"
+  },
+  {
+   "id": 17,
+   "name": "Follower of Azerus"
+  },
+  {
+   "id": 18,
+   "name": "Follower of Palimuth"
+  },
+  {
+   "id": 19,
+   "name": "Elite Hunter"
+  },
+  {
+   "id": 20,
+   "name": "Huntsman"
+  },
+  {
+   "id": 21,
+   "name": "Passionate Kisser"
+  },
+  {
+   "id": 22,
+   "name": "Top AVIN Agent"
+  },
+  {
+   "id": 23,
+   "name": "Top CGB Agent"
+  },
+  {
+   "id": 24,
+   "name": "Top TBI Agent"
+  },
+  {
+   "id": 25,
+   "name": "Secret Agent"
+  },
+  {
+   "id": 26,
+   "name": "Golem in the Gears"
+  },
+  {
+   "id": 29,
+   "name": "Friend of the Apes"
+  },
+  {
+   "id": 31,
+   "name": "Marid Ally"
+  },
+  {
+   "id": 32,
+   "name": "Efreet Ally"
+  },
+  {
+   "id": 33,
+   "name": "Lucid Dreamer"
+  },
+  {
+   "id": 34,
+   "name": "Explorer"
+  },
+  {
+   "id": 35,
+   "name": "Sea Scout"
+  },
+  {
+   "id": 37,
+   "name": "Bearhugger"
+  },
+  {
+   "id": 38,
+   "name": "Ghostwhisperer"
+  },
+  {
+   "id": 39,
+   "name": "Animal Activist"
+  },
+  {
+   "id": 40,
+   "name": "Honorary Barbarian"
+  },
+  {
+   "id": 41,
+   "name": "High Inquisitor"
+  },
+  {
+   "id": 43,
+   "name": "King Tibianus Fan"
+  },
+  {
+   "id": 44,
+   "name": "Just in Time"
+  },
+  {
+   "id": 45,
+   "name": "Perfect Fool"
+  },
+  {
+   "id": 46,
+   "name": "Mathemagician"
+  },
+  {
+   "id": 47,
+   "name": "Archpostman"
+  },
+  {
+   "id": 48,
+   "name": "Matchmaker"
+  },
+  {
+   "id": 51,
+   "name": "Master Thief"
+  },
+  {
+   "id": 52,
+   "name": "Amateur Actor"
+  },
+  {
+   "id": 53,
+   "name": "Scrapper"
+  },
+  {
+   "id": 54,
+   "name": "Greenhorn"
+  },
+  {
+   "id": 55,
+   "name": "Warlord of Svargrond"
+  },
+  {
+   "id": 57,
+   "name": "Annihilator"
+  },
+  {
+   "id": 58,
+   "name": "Master of the Nexus"
+  },
+  {
+   "id": 59,
+   "name": "Talented Dancer"
+  },
+  {
+   "id": 60,
+   "name": "Allow Cookies?"
+  },
+  {
+   "id": 61,
+   "name": "Ruthless"
+  },
+  {
+   "id": 62,
+   "name": "Champion of Chazorai"
+  },
+  {
+   "id": 111,
+   "name": "Demonic Barkeeper"
+  },
+  {
+   "id": 113,
+   "name": "Number of the Beast"
+  },
+  {
+   "id": 114,
+   "name": "I Need a Hug"
+  },
+  {
+   "id": 115,
+   "name": "Slim Chance"
+  },
+  {
+   "id": 121,
+   "name": "Rollercoaster"
+  },
+  {
+   "id": 123,
+   "name": "Berserker"
+  },
+  {
+   "id": 124,
+   "name": "Mastermind"
+  },
+  {
+   "id": 125,
+   "name": "Sharpshooter"
+  },
+  {
+   "id": 142,
+   "name": "Godslayer"
+  },
+  {
+   "id": 146,
+   "name": "Swift Death"
+  },
+  {
+   "id": 147,
+   "name": "Brutal Politeness"
+  },
+  {
+   "id": 148,
+   "name": "Life on the Streets"
+  },
+  {
+   "id": 149,
+   "name": "Skull and Bones"
+  },
+  {
+   "id": 150,
+   "name": "Nightmare Walker"
+  },
+  {
+   "id": 151,
+   "name": "Exemplary Citizen"
+  },
+  {
+   "id": 152,
+   "name": "Demonbane"
+  },
+  {
+   "id": 153,
+   "name": "Of Wolves and Bears"
+  },
+  {
+   "id": 154,
+   "name": "Hunting with Style"
+  },
+  {
+   "id": 155,
+   "name": "Fool at Heart"
+  },
+  {
+   "id": 156,
+   "name": "In Shining Armor"
+  },
+  {
+   "id": 157,
+   "name": "Aristocrat"
+  },
+  {
+   "id": 158,
+   "name": "Out in the Snowstorm"
+  },
+  {
+   "id": 159,
+   "name": "One Thousand and One"
+  },
+  {
+   "id": 160,
+   "name": "Swashbuckler"
+  },
+  {
+   "id": 161,
+   "name": "Way of the Shaman"
+  },
+  {
+   "id": 162,
+   "name": "Ritualist"
+  },
+  {
+   "id": 163,
+   "name": "Master of War"
+  },
+  {
+   "id": 164,
+   "name": "Wild Warrior"
+  },
+  {
+   "id": 165,
+   "name": "Peazzekeeper"
+  },
+  {
+   "id": 166,
+   "name": "Yalahari of Wisdom"
+  },
+  {
+   "id": 167,
+   "name": "Yalahari of Power"
+  },
+  {
+   "id": 168,
+   "name": "Piece of Cake"
+  },
+  {
+   "id": 169,
+   "name": "Alumni"
+  },
+  {
+   "id": 170,
+   "name": "Warlock"
+  },
+  {
+   "id": 172,
+   "name": "Guinea Pig"
+  },
+  {
+   "id": 173,
+   "name": "Merry Adventures"
+  },
+  {
+   "id": 174,
+   "name": "Afraid of no Ghost!"
+  },
+  {
+   "id": 191,
+   "name": "Hidden Powers"
+  },
+  {
+   "id": 218,
+   "name": "Beak Doctor"
+  },
+  {
+   "id": 219,
+   "name": "Mystic Fabric Magic"
+  },
+  {
+   "id": 221,
+   "name": "Arachnoise"
+  },
+  {
+   "id": 222,
+   "name": "Rootless Behaviour"
+  },
+  {
+   "id": 223,
+   "name": "Twisted Mutation"
+  },
+  {
+   "id": 224,
+   "name": "Beautiful Agony"
+  },
+  {
+   "id": 225,
+   "name": "Scorched Flames"
+  },
+  {
+   "id": 226,
+   "name": "Crawling Death"
+  },
+  {
+   "id": 227,
+   "name": "The Serpent's Bride"
+  },
+  {
+   "id": 228,
+   "name": "No More Hiding"
+  },
+  {
+   "id": 229,
+   "name": "The Gates of Hell"
+  },
+  {
+   "id": 230,
+   "name": "The Drowned Sea God"
+  },
+  {
+   "id": 231,
+   "name": "Spareribs for Dinner"
+  },
+  {
+   "id": 232,
+   "name": "Breaking the Ice"
+  },
+  {
+   "id": 233,
+   "name": "Just Cracked Me Up!"
+  },
+  {
+   "id": 234,
+   "name": "Something Smells"
+  },
+  {
+   "id": 235,
+   "name": "Meat Skewer"
+  },
+  {
+   "id": 236,
+   "name": "One Less"
+  },
+  {
+   "id": 237,
+   "name": "Hissing Downfall"
+  },
+  {
+   "id": 238,
+   "name": "Choking on Her Venom"
+  },
+  {
+   "id": 239,
+   "name": "Blood-Red Snapper"
+  },
+  {
+   "id": 240,
+   "name": "Back into the Abyss"
+  },
+  {
+   "id": 242,
+   "name": "Honest Finder"
+  },
+  {
+   "id": 249,
+   "name": "Desert Fisher"
+  },
+  {
+   "id": 251,
+   "name": "Dog Sitter"
+  },
+  {
+   "id": 252,
+   "name": "Ice Harvester"
+  },
+  {
+   "id": 254,
+   "name": "Chest Robber"
+  },
+  {
+   "id": 255,
+   "name": "Down the Drain"
+  },
+  {
+   "id": 256,
+   "name": "Fire from the Earth"
+  },
+  {
+   "id": 257,
+   "name": "Minor Disturbance"
+  },
+  {
+   "id": 258,
+   "name": "Dazzler"
+  },
+  {
+   "id": 259,
+   "name": "Hive Blinder"
+  },
+  {
+   "id": 260,
+   "name": "Hickup"
+  },
+  {
+   "id": 261,
+   "name": "Heartburn"
+  },
+  {
+   "id": 262,
+   "name": "Stomach Ulcer"
+  },
+  {
+   "id": 263,
+   "name": "Planter"
+  },
+  {
+   "id": 264,
+   "name": "Pimple"
+  },
+  {
+   "id": 265,
+   "name": "Suppressor"
+  },
+  {
+   "id": 266,
+   "name": "Gatherer"
+  },
+  {
+   "id": 267,
+   "name": "Supplier"
+  },
+  {
+   "id": 268,
+   "name": "Chitin Bane"
+  },
+  {
+   "id": 269,
+   "name": "Guard Killer"
+  },
+  {
+   "id": 270,
+   "name": "Hive Infiltrator"
+  },
+  {
+   "id": 271,
+   "name": "Exterminator"
+  },
+  {
+   "id": 272,
+   "name": "Headache"
+  },
+  {
+   "id": 273,
+   "name": "Confusion"
+  },
+  {
+   "id": 274,
+   "name": "Manic"
+  },
+  {
+   "id": 277,
+   "name": "Si, Ariki!"
+  },
+  {
+   "id": 278,
+   "name": "Guardian Downfall"
+  },
+  {
+   "id": 279,
+   "name": "Death Song"
+  },
+  {
+   "id": 280,
+   "name": "Depth Dwellers"
+  },
+  {
+   "id": 282,
+   "name": "Spolium Profundis"
+  },
+  {
+   "id": 283,
+   "name": "Bane of the Hive"
+  },
+  {
+   "id": 285,
+   "name": "Hive War Veteran"
+  },
+  {
+   "id": 286,
+   "name": "Hive Fighter"
+  },
+  {
+   "id": 287,
+   "name": "Howly Silence"
+  },
+  {
+   "id": 288,
+   "name": "Dream's Over"
+  },
+  {
+   "id": 289,
+   "name": "Zzztill Zzztanding!"
+  },
+  {
+   "id": 290,
+   "name": "Stepped on a Big Toe"
+  },
+  {
+   "id": 291,
+   "name": "Kapow!"
+  },
+  {
+   "id": 292,
+   "name": "Enter zze Draken!"
+  },
+  {
+   "id": 293,
+   "name": "King of the Ring"
+  },
+  {
+   "id": 294,
+   "name": "Back from the Dead"
+  },
+  {
+   "id": 298,
+   "name": "Nestling"
+  },
+  {
+   "id": 299,
+   "name": "Becoming a Bigfoot"
+  },
+  {
+   "id": 300,
+   "name": "Gnome Little Helper"
+  },
+  {
+   "id": 301,
+   "name": "Gnome Friend"
+  },
+  {
+   "id": 302,
+   "name": "Gnomelike"
+  },
+  {
+   "id": 303,
+   "name": "Honorary Gnome"
+  },
+  {
+   "id": 304,
+   "name": "Crystals in Love"
+  },
+  {
+   "id": 305,
+   "name": "Substitute Tinker"
+  },
+  {
+   "id": 306,
+   "name": "Spore Hunter"
+  },
+  {
+   "id": 307,
+   "name": "Grinding Again"
+  },
+  {
+   "id": 309,
+   "name": "Crystal Keeper"
+  },
+  {
+   "id": 310,
+   "name": "Call Me Sparky"
+  },
+  {
+   "id": 311,
+   "name": "One Foot Vs. Many"
+  },
+  {
+   "id": 312,
+   "name": "The Picky Pig"
+  },
+  {
+   "id": 320,
+   "name": "Funghitastic"
+  },
+  {
+   "id": 321,
+   "name": "Crystal Clear"
+  },
+  {
+   "id": 322,
+   "name": "Gnomish Art of War"
+  },
+  {
+   "id": 326,
+   "name": "Gravedigger"
+  },
+  {
+   "id": 328,
+   "name": "Umbral Swordsman"
+  },
+  {
+   "id": 331,
+   "name": "Cave Completionist"
+  },
+  {
+   "id": 332,
+   "name": "Umbral Bladelord"
+  },
+  {
+   "id": 333,
+   "name": "Umbral Headsman"
+  },
+  {
+   "id": 334,
+   "name": "Umbral Executioner"
+  },
+  {
+   "id": 335,
+   "name": "Umbral Brawler"
+  },
+  {
+   "id": 336,
+   "name": "Umbral Berserker"
+  },
+  {
+   "id": 337,
+   "name": "Umbral Archer"
+  },
+  {
+   "id": 338,
+   "name": "Umbral Marksman"
+  },
+  {
+   "id": 339,
+   "name": "Umbral Harbinger"
+  },
+  {
+   "id": 340,
+   "name": "Umbral Master"
+  },
+  {
+   "id": 342,
+   "name": "Luring Silence"
+  },
+  {
+   "id": 343,
+   "name": "Never Surrender"
+  },
+  {
+   "id": 344,
+   "name": "Dream Wright"
+  },
+  {
+   "id": 345,
+   "name": "Ending the Horror"
+  },
+  {
+   "id": 346,
+   "name": "Sleepwalking"
+  },
+  {
+   "id": 347,
+   "name": "Dream Warden"
+  },
+  {
+   "id": 348,
+   "name": "Prison Break"
+  },
+  {
+   "id": 349,
+   "name": "Noblesse Obliterated"
+  },
+  {
+   "id": 350,
+   "name": "Elementary, My Dear"
+  },
+  {
+   "id": 351,
+   "name": "Rathleton Commoner"
+  },
+  {
+   "id": 352,
+   "name": "Rathleton Inhabitant"
+  },
+  {
+   "id": 353,
+   "name": "Rathleton Citizen"
+  },
+  {
+   "id": 355,
+   "name": "Glooth Engineer"
+  },
+  {
+   "id": 357,
+   "name": "Seasoned Adventurer"
+  },
+  {
+   "id": 358,
+   "name": "Mind the Step!"
+  },
+  {
+   "id": 359,
+   "name": "Rathleton Squire"
+  },
+  {
+   "id": 360,
+   "name": "The Professor's Nut"
+  },
+  {
+   "id": 366,
+   "name": "Publicity"
+  },
+  {
+   "id": 367,
+   "name": "Snake Charmer"
+  },
+  {
+   "id": 370,
+   "name": "Little Ball of Wool"
+  },
+  {
+   "id": 371,
+   "name": "Luminous Kitty"
+  },
+  {
+   "id": 372,
+   "name": "The Right Tone"
+  },
+  {
+   "id": 373,
+   "name": "Loyal Lad"
+  },
+  {
+   "id": 374,
+   "name": "Dragon Mimicry"
+  },
+  {
+   "id": 375,
+   "name": "Scales and Tail"
+  },
+  {
+   "id": 376,
+   "name": "Fata Morgana"
+  },
+  {
+   "id": 377,
+   "name": "Fabled Construction"
+  },
+  {
+   "id": 378,
+   "name": "Mind the Dog!"
+  },
+  {
+   "id": 379,
+   "name": "Magnetised"
+  },
+  {
+   "id": 380,
+   "name": "Golden Sands"
+  },
+  {
+   "id": 381,
+   "name": "Friend of Elves"
+  },
+  {
+   "id": 382,
+   "name": "Lovely Dots"
+  },
+  {
+   "id": 383,
+   "name": "Way to Hell"
+  },
+  {
+   "id": 384,
+   "name": "Beneath the Sea"
+  },
+  {
+   "id": 385,
+   "name": "Starless Night"
+  },
+  {
+   "id": 386,
+   "name": "Lion King"
+  },
+  {
+   "id": 387,
+   "name": "Pecking Order"
+  },
+  {
+   "id": 388,
+   "name": "Pig-Headed"
+  },
+  {
+   "id": 389,
+   "name": "Personal Nightmare"
+  },
+  {
+   "id": 390,
+   "name": "Thick-Skinned"
+  },
+  {
+   "id": 391,
+   "name": "Chequered Teddy"
+  },
+  {
+   "id": 392,
+   "name": "Blacknailed"
+  },
+  {
+   "id": 393,
+   "name": "Slugging Around"
+  },
+  {
+   "id": 394,
+   "name": "Knock on Wood"
+  },
+  {
+   "id": 395,
+   "name": "Fried Shrimp"
+  },
+  {
+   "id": 396,
+   "name": "Out of the Stone Age"
+  },
+  {
+   "id": 397,
+   "name": "Stuntman"
+  },
+  {
+   "id": 398,
+   "name": "Gear Up"
+  },
+  {
+   "id": 399,
+   "name": "Bearbaiting"
+  },
+  {
+   "id": 400,
+   "name": "Lucky Horseshoe"
+  },
+  {
+   "id": 401,
+   "name": "Swamp Beast"
+  },
+  {
+   "id": 402,
+   "name": "Spin-Off"
+  },
+  {
+   "id": 403,
+   "name": "Icy Glare"
+  },
+  {
+   "id": 404,
+   "name": "Cartography 101"
+  },
+  {
+   "id": 408,
+   "name": "Rift Warrior"
+  },
+  {
+   "id": 410,
+   "name": "Hat Hunter"
+  },
+  {
+   "id": 411,
+   "name": "Ogre Chef"
+  },
+  {
+   "id": 412,
+   "name": "The Call of the Wild"
+  },
+  {
+   "id": 413,
+   "name": "Ender of the End"
+  },
+  {
+   "id": 414,
+   "name": "Vortex Tamer"
+  },
+  {
+   "id": 415,
+   "name": "Rhino Rider"
+  },
+  {
+   "id": 419,
+   "name": "Reason to Celebrate"
+  },
+  {
+   "id": 420,
+   "name": "Toothfairy Assistant"
+  },
+  {
+   "id": 422,
+   "name": "Corruption Contained"
+  },
+  {
+   "id": 430,
+   "name": "Little Adventure"
+  },
+  {
+   "id": 432,
+   "name": "Contender"
+  },
+  {
+   "id": 434,
+   "name": "Skilled Hunter"
+  },
+  {
+   "id": 436,
+   "name": "Hunting Permit"
+  },
+  {
+   "id": 437,
+   "name": "Over the Moon"
+  },
+  {
+   "id": 438,
+   "name": "His Days are Counted"
+  },
+  {
+   "id": 439,
+   "name": "Duked It Out"
+  },
+  {
+   "id": 440,
+   "name": "Buried the Baron"
+  },
+  {
+   "id": 441,
+   "name": "Death in the Depths"
+  },
+  {
+   "id": 442,
+   "name": "Scourge of Scarabs"
+  },
+  {
+   "id": 443,
+   "name": "Cobbled and Patched"
+  },
+  {
+   "id": 444,
+   "name": "Up the Molehill"
+  },
+  {
+   "id": 447,
+   "name": "Elven Woods"
+  },
+  {
+   "id": 448,
+   "name": "Long Live the Queen"
+  },
+  {
+   "id": 449,
+   "name": "Stronghold of Edron"
+  },
+  {
+   "id": 450,
+   "name": "Dwarven Mines"
+  },
+  {
+   "id": 451,
+   "name": "All Hail the King"
+  },
+  {
+   "id": 452,
+   "name": "Jewel in the Swamp"
+  },
+  {
+   "id": 453,
+   "name": "The Ogre Steppe"
+  },
+  {
+   "id": 454,
+   "name": "Realms of Dreams"
+  },
+  {
+   "id": 455,
+   "name": "Mummy's Dearest"
+  },
+  {
+   "id": 456,
+   "name": "Daraman's Footsteps"
+  },
+  {
+   "id": 457,
+   "name": "King of the Jungle"
+  },
+  {
+   "id": 458,
+   "name": "Ancient Splendor"
+  },
+  {
+   "id": 459,
+   "name": "Liberty Bay Watch"
+  },
+  {
+   "id": 460,
+   "name": "Race to the Pole"
+  },
+  {
+   "id": 461,
+   "name": "Lizard Kingdom"
+  },
+  {
+   "id": 462,
+   "name": "Trip to the Beach"
+  },
+  {
+   "id": 463,
+   "name": "Glooth Punk"
+  },
+  {
+   "id": 464,
+   "name": "Twisted Dreams"
+  },
+  {
+   "id": 465,
+   "name": "Library Liberator"
+  },
+  {
+   "id": 468,
+   "name": "Bibliomaniac"
+  },
+  {
+   "id": 469,
+   "name": "Battle Mage"
+  },
+  {
+   "id": 470,
+   "name": "Widely Travelled"
+  },
+  {
+   "id": 471,
+   "name": "Running the Rift"
+  },
+  {
+   "id": 473,
+   "name": "Exalted Battle Mage"
+  },
+  {
+   "id": 476,
+   "name": "Keeper of the 7 Keys"
+  },
+  {
+   "id": 477,
+   "name": "Dream Warrior"
+  },
+  {
+   "id": 478,
+   "name": "Moth Whisperer"
+  },
+  {
+   "id": 479,
+   "name": "Lacewing Catcher"
+  },
+  {
+   "id": 480,
+   "name": "No Horse Open Sleigh"
+  },
+  {
+   "id": 481,
+   "name": "Raider in the Dark"
+  },
+  {
+   "id": 482,
+   "name": "Dream Catcher"
+  },
+  {
+   "id": 487,
+   "name": "Gryphon Rider"
+  },
+  {
+   "id": 489,
+   "name": "Sun and Sea"
+  },
+  {
+   "id": 493,
+   "name": "Inquisition's Hand"
+  },
+  {
+   "id": 494,
+   "name": "The Empire's Glory"
+  },
+  {
+   "id": 495,
+   "name": "Inquisition's Arm"
+  },
+  {
+   "id": 496,
+   "name": "Traditionalist"
+  },
+  {
+   "id": 497,
+   "name": "Do a Barrel Roll!"
+  },
+  {
+   "id": 501,
+   "name": "Nothing but Hot Air"
+  },
+  {
+   "id": 502,
+   "name": "Verminbane"
+  },
+  {
+   "id": 503,
+   "name": "Monsterhunter"
+  },
+  {
+   "id": 504,
+   "name": "Taskmaster"
+  },
+  {
+   "id": 505,
+   "name": "Mainstreet Nightmare"
+  },
+  {
+   "id": 506,
+   "name": "Falconer"
+  },
+  {
+   "id": 507,
+   "name": "Steppe Elegance"
+  },
+  {
+   "id": 508,
+   "name": "Beyonder"
+  },
+  {
+   "id": 510,
+   "name": "Drama in Darama"
+  },
+  {
+   "id": 512,
+   "name": "Lionheart"
+  },
+  {
+   "id": 514,
+   "name": "You Got Horse Power"
+  },
+  {
+   "id": 515,
+   "name": "Unleash the Beast"
+  },
+  {
+   "id": 516,
+   "name": "Well Roared, Lion!"
+  },
+  {
+   "id": 518,
+   "name": "Honorary Rascoohan"
+  },
+  {
+   "id": 519,
+   "name": "Release the Kraken"
+  },
+  {
+   "id": 524,
+   "name": "Knowledge Raider"
+  },
+  {
+   "id": 525,
+   "name": "Citizen of Issavi"
+  },
+  {
+   "id": 526,
+   "name": "King's Council"
+  },
+  {
+   "id": 527,
+   "name": "Hot on the Trail"
+  },
+  {
+   "id": 528,
+   "name": "Shell We Take a Ride"
+  },
+  {
+   "id": 529,
+   "name": "Phantastic!"
+  },
+  {
+   "id": 530,
+   "name": "Some Like It Hot"
+  },
+  {
+   "id": 532,
+   "name": "Sharp Dressed"
+  },
+  {
+   "id": 533,
+   "name": "Engine Driver"
+  },
+  {
+   "id": 534,
+   "name": "Friendly Fire"
+  },
+  {
+   "id": 535,
+   "name": "Wedding Planner"
+  },
+  {
+   "id": 536,
+   "name": "Beaver Away"
+  },
+  {
+   "id": 537,
+   "name": "Snake Pit"
+  },
+  {
+   "id": 538,
+   "name": "Royalty of Hazard"
+  },
+  {
+   "id": 539,
+   "name": "Measuring the World"
+  },
+  {
+   "id": 540,
+   "name": "Ripp-Ripp Hooray!"
+  },
+  {
+   "id": 541,
+   "name": "Warrior of the Iks"
+  },
+  {
+   "id": 542,
+   "name": "Mutagenius"
+  },
+  {
+   "id": 543,
+   "name": "Strangest Thing"
+  },
+  {
+   "id": 544,
+   "name": "Fully Decayed"
+  },
+  {
+   "id": 545,
+   "name": "Like Fox and Mouse"
+  },
+  {
+   "id": 546,
+   "name": "The Spirit of Purity"
+  },
+  {
+   "id": 547,
+   "name": "Museum Goer"
+  },
+  {
+   "id": 548,
+   "name": "Mystic Predator"
+  },
+  {
+   "id": 549,
+   "name": "The Rule of Raccool"
+  },
+  {
+   "id": 552,
+   "name": "I Wanna Fly Away"
+  },
+  {
+   "id": 553,
+   "name": "The Rootwalker"
+  },
+  {
+   "id": 554,
+   "name": "Soul Crusher"
+  },
+  {
+   "id": 555,
+   "name": "Inner Peace"
+  },
+  {
+   "id": 556,
+   "name": "Fiend Rider"
+  },
+  {
+   "id": 557,
+   "name": "Fiend Slayer"
+  },
+  {
+   "id": 558,
+   "name": "Tear the Toxic Veil"
+  },
+  {
+   "id": 559,
+   "name": "Hope of the Merudri"
+  },
+  {
+   "id": 560,
+   "name": "Umbral Redeemer"
+  },
+  {
+   "id": 561,
+   "name": "Hell Rider"
+  },
+  {
+   "id": 562,
+   "name": "Alpha Rider"
+  },
+  {
+   "id": 564,
+   "name": "The First of Many"
+  },
+  {
+   "id": 565,
+   "name": "A Well-Honed Arsenal"
+  },
+  {
+   "id": 566,
+   "name": "Arsenal of War"
+  },
+  {
+   "id": 568,
+   "name": "Bat Person"
+  },
+  {
+   "id": 569,
+   "name": "Illuminator"
+  },
+  {
+   "id": 570,
+   "name": "Power of Words"
+  },
+  {
+   "id": 572,
+   "name": "Errand Runner"
+  },
+  {
+   "id": 573,
+   "name": "Workhorse"
+  },
+  {
+   "id": 574,
+   "name": "Taskaholic"
+  },
+  {
+   "id": 575,
+   "name": "Pest Control"
+  },
+  {
+   "id": 577,
+   "name": "Bastard"
+  },
+  {
+   "id": 581,
+   "name": "Feral Trapper"
+  },
+  {
+   "id": 583,
+   "name": "Stakeholder"
+  },
+  {
+   "id": 584,
+   "name": "Principled"
+  },
+  {
+   "id": 585,
+   "name": "A reliable Friend"
+  },
+  {
+   "id": 586,
+   "name": "Echo Initiate"
+  },
+  {
+   "id": 587,
+   "name": "Echo Hunter"
+  },
+  {
+   "id": 588,
+   "name": "Echo Walker"
+  },
+  {
+   "id": 592,
+   "name": "Six Steps Ahead"
+  },
+  {
+   "id": 593,
+   "name": "Radiant Nimbus"
+  },
+  {
+   "id": 594,
+   "name": "Amati's Echo"
+  },
+  {
+   "id": 595,
+   "name": "Enlightened, Indeed"
+  },
+  {
+   "id": 596,
+   "name": "Aye-aye, Captain!"
+  },
+  {
+   "id": 597,
+   "name": "Rubber Ducking"
+  },
+  {
+   "id": 616,
+   "name": "Sail Away!"
+  },
+  {
+   "id": 618,
+   "name": "Forged in Conflict"
+  },
+  {
+   "id": 619,
+   "name": "Ratvocat"
+  },
+  {
+   "id": 620,
+   "name": "Feeling Lucky"
+  },
+  {
+   "id": 621,
+   "name": "Just One More"
+  },
+  {
+   "id": 623,
+   "name": "Enemy Mine"
+  },
+  {
+   "id": 624,
+   "name": "Omega Knight"
+  },
+  {
+   "id": 630,
+   "name": "Riding in Style"
+  },
+  {
+   "id": 631,
+   "name": "Riding in Luxury"
+  },
+  {
+   "id": 632,
+   "name": "Riding in Prestige"
+  },
+  {
+   "id": 633,
+   "name": "Rat Pack"
+  },
+  {
+   "id": 640,
+   "name": "Party in the Saddle"
+  },
+  {
+   "id": 641,
+   "name": "Eight Legs to Party"
+  }
+ ],
+ "boss": [
+  {
+   "id": 46,
+   "name": "Black Knight"
+  },
+  {
+   "id": 84,
+   "name": "Morguthis"
+  },
+  {
+   "id": 85,
+   "name": "Vashresamun"
+  },
+  {
+   "id": 86,
+   "name": "Mahrdis"
+  },
+  {
+   "id": 87,
+   "name": "Dipthrah"
+  },
+  {
+   "id": 88,
+   "name": "Rahemos"
+  },
+  {
+   "id": 89,
+   "name": "Thalas"
+  },
+  {
+   "id": 90,
+   "name": "Omruc"
+  },
+  {
+   "id": 91,
+   "name": "Ashmunrah"
+  },
+  {
+   "id": 201,
+   "name": "Orshabaal"
+  },
+  {
+   "id": 202,
+   "name": "The Horned Fox"
+  },
+  {
+   "id": 203,
+   "name": "Dharalion"
+  },
+  {
+   "id": 204,
+   "name": "Demodras"
+  },
+  {
+   "id": 205,
+   "name": "Grorlam"
+  },
+  {
+   "id": 206,
+   "name": "Fernfang"
+  },
+  {
+   "id": 207,
+   "name": "General Murius"
+  },
+  {
+   "id": 208,
+   "name": "The Old Widow"
+  },
+  {
+   "id": 209,
+   "name": "Necropharus"
+  },
+  {
+   "id": 210,
+   "name": "The Evil Eye"
+  },
+  {
+   "id": 229,
+   "name": "Morgaroth"
+  },
+  {
+   "id": 231,
+   "name": "Ferumbras"
+  },
+  {
+   "id": 272,
+   "name": "Lethal Lissy"
+  },
+  {
+   "id": 273,
+   "name": "Ron the Ripper"
+  },
+  {
+   "id": 274,
+   "name": "Brutus Bloodbeard"
+  },
+  {
+   "id": 275,
+   "name": "Deadeye Devious"
+  },
+  {
+   "id": 276,
+   "name": "Tiquandas Revenge"
+  },
+  {
+   "id": 280,
+   "name": "Thul"
+  },
+  {
+   "id": 300,
+   "name": "The Plasmother"
+  },
+  {
+   "id": 301,
+   "name": "The Handmaiden"
+  },
+  {
+   "id": 302,
+   "name": "Dracola"
+  },
+  {
+   "id": 303,
+   "name": "Mr. Punish"
+  },
+  {
+   "id": 304,
+   "name": "The Imperor"
+  },
+  {
+   "id": 305,
+   "name": "Massacre"
+  },
+  {
+   "id": 306,
+   "name": "Countess Sorrow"
+  },
+  {
+   "id": 307,
+   "name": "Munster"
+  },
+  {
+   "id": 309,
+   "name": "Apprentice Sheng"
+  },
+  {
+   "id": 312,
+   "name": "Ghazbaran"
+  },
+  {
+   "id": 336,
+   "name": "Yakchal"
+  },
+  {
+   "id": 338,
+   "name": "Man in the Cave"
+  },
+  {
+   "id": 373,
+   "name": "The Abomination"
+  },
+  {
+   "id": 375,
+   "name": "Koshei the Deathless"
+  },
+  {
+   "id": 380,
+   "name": "Mad Technomancer"
+  },
+  {
+   "id": 403,
+   "name": "Hellgorak"
+  },
+  {
+   "id": 414,
+   "name": "Madareth"
+  },
+  {
+   "id": 415,
+   "name": "Ushuriel"
+  },
+  {
+   "id": 416,
+   "name": "Golgordan"
+  },
+  {
+   "id": 417,
+   "name": "Latrivan"
+  },
+  {
+   "id": 418,
+   "name": "Annihilon"
+  },
+  {
+   "id": 419,
+   "name": "Warlord Ruzad"
+  },
+  {
+   "id": 420,
+   "name": "The Frog Prince"
+  },
+  {
+   "id": 421,
+   "name": "Zarabustor"
+  },
+  {
+   "id": 422,
+   "name": "The Old Whopper"
+  },
+  {
+   "id": 423,
+   "name": "The Big Bad One"
+  },
+  {
+   "id": 424,
+   "name": "Foreman Kneebiter"
+  },
+  {
+   "id": 425,
+   "name": "Hairman the Huge"
+  },
+  {
+   "id": 426,
+   "name": "Gravelord Oshuran"
+  },
+  {
+   "id": 427,
+   "name": "Yaga the Crone"
+  },
+  {
+   "id": 428,
+   "name": "Xenia"
+  },
+  {
+   "id": 429,
+   "name": "High Templar Cobrass"
+  },
+  {
+   "id": 430,
+   "name": "Captain Jones"
+  },
+  {
+   "id": 431,
+   "name": "Grandfather Tridian"
+  },
+  {
+   "id": 432,
+   "name": "Big Boss Trolliver"
+  },
+  {
+   "id": 434,
+   "name": "Zugurosh"
+  },
+  {
+   "id": 435,
+   "name": "Rukor Zad"
+  },
+  {
+   "id": 436,
+   "name": "Smuggler Baron Silvertoe"
+  },
+  {
+   "id": 440,
+   "name": "Barbaria"
+  },
+  {
+   "id": 441,
+   "name": "Stonecracker"
+  },
+  {
+   "id": 443,
+   "name": "The Count"
+  },
+  {
+   "id": 444,
+   "name": "The Weakened Count"
+  },
+  {
+   "id": 445,
+   "name": "Ungreez"
+  },
+  {
+   "id": 449,
+   "name": "Fire Overlord"
+  },
+  {
+   "id": 450,
+   "name": "Ice Overlord"
+  },
+  {
+   "id": 451,
+   "name": "Earth Overlord"
+  },
+  {
+   "id": 452,
+   "name": "Energy Overlord"
+  },
+  {
+   "id": 454,
+   "name": "Lord of the Elements"
+  },
+  {
+   "id": 459,
+   "name": "Rotworm Queen"
+  },
+  {
+   "id": 466,
+   "name": "The Mutated Pumpkin"
+  },
+  {
+   "id": 475,
+   "name": "Zevelon Duskbringer"
+  },
+  {
+   "id": 476,
+   "name": "Sir Valorcrest"
+  },
+  {
+   "id": 477,
+   "name": "Diblis the Fair"
+  },
+  {
+   "id": 478,
+   "name": "Arachir the Ancient One"
+  },
+  {
+   "id": 479,
+   "name": "Boreth"
+  },
+  {
+   "id": 480,
+   "name": "Arthei"
+  },
+  {
+   "id": 481,
+   "name": "Marziel"
+  },
+  {
+   "id": 482,
+   "name": "Lersatio"
+  },
+  {
+   "id": 484,
+   "name": "Diseased Fred"
+  },
+  {
+   "id": 485,
+   "name": "Diseased Bill"
+  },
+  {
+   "id": 486,
+   "name": "Diseased Dan"
+  },
+  {
+   "id": 487,
+   "name": "Morik the Gladiator"
+  },
+  {
+   "id": 489,
+   "name": "Splasher"
+  },
+  {
+   "id": 490,
+   "name": "Inky"
+  },
+  {
+   "id": 491,
+   "name": "Sharptooth"
+  },
+  {
+   "id": 493,
+   "name": "Azerus"
+  },
+  {
+   "id": 530,
+   "name": "Shadow of Boreth"
+  },
+  {
+   "id": 531,
+   "name": "Shadow of Marziel"
+  },
+  {
+   "id": 532,
+   "name": "Shadow of Lersatio"
+  },
+  {
+   "id": 534,
+   "name": "Pythius the Rotten"
+  },
+  {
+   "id": 537,
+   "name": "Samael"
+  },
+  {
+   "id": 545,
+   "name": "The Snapper"
+  },
+  {
+   "id": 546,
+   "name": "Hide"
+  },
+  {
+   "id": 547,
+   "name": "The Bloodtusk"
+  },
+  {
+   "id": 548,
+   "name": "Esmeralda"
+  },
+  {
+   "id": 549,
+   "name": "Shardhead"
+  },
+  {
+   "id": 550,
+   "name": "The Many"
+  },
+  {
+   "id": 551,
+   "name": "Leviathan"
+  },
+  {
+   "id": 552,
+   "name": "The Noxious Spawn"
+  },
+  {
+   "id": 553,
+   "name": "Merikh the Slaughterer"
+  },
+  {
+   "id": 554,
+   "name": "Fahim the Wise"
+  },
+  {
+   "id": 564,
+   "name": "Doctor Perhaps"
+  },
+  {
+   "id": 565,
+   "name": "Dirtbeard"
+  },
+  {
+   "id": 566,
+   "name": "Mephiles"
+  },
+  {
+   "id": 567,
+   "name": "Boogey"
+  },
+  {
+   "id": 568,
+   "name": "Monstor"
+  },
+  {
+   "id": 569,
+   "name": "Evil Mastermind"
+  },
+  {
+   "id": 592,
+   "name": "Rottie the Rotworm"
+  },
+  {
+   "id": 593,
+   "name": "The Collector"
+  },
+  {
+   "id": 598,
+   "name": "Mooh'Tah Master"
+  },
+  {
+   "id": 599,
+   "name": "Shard of Corruption"
+  },
+  {
+   "id": 600,
+   "name": "Baron Brute"
+  },
+  {
+   "id": 601,
+   "name": "Fatality"
+  },
+  {
+   "id": 602,
+   "name": "Incineron"
+  },
+  {
+   "id": 603,
+   "name": "Doomhowl"
+  },
+  {
+   "id": 604,
+   "name": "The Dreadorian"
+  },
+  {
+   "id": 605,
+   "name": "Tremorak"
+  },
+  {
+   "id": 606,
+   "name": "The Axeorcist"
+  },
+  {
+   "id": 607,
+   "name": "Dreadwing"
+  },
+  {
+   "id": 608,
+   "name": "Coldheart"
+  },
+  {
+   "id": 609,
+   "name": "Rocko"
+  },
+  {
+   "id": 611,
+   "name": "Menace"
+  },
+  {
+   "id": 612,
+   "name": "Haunter"
+  },
+  {
+   "id": 613,
+   "name": "Tirecz"
+  },
+  {
+   "id": 622,
+   "name": "Renegade Orc"
+  },
+  {
+   "id": 626,
+   "name": "Lizard Gate Guardian"
+  },
+  {
+   "id": 628,
+   "name": "Zulazza the Corruptor"
+  },
+  {
+   "id": 629,
+   "name": "Chizzoron the Distorter"
+  },
+  {
+   "id": 634,
+   "name": "Cublarc the Plunderer"
+  },
+  {
+   "id": 635,
+   "name": "Battlemaster Zunzu"
+  },
+  {
+   "id": 636,
+   "name": "The Voice Of Ruin"
+  },
+  {
+   "id": 637,
+   "name": "Flamecaller Zazrak"
+  },
+  {
+   "id": 638,
+   "name": "The Blightfather"
+  },
+  {
+   "id": 639,
+   "name": "Dreadmaw"
+  },
+  {
+   "id": 640,
+   "name": "Fleabringer"
+  },
+  {
+   "id": 642,
+   "name": "Grand Mother Foulscale"
+  },
+  {
+   "id": 645,
+   "name": "Devovorga"
+  },
+  {
+   "id": 646,
+   "name": "Anmothra"
+  },
+  {
+   "id": 647,
+   "name": "Chikhaton"
+  },
+  {
+   "id": 648,
+   "name": "Phrodomo"
+  },
+  {
+   "id": 649,
+   "name": "Teneshpar"
+  },
+  {
+   "id": 650,
+   "name": "Irahsae"
+  },
+  {
+   "id": 657,
+   "name": "The Keeper"
+  },
+  {
+   "id": 668,
+   "name": "Mutated Zalamon"
+  },
+  {
+   "id": 669,
+   "name": "Teleskor"
+  },
+  {
+   "id": 670,
+   "name": "Glitterscale"
+  },
+  {
+   "id": 671,
+   "name": "Heoni"
+  },
+  {
+   "id": 678,
+   "name": "Hatebreeder"
+  },
+  {
+   "id": 703,
+   "name": "Mad Mage"
+  },
+  {
+   "id": 713,
+   "name": "Horestis"
+  },
+  {
+   "id": 714,
+   "name": "Kraknaknork"
+  },
+  {
+   "id": 718,
+   "name": "Raging Mage"
+  },
+  {
+   "id": 736,
+   "name": "Groam"
+  },
+  {
+   "id": 753,
+   "name": "Deathbine"
+  },
+  {
+   "id": 754,
+   "name": "Fleshcrawler"
+  },
+  {
+   "id": 755,
+   "name": "Ribstride"
+  },
+  {
+   "id": 756,
+   "name": "The Bloodweb"
+  },
+  {
+   "id": 757,
+   "name": "Flameborn"
+  },
+  {
+   "id": 758,
+   "name": "Sulphur Scuttler"
+  },
+  {
+   "id": 759,
+   "name": "Gorgo"
+  },
+  {
+   "id": 760,
+   "name": "Ethershreck"
+  },
+  {
+   "id": 761,
+   "name": "Kerberos"
+  },
+  {
+   "id": 763,
+   "name": "Jesse the Wicked"
+  },
+  {
+   "id": 764,
+   "name": "Robby the Reckless"
+  },
+  {
+   "id": 765,
+   "name": "Mornenion"
+  },
+  {
+   "id": 766,
+   "name": "Elvira Hammerthrust"
+  },
+  {
+   "id": 768,
+   "name": "Bane Lord"
+  },
+  {
+   "id": 773,
+   "name": "Jaul"
+  },
+  {
+   "id": 774,
+   "name": "Obujos"
+  },
+  {
+   "id": 775,
+   "name": "Tanjis"
+  },
+  {
+   "id": 844,
+   "name": "Hemming"
+  },
+  {
+   "id": 845,
+   "name": "Tormentor"
+  },
+  {
+   "id": 846,
+   "name": "Fazzrah"
+  },
+  {
+   "id": 847,
+   "name": "Tromphonyte"
+  },
+  {
+   "id": 848,
+   "name": "Bruise Payne"
+  },
+  {
+   "id": 849,
+   "name": "Zanakeph"
+  },
+  {
+   "id": 850,
+   "name": "Paiz the Pauperizer"
+  },
+  {
+   "id": 851,
+   "name": "Bretzecutioner"
+  },
+  {
+   "id": 852,
+   "name": "Chopper"
+  },
+  {
+   "id": 853,
+   "name": "Shadowstalker"
+  },
+  {
+   "id": 854,
+   "name": "Rotspit"
+  },
+  {
+   "id": 855,
+   "name": "Mindmasher"
+  },
+  {
+   "id": 857,
+   "name": "Maw"
+  },
+  {
+   "id": 858,
+   "name": "Fleshslicer"
+  },
+  {
+   "id": 887,
+   "name": "Abyssador"
+  },
+  {
+   "id": 892,
+   "name": "Deathstrike"
+  },
+  {
+   "id": 893,
+   "name": "Gnomevil"
+  },
+  {
+   "id": 900,
+   "name": "Bibby Bloodbath"
+  },
+  {
+   "id": 901,
+   "name": "Mamma Longlegs"
+  },
+  {
+   "id": 955,
+   "name": "Willi Wasp"
+  },
+  {
+   "id": 956,
+   "name": "Zomba"
+  },
+  {
+   "id": 964,
+   "name": "The Welter"
+  },
+  {
+   "id": 965,
+   "name": "White Pale"
+  },
+  {
+   "id": 966,
+   "name": "Tyrn"
+  },
+  {
+   "id": 967,
+   "name": "Hirintror"
+  },
+  {
+   "id": 969,
+   "name": "Zushuka"
+  },
+  {
+   "id": 970,
+   "name": "Ocyakao"
+  },
+  {
+   "id": 971,
+   "name": "Shlorg"
+  },
+  {
+   "id": 972,
+   "name": "The Pale Count"
+  },
+  {
+   "id": 987,
+   "name": "Furyosa"
+  },
+  {
+   "id": 990,
+   "name": "Zushuka"
+  },
+  {
+   "id": 991,
+   "name": "The Pale Count"
+  },
+  {
+   "id": 1003,
+   "name": "Gaz'haragoth"
+  },
+  {
+   "id": 1011,
+   "name": "Omrafir"
+  },
+  {
+   "id": 1023,
+   "name": "Horadron"
+  },
+  {
+   "id": 1024,
+   "name": "Zavarash"
+  },
+  {
+   "id": 1025,
+   "name": "Terofar"
+  },
+  {
+   "id": 1028,
+   "name": "Mawhawk"
+  },
+  {
+   "id": 1029,
+   "name": "Prince Drazzak"
+  },
+  {
+   "id": 1035,
+   "name": "The Ravager"
+  },
+  {
+   "id": 1047,
+   "name": "Death Priest Shargon"
+  },
+  {
+   "id": 1058,
+   "name": "Glooth Fairy"
+  },
+  {
+   "id": 1059,
+   "name": "Lisa"
+  },
+  {
+   "id": 1060,
+   "name": "Bullwark"
+  },
+  {
+   "id": 1087,
+   "name": "Deep Terror"
+  },
+  {
+   "id": 1093,
+   "name": "Professor Maxxen"
+  },
+  {
+   "id": 1125,
+   "name": "The Hungerer"
+  },
+  {
+   "id": 1126,
+   "name": "The Manhunter"
+  },
+  {
+   "id": 1127,
+   "name": "The Mean Masher"
+  },
+  {
+   "id": 1128,
+   "name": "Arthom The Hunter"
+  },
+  {
+   "id": 1129,
+   "name": "Oodok Witchmaster"
+  },
+  {
+   "id": 1133,
+   "name": "Mahatheb"
+  },
+  {
+   "id": 1136,
+   "name": "The Flaming Orchid"
+  },
+  {
+   "id": 1140,
+   "name": "Ekatrix"
+  },
+  {
+   "id": 1149,
+   "name": "Feroxa"
+  },
+  {
+   "id": 1154,
+   "name": "Tzumrah The Dazzler"
+  },
+  {
+   "id": 1156,
+   "name": "Owin"
+  },
+  {
+   "id": 1165,
+   "name": "The Shatterer"
+  },
+  {
+   "id": 1177,
+   "name": "Razzagorn"
+  },
+  {
+   "id": 1179,
+   "name": "The Lord of the Lice"
+  },
+  {
+   "id": 1180,
+   "name": "Ragiaz"
+  },
+  {
+   "id": 1181,
+   "name": "Zamulosh"
+  },
+  {
+   "id": 1186,
+   "name": "Mazoran"
+  },
+  {
+   "id": 1188,
+   "name": "Tarbaz"
+  },
+  {
+   "id": 1191,
+   "name": "Shulgrax"
+  },
+  {
+   "id": 1199,
+   "name": "Plagirath"
+  },
+  {
+   "id": 1204,
+   "name": "Ascending Ferumbras"
+  },
+  {
+   "id": 1217,
+   "name": "Aftershock"
+  },
+  {
+   "id": 1218,
+   "name": "Realityquake"
+  },
+  {
+   "id": 1219,
+   "name": "Anomaly"
+  },
+  {
+   "id": 1220,
+   "name": "Charged Anomaly"
+  },
+  {
+   "id": 1225,
+   "name": "Rupture"
+  },
+  {
+   "id": 1226,
+   "name": "Eradicator"
+  },
+  {
+   "id": 1227,
+   "name": "Outburst"
+  },
+  {
+   "id": 1228,
+   "name": "World Devourer"
+  },
+  {
+   "id": 1278,
+   "name": "Burster"
+  },
+  {
+   "id": 1279,
+   "name": "Dreadful Disruptor"
+  },
+  {
+   "id": 1286,
+   "name": "Dragonking Zyrtarch"
+  },
+  {
+   "id": 1289,
+   "name": "Soul of Dragonking Zyrtarch"
+  },
+  {
+   "id": 1290,
+   "name": "The Time Guardian"
+  },
+  {
+   "id": 1295,
+   "name": "Mounted Thorn Knight"
+  },
+  {
+   "id": 1297,
+   "name": "The Enraged Thorn Knight"
+  },
+  {
+   "id": 1304,
+   "name": "The Last Lore Keeper"
+  },
+  {
+   "id": 1315,
+   "name": "Lady Tenebris"
+  },
+  {
+   "id": 1329,
+   "name": "Lloyd"
+  },
+  {
+   "id": 1336,
+   "name": "Melting Frozen Horror"
+  },
+  {
+   "id": 1338,
+   "name": "Solid Frozen Horror"
+  },
+  {
+   "id": 1368,
+   "name": "The First Dragon"
+  },
+  {
+   "id": 1375,
+   "name": "Zorvorax"
+  },
+  {
+   "id": 1379,
+   "name": "Gelidrazah the Frozen"
+  },
+  {
+   "id": 1389,
+   "name": "Kalyassa"
+  },
+  {
+   "id": 1390,
+   "name": "Tazhadur"
+  },
+  {
+   "id": 1392,
+   "name": "An Observer Eye"
+  },
+  {
+   "id": 1406,
+   "name": "The Unarmored Voidborn"
+  },
+  {
+   "id": 1409,
+   "name": "The False God"
+  },
+  {
+   "id": 1420,
+   "name": "The Sinister Hermit"
+  },
+  {
+   "id": 1422,
+   "name": "The Souldespoiler"
+  },
+  {
+   "id": 1424,
+   "name": "Leiden"
+  },
+  {
+   "id": 1427,
+   "name": "Ravenous Hunger"
+  },
+  {
+   "id": 1444,
+   "name": "The Sandking"
+  },
+  {
+   "id": 1487,
+   "name": "Essence Of Malice"
+  },
+  {
+   "id": 1500,
+   "name": "The Source Of Corruption"
+  },
+  {
+   "id": 1515,
+   "name": "Kroazur"
+  },
+  {
+   "id": 1518,
+   "name": "The Baron From Below"
+  },
+  {
+   "id": 1519,
+   "name": "The Count Of The Core"
+  },
+  {
+   "id": 1520,
+   "name": "The Duke Of The Depths"
+  },
+  {
+   "id": 1526,
+   "name": "Cave Spider"
+  },
+  {
+   "id": 1551,
+   "name": "Ancient Spawn Of Morgathla"
+  },
+  {
+   "id": 1554,
+   "name": "Ancient Spawn Of Morgathla"
+  },
+  {
+   "id": 1558,
+   "name": "Darkfang"
+  },
+  {
+   "id": 1559,
+   "name": "Black Vixen"
+  },
+  {
+   "id": 1560,
+   "name": "Bloodback"
+  },
+  {
+   "id": 1561,
+   "name": "Shadowpelt"
+  },
+  {
+   "id": 1562,
+   "name": "Sharpclaw"
+  },
+  {
+   "id": 1565,
+   "name": "Last Planegazer"
+  },
+  {
+   "id": 1574,
+   "name": "Lokathmor"
+  },
+  {
+   "id": 1576,
+   "name": "Grand Master Oberon"
+  },
+  {
+   "id": 1577,
+   "name": "Jailer"
+  },
+  {
+   "id": 1578,
+   "name": "Dazed Leaf Golem"
+  },
+  {
+   "id": 1579,
+   "name": "Grand Chaplain Gaunder"
+  },
+  {
+   "id": 1582,
+   "name": "Grand Commander Soeren"
+  },
+  {
+   "id": 1583,
+   "name": "Preceptor Lazare"
+  },
+  {
+   "id": 1584,
+   "name": "Grand Canon Dominus"
+  },
+  {
+   "id": 1585,
+   "name": "Thawing Dragon Lord"
+  },
+  {
+   "id": 1591,
+   "name": "Gorzindel"
+  },
+  {
+   "id": 1598,
+   "name": "The Diamond Blossom"
+  },
+  {
+   "id": 1600,
+   "name": "The Blazing Rose"
+  },
+  {
+   "id": 1602,
+   "name": "The Lily of Night"
+  },
+  {
+   "id": 1605,
+   "name": "Mazzinor"
+  },
+  {
+   "id": 1608,
+   "name": "Ghulosh"
+  },
+  {
+   "id": 1624,
+   "name": "Raxias"
+  },
+  {
+   "id": 1625,
+   "name": "Furious Scorpion"
+  },
+  {
+   "id": 1642,
+   "name": "The Scourge Of Oblivion"
+  },
+  {
+   "id": 1645,
+   "name": "Brokul"
+  },
+  {
+   "id": 1695,
+   "name": "Plagueroot"
+  },
+  {
+   "id": 1696,
+   "name": "Malofur Mangrinder"
+  },
+  {
+   "id": 1697,
+   "name": "Maxxenius"
+  },
+  {
+   "id": 1698,
+   "name": "Alptramun"
+  },
+  {
+   "id": 1699,
+   "name": "Izcandar the Banished"
+  },
+  {
+   "id": 1700,
+   "name": "Izcandar Champion of Summer"
+  },
+  {
+   "id": 1701,
+   "name": "Izcandar Champion of Winter"
+  },
+  {
+   "id": 1715,
+   "name": "Alptramun"
+  },
+  {
+   "id": 1718,
+   "name": "The Nightmare Beast"
+  },
+  {
+   "id": 1727,
+   "name": "Faceless Bane"
+  },
+  {
+   "id": 1744,
+   "name": "The Percht Queen"
+  },
+  {
+   "id": 1747,
+   "name": "The Percht Queen"
+  },
+  {
+   "id": 1753,
+   "name": "Count Vlarkorth"
+  },
+  {
+   "id": 1754,
+   "name": "Sir Nictros"
+  },
+  {
+   "id": 1755,
+   "name": "Sir Baeloc"
+  },
+  {
+   "id": 1756,
+   "name": "Lord Azaram"
+  },
+  {
+   "id": 1757,
+   "name": "Earl Osam"
+  },
+  {
+   "id": 1758,
+   "name": "Duke Krule"
+  },
+  {
+   "id": 1769,
+   "name": "Cart Packed With Gold"
+  },
+  {
+   "id": 1770,
+   "name": "Custodian"
+  },
+  {
+   "id": 1774,
+   "name": "Channeling Earl Osam"
+  },
+  {
+   "id": 1778,
+   "name": "Gaffir"
+  },
+  {
+   "id": 1784,
+   "name": "King Zelos"
+  },
+  {
+   "id": 1791,
+   "name": "Guard Captain Quaid"
+  },
+  {
+   "id": 1801,
+   "name": "Scarlett Etzel"
+  },
+  {
+   "id": 1804,
+   "name": "Scarlett Etzel"
+  },
+  {
+   "id": 1809,
+   "name": "Urmahlullu the Immaculate"
+  },
+  {
+   "id": 1811,
+   "name": "Urmahlullu the Weakened"
+  },
+  {
+   "id": 1827,
+   "name": "Xogixath"
+  },
+  {
+   "id": 1828,
+   "name": "Bragrumol"
+  },
+  {
+   "id": 1829,
+   "name": "Mozradek"
+  },
+  {
+   "id": 1838,
+   "name": "King Chuck"
+  },
+  {
+   "id": 1852,
+   "name": "The Great Schnitzel"
+  },
+  {
+   "id": 1862,
+   "name": "Brain Head"
+  },
+  {
+   "id": 1867,
+   "name": "Brother Worm"
+  },
+  {
+   "id": 1868,
+   "name": "The Unwelcome"
+  },
+  {
+   "id": 1872,
+   "name": "The Dread Maiden"
+  },
+  {
+   "id": 1873,
+   "name": "The Fear Feaster"
+  },
+  {
+   "id": 1881,
+   "name": "The Pale Worm"
+  },
+  {
+   "id": 1883,
+   "name": "A Weak Spot"
+  },
+  {
+   "id": 1890,
+   "name": "Irgix the Flimsy"
+  },
+  {
+   "id": 1891,
+   "name": "Unaz the Mean"
+  },
+  {
+   "id": 1892,
+   "name": "Vok the Freakish"
+  },
+  {
+   "id": 1893,
+   "name": "Thaian"
+  },
+  {
+   "id": 1898,
+   "name": "Planestrider"
+  },
+  {
+   "id": 1901,
+   "name": "Goshnar's Malice"
+  },
+  {
+   "id": 1902,
+   "name": "Goshnar's Cruelty"
+  },
+  {
+   "id": 1903,
+   "name": "Goshnar's Spite"
+  },
+  {
+   "id": 1904,
+   "name": "Goshnar's Hatred"
+  },
+  {
+   "id": 1905,
+   "name": "Goshnar's Greed"
+  },
+  {
+   "id": 1957,
+   "name": "Drume"
+  },
+  {
+   "id": 1958,
+   "name": "Fugue"
+  },
+  {
+   "id": 1969,
+   "name": "Goshnar's Megalomania"
+  },
+  {
+   "id": 1981,
+   "name": "Katex Blood Tongue"
+  },
+  {
+   "id": 1982,
+   "name": "Yirkas Blue Scales"
+  },
+  {
+   "id": 1983,
+   "name": "Srezz Yellow Eyes"
+  },
+  {
+   "id": 1984,
+   "name": "Utua Stone Sting"
+  },
+  {
+   "id": 2006,
+   "name": "Ratmiral Blackwhiskers"
+  },
+  {
+   "id": 2055,
+   "name": "The Brainstealer"
+  },
+  {
+   "id": 2060,
+   "name": "The Mega Magmaoid"
+  },
+  {
+   "id": 2103,
+   "name": "Amenef the Burning"
+  },
+  {
+   "id": 2104,
+   "name": "Sister Hetai"
+  },
+  {
+   "id": 2105,
+   "name": "Neferi the Spy"
+  },
+  {
+   "id": 2106,
+   "name": "Enusat the Onyx Wing"
+  },
+  {
+   "id": 2114,
+   "name": "Megasylvan Yselda"
+  },
+  {
+   "id": 2118,
+   "name": "Morshabaal"
+  },
+  {
+   "id": 2141,
+   "name": "Lord Retro"
+  },
+  {
+   "id": 2236,
+   "name": "The Moonlight Aster"
+  },
+  {
+   "id": 2237,
+   "name": "The Winter Bloom"
+  },
+  {
+   "id": 2238,
+   "name": "Tentugly"
+  },
+  {
+   "id": 2242,
+   "name": "Magma Bubble"
+  },
+  {
+   "id": 2247,
+   "name": "The Primal Menace"
+  },
+  {
+   "id": 2250,
+   "name": "Timira the Many-Headed"
+  },
+  {
+   "id": 2287,
+   "name": "Kusuma"
+  },
+  {
+   "id": 2299,
+   "name": "The Monster"
+  },
+  {
+   "id": 2346,
+   "name": "Ahau"
+  },
+  {
+   "id": 2362,
+   "name": "Murcion"
+  },
+  {
+   "id": 2364,
+   "name": "Ichgahal"
+  },
+  {
+   "id": 2365,
+   "name": "Vemiath"
+  },
+  {
+   "id": 2366,
+   "name": "Chagorz"
+  },
+  {
+   "id": 2367,
+   "name": "Bakragore"
+  },
+  {
+   "id": 2404,
+   "name": "Ayana the Crimson Curse"
+  },
+  {
+   "id": 2405,
+   "name": "Tamru the Black"
+  },
+  {
+   "id": 2419,
+   "name": "Trollwut"
+  },
+  {
+   "id": 2422,
+   "name": "titano dragon"
+  },
+  {
+   "id": 2430,
+   "name": "Pirate Ship"
+  },
+  {
+   "id": 2438,
+   "name": "Atab"
+  },
+  {
+   "id": 2464,
+   "name": "Mitmah Vanguard"
+  },
+  {
+   "id": 2466,
+   "name": "Dragon Pack"
+  },
+  {
+   "id": 2528,
+   "name": "The Rootkraken"
+  },
+  {
+   "id": 2561,
+   "name": "Gorga"
+  },
+  {
+   "id": 2562,
+   "name": "Sugar Daddy"
+  },
+  {
+   "id": 2580,
+   "name": "Sugar Mommy"
+  },
+  {
+   "id": 2594,
+   "name": "Arbaziloth"
+  },
+  {
+   "id": 2605,
+   "name": "Twisterror"
+  },
+  {
+   "id": 2606,
+   "name": "Gralvalon"
+  },
+  {
+   "id": 2607,
+   "name": "Malvaroth"
+  },
+  {
+   "id": 2618,
+   "name": "Rotrender"
+  },
+  {
+   "id": 2632,
+   "name": "Rotrender Hexed Horror"
+  },
+  {
+   "id": 2633,
+   "name": "Rotrender Scourge Of Azzilon"
+  },
+  {
+   "id": 2635,
+   "name": "Rotrender Hexed Scourge"
+  },
+  {
+   "id": 2642,
+   "name": "Vladrukh"
+  },
+  {
+   "id": 2659,
+   "name": "Spirit Overlord"
+  },
+  {
+   "id": 2679,
+   "name": "Inkwing"
+  },
+  {
+   "id": 2680,
+   "name": "Sir Leonard"
+  },
+  {
+   "id": 2681,
+   "name": "Wrathful Archivist"
+  },
+  {
+   "id": 2682,
+   "name": "Blight Mariner"
+  },
+  {
+   "id": 2683,
+   "name": "Tropical Desolator"
+  },
+  {
+   "id": 2694,
+   "name": "Sir Leopold"
+  },
+  {
+   "id": 2710,
+   "name": "The Corruptor"
+  },
+  {
+   "id": 2711,
+   "name": "Muglex Clan Chief"
+  },
+  {
+   "id": 2712,
+   "name": "Yorik Youngbook"
+  },
+  {
+   "id": 2713,
+   "name": "Percy Peacetinker"
+  },
+  {
+   "id": 2714,
+   "name": "Grendel Greenlunch"
+  },
+  {
+   "id": 2715,
+   "name": "Fiona Firstdream"
+  },
+  {
+   "id": 2716,
+   "name": "Nigel Neverguess"
+  },
+  {
+   "id": 2721,
+   "name": "The Gravedigger"
+  },
+  {
+   "id": 2733,
+   "name": "Ice Horror"
+  },
+  {
+   "id": 2739,
+   "name": "Eldritch Dragon Lord"
+  },
+  {
+   "id": 2741,
+   "name": "Court Warlock"
+  },
+  {
+   "id": 2753,
+   "name": "Michael the Stalwart"
+  },
+  {
+   "id": 2754,
+   "name": "Adlerauge"
+  },
+  {
+   "id": 2755,
+   "name": "Clavius"
+  },
+  {
+   "id": 2756,
+   "name": "Overseer Osverger"
+  },
+  {
+   "id": 2771,
+   "name": "Bone Overlord"
+  },
+  {
+   "id": 2773,
+   "name": "Adventurer Group"
+  },
+  {
+   "id": 2790,
+   "name": "Herald of Fire"
+  },
+  {
+   "id": 2806,
+   "name": "The Moonsnow Magnolia"
+  },
+  {
+   "id": 2812,
+   "name": "Mimar Haffar"
+  },
+  {
+   "id": 2813,
+   "name": "Mimar Haffar"
+  },
+  {
+   "id": 2815,
+   "name": "Maior Domus"
+  },
+  {
+   "id": 2826,
+   "name": "Phosphorus"
+  },
+  {
+   "id": 2827,
+   "name": "Phosphorus"
+  },
+  {
+   "id": 2829,
+   "name": "Moonspawn Juggernaut"
+  },
+  {
+   "id": 2832,
+   "name": "The Moonsnow Magnolia"
+  },
+  {
+   "id": 2855,
+   "name": "Rakesh Moonfang"
+  },
+  {
+   "id": 2867,
+   "name": "Rathilda"
+  },
+  {
+   "id": 2868,
+   "name": "Ratasha"
+  },
+  {
+   "id": 2869,
+   "name": "Rathena"
+  },
+  {
+   "id": 2870,
+   "name": "Rattila"
+  },
+  {
+   "id": 2871,
+   "name": "The Greedking"
+  },
+  {
+   "id": 2902,
+   "name": "Banner's Nemesis"
+  }
+ ],
+ "quest": [
+  {
+   "id": 3,
+   "name": "The Paradox Tower"
+  },
+  {
+   "id": 4,
+   "name": "The Queen of the Banshees"
+  },
+  {
+   "id": 6,
+   "name": "The White Raven Monastery"
+  },
+  {
+   "id": 8,
+   "name": "The Postman Missions"
+  },
+  {
+   "id": 9,
+   "name": "The Ancient Tombs"
+  },
+  {
+   "id": 10,
+   "name": "The Djinn War - Marid Faction"
+  },
+  {
+   "id": 11,
+   "name": "Factions"
+  },
+  {
+   "id": 12,
+   "name": "The Djinn War - Efreet Faction"
+  },
+  {
+   "id": 13,
+   "name": "The Explorer Society"
+  },
+  {
+   "id": 14,
+   "name": "The Ape City"
+  },
+  {
+   "id": 15,
+   "name": "Outfit and Addon Quests"
+  },
+  {
+   "id": 16,
+   "name": "The Shattered Isles"
+  },
+  {
+   "id": 18,
+   "name": "The Pits of Inferno"
+  },
+  {
+   "id": 19,
+   "name": "The Desert Dungeon"
+  },
+  {
+   "id": 20,
+   "name": "Friends and Traders"
+  },
+  {
+   "id": 21,
+   "name": "The Outlaw Camp"
+  },
+  {
+   "id": 23,
+   "name": "The Ultimate Challenges"
+  },
+  {
+   "id": 24,
+   "name": "The Ice Islands"
+  },
+  {
+   "id": 25,
+   "name": "Tibia Tales"
+  },
+  {
+   "id": 26,
+   "name": "What a foolish Quest"
+  },
+  {
+   "id": 27,
+   "name": "Kissing a Pig"
+  },
+  {
+   "id": 28,
+   "name": "Secret Service"
+  },
+  {
+   "id": 29,
+   "name": "Elemental Spheres"
+  },
+  {
+   "id": 30,
+   "name": "The Beginning"
+  },
+  {
+   "id": 31,
+   "name": "The Inquisition"
+  },
+  {
+   "id": 32,
+   "name": "The Thieves Guild"
+  },
+  {
+   "id": 33,
+   "name": "Blood Brothers"
+  },
+  {
+   "id": 34,
+   "name": "Wrath of the Emperor"
+  },
+  {
+   "id": 35,
+   "name": "In Service Of Yalahar"
+  },
+  {
+   "id": 36,
+   "name": "The Hidden City of Beregar"
+  },
+  {
+   "id": 37,
+   "name": "The Scatterbrained Sorcerer"
+  },
+  {
+   "id": 38,
+   "name": "Shadows of Yalahar"
+  },
+  {
+   "id": 39,
+   "name": "Killing in the Name of..."
+  },
+  {
+   "id": 41,
+   "name": "The Isle Of Evil"
+  },
+  {
+   "id": 42,
+   "name": "Sea of Light"
+  },
+  {
+   "id": 43,
+   "name": "The New Frontier"
+  },
+  {
+   "id": 44,
+   "name": "Unnatural Selection"
+  },
+  {
+   "id": 45,
+   "name": "Children of the Revolution"
+  },
+  {
+   "id": 46,
+   "name": "An Uneasy Alliance"
+  },
+  {
+   "id": 47,
+   "name": "A Father's Burden"
+  },
+  {
+   "id": 48,
+   "name": "Hot Cuisine"
+  },
+  {
+   "id": 50,
+   "name": "Rise of Devovorga"
+  },
+  {
+   "id": 53,
+   "name": "Rottin Wood and the Married Men"
+  },
+  {
+   "id": 64,
+   "name": "The Rookie Guard"
+  },
+  {
+   "id": 67,
+   "name": "Loose Ends"
+  },
+  {
+   "id": 71,
+   "name": "War Against The Hive"
+  },
+  {
+   "id": 74,
+   "name": "Liquid Black"
+  },
+  {
+   "id": 77,
+   "name": "Bigfoot's Burden"
+  },
+  {
+   "id": 81,
+   "name": "Adventurers Guild"
+  },
+  {
+   "id": 83,
+   "name": "Child of Destiny"
+  },
+  {
+   "id": 84,
+   "name": "Venore Daily Tasks"
+  },
+  {
+   "id": 85,
+   "name": "Goblin Merchant"
+  },
+  {
+   "id": 87,
+   "name": "Spike Tasks"
+  },
+  {
+   "id": 89,
+   "name": "The Gravedigger of Drefia"
+  },
+  {
+   "id": 91,
+   "name": "The Repenters"
+  },
+  {
+   "id": 96,
+   "name": "Brave New World"
+  },
+  {
+   "id": 97,
+   "name": "Roshamuul"
+  },
+  {
+   "id": 98,
+   "name": "Roshamuul (Lower Roshamuul)"
+  },
+  {
+   "id": 101,
+   "name": "Rathleton"
+  },
+  {
+   "id": 103,
+   "name": "Oramond"
+  },
+  {
+   "id": 105,
+   "name": "Dark Trails"
+  },
+  {
+   "id": 111,
+   "name": "Twenty Miles Beneath The Sea"
+  },
+  {
+   "id": 114,
+   "name": "Hero of Rathleton"
+  },
+  {
+   "id": 117,
+   "name": "Grimvale"
+  },
+  {
+   "id": 119,
+   "name": "Ferumbras' Ascendant"
+  },
+  {
+   "id": 121,
+   "name": "Krailos"
+  },
+  {
+   "id": 124,
+   "name": "Heart of Destruction"
+  },
+  {
+   "id": 125,
+   "name": "Forgotten Knowledge"
+  },
+  {
+   "id": 129,
+   "name": "Threatened Dreams"
+  },
+  {
+   "id": 131,
+   "name": "Cults of Tibia"
+  },
+  {
+   "id": 135,
+   "name": "The First Dragon"
+  },
+  {
+   "id": 136,
+   "name": "Dangerous Depths"
+  },
+  {
+   "id": 137,
+   "name": "The Secret Library"
+  },
+  {
+   "id": 141,
+   "name": "Measuring Tibia"
+  },
+  {
+   "id": 142,
+   "name": "The Dream Courts"
+  },
+  {
+   "id": 146,
+   "name": "Grave Danger"
+  },
+  {
+   "id": 147,
+   "name": "Kilmaresh"
+  },
+  {
+   "id": 149,
+   "name": "Feaster of Souls"
+  },
+  {
+   "id": 151,
+   "name": "Soul War"
+  },
+  {
+   "id": 157,
+   "name": "The Order of the Lion"
+  },
+  {
+   "id": 158,
+   "name": "A Pirate's Tail"
+  },
+  {
+   "id": 159,
+   "name": "Too Hot To Handle"
+  },
+  {
+   "id": 160,
+   "name": "Adventures of Galthen"
+  },
+  {
+   "id": 162,
+   "name": "25 Years of Tibia"
+  },
+  {
+   "id": 166,
+   "name": "Within the Tides"
+  },
+  {
+   "id": 168,
+   "name": "Primal Ordeal"
+  },
+  {
+   "id": 170,
+   "name": "The Cradle Of Monsters"
+  },
+  {
+   "id": 171,
+   "name": "Rotten Blood"
+  },
+  {
+   "id": 175,
+   "name": "20 Years a Cook"
+  },
+  {
+   "id": 177,
+   "name": "Podzilla"
+  },
+  {
+   "id": 178,
+   "name": "No Rest For The Wicked"
+  },
+  {
+   "id": 179,
+   "name": "The Way of the Monk"
+  },
+  {
+   "id": 180,
+   "name": "Between the Lines"
+  },
+  {
+   "id": 181,
+   "name": "Mystery of the Valley"
+  },
+  {
+   "id": 182,
+   "name": "Bloody Tusks"
+  },
+  {
+   "id": 184,
+   "name": "Newhaven"
+  },
+  {
+   "id": 185,
+   "name": "The Roost of the Graveborn"
+  },
+  {
+   "id": 186,
+   "name": "The Order of the Stag"
+  },
+  {
+   "id": 188,
+   "name": "The Great Expedition"
+  },
+  {
+   "id": 189,
+   "name": "Targuna"
+  },
+  {
+   "id": 190,
+   "name": "Shards of a Broken Moon"
+  },
+  {
+   "id": 191,
+   "name": "Make Believe"
+  },
+  {
+   "id": 192,
+   "name": "I smell a rat"
+  },
+  {
+   "id": 195,
+   "name": "Banner's Return"
+  }
+ ],
+ "charm": [
+  {
+   "id": 0,
+   "name": "Wound",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 1,
+   "name": "Enflame",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 2,
+   "name": "Poison",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 3,
+   "name": "Freeze",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 4,
+   "name": "Zap",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 5,
+   "name": "Curse",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 6,
+   "name": "Cripple",
+   "kind": "minor"
+  },
+  {
+   "id": 7,
+   "name": "Parry",
+   "kind": "major_defensive"
+  },
+  {
+   "id": 8,
+   "name": "Dodge",
+   "kind": "major_defensive"
+  },
+  {
+   "id": 9,
+   "name": "Adrenaline Burst",
+   "kind": "minor"
+  },
+  {
+   "id": 10,
+   "name": "Numb",
+   "kind": "minor"
+  },
+  {
+   "id": 11,
+   "name": "Cleanse",
+   "kind": "minor"
+  },
+  {
+   "id": 12,
+   "name": "Bless",
+   "kind": "minor"
+  },
+  {
+   "id": 13,
+   "name": "Scavenge",
+   "kind": "minor"
+  },
+  {
+   "id": 14,
+   "name": "Gut",
+   "kind": "minor"
+  },
+  {
+   "id": 15,
+   "name": "Low Blow",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 16,
+   "name": "Divine Wrath",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 17,
+   "name": "Vampiric Embrace",
+   "kind": "minor"
+  },
+  {
+   "id": 18,
+   "name": "Void's Call",
+   "kind": "minor"
+  },
+  {
+   "id": 19,
+   "name": "Savage Blow",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 20,
+   "name": "Fatal Hold",
+   "kind": "minor"
+  },
+  {
+   "id": 21,
+   "name": "Void Inversion",
+   "kind": "minor"
+  },
+  {
+   "id": 22,
+   "name": "Carnage",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 23,
+   "name": "Overpower",
+   "kind": "major_offensive"
+  },
+  {
+   "id": 24,
+   "name": "Overflux",
+   "kind": "major_offensive"
+  }
+ ]
+}

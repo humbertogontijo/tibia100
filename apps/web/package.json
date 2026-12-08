@@ -9,12 +9,13 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@tibia100/shared": "workspace:*",
+    "@tibia100/tibia-observer": "workspace:*",
     "fflate": "^0.8.2",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.6",
-    "@tibia100/tibia-observer": "workspace:*",
-    "@tibia100/shared": "workspace:*"
+    "tesseract.js": "5.1.1"
   },
   "devDependencies": {
     "@types/node": "22",

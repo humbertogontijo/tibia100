@@ -42,6 +42,14 @@ type Base = {
    * captured since, the base of its share instead of the metric's `population` (see `entryPopulation`). */
   since?: string
   pop?: number
+  /** The game's id (achievement id, race id, male look type, mount id, title / quest log id) when
+   * known; Tibia Draptor's id. See the data pipeline's `gameIds.ts`. */
+  gid?: number
+  did?: number
+  /** A free account can get it (absent: Premium only, or not known). See the data pipeline's `site.ts`. */
+  free?: true
+  /** How to get it, a line of plain text (mounts and outfits; see `howToGet` for the rest). */
+  how?: string
 }
 
 export type AchievementEntry = Base & {
@@ -66,6 +74,11 @@ export type BestiaryEntry = Base & {
   animus?: number
   animusPop?: number
   rare?: true
+  /** Rare or Very Rare: never spawns as an Echo Warden. */
+  noEcho?: true
+  /** Hit points and experience (TibiaWiki); older data files lack them. More in `creatures.json`. */
+  hp?: number
+  exp?: number
   loc?: string[]
   steps?: number[]
   /** Wiki page title when `name` is the in-game label without a parenthetical. */
@@ -95,23 +108,36 @@ export type TitleEntry = {
   /** Released after the bazaar sample began: release day and characters captured since (see `Base`). */
   since?: string
   pop?: number
+  gid?: number
+  did?: number
 }
 
 /** Bestiary and bosstiary track a step per creature; the last one completes it. */
 export type CreatureMetric = 'bestiary' | 'bosstiary'
 export const isCreatureMetric = (m: Metric): m is CreatureMetric => m === 'bestiary' || m === 'bosstiary'
 export const STEP_MAX: Record<CreatureMetric, number> = { bestiary: 4, bosstiary: 3 }
-/** Step names, as tibia.com's bazaar shows the step number (bestiary 0-4, bosstiary 0-3). */
+/**
+ * Step names (tibia.com's bazaar step: bestiary 0-4, bosstiary 0-3). Bestiary stages are numbered as
+ * the game's Cyclopedia shows them ("1 / 3" is Stage 1); step 0 is tracked with no kills yet.
+ */
 export const STEP_LABEL: Record<CreatureMetric, string[]> = {
   get bestiary() {
-    return [t('step.started'), t('step.stage1'), t('step.stage2'), t('step.stage3'), t('step.completed')]
+    return [t('step.started'), t('step.stage0'), t('step.stage1'), t('step.stage2'), t('step.completed')]
   },
   get bosstiary() {
     return [t('step.killed'), t('step.prowess'), t('step.expertise'), t('step.mastery')]
   },
 }
 /** `ach`: achievements that prove the quest line finished (any one of them). */
-export type QuestEntry = Base & { premium: boolean | null; level: string | null; wiki?: string; ach?: string[] }
+/** `loc`: where it's played (wiki links). `log`: the game's quest log lists it. */
+export type QuestEntry = Base & {
+  premium: boolean | null
+  level: string | null
+  wiki?: string
+  ach?: string[]
+  loc?: string[]
+  log?: true
+}
 export type OutfitEntry = Base & {
   male: number | null
   female: number | null
@@ -128,6 +154,20 @@ export type OutfitEntry = Base & {
  * the mounts sharing it (the character picks which). */
 export type MountEntry = Base & { ids: string[]; ach?: string; achOneOf?: string }
 
+/** Extras: tracked and shown, but with no rarity and outside the score. */
+export type StoreOutfitEntry = { key: string; name: string; male: number | null; female: number | null; gid?: number; did?: number; free?: true; how?: string }
+export type StoreMountEntry = { key: string; name: string; ids: string[]; gid?: number; did?: number; free?: true; how?: string }
+/** A charm; `costs`: charm points for each of its stages. */
+export type CharmEntry = { key: string; name: string; type: 'Major' | 'Minor'; costs: number[]; gid?: number; did?: number }
+/** A Fragment Workshop gem mod; `grades`: its bonus at grades I–IV. `voc`: General, a vocation, or Mage (druids and sorcerers). */
+export type GemModEntry = { key: string; name: string; kind: 'basic' | 'supreme'; voc: string; grades: string[]; did?: number }
+/** A quest line (quest log entry): the client's quest id, and the quests inside it. `tracked`: our
+ * scored quest line with the same key (in `quest`). */
+export type QuestLineEntry = { key: string; name: string; gid?: number; tracked?: true; quests: string[] }
+/** A quest, always inside a quest line (`line`: its key). Draptor's list; `did`: Draptor's id. */
+export type SubquestEntry = { key: string; name: string; line: string; did: number }
+export type ExtraList = 'storeOutfit' | 'storeMount' | 'charm' | 'gemMod' | 'questLine' | 'subquest'
+
 export type EntryOf = {
   achievement: AchievementEntry
   bestiary: BestiaryEntry
@@ -138,8 +178,18 @@ export type EntryOf = {
 }
 export type AnyEntry = EntryOf[Metric]
 
+/** What a named update added (with the patches after it), by catalog key per list. */
+export type UpdateDigest = {
+  name: string
+  version: string
+  date: string
+  keys: Partial<Record<Metric | 'title', string[]>>
+}
+
 export type SiteCatalog = {
   version: string
+  /** The latest named updates and what each added; older data files lack it. */
+  updates?: UpdateDigest[]
   generatedAt: string
   window: { from: string | null; to: string | null }
   characters: number
@@ -148,18 +198,40 @@ export type SiteCatalog = {
   distribution: Record<Metric, number[]>
   /** Achievement points at percentiles 0..100 (older data files lack it). */
   pointsDistribution?: number[]
-  /** Completion points per part (`COMPLETION_PARTS` order) of bazaar characters, Echo Wardens left
-   * out (see `completion.ts`). Older data files lack it. */
-  scoreSample?: number[][]
+  /** What each category counts (`SAMPLE_PARTS` order: every category but Echo Wardens) for bazaar
+   * characters (see `completion.ts`). Older data files lack it. */
+  countSample?: number[][]
   worlds: string[]
   title?: TitleEntry[]
   titlePopulation?: number
   animusPopulation?: number
+  /** Extras (older data files lack them). */
+  storeOutfit?: StoreOutfitEntry[]
+  storeMount?: StoreMountEntry[]
+  charm?: CharmEntry[]
+  gemMod?: GemModEntry[]
+  questLine?: QuestLineEntry[]
+  subquest?: SubquestEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
 export type Catalog = SiteCatalog & {
   title: TitleEntry[]
   titleIndex: Map<string, TitleEntry>
+  storeOutfit: StoreOutfitEntry[]
+  storeMount: StoreMountEntry[]
+  charm: CharmEntry[]
+  gemMod: GemModEntry[]
+  questLine: QuestLineEntry[]
+  subquest: SubquestEntry[]
+  /** Extras by key. */
+  extraIndex: {
+    storeOutfit: Map<string, StoreOutfitEntry>
+    storeMount: Map<string, StoreMountEntry>
+    charm: Map<string, CharmEntry>
+    gemMod: Map<string, GemModEntry>
+    questLine: Map<string, QuestLineEntry>
+    subquest: Map<string, SubquestEntry>
+  }
   index: { [M in Metric]: Map<string, EntryOf[M]> }
   /** Lowercase-alphanumeric name → key, for matching pasted names. */
   byName: { [M in Metric]: Map<string, string> }
@@ -173,6 +245,34 @@ export function normalizeLookup(s: string): string {
 /** Wiki title when the catalog `name` is the in-game label without "(…)". */
 export function entryWikiName(entry: { name: string; wiki?: string }): string {
   return entry.wiki ?? entry.name
+}
+
+/** Fills the extras lists and their index (older data files lack the lists). */
+export function withExtras(c: Omit<Catalog, ExtraList | 'extraIndex'> & Partial<Pick<SiteCatalog, ExtraList>>): Catalog {
+  const storeOutfit = c.storeOutfit ?? []
+  const storeMount = c.storeMount ?? []
+  const charm = c.charm ?? []
+  const gemMod = c.gemMod ?? []
+  const questLine = c.questLine ?? []
+  const subquest = c.subquest ?? []
+  const by = <T extends { key: string }>(l: T[]) => new Map(l.map((e) => [e.key, e]))
+  return {
+    ...c,
+    storeOutfit,
+    storeMount,
+    charm,
+    gemMod,
+    questLine,
+    subquest,
+    extraIndex: {
+      storeOutfit: by(storeOutfit),
+      storeMount: by(storeMount),
+      charm: by(charm),
+      gemMod: by(gemMod),
+      questLine: by(questLine),
+      subquest: by(subquest),
+    },
+  }
 }
 
 let pending: Promise<Catalog> | null = null
@@ -202,7 +302,7 @@ export function loadCatalog(): Promise<Catalog> {
       byName[m] = nameMap
     }
     const title = raw.title ?? []
-    return { ...raw, title, titleIndex: new Map(title.map((t) => [t.key, t])), index, byName }
+    return withExtras({ ...raw, title, titleIndex: new Map(title.map((t) => [t.key, t])), index, byName })
   })()
   pending.catch(() => {
     pending = null

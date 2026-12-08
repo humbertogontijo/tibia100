@@ -7,7 +7,7 @@ import { completionOf, formatCompletion } from '../lib/completion'
 import { Avatar, characterMeta } from './CharacterBits'
 import { OBSERVER_PATH, useObserverStatus } from '../observer/ObserverPromo'
 import { IconArrowRight, IconChevronDown, IconPaste, IconPlus, IconUser } from './icons'
-import { PasteCharacterDialog } from './ShareCharacter'
+import { ImportCharacterDialog } from './CharacterTransfer'
 import { Menu } from './ui'
 import { useT } from '../i18n'
 
@@ -30,11 +30,14 @@ export function CharacterSwitcher() {
     () =>
       characters.map((c) => ({
         c,
-        ratio: catalog ? completionOf(catalog, c, parts, resets).ratio : null,
+        ...(() => {
+          const r = catalog ? completionOf(catalog, c, parts, resets) : null
+          return { ratio: r?.ratio ?? null, exact: r?.exact ?? null }
+        })(),
       })),
     [catalog, characters, parts, resets],
   )
-  const mine = scored.filter((x) => x.c.source.kind !== 'shared').sort((a, b) => (b.ratio ?? 0) - (a.ratio ?? 0))
+  const mine = scored.filter((x) => x.c.source.kind !== 'shared').sort((a, b) => (b.exact ?? 0) - (a.exact ?? 0))
   const friends = scored.filter((x) => x.c.source.kind === 'shared')
   const face = (characters.find((c) => c.id === currentId && c.source.kind !== 'shared') ?? mine[0]?.c) || null
 
@@ -117,7 +120,7 @@ export function CharacterSwitcher() {
           </Link>
         )}
       </Menu>
-      <PasteCharacterDialog open={pasting} onClose={() => setPasting(false)} />
+      <ImportCharacterDialog open={pasting} onClose={() => setPasting(false)} />
     </>
   )
 }

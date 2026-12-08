@@ -1,0 +1,858 @@
+/**
+ * Reads the client's Cyclopedia window from a screenshot: what a Bestiary or Bosstiary page says
+ * about each creature. Pure: it takes the words OCR found (positions in the crop's pixels) and the
+ * crop's pixels, so tests can feed it recorded OCR output.
+ *
+ * What each page gives:
+ * - Bestiary class page (a grid of up to 15 creatures, placed by its sprite buttons; see `spriteGrid`): each creature's stage, `n / 3` under its
+ *   name (n stages done, so step n + 1), a green check when complete (step 4), `?` when never
+ *   killed. "Unknown" cells are placed by the class's order (race id order, as the client lists).
+ *   Badges on the creature's sprite button (66px, badges 20px, 1px inside its top corners): an
+ *   orange corner with a soul core at the top left is an Animus Mastery (`isAnimusMasteryUnlocked`),
+ *   one at the top right an Echo Warden killed (`isLeaderKilled`, worth charm points).
+ * - Creature page (one creature's details): the kill bar under "Total Kills", and the same two
+ *   badges, placed from the bar by the client's layout. The bar is three bars side by side, one
+ *   per stage, each filling from its stage's start to its end; orange in progress, green once all
+ *   are done. Full segments give the step; the number on it gives kills.
+ * - Bosstiary page (cards of 8 bosses): the same kill bar per card, with one, two and three stars
+ *   under its thirds, lit once that stage is done: the stars give the step, the bar backs them up.
+ *
+ * Layout facts come from the client's QML (MonstersDialog, BosstiaryDialog, CreatureUnlockProgress,
+ * BosstiaryUnlockProgress), in its own pixels; screenshots are scaled from them.
+ *
+ * Bar numbers are tiny; the step comes from the bar (or stars), and an OCR'd kill count is kept
+ * only when it agrees with that step, preferring one that fits how far its segment is filled.
+ */
+import type { Catalog, CreatureMetric } from '../data/catalog'
+import { normalizeLookup } from '../data/catalog'
+import { bestiaryStepFromKills, bossStepFromKills, killThresholds } from '../data/characterFile'
+
+export type OcrWord = { text: string; conf: number; x0: number; y0: number; x1: number; y1: number }
+export type Pixels = { width: number; height: number; data: Uint8ClampedArray }
+export type Rect = { x0: number; y0: number; x1: number; y1: number }
+
+export type ScanFinding = {
+  metric: CreatureMetric
+  key: string
+  name: string
+  step: number
+  kills?: number
+  /** Bestiary badges seen on a class page (only ever set when seen: both unlocks are permanent). */
+  animus?: true
+  echo?: true
+}
+
+/** A bar whose kill count still needs reading (by the caller's digit OCR). */
+export type PendingKills = { finding: number; rect: Bar }
+
+export type PageKind = 'bestiaryClass' | 'bestiaryOverview' | 'creature' | 'bosstiary' | 'unknown'
+
+/** A class-page creature whose "n / 3" OCR missed: the caller reads `rect` again for it. */
+export type PendingStep = { finding: Omit<ScanFinding, 'step'>; rect: Rect }
+
+export type PageScan = {
+  kind: PageKind
+  findings: ScanFinding[]
+  pendingSteps?: PendingStep[]
+  /** Names seen but not placed (unreadable stage, unknown name). */
+  skipped: string[]
+  pendingKills: PendingKills[]
+}
+
+// ---- words → rows and cells -------------------------------------------------------------------
+
+const cx = (r: Rect) => (r.x0 + r.x1) / 2
+const cy = (r: Rect) => (r.y0 + r.y1) / 2
+const median = (xs: number[]) => {
+  if (!xs.length) return 0
+  const s = [...xs].sort((a, b) => a - b)
+  return s[s.length >> 1]!
+}
+
+type Cell = Rect & { text: string }
+
+/** Words in reading order, grouped into lines of similar height. */
+function rows(words: OcrWord[], h: number): OcrWord[][] {
+  const out: OcrWord[][] = []
+  for (const w of [...words].sort((a, b) => cy(a) - cy(b))) {
+    const row = out.find((r) => Math.abs(cy(r[0]!) - cy(w)) < h * 0.5)
+    if (row) row.push(w)
+    else out.push([w])
+  }
+  for (const r of out) r.sort((a, b) => a.x0 - b.x0)
+  return out
+}
+
+/** A line split where words are far apart: one cell per creature name. */
+function cellsOf(row: OcrWord[], h: number): Cell[] {
+  const out: Cell[] = []
+  for (const w of row) {
+    const last = out.at(-1)
+    if (last && w.x0 - last.x1 < h * 1.5) {
+      last.text += ` ${w.text}`
+      last.x1 = Math.max(last.x1, w.x1)
+      last.y0 = Math.min(last.y0, w.y0)
+      last.y1 = Math.max(last.y1, w.y1)
+    } else out.push({ text: w.text, x0: w.x0, y0: w.y0, x1: w.x1, y1: w.y1 })
+  }
+  return out
+}
+
+const isWord = (w: OcrWord) => w.conf >= 50 && /^[A-Za-z'’().,-]{2,}$/.test(w.text)
+
+// ---- names --------------------------------------------------------------------------------------
+
+function editDistance(a: string, b: string): number {
+  const prev = Array.from({ length: b.length + 1 }, (_, i) => i)
+  for (let i = 1; i <= a.length; i++) {
+    let diag = prev[0]!
+    prev[0] = i
+    for (let j = 1; j <= b.length; j++) {
+      const up = prev[j]!
+      prev[j] = Math.min(prev[j]! + 1, prev[j - 1]! + 1, diag + (a[i - 1] === b[j - 1] ? 0 : 1))
+      diag = up
+    }
+  }
+  return prev[b.length]!
+}
+
+/**
+ * Whether a class-page caption can be `name`: the same allowing a few OCR slips, or its start
+ * when the client cut a long name short ("Quara Pincher Sc..", the dots not always surviving OCR).
+ */
+export function captionFits(name: string, caption: string): boolean {
+  const q = normalizeLookup(caption)
+  const n = normalizeLookup(name)
+  if (q.length < 3) return false
+  const tol = Math.max(1, Math.floor(q.length * 0.2))
+  // Cut short (its dots read): the name is longer than what's shown.
+  const cut = /(\.{2,}|…)\s*$/.test(caption)
+  if (!cut && editDistance(q, n) <= tol) return true
+  return q.length < n.length && (cut || q.length >= n.length * 0.5) && editDistance(q, n.slice(0, q.length)) <= tol
+}
+
+/** The catalog creature a read name is, allowing a few OCR slips. */
+export function matchName(catalog: Catalog, metric: CreatureMetric, text: string): string | null {
+  const q = normalizeLookup(text)
+  if (q.length < 3) return null
+  const exact = catalog.byName[metric].get(q)
+  if (exact) return exact
+  let best: string | null = null
+  let bestD = Math.max(1, Math.floor(q.length * 0.2)) + 1
+  for (const [name, key] of catalog.byName[metric]) {
+    if (Math.abs(name.length - q.length) >= bestD) continue
+    const d = editDistance(q, name)
+    if (d < bestD) [best, bestD] = [key, d]
+  }
+  return best
+}
+
+// ---- pixels -------------------------------------------------------------------------------------
+
+function rgb(img: Pixels, x: number, y: number): [number, number, number] {
+  const i = (Math.round(y) * img.width + Math.round(x)) * 4
+  return [img.data[i]!, img.data[i + 1]!, img.data[i + 2]!]
+}
+
+const clampRect = (img: Pixels, r: Rect): Rect => ({
+  x0: Math.max(0, Math.floor(r.x0)),
+  y0: Math.max(0, Math.floor(r.y0)),
+  x1: Math.min(img.width - 1, Math.ceil(r.x1)),
+  y1: Math.min(img.height - 1, Math.ceil(r.y1)),
+})
+
+/** Pixels in `r` that look like the client's green "completed" check. */
+function greenPixels(img: Pixels, r: Rect): number {
+  const c = clampRect(img, r)
+  let n = 0
+  for (let y = c.y0; y <= c.y1; y++)
+    for (let x = c.x0; x <= c.x1; x++) {
+      const [R, G, B] = rgb(img, x, y)
+      if (G > 110 && G > R * 1.5 && G > B * 1.5) n++
+    }
+  return n
+}
+
+/** The badges' colours: a warm orange gradient (their emblems aside). */
+const isWarm = ([r, g, b]: [number, number, number]) => r >= 110 && r - b >= 70 && r >= g
+/** The light 1px line the client frames each sprite button with. */
+const isFrameLine = ([r, g, b]: [number, number, number]) => r + g + b > 270 && Math.max(r, g, b) - Math.min(r, g, b) < 40
+
+/**
+ * The sprite button's frame under a class-page caption: its top line's row and the line's ends.
+ * Found as the row, just under the caption, with the longest run of frame-line pixels.
+ */
+export function spriteFrame(img: Pixels, caption: Rect, colW: number): { x0: number; x1: number; y: number } | null {
+  const mid = cx(caption)
+  let best: { x0: number; x1: number; y: number } | null = null
+  for (let y = Math.round(caption.y1 - colW * 0.05); y <= Math.round(caption.y1 + colW * 0.15); y++) {
+    if (y < 0 || y >= img.height) continue
+    let run = 0
+    for (let x = Math.round(mid - colW * 0.4); x <= Math.round(mid + colW * 0.4); x++) {
+      run = x >= 0 && x < img.width && isFrameLine(rgb(img, x, y)) ? run + 1 : 0
+      if (run && (!best || run > best.x1 - best.x0 + 1)) best = { x0: x - run + 1, x1: x, y }
+    }
+  }
+  // The button is 66px of a cell of about 100.
+  return best && best.x1 - best.x0 + 1 >= colW * 0.4 ? best : null
+}
+
+/**
+ * Whether a badge fills the frame's top `side` corner: a 20px image anchored 1px inside the
+ * 66px button, drawn as a warm triangle whose legs run along the frame's top line and its side.
+ * Its top row and outer column are warm, and nothing past its diagonal is (a sprite that happens
+ * to be orange is not shaped like that).
+ */
+export function cornerBadge(img: Pixels, frame: { x0: number; x1: number; y: number }, side: 'left' | 'right'): boolean {
+  const leg = Math.max(6, Math.round((frame.x1 - frame.x0 + 1) * 0.25))
+  return badgeAt(img, side === 'left' ? frame.x0 + 1 : frame.x1 - 1, frame.y + 1, side, leg)
+}
+
+/**
+ * Whether a badge's triangle has its outer top corner at (x0, y0), its legs `leg` long, running
+ * inwards (right for a left badge, left for a right one) and down.
+ */
+function badgeAt(img: Pixels, x0: number, y0: number, side: 'left' | 'right', leg: number): boolean {
+  const at = (dx: number, dy: number) => {
+    const x = Math.round(side === 'left' ? x0 + dx : x0 - dx)
+    const y = Math.round(y0 + dy)
+    return x >= 0 && y >= 0 && x < img.width && y < img.height && isWarm(rgb(img, x, y))
+  }
+  let top = 0
+  let outer = 0
+  for (let i = 0; i < leg; i++) {
+    if (at(i, 0) || at(i, 1)) top++
+    if (at(0, i) || at(1, i)) outer++
+  }
+  let beyond = 0
+  let band = 0
+  for (let dy = 0; dy < leg * 2; dy++)
+    for (let dx = 0; dx < leg * 2; dx++) {
+      const d = dx + dy
+      if (d < leg + 3 || d > leg * 2) continue
+      band++
+      if (at(dx, dy)) beyond++
+    }
+  return top >= leg * 0.7 && outer >= leg * 0.5 && beyond <= band * 0.2
+}
+
+type PixelKind = 'fill' | 'empty' | 'other'
+function pixelKind([r, g, b]: [number, number, number]): PixelKind {
+  const mx = Math.max(r, g, b)
+  const mn = Math.min(r, g, b)
+  if (mx - mn > 70 && mx > 110) return 'fill'
+  if (mx < 50) return 'empty'
+  return 'other'
+}
+
+/**
+ * `fill`: how far along the whole bar is filled (0-1). `segments`: each stage's segment, filled
+ * how far (0-1). `complete`: drawn green, the client's sign that every stage is done.
+ */
+export type Bar = Rect & { fill: number; segments: number[]; complete: boolean }
+
+/**
+ * The kill bar inside `area`: the rows where most pixels are bar (coloured fill or the dark empty
+ * part) and how far along the fill reaches (0-1).
+ */
+export function findBar(img: Pixels, area: Rect): Bar | null {
+  const a = clampRect(img, area)
+  const width = a.x1 - a.x0 + 1
+  const barRows: number[] = []
+  for (let y = a.y0; y <= a.y1; y++) {
+    let n = 0
+    for (let x = a.x0; x <= a.x1; x++) if (pixelKind(rgb(img, x, y)) !== 'other') n++
+    if (n > width * 0.6) barRows.push(y)
+  }
+  if (barRows.length < 3) return null
+  // The longest run of bar rows.
+  let best = [barRows[0]!, barRows[0]!]
+  let run = [barRows[0]!, barRows[0]!]
+  for (const y of barRows.slice(1)) {
+    run = y === run[1]! + 1 ? [run[0]!, y] : [y, y]
+    if (run[1]! - run[0]! > best[1]! - best[0]!) best = run
+  }
+  const [y0, y1] = best as [number, number]
+  const H = y1 - y0 + 1
+  const cols: PixelKind[] = []
+  for (let x = a.x0; x <= a.x1; x++) {
+    let fill = 0
+    let empty = 0
+    for (let y = y0; y <= y1; y++) {
+      const k = pixelKind(rgb(img, x, y))
+      if (k === 'fill') fill++
+      else if (k === 'empty') empty++
+    }
+    cols.push(fill > H * 0.4 ? 'fill' : empty > H * 0.4 ? 'empty' : 'other')
+  }
+  // The bar is the biggest stretch of bar columns; the digits and segment lines break it for a
+  // column or two, a card's edge sits apart from it.
+  const gap = Math.max(4, Math.round(H * 0.4))
+  let first = -1
+  let last = -1
+  let start = -1
+  let end = -1
+  let count = 0
+  let bestCount = 0
+  let others = 0
+  for (let i = 0; i <= cols.length; i++) {
+    const k = cols[i]
+    if (k && k !== 'other') {
+      if (start < 0 || others >= gap) {
+        start = i
+        count = 0
+      }
+      end = i
+      count++
+      others = 0
+      if (count > bestCount) [bestCount, first, last] = [count, start, end]
+    } else others++
+  }
+  if (first < 0 || last - first < 10) return null
+  let lastFill = -1
+  for (let i = first; i <= last; i++) if (cols[i] === 'fill') lastFill = i
+  const fill = lastFill < 0 ? 0 : (lastFill - first + 1) / (last - first + 1)
+  // The client draws three progress bars side by side (CreatureUnlockProgress), one per stage,
+  // each filling from its stage's start to its end: thirds of the span, 1px apart.
+  const n = last - first + 1
+  const segments = [0, 1, 2].map((i) => {
+    const s = first + Math.round((i * n) / 3)
+    const e = first + Math.round(((i + 1) * n) / 3) - 1
+    let lf = -1
+    for (let k = s; k <= e; k++) if (cols[k] === 'fill') lf = k
+    return lf < 0 ? 0 : (lf - s + 1) / (e - s + 1)
+  })
+  // In progress the fill is orange; once every stage is done the client swaps it for green.
+  let green = 0
+  let orange = 0
+  for (let x = a.x0 + first; x <= a.x0 + last; x++)
+    for (let y = y0; y <= y1; y++) {
+      const c = rgb(img, x, y)
+      if (pixelKind(c) !== 'fill') continue
+      if (c[1] > c[0]) green++
+      else orange++
+    }
+  const complete = green > orange && segments.every((f) => f >= SEGMENT_FULL)
+  return { x0: a.x0 + first, x1: a.x0 + last, y0, y1, fill, segments, complete }
+}
+
+/**
+ * A segment counts as full from this far along: its fill stops 1px inside its frame and the 1px
+ * gap to the next one, which a downscaled screenshot widens a little.
+ */
+const SEGMENT_FULL = 0.85
+
+/** Stages a bar shows done (0-3): segments filled to their end, or followed by a filling one. */
+export function fullSegments(bar: Bar): number {
+  if (bar.complete) return 3
+  let n = 0
+  while (n < 3 && (bar.segments[n]! >= SEGMENT_FULL || (n < 2 && bar.segments[n + 1]! > 0))) n++
+  // Orange: the last stage isn't done, however full it looks.
+  return Math.min(n, 2)
+}
+
+/** The step a bar shows, or null when nothing was killed. */
+export function stepFromBar(metric: CreatureMetric, bar: Bar): number | null {
+  if (bar.fill <= 0) return null
+  const full = fullSegments(bar)
+  return metric === 'bestiary' ? full + 1 : full
+}
+
+/**
+ * The kills a bar's fill allows, from how far its stage's segment is filled (each segment runs
+ * from one threshold to the next). Null when the thresholds aren't known.
+ */
+export function killsRangeFromBar(catalog: Catalog, metric: CreatureMetric, key: string, bar: Bar): [number, number] | null {
+  const t = killThresholds(catalog, metric, key)
+  if (!t) return null
+  const full = fullSegments(bar)
+  if (full >= 3) return [t[2], Infinity]
+  const from = [0, ...t][full]!
+  const to = t[full]!
+  // A pixel or two either way, plus the frame's inset.
+  const segPx = Math.max(1, (bar.x1 - bar.x0 + 1) / 3)
+  const slack = 2.5 / segPx + 0.05
+  const f = bar.segments[full]!
+  return [Math.max(from, Math.floor(from + (f - slack) * (to - from))), Math.min(to - 1, Math.ceil(from + (f + slack) * (to - from)))]
+}
+
+/** A read kill count, kept only when it agrees with the step the bar shows. */
+export function killsFitStep(catalog: Catalog, metric: CreatureMetric, key: string, step: number, kills: number): boolean {
+  if (!Number.isFinite(kills) || kills <= 0) return false
+  const t = killThresholds(catalog, metric, key)
+  if (!t) return true
+  return (metric === 'bestiary' ? bestiaryStepFromKills(kills, t) : bossStepFromKills(kills, t)) === step
+}
+
+/**
+ * The stars under a Bosstiary card's bar (BosstiaryUnlockProgress): one, two and three stars
+ * centred under each third, bronze, silver and gold once that stage is done, near black before.
+ * The number of lit thirds, or null when none is lit (or they don't read as a run from the left).
+ */
+export function bossStars(img: Pixels, bar: Bar): number | null {
+  const barH = bar.y1 - bar.y0 + 1
+  const third = (bar.x1 - bar.x0 + 1) / 3
+  const lit = [0, 1, 2].map((i) => {
+    // Stars are 9x10, 2px under the bar (14px tall): within a bar's height below it.
+    const r = clampRect(img, {
+      x0: bar.x0 + third * i + third * 0.1,
+      x1: bar.x0 + third * (i + 1) - third * 0.1,
+      y0: bar.y1 + 1,
+      y1: bar.y1 + barH,
+    })
+    let n = 0
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) if (Math.max(...rgb(img, x, y)) >= 150) n++
+    // A lit star has about 20 such pixels at full size; a dark one none.
+    return n >= Math.max(3, (barH / 14) ** 2 * 6)
+  })
+  const n = lit.filter(Boolean).length
+  if (!n || lit.some((l, i) => l !== i < n)) return null
+  return n
+}
+
+// ---- pages --------------------------------------------------------------------------------------
+
+/** "n / 3" under a class-page creature; OCR reads the thin slash as 7, 1, l or I at times. */
+const PROGRESS = /^([0-3])\s*[/71lI|]?\s*7?3$/
+
+export function scanPage(catalog: Catalog, words: OcrWord[], img: Pixels): PageScan {
+  const good = words.filter((w) => w.text.trim() && w.conf > 20).map((w) => ({ ...w, text: w.text.trim() }))
+  const has = (re: RegExp) => good.some((w) => re.test(w.text))
+  const h = median(good.filter(isWord).map((w) => w.y1 - w.y0)) || 10
+  const empty = (kind: PageKind): PageScan => ({ kind, findings: [], skipped: [], pendingKills: [] })
+
+  if (has(/^Bosstiary$/i)) return bosstiaryPage(catalog, good, img, h)
+  if (has(/^Known:?$/i)) return empty('bestiaryOverview')
+  if (has(/^Location/i) && has(/^Kills$/i)) return creaturePage(catalog, good, img, h)
+  if (has(/^Bestiary$/i) || good.some((w) => PROGRESS.test(w.text))) return bestiaryClassPage(catalog, good, img, h)
+  return empty('unknown')
+}
+
+/**
+ * The tab bar's "Bestiary" label, at the top of the window: content starts under it. Not the
+ * "Bestiary Tracker" button at the bottom, which OCR can read when it misses the tab's label.
+ */
+function tabHeader(words: OcrWord[], img: Pixels): OcrWord | undefined {
+  return words.filter((w) => /^Bestiary$/i.test(w.text) && w.y1 < img.height * 0.2).sort((a, b) => a.y0 - b.y0)[0]
+}
+
+const HEADER_WORDS = /^(Bestiary|Bosstiary|Cyclopedia|Type|to|search|Search|Back|Close|Tracker|Total|Kills|Track|Filter|Prowess|Expertise|Mastery|Bane|Archfoe|Nemesis|No|Few)$/i
+
+/**
+ * The class page's grid, found from its sprite buttons (MonstersDialog's monstersSummaryComponent,
+ * in the client's pixels): cells 132 wide and 125 tall, 5 across and 3 down, each with a 66px
+ * button whose light top edge is easy to find. Buttons are the light lines with another of their
+ * own length two lengths to the side (132 = 2 x 66): no other line on the page repeats like that.
+ */
+export type SpriteGrid = {
+  /** Screenshot pixels per client pixel. */
+  s: number
+  buttons: { slot: number; x0: number; x1: number; y: number }[]
+}
+
+export function spriteGrid(img: Pixels): SpriteGrid | null {
+  const runs: { y: number; x0: number; len: number }[] = []
+  for (let y = 0; y < img.height; y++)
+    for (let x = 0; x < img.width; ) {
+      if (!isFrameLine(rgb(img, x, y))) {
+        x++
+        continue
+      }
+      const s = x
+      while (x < img.width && isFrameLine(rgb(img, x, y))) x++
+      if (x - s >= 20) runs.push({ y, x0: s, len: x - s })
+    }
+  const sameLen = (a: number, b: number) => Math.abs(a - b) <= Math.max(2, a * 0.06)
+  // Runs with a twin two lengths to the side, on the same line: the pitch between them.
+  // (The cells' own frames repeat too, but each has a twin right beside it; buttons don't.)
+  const paired = runs
+    .map((r) => {
+      const level = runs.filter((o) => o !== r && Math.abs(o.y - r.y) <= 2 && sameLen(o.len, r.len))
+      if (level.some((o) => Math.abs(o.x0 - r.x0) > r.len * 0.5 && Math.abs(o.x0 - r.x0) < r.len * 1.5)) return null
+      const twin = level.find((o) => Math.abs(Math.abs(o.x0 - r.x0) - r.len * 2) <= Math.max(3, r.len * 0.05))
+      return twin ? { ...r, pitch: Math.abs(twin.x0 - r.x0) } : null
+    })
+    .filter((r): r is { y: number; x0: number; len: number; pitch: number } => !!r)
+  if (paired.length < 2) return null
+  // The most common such length is the buttons'.
+  const len = median(paired.map((r) => r.len))
+  const tops = paired.filter((r) => sameLen(r.len, len))
+  const pitch = median(tops.map((r) => r.pitch))
+  const s = pitch / 132
+  // A button's edge can be thicker than a pixel: keep each button's top row.
+  const uniq: typeof runs = []
+  for (const r of runs.filter((r) => sameLen(r.len, len)).sort((a, b) => a.y - b.y))
+    if (!uniq.some((u) => Math.abs(u.x0 - r.x0) <= 3 && Math.abs(u.y - r.y) <= 3 * s + 2)) uniq.push(r)
+  // Only lines on the grid the paired ones set out.
+  const X0 = Math.min(...tops.map((r) => r.x0))
+  const Y0 = Math.min(...tops.map((r) => r.y))
+  const buttons: SpriteGrid['buttons'] = []
+  for (const r of uniq) {
+    const col = (r.x0 - X0) / pitch
+    const row = (r.y - Y0) / (125 * s)
+    if (col < -0.05 || row < -0.05 || Math.abs(col - Math.round(col)) > 0.06 || Math.abs(row - Math.round(row)) > 0.06) continue
+    if (Math.round(col) > 4 || Math.round(row) > 2) continue
+    const slot = Math.round(row) * 5 + Math.round(col)
+    if (!buttons.some((b) => b.slot === slot)) buttons.push({ slot, x0: r.x0, x1: r.x0 + r.len - 1, y: r.y })
+  }
+  return buttons.length >= 2 ? { s, buttons: buttons.sort((a, b) => a.slot - b.slot) } : null
+}
+
+/**
+ * A class page read by its grid: each button's caption is the cell's top 17px above it, its "n / 3"
+ * (or green check) 5px below it, its badges on its corners. Nothing depends on where OCR put words
+ * beyond which of those boxes they fall in.
+ */
+function gridClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, grid: SpriteGrid): PageScan {
+  const scan: PageScan = { kind: 'bestiaryClass', findings: [], skipped: [], pendingKills: [], pendingSteps: [] }
+  const { s } = grid
+  const inside = (w: Rect, r: Rect) => cx(w) >= r.x0 && cx(w) <= r.x1 && cy(w) >= r.y0 && cy(w) <= r.y1
+  const cells = grid.buttons.map((b) => {
+    const mid = (b.x0 + b.x1) / 2
+    // The cell's frame starts 19 above the button; its caption bar is its first 17.
+    const caption = { x0: mid - 63 * s, x1: mid + 63 * s, y0: b.y - 20 * s, y1: b.y - 1 }
+    const label = { x0: mid - 30 * s, x1: mid + 30 * s, y0: b.y + 69 * s, y1: b.y + 85 * s }
+    const text = words
+      .filter((w) => inside(w, caption) && /[A-Za-z]{2}/.test(w.text))
+      .sort((a, b) => a.x0 - b.x0)
+      .map((w) => w.text)
+      .join(' ')
+    const progress = words.find((w) => inside(w, label) && (PROGRESS.test(w.text) || w.text === '?'))
+    return { ...b, text, label, progress }
+  })
+  const unknown = (text: string) => /^unknown$/i.test(text)
+
+  const cls = majority(cells.map((c) => {
+    const key = matchName(catalog, 'bestiary', c.text)
+    return key ? (catalog.index.bestiary.get(key)?.class ?? null) : null
+  }))
+  if (!cls) return scan
+  const order = catalog.bestiary.filter((e) => e.class === cls).sort((a, b) => (a.race ?? 0) - (b.race ?? 0) || a.name.localeCompare(b.name))
+  // A page shows 15 of the class in order: the start where the most captions fit.
+  let offset = 0
+  let bestScore = -Infinity
+  for (let k = 0; k < order.length; k += 1) {
+    let score = 0
+    for (const c of cells) {
+      const e = order[k + c.slot]
+      if (!e) score -= 1
+      else if (c.text && !unknown(c.text)) score += captionFits(e.name, c.text) ? 1 : -1
+    }
+    // Pages start at multiples of 15; prefer those on a tie.
+    if (score > bestScore || (score === bestScore && k % 15 === 0 && offset % 15 !== 0)) [offset, bestScore] = [k, score]
+  }
+
+  // Nothing on the page fits the class's order: don't guess.
+  if (bestScore <= 0) return scan
+  for (const c of cells) {
+    const entry = order[offset + c.slot]
+    // The grid says which creature a cell is; a garbled caption ("Juara") doesn't change that,
+    // one that reads as another creature does.
+    const other = c.text && !unknown(c.text) && !captionFits(entry?.name ?? '', c.text) ? matchName(catalog, 'bestiary', c.text) : null
+    if (!entry || (other && other !== entry.key)) {
+      if (c.text && !unknown(c.text)) scan.skipped.push(c.text)
+      continue
+    }
+    // Never killed: nothing to read.
+    if (unknown(c.text) || c.progress?.text === '?') continue
+    const finding: Omit<ScanFinding, 'step'> = { metric: 'bestiary', key: entry.key, name: entry.name }
+    if (cornerBadge(img, c, 'left')) finding.animus = true
+    if (cornerBadge(img, c, 'right')) finding.echo = true
+    if (c.progress) scan.findings.push({ ...finding, step: Number(PROGRESS.exec(c.progress.text)![1]) + 1 })
+    // The check (12x9) takes the label's place.
+    else if (greenPixels(img, c.label) >= Math.max(4, 12 * s * s)) scan.findings.push({ ...finding, step: 4 })
+    else scan.pendingSteps!.push({ finding, rect: c.label })
+  }
+  return scan
+}
+
+function bestiaryClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: number): PageScan {
+  const grid = spriteGrid(img)
+  if (grid) return gridClassPage(catalog, words, img, grid)
+  const scan: PageScan = { kind: 'bestiaryClass', findings: [], skipped: [], pendingKills: [], pendingSteps: [] }
+  const header = tabHeader(words, img)
+  // Captions are small and grey; take less sure words too, the class order checks them.
+  const names = words.filter(
+    (w) => w.conf >= 40 && /^[A-Za-z'’().,…-]{2,}$/.test(w.text) && !HEADER_WORDS.test(w.text) && (!header || w.y0 > header.y1),
+  )
+  const progress = words.filter((w) => PROGRESS.test(w.text) || w.text === '?')
+  const bestiary = catalog.bestiary
+
+  // Caption cells: "Unknown", or text that can be some creature's (whole or cut short), on rows
+  // where some caption is a creature's whole name (rows of sprite scraps have none).
+  const cells: Cell[] = []
+  for (const row of rows(names, h)) {
+    const inRow = cellsOf(row, h)
+    const named = inRow.some((c) => /^unknown$/i.test(c.text) || matchName(catalog, 'bestiary', c.text))
+    if (!named) continue
+    for (const c of inRow)
+      if (
+        /^unknown$/i.test(c.text) ||
+        matchName(catalog, 'bestiary', c.text) ||
+        (normalizeLookup(c.text).length >= 4 && bestiary.some((e) => captionFits(e.name, c.text)))
+      )
+        cells.push(c)
+  }
+  if (!cells.length) return scan
+
+  // The grid: caption rows and columns, and each cell's slot in reading order.
+  const rowYs: number[] = []
+  for (const y of cells.map(cy).sort((a, b) => a - b)) if (!rowYs.length || y - rowYs.at(-1)! > h) rowYs.push(y)
+  const rowH = median(rowYs.slice(1).map((y, i) => y - rowYs[i]!)) || h * 10
+  const colGaps: number[] = []
+  for (const y of rowYs) {
+    const inRow = cells.filter((c) => Math.abs(cy(c) - y) <= h).sort((a, b) => cx(a) - cx(b))
+    inRow.slice(1).forEach((c, i) => colGaps.push(cx(c) - cx(inRow[i]!)))
+  }
+  const colW = median(colGaps.filter((g) => g > h * 3)) || h * 11
+  const left = Math.min(...cells.map(cx))
+  const placed = cells.map((c) => ({
+    cell: c,
+    row: rowYs.findIndex((y) => Math.abs(cy(c) - y) <= h),
+    col: Math.round((cx(c) - left) / colW),
+  }))
+  const cols = Math.max(...placed.map((p) => p.col)) + 1
+  const slotted: { cell: Cell; slot: number; byPlace?: true }[] = placed.map((p) => ({ cell: p.cell, slot: p.row * cols + p.col }))
+
+  // The client lists a class by race id. Find which run of the class this page shows: the offset
+  // where the most captions fit their creature.
+  const cls = majority(cells.map((c) => {
+    const key = matchName(catalog, 'bestiary', c.text)
+    return key ? (catalog.index.bestiary.get(key)?.class ?? null) : null
+  }))
+  if (!cls) return scan
+  const order = bestiary.filter((e) => e.class === cls).sort((a, b) => (a.race ?? 0) - (b.race ?? 0) || a.name.localeCompare(b.name))
+  const unknown = (c: Cell) => /^unknown$/i.test(c.text)
+  let offset = 0
+  let bestScore = -Infinity
+  for (let k = 0; k < order.length; k++) {
+    let score = 0
+    for (const { cell, slot } of slotted) {
+      const e = order[k + slot]
+      if (!e) score -= 1
+      else if (!unknown(cell)) score += captionFits(e.name, cell.text) ? 1 : -1
+    }
+    if (score > bestScore) [offset, bestScore] = [k, score]
+  }
+
+  // Slots whose caption OCR missed altogether: the creature there is the class's next in order.
+  const capH = median(cells.map((c) => c.y1 - c.y0)) || h
+  for (let row = 0; row < rowYs.length; row++)
+    for (let col = 0; col < cols; col++) {
+      const slot = row * cols + col
+      if (slotted.some((x) => x.slot === slot) || !order[offset + slot]) continue
+      const x = left + col * colW
+      const y = rowYs[row]!
+      const width = colW * 0.6
+      slotted.push({ cell: { text: '', x0: x - width / 2, x1: x + width / 2, y0: y - capH / 2, y1: y + capH / 2 }, slot, byPlace: true })
+    }
+
+  for (const { cell, slot, byPlace } of slotted.sort((a, b) => a.slot - b.slot)) {
+    const entry = order[offset + slot]
+    if (!entry || (!byPlace && !unknown(cell) && !captionFits(entry.name, cell.text))) {
+      if (!unknown(cell)) scan.skipped.push(cell.text)
+      continue
+    }
+    // The label sits in the lower part of the cell, under the sprite (whose scraps OCR can misread).
+    const below = progress.find((p) => Math.abs(cx(p) - cx(cell)) < colW / 2 && p.y0 > cell.y1 + rowH * 0.45 && p.y0 < cell.y1 + rowH * 0.9)
+    // Never killed: nothing to read.
+    if (below?.text === '?' || unknown(cell)) continue
+    const finding: Omit<ScanFinding, 'step'> = { metric: 'bestiary', key: entry.key, name: entry.name }
+    const frame = spriteFrame(img, cell, colW)
+    if (frame && cornerBadge(img, frame, 'left')) finding.animus = true
+    if (frame && cornerBadge(img, frame, 'right')) finding.echo = true
+    if (below) {
+      scan.findings.push({ ...finding, step: Number(PROGRESS.exec(below.text)![1]) + 1 })
+      continue
+    }
+    const check = { x0: cx(cell) - colW * 0.3, x1: cx(cell) + colW * 0.3, y0: cell.y1 + rowH * 0.55, y1: cell.y1 + rowH * 0.85 }
+    if (greenPixels(img, check) >= Math.max(4, h * 0.6)) scan.findings.push({ ...finding, step: 4 })
+    // Just the label's line: icons can sit under it (a gem for a creature's occurrence).
+    else scan.pendingSteps!.push({ finding, rect: { ...check, x0: cx(cell) - colW * 0.2, x1: cx(cell) + colW * 0.2, y1: cell.y1 + rowH * 0.76 } })
+  }
+  return scan
+}
+
+/** A second read of a missed "n / 3" (digits-only OCR of its spot): the step, or null. */
+export function stepFromLabel(text: string): number | null {
+  const t = text.replace(/\s+/g, '')
+  if (t === '?') return null
+  const m = PROGRESS.exec(t)
+  return m ? Number(m[1]) + 1 : null
+}
+
+function majority<T>(xs: (T | null)[]): T | null {
+  const n = new Map<T, number>()
+  for (const x of xs) if (x != null) n.set(x, (n.get(x) ?? 0) + 1)
+  let best: T | null = null
+  let bestN = 0
+  for (const [x, c] of n) if (c > bestN) [best, bestN] = [x, c]
+  return best
+}
+
+/** "Total" words with "Kills" right after them: one per kill bar. */
+function totalKillsLabels(words: OcrWord[], h: number): Rect[] {
+  return words
+    .filter((w) => /^Total$/i.test(w.text))
+    .map((w) => {
+      const kills = words.find((k) => /^Kills$/i.test(k.text) && Math.abs(cy(k) - cy(w)) < h * 0.5 && k.x0 > w.x1 && k.x0 - w.x1 < h * 2)
+      return kills ? { x0: w.x0, y0: Math.min(w.y0, kills.y0), x1: kills.x1, y1: Math.max(w.y1, kills.y1) } : null
+    })
+    .filter((r): r is Rect => !!r)
+}
+
+function creaturePage(catalog: Catalog, words: OcrWord[], img: Pixels, h: number): PageScan {
+  const scan: PageScan = { kind: 'creature', findings: [], skipped: [], pendingKills: [] }
+  const label = totalKillsLabels(words, h)[0]
+  if (!label) return scan
+  const header = tabHeader(words, img)
+  // The creature's name is the line between the tab bar and "Total Kills".
+  const nameWords = words.filter((w) => isWord(w) && !HEADER_WORDS.test(w.text) && w.y1 <= label.y0 + 1 && (!header || w.y0 > header.y1))
+  const nameRow = rows(nameWords, h).at(-1)
+  const name = nameRow?.map((w) => w.text).join(' ') ?? ''
+  const key = matchName(catalog, 'bestiary', name)
+  const w = label.x1 - label.x0
+  const bar = findBar(img, { x0: label.x0 - w * 1.2, x1: label.x1 + w * 1.2, y0: label.y1, y1: label.y1 + h * 2.5 })
+  if (!key || !bar) {
+    if (name) scan.skipped.push(name)
+    return scan
+  }
+  const step = stepFromBar('bestiary', bar)
+  if (step == null) return scan
+  const finding: ScanFinding = { metric: 'bestiary', key, name: catalog.index.bestiary.get(key)!.name, step }
+  const badges = detailBadges(img, label, bar)
+  if (badges.animus) finding.animus = true
+  if (badges.echo) finding.echo = true
+  scan.findings.push(finding)
+  scan.pendingKills.push({ finding: 0, rect: bar })
+  return scan
+}
+
+/**
+ * The Animus Mastery and Echo Warden badges on a creature's page, placed from its kill bar by the
+ * client's layout (MonstersDialog's singleMonsterComponent, in its pixels): the bar is the middle
+ * column's width (190), which starts 10 right of the 128px sprite; the sprite sits 5 inside the
+ * frame and 5 under its 17px caption. The soul core badge is at the frame's top left under the
+ * caption (2 inside the border), the charm one ends at the sprite's right edge. Both are 20px.
+ */
+export function detailBadges(img: Pixels, label: Rect, bar: Rect): { animus: boolean; echo: boolean } {
+  const s = (bar.x1 - bar.x0 + 1) / 190
+  const spriteRight = bar.x0 - 10 * s
+  const spriteLeft = spriteRight - 128 * s
+  const leg = Math.max(6, Math.round(16 * s))
+  // The column's top is the "Total Kills" text's box, a few pixels above its letters.
+  const top = label.y0 - 3 * s - 5 * s
+  const near = (x: number, side: 'left' | 'right') => {
+    for (let dy = -Math.ceil(4 * s); dy <= Math.ceil(4 * s); dy++)
+      for (let dx = -Math.ceil(2 * s); dx <= Math.ceil(2 * s); dx++) if (badgeAt(img, x + dx, top + dy, side, leg)) return true
+    return false
+  }
+  return { animus: near(spriteLeft - 3 * s, 'left'), echo: near(spriteRight - 1, 'right') }
+}
+
+function bosstiaryPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: number): PageScan {
+  const scan: PageScan = { kind: 'bosstiary', findings: [], skipped: [], pendingKills: [] }
+  const labels = totalKillsLabels(words, h)
+  if (!labels.length) return scan
+  const gaps: number[] = []
+  for (const row of rows(labels.map((l) => ({ ...l, text: '', conf: 100 })), h))
+    row.slice(1).forEach((l, i) => gaps.push(l.x0 - row[i]!.x0))
+  const colW = median(gaps) || h * 14
+  const firstLabelY = Math.min(...labels.map((l) => l.y0))
+  const nameCells = rows(
+    words.filter((w) => isWord(w) && !HEADER_WORDS.test(w.text) && w.y1 < Math.max(...labels.map((l) => l.y0))),
+    h,
+  ).flatMap((r) => cellsOf(r, h))
+
+  for (const label of labels) {
+    // The card's name: centred above its "Total Kills", within the card's column.
+    const centre = label.x0 + colW * 0.45
+    // Nearest line above that is a boss's name (the card's art can read as stray letters).
+    const above = nameCells
+      .filter((c) => c.y1 < label.y0 && label.y0 - c.y1 < (label.y0 - firstLabelY) + h * 12 && Math.abs(cx(c) - centre) < colW * 0.45)
+      .sort((a, b) => b.y1 - a.y1)
+    const named = above.map((c) => ({ cell: c, key: matchName(catalog, 'bosstiary', c.text) })).find((x) => x.key)
+    const cell = named?.cell ?? above.find((c) => c.text.length > 3)
+    if (!cell) continue
+    const key = named?.key ?? null
+    const bar = findBar(img, { x0: label.x0 - h * 0.5, x1: label.x0 + colW - h, y0: label.y1, y1: label.y1 + h * 2.5 })
+    if (!key || !bar) {
+      scan.skipped.push(cell.text)
+      continue
+    }
+    // The stars under the bar say the stage outright; the bar's fill is the fallback.
+    const fromBar = stepFromBar('bosstiary', bar)
+    if (fromBar == null) continue
+    const step = bossStars(img, bar) ?? fromBar
+    scan.pendingKills.push({ finding: scan.findings.length, rect: bar })
+    scan.findings.push({ metric: 'bosstiary', key, name: catalog.index.bosstiary.get(key)!.name, step })
+  }
+  return scan
+}
+
+// ---- finding the window -------------------------------------------------------------------------
+
+/**
+ * Where the Cyclopedia window is in a whole screenshot, or null. Client dialogs are framed with a
+ * bevel: a light grey line along the top and left edges, darker ones along the bottom and right.
+ * The window is where a long light line across meets a long one down, at its top-left corner; it
+ * reaches as far as each line runs. (The game view and side panels have no such corner.) The
+ * largest such frame wins, short of the whole screen. Returns the content under the title bar.
+ */
+export function locateCyclopedia(img: Pixels): Rect | null {
+  const { width: W, height: H, data } = img
+  const light = new Uint8Array(W * H)
+  for (let i = 0; i < W * H; i++) {
+    const r = data[i * 4]!
+    const g = data[i * 4 + 1]!
+    const b = data[i * 4 + 2]!
+    const hi = Math.max(r, g, b)
+    light[i] = hi - Math.min(r, g, b) <= 8 && hi >= 105 && hi <= 135 ? 1 : 0
+  }
+  const minW = Math.max(200, W * 0.12)
+  const minH = Math.max(150, H * 0.15)
+  const across: { y: number; x0: number; x1: number }[] = []
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; ) {
+      if (!light[y * W + x]) { x++; continue }
+      const s = x
+      while (x < W && light[y * W + x]) x++
+      if (x - s >= minW) across.push({ y, x0: s, x1: x - 1 })
+    }
+  const down: { x: number; y0: number; y1: number }[] = []
+  for (let x = 0; x < W; x++)
+    for (let y = 0; y < H; ) {
+      if (!light[y * W + x]) { y++; continue }
+      const s = y
+      while (y < H && light[y * W + x]) y++
+      if (y - s >= minH) down.push({ x, y0: s, y1: y - 1 })
+    }
+  let best: Rect | null = null
+  const area = (r: Rect) => (r.x1 - r.x0) * (r.y1 - r.y0)
+  for (const a of across)
+    for (const d of down) {
+      if (Math.abs(a.x0 - d.x) > 3 || Math.abs(a.y - d.y0) > 3) continue
+      const r = { x0: Math.min(a.x0, d.x), y0: Math.min(a.y, d.y0), x1: a.x1, y1: d.y1 }
+      if (area(r) > W * H * 0.8) continue
+      if (!best || area(r) > area(best)) best = r
+    }
+  if (!best) return null
+  // Under the title bar ("Cyclopedia") a dark line runs across: the window's content starts below
+  // it. The sides are inset a little past the frame, in proportion.
+  const dark = (y: number) => {
+    let n = 0
+    for (let x = best!.x0 + 10; x <= best!.x1 - 10; x++) {
+      const i = (y * W + x) * 4
+      if (Math.max(data[i]!, data[i + 1]!, data[i + 2]!) <= 40) n++
+    }
+    return n >= (best!.x1 - best!.x0 - 20) * 0.9
+  }
+  let top = best.y0
+  for (let y = best.y0 + 4; y < best.y0 + (best.y1 - best.y0) * 0.15; y++)
+    if (dark(y)) {
+      top = y + 1
+      break
+    }
+  const inset = Math.round((top - best.y0) * 0.4)
+  return { x0: best.x0 + inset, y0: top, x1: best.x1 - inset, y1: best.y1 }
+}

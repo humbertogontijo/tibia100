@@ -1081,6 +1081,12 @@ main {
   gap: 8px;
   flex-wrap: wrap;
 }
+/* Phones: the secondary actions shrink to their icons so the row stays one line. */
+@media (max-width: 719px) {
+  .char-head-actions .btn-label {
+    display: none;
+  }
+}
 .overview {
   display: grid;
   gap: 10px;
@@ -3220,7 +3226,7 @@ button.slot-badge:focus-visible {
 }
 
 /* ==========================================================================
-   Completion (tibia100)
+   Completion (Tibia100)
    ========================================================================== */
 .radar {
   flex: none;
@@ -3678,6 +3684,18 @@ button.part-link:focus-visible {
   background: color-mix(in srgb, var(--ok) 16%, transparent);
   color: var(--ok);
 }
+.tag-progress {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+/* Charms and store items under their tab (see ExtrasPanel). */
+.extras-panel {
+  margin-top: 16px;
+}
+.extras-title {
+  margin: 0 0 4px;
+  font-size: 15px;
+}
 /* What a row still gives (bestiary / bosstiary), at the start of its line. */
 .gain-inline {
   color: var(--ok);
@@ -3786,6 +3804,44 @@ button.part-link:focus-visible {
   color: var(--text);
 }
 
+/* Each compared character's colour: A the accent (as its score bars), B blue. */
+.cmp-a {
+  --cmp: var(--accent);
+}
+.cmp-b {
+  --cmp: var(--t-rare);
+}
+.cmp-slot .cmp-slot-btn .avatar,
+.cc-side .radar {
+  border-radius: 50%;
+  box-shadow:
+    0 0 0 2px var(--surface),
+    0 0 0 4px var(--cmp);
+}
+.cc-side .radar-shape {
+  fill: var(--cmp);
+  stroke: var(--cmp);
+}
+.cc-side .muted.small::before {
+  content: '';
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  margin: 0 6px 1px 0;
+  border-radius: 50%;
+  background: var(--cmp);
+}
+.cc-right .muted.small::before {
+  margin: 0 0 1px 6px;
+  float: right;
+  margin-top: 5px;
+}
+.show-mobile-only[hidden] {
+  display: none !important;
+}
+.venn-one {
+  grid-template-columns: 1fr;
+}
 .compare-completion {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -4377,3 +4433,683 @@ button.showcase-badge {
   }
 }
 
+
+/* ==========================================================================
+   Charm planner
+   ========================================================================== */
+.charms-panel {
+  margin-top: 12px;
+}
+.charm-pools {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 10px;
+  margin: 10px 0;
+}
+.charm-pool {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 10px 12px;
+  background: var(--surface-2);
+}
+.charm-avail {
+  font-size: 22px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.charm-avail.neg,
+.charm-warn {
+  color: var(--danger);
+}
+.charm-meter {
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.charm-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.charm-flags {
+  margin: 6px 0 4px;
+}
+.charm-group {
+  margin-top: 12px;
+}
+.charm-group-head {
+  margin-bottom: 6px;
+}
+.charm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 4px 16px;
+}
+.charm-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 32px;
+  border-bottom: 1px solid var(--border);
+  color: var(--text-2);
+}
+.charm-row.on {
+  color: var(--text);
+}
+.charm-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.charm-next {
+  min-width: 72px;
+  text-align: right;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.charm-next.ok {
+  color: var(--ok);
+}
+
+/* Kill counts on bestiary / bosstiary rows, and text filters beside the selects. */
+.kills-input {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: 10px;
+}
+.kills-input input {
+  width: 84px;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.filter-text input {
+  height: 28px;
+  width: 140px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* Creature details: element modifiers. */
+.res-list {
+  list-style: none;
+  margin: 6px 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.res-list li {
+  display: inline-flex;
+  gap: 6px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  font-size: 12px;
+  color: var(--text-2);
+}
+.res-list li.weak {
+  border-color: var(--ok);
+  color: var(--ok);
+}
+.res-list li.strong {
+  color: var(--muted);
+}
+
+/* Quest note while editing a quest. */
+.quest-log {
+  margin-top: 6px;
+}
+.quest-log summary {
+  cursor: pointer;
+  color: var(--text-2);
+}
+.quest-note {
+  width: 100%;
+  max-width: 520px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  resize: vertical;
+}
+
+/* Character tool pages (charms, Fragment Workshop). */
+.tool-head {
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+.workshop-head {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  flex-wrap: wrap;
+}
+.workshop-search {
+  width: 100%;
+  max-width: 320px;
+  height: 32px;
+  margin: 8px 0 4px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--text);
+}
+.workshop-list {
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+}
+.workshop-list .charm-next {
+  min-width: 110px;
+}
+
+/* Home: what recent updates added. */
+.update-list {
+  display: grid;
+  gap: 8px;
+}
+.update-card summary {
+  cursor: pointer;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  align-items: baseline;
+}
+.update-counts {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.update-names {
+  margin: 8px 0 0;
+  color: var(--text-2);
+}
+
+/* Tools: boosted history. */
+.boost-history {
+  display: grid;
+  gap: 10px;
+}
+.boost-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.boost-table th {
+  text-align: left;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 4px 6px;
+}
+.boost-table td {
+  padding: 4px 6px;
+  border-top: 1px solid var(--border);
+  vertical-align: middle;
+}
+.boost-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.small-sprite {
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+}
+.boost-tally {
+  margin: 0;
+  padding-left: 18px;
+}
+.boosted-history-link {
+  grid-column: 1 / -1;
+  justify-self: end;
+}
+@media (max-width: 560px) {
+  .boost-table td:first-child {
+    white-space: normal;
+    width: 30%;
+  }
+}
+
+/* Map. */
+.map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin-bottom: 8px;
+}
+.map-controls input[type='search'] {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.map-floor {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.map-floors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.map-view {
+  position: relative;
+  height: min(70vh, 640px);
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: #000;
+  touch-action: none;
+  cursor: grab;
+  user-select: none;
+}
+.map-view:active {
+  cursor: grabbing;
+}
+.map-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+.map-layer img,
+.map-layer canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+.map-zoom {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  display: grid;
+  gap: 4px;
+}
+.map-zoom .btn {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  font-size: 18px;
+}
+.map-coords {
+  position: absolute;
+  left: 10px;
+  bottom: 10px;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font: 12px ui-monospace, monospace;
+  pointer-events: none;
+}
+.map-broken {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  margin: 0;
+}
+
+/* Character tool: read Cyclopedia screenshots. */
+.scan {
+  display: grid;
+  gap: 16px;
+}
+.scan-step + .scan-step {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.scan-step .section-title {
+  margin-top: 0;
+}
+.scan-drop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-top: 10px;
+  padding: 16px;
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+}
+.scan-crop {
+  position: relative;
+  overflow: hidden;
+  border-radius: 8px;
+  margin: 10px 0;
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+  line-height: 0;
+}
+.scan-crop img {
+  width: 100%;
+  height: auto;
+  border-radius: 8px;
+  pointer-events: none;
+}
+.scan-crop-box {
+  position: absolute;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.scan-shots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+.scan-shots li {
+  display: grid;
+  gap: 8px;
+}
+.scan-shot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.scan-shot img {
+  width: 64px;
+  height: 36px;
+  object-fit: cover;
+  border-radius: 4px;
+  flex: none;
+}
+.scan-shot .grow {
+  display: grid;
+  min-width: 0;
+}
+.scan-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+.scan-table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.scan-table th {
+  text-align: left;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+  padding: 4px 6px;
+}
+.scan-table td {
+  padding: 5px 6px;
+  border-top: 1px solid var(--border);
+}
+.error-text {
+  color: var(--danger);
+}
+
+/* Collections. */
+.coll-char {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  font-size: 13px;
+  color: var(--muted);
+}
+.coll-create {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.coll-create .input {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+.coll-empty {
+  margin: 16px 0;
+}
+.coll-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.coll-card {
+  display: grid;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+.coll-card:hover {
+  border-color: var(--accent);
+}
+.coll-desc {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.coll-card-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.coll-meter {
+  flex: 1;
+  min-width: 60px;
+  height: 6px;
+  border-radius: 3px;
+  background: var(--border);
+  overflow: hidden;
+}
+.coll-meter span {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+.coll-import {
+  margin-top: 16px;
+}
+.coll-banner {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 16px;
+}
+.coll-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-start;
+  margin-bottom: 16px;
+}
+.coll-head .grow {
+  flex: 1 1 320px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.coll-name {
+  font-size: 22px;
+  font-weight: 700;
+}
+.coll-description {
+  resize: vertical;
+}
+.coll-head-side {
+  display: grid;
+  gap: 8px;
+  flex: 0 1 280px;
+}
+.coll-head-actions,
+.coll-section-actions {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.coll-section {
+  padding: 12px 14px;
+  margin-bottom: 12px;
+}
+.coll-section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.coll-section-head .input {
+  flex: 1 1 200px;
+  min-width: 0;
+  font-weight: 600;
+}
+.coll-section-empty {
+  margin: 8px 0;
+}
+.coll-items {
+  list-style: none;
+  margin: 8px 0;
+  padding: 0;
+}
+.coll-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0;
+  border-top: 1px solid var(--border);
+}
+.coll-item:first-child {
+  border-top: 0;
+}
+.coll-item .grow {
+  display: grid;
+  min-width: 0;
+}
+.coll-item-art {
+  width: 36px;
+  height: 36px;
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.coll-item-art img {
+  max-width: 100%;
+  max-height: 100%;
+}
+.coll-item.done .coll-item-name {
+  color: var(--muted);
+}
+.coll-check {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  flex: none;
+}
+.coll-check.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+}
+.coll-remove {
+  padding: 2px 8px;
+}
+.coll-search {
+  display: grid;
+  gap: 8px;
+  margin-top: 8px;
+}
+.coll-results {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  max-height: 260px;
+  overflow: auto;
+}
+.coll-results li {
+  padding: 3px 0;
+}
+.scan-badges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-left: 6px;
+  vertical-align: middle;
+}
+.scan-badge {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 11.5px;
+  white-space: nowrap;
+}
+
+/* Link or File, and the file format: the same picker on export and import. */
+.transfer-picker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+}
+.transfer-format {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.transfer-format .select {
+  width: auto;
+  height: 38px;
+}
+.transfer-drop {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 76px;
+  padding: 12px 14px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  transition: border-color 0.15s, background 0.15s;
+}
+.transfer-drop.is-dragging {
+  border-color: var(--accent);
+  background: var(--surface);
+}

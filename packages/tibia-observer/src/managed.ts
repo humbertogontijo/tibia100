@@ -16,7 +16,7 @@ import type {
   UserSettings,
 } from './types'
 
-/** A character saved on the tibia100 site (the site sends these to the engine). */
+/** A character saved on the Tibia100 site (the site sends these to the engine). */
 export type SiteCharacter = { name: string; world: string }
 
 export type WatchSource = 'site' | 'account'

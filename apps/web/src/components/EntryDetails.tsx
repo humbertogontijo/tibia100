@@ -3,6 +3,7 @@
  * bazaar characters that had it (each linking to its finished auction on tibia.com).
  */
 import { createContext, useContext, useDeferredValue, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import {
   entryPopulation,
   entryWikiName,
@@ -23,10 +24,13 @@ import {
 } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
+import { howToGet } from '../lib/howToGet'
 import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
 import { mountSprite, outfitSprite } from '../lib/sprites'
 import { CreatureArt } from './LookSprite'
+import { CREATURE_ELEMENTS, useCreatureStats } from '../data/creatures'
+import { creatureCharmPoints, creatureEchoPoints } from '@tibia100/shared/completion'
 import { Dialog, Sprite, StepBar, TierBadge } from './ui'
 import { fmt, fmtDate, t, useLang, useT } from '../i18n'
 
@@ -110,6 +114,7 @@ export function EntryDetailsDialog({
   const creature = isCreatureMetric(metric) ? metric : null
   const steps = creature ? (entry as BestiaryEntry).steps : undefined
   const stepTotal = steps?.reduce((a, b) => a + b, 0) ?? 0
+  const how = howToGet(catalog, metric, entry)
 
   return (
     <Dialog
@@ -204,6 +209,20 @@ export function EntryDetailsDialog({
           </div>
         </div>
       </div>
+
+      {(how.length > 0 || entry.free) && (
+        <section className="details-text details-how">
+          <h3 className="details-h">
+            {t('details.howToGet')}{' '}
+            <span className="tag">{entry.free ? t('acctType.free') : t('acctType.premium')}</span>
+          </h3>
+          {how.map((line, i) => (
+            <p key={i}>{line}</p>
+          ))}
+        </section>
+      )}
+
+      {creature && <CreatureFacts metric={creature} entry={entry} />}
 
       {creature && steps && stepTotal > 0 && (
         <StepReach metric={creature} steps={steps} population={entryPopulation(catalog, creature, entry)} />
@@ -485,4 +504,69 @@ export function openRowProps(open: (() => void) | null) {
       open()
     },
   }
+}
+
+/** Loot rarities, most common first (TibiaWiki's words). */
+const LOOT_ORDER = ['always', 'common', 'uncommon', 'semi-rare', 'rare', 'very rare']
+
+/** A creature's combat numbers, element modifiers and loot (TibiaWiki), once `creatures.json` loads. */
+function CreatureFacts({ metric, entry }: { metric: CreatureMetric; entry: AnyEntry }) {
+  const t = useT()
+  const all = useCreatureStats()
+  const s = all?.[entry.key]
+  const b = metric === 'bestiary' ? (entry as BestiaryEntry) : null
+  if (!s && !b) return null
+  const facts = [
+    s?.hp != null ? t('creature.hp', { n: fmt(s.hp) }) : null,
+    s?.exp != null ? t('creature.exp', { n: fmt(s.exp) }) : null,
+    s?.hp && s.exp != null ? t('creature.ratio', { n: (s.exp / s.hp).toFixed(2) }) : null,
+    s?.armor != null ? t('creature.armor', { n: s.armor }) : null,
+    s?.mitigation != null ? t('creature.mitigation', { n: s.mitigation }) : null,
+    s?.speed != null ? t('creature.speed', { n: s.speed }) : null,
+    b ? t('creature.charm', { n: creatureCharmPoints(b) }) : null,
+    b ? (b.noEcho ? t('creature.noEcho') : t('creature.echo', { n: creatureEchoPoints(b) })) : null,
+  ].filter(Boolean)
+  const loot = [...(s?.loot ?? [])].sort(
+    (x, y) => (LOOT_ORDER.indexOf(x[1] ?? '') + 1 || 99) - (LOOT_ORDER.indexOf(y[1] ?? '') + 1 || 99),
+  )
+  return (
+    <section className="details-text creature-facts">
+      {facts.length > 0 && (
+        <p className="muted small">
+          {facts.join(' · ')}
+          {' · '}
+          <Link to={`/map?c=${encodeURIComponent(entry.key)}`} className="linkish">
+            {t('map.show')}
+          </Link>
+        </p>
+      )}
+      {s?.res && (
+        <ul className="res-list" aria-label={t('creature.resistances')}>
+          {CREATURE_ELEMENTS.filter((el) => s.res![el] != null).map((el) => {
+            const v = s.res![el]!
+            return (
+              <li key={el} className={v > 100 ? 'weak' : v < 100 ? 'strong' : undefined} title={t('creature.resTip')}>
+                <span>{t(`element.${el}`)}</span>
+                <b>{v}%</b>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {loot.length > 0 && (
+        <details className="spoiler">
+          <summary>{t('creature.loot', { n: loot.length })}</summary>
+          <p className="small">
+            {loot.map(([name, rarity], i) => (
+              <span key={name + i}>
+                {i > 0 && ', '}
+                {name}
+                {rarity && <span className="muted"> ({rarity})</span>}
+              </span>
+            ))}
+          </p>
+        </details>
+      )}
+    </section>
+  )
 }

@@ -1,14 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { partRatio, weightedScore, type CompletionParts } from '@tibia100/shared/completion'
+import { SAMPLE_PARTS } from '@tibia100/shared/completion'
 import { RareTile } from '../components/CharacterBits'
 import { Radar, type RadarShares } from '../components/Completion'
 import { IconArrowRight, IconSearch } from '../components/icons'
 import { BoostedToday } from '../components/Planner'
+import { UpdateDigestList } from '../components/UpdateDigest'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ObserverPromo } from '../observer/ObserverPromo'
-import { AXES, AXIS_PARTS, COMPLETION_PARTS, formatCompletion, maxEchoPoints, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
+import { formatCompletion, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
 import type { Owned } from '../lib/insights'
 import { fmt, labels, tr, useT } from '../i18n'
 
@@ -26,6 +27,7 @@ const PART_BLURB: Record<PartKey, string> = labels({
   outfits: 'blurb.outfits',
   mounts: 'blurb.mounts',
   animus: 'blurb.animus',
+  echo: 'blurb.echo',
 })
 
 /**
@@ -35,22 +37,22 @@ const PART_BLURB: Record<PartKey, string> = labels({
  */
 function useBazaarAverage(catalog: Catalog | null) {
   return useMemo(() => {
-    const sample = catalog?.scoreSample
+    const sample = catalog?.countSample
     if (!catalog || !sample?.length) return null
     const max = maxParts(catalog)
-    // Auctions don't show Echo Wardens, so the sample's charm points are bestiary entries only.
-    const sampleMax = { ...max, charm: max.charm - maxEchoPoints(catalog) }
-    const sum = Object.fromEntries(COMPLETION_PARTS.map((k) => [k, 0])) as Record<PartKey, number>
-    for (const row of sample) {
-      const have = Object.fromEntries(COMPLETION_PARTS.map((k, i) => [k, row[i] ?? 0])) as CompletionParts
-      for (const k of COMPLETION_PARTS) sum[k] += partRatio(have, sampleMax, k)
-    }
-    const share = Object.fromEntries(COMPLETION_PARTS.map((k) => [k, sum[k] / sample.length])) as Record<PartKey, number>
+    // Auctions don't show Echo Wardens: the average leaves that category out.
+    const sum = Object.fromEntries(SAMPLE_PARTS.map((k) => [k, 0])) as Record<PartKey, number>
+    for (const row of sample)
+      SAMPLE_PARTS.forEach((k, i) => {
+        if (max[k] > 0) sum[k] += Math.min(1, (row[i] ?? 0) / max[k])
+      })
     const shares = Object.fromEntries(
-      AXES.map((a) => [a, AXIS_PARTS[a].reduce((n, k) => n + share[k], 0) / AXIS_PARTS[a].length]),
+      PARTS.map((k) => [k, SAMPLE_PARTS.includes(k) ? sum[k] / sample.length : null]),
     ) as RadarShares
-    const ratio = weightedScore((k) => share[k])
-    return { share, shares, ratio, size: sample.length, max }
+    // Tibia Draptor's way: each category to a whole percent, then the average of those.
+    const pcts = SAMPLE_PARTS.map((k) => Math.round((shares[k] ?? 0) * 100))
+    const ratio = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) / 100
+    return { share: shares, shares, ratio, size: sample.length, max }
   }, [catalog])
 }
 
@@ -166,6 +168,8 @@ function Welcome() {
           <BoostedToday catalog={catalog} />
         </section>
       )}
+
+      {catalog?.updates?.length ? <UpdateDigestList catalog={catalog} /> : null}
 
       {showcase.length > 0 && (
         <section className="home-section" aria-labelledby="home-rare">

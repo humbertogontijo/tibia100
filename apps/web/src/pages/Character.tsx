@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CharacterView } from '../components/CharacterView'
 import { localRef } from '../data/lookedUp'
-import { IconCompare, IconMore, IconShare, IconTrash } from '../components/icons'
+import { IconCompare, IconMore, IconExport, IconTrash, IconWrench } from '../components/icons'
 import { Dialog, Menu, useToast } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import {
@@ -52,7 +52,7 @@ function useProfileRefresh(character: Character | undefined) {
   }, [id, name, stale])
 }
 import { decodeShare, savedCopyOf, saveShared } from '../lib/share'
-import { ShareDialog } from '../components/ShareCharacter'
+import { ExportCharacterDialog } from '../components/CharacterTransfer'
 import { tr, useT } from '../i18n'
 
 export function CharacterPage() {
@@ -61,7 +61,7 @@ export function CharacterPage() {
   const { catalog } = useCatalogState()
   const navigate = useNavigate()
   const toast = useToast()
-  const [dialog, setDialog] = useState<'share' | 'delete' | null>(null)
+  const [dialog, setDialog] = useState<'export' | 'delete' | null>(null)
   const t = useT()
   useProfileRefresh(character)
 
@@ -96,12 +96,16 @@ export function CharacterPage() {
         }
         headerActions={
           <>
-            <Link to={`/compare?a=${localRef(character.id)}`} className="btn">
-              <IconCompare /> {t('nav.compare')}
+            {/* On phones these show as icons only (.btn-label), with the label as their name. */}
+            <Link to={`/compare?a=${localRef(character.id)}`} className="btn" aria-label={t('nav.compare')} title={t('nav.compare')}>
+              <IconCompare /> <span className="btn-label">{t('nav.compare')}</span>
+            </Link>
+            <Link to={`/c/${character.id}/build`} className="btn" aria-label={t('build.title')} title={t('build.title')}>
+              <IconWrench /> <span className="btn-label">{t('build.title')}</span>
             </Link>
             {editable && (
-              <button type="button" className="btn" onClick={() => setDialog('share')}>
-                <IconShare /> {t('share.share')}
+              <button type="button" className="btn" aria-label={t('share.export')} title={t('share.export')} onClick={() => setDialog('export')}>
+                <IconExport /> <span className="btn-label">{t('share.export')}</span>
               </button>
             )}
             <Menu
@@ -119,7 +123,7 @@ export function CharacterPage() {
         }
       />
 
-      <ShareDialog open={dialog === 'share'} onClose={() => setDialog(null)} character={character} />
+      <ExportCharacterDialog open={dialog === 'export'} onClose={() => setDialog(null)} character={character} />
       <Dialog
         open={dialog === 'delete'}
         onClose={() => setDialog(null)}

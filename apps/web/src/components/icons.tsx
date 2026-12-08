@@ -36,7 +36,7 @@ export const IconX = () => (
     <path d="M18 6 6 18M6 6l12 12" />
   </Svg>
 )
-export const IconShare = () => (
+export const IconExport = () => (
   <Svg>
     <path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M16 6l-4-4-4 4M12 2v13" />
   </Svg>
@@ -87,6 +87,19 @@ export const IconSliders = () => (
     <circle cx="15" cy="6" r="2" />
     <circle cx="9" cy="12" r="2" />
     <circle cx="17" cy="18" r="2" />
+  </Svg>
+)
+export const IconWrench = () => (
+  <Svg>
+    <path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 5.3-5.3a4 4 0 0 1-5-5L7 4.4" />
+    <path d="M3 21l6-6" />
+  </Svg>
+)
+export const IconImage = () => (
+  <Svg>
+    <rect x="3" y="4" width="18" height="16" rx="2" />
+    <circle cx="9" cy="10" r="2" />
+    <path d="m21 16-5-5-9 9" />
   </Svg>
 )
 export const IconPaste = () => (

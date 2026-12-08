@@ -1,5 +1,5 @@
 /**
- * tibia100's Cloudflare Worker.
+ * Tibia100's Cloudflare Worker.
  *
  * `/api/v1.0/...`: lets the site call observer.tibia.com from the browser. Observer sends no CORS
  * headers, so the site sends its calls here and this Worker forwards them. It forwards only the
@@ -7,14 +7,16 @@
  * the bearer token passes through and is never stored or logged.
  *
  * `/server-save/latest`, `/server-save/<YYYY-MM-DD>`: boot times the cron records (./serverSave).
+ * `/boosted/history`: every boosted creature and boss the cron has recorded (./boosted).
  */
 import { OBSERVER_API_VERSION, OBSERVER_ENDPOINTS } from '@tibia100/tibia-observer'
+import { readHistory, recordBoosted } from './boosted'
 import { currentDate, readCycle, tick, type ServerSaveEnv } from './serverSave'
 
 const UPSTREAM = 'https://observer.tibia.com'
 const PREFIX = `/api/v${OBSERVER_API_VERSION}`
 const MAX_BODY = 64 * 1024
-const USER_AGENT = 'tibia100-observer-proxy/1.0'
+const USER_AGENT = 'Tibia100-observer-proxy/1.0'
 
 export type Env = ServerSaveEnv & { ALLOWED_ORIGINS?: string }
 
@@ -53,6 +55,14 @@ const json = (status: number, body: unknown, headers: Record<string, string> = {
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
+/** Public, read-only: any origin may read the boosted history. */
+async function boostedHistory(request: Request, env: Env): Promise<Response> {
+  const headers = { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=300' }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'access-control-allow-methods': 'GET' } })
+  if (request.method !== 'GET') return json(405, { error: 'GET only' }, headers)
+  return json(200, await readHistory(env), headers)
+}
+
 /** Public, read-only: any origin may read boot times. */
 async function serverSave(request: Request, url: URL, env: Env): Promise<Response> {
   const headers = { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=30' }
@@ -71,12 +81,12 @@ async function serverSave(request: Request, url: URL, env: Env): Promise<Respons
 
 export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(
-      tick(env).then(
-        (msg) => console.log(`[server-save] ${msg}`),
-        (err: unknown) => console.error(`[server-save] ${err instanceof Error ? err.message : String(err)}`),
-      ),
-    )
+    const log = (tag: string, job: Promise<string>) =>
+      job.then(
+        (msg) => console.log(`[${tag}] ${msg}`),
+        (err: unknown) => console.error(`[${tag}] ${err instanceof Error ? err.message : String(err)}`),
+      )
+    ctx.waitUntil(Promise.all([log('server-save', tick(env)), log('boosted', recordBoosted(env))]))
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {
@@ -85,6 +95,7 @@ export default {
 
     if (url.pathname === '/' || url.pathname === '/health') return json(200, { ok: true })
     if (url.pathname.startsWith('/server-save/')) return serverSave(request, url, env)
+    if (url.pathname === '/boosted/history') return boostedHistory(request, env)
     if (!isAllowedOrigin(origin, env)) return json(403, { error: 'origin not allowed' })
     const headers = cors(origin!)
 

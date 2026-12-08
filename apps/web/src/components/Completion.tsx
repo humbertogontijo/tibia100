@@ -7,9 +7,12 @@ import {
   axisShare,
   COMPLETION_PARTS,
   formatCompletion,
+  formatShare,
   PART_LABEL,
+  PART_RULE,
   PART_UNIT,
-  SCORE_PARTS,
+  PARTS,
+  partShare,
   type Axis,
   type Completion,
   type PartKey,
@@ -92,21 +95,34 @@ export function SourceBanner({ source }: { source: PartSource }) {
   )
 }
 
-/** How complete each score area is (0..1), or null when the player counts none of its categories. */
-export type RadarShares = Record<Axis, number | null>
+/** How complete each category is (0..1), or null when the player doesn't count it. */
+export type RadarShares = Record<PartKey, number | null>
 
 export function radarShares(c: Completion): RadarShares {
-  return Object.fromEntries(AXES.map((a) => [a, axisShare(c, a)])) as RadarShares
+  return Object.fromEntries(PARTS.map((k) => [k, c.parts.includes(k) ? partShare(c, k) : null])) as RadarShares
 }
 
 /**
- * The character drawn as a radar: a frame (100%) with one spoke per score area, clockwise from the
- * top in `AXES` order, and the filled shape showing how far each one is. Areas left out sit at the
- * centre. `labels` adds names and percentages around it.
+ * The character drawn as a radar: a frame (100%) with one spoke per category, clockwise from the
+ * top in `PARTS` order, and the filled shape showing how far each one is. Categories left out sit
+ * at the centre. `labels` adds names and percentages around it.
  */
 export function CompletionRadar({ completion, size, labels }: { completion: Completion; size?: number; labels?: boolean }) {
   return <Radar shares={radarShares(completion)} size={size} labels={labels} />
 }
+
+/** Short names for the radar's labels (the long ones crowd nine spokes). */
+const RADAR_LABEL: Record<PartKey, string> = labels({
+  achievements: 'part.achievements',
+  charm: 'part.charm',
+  boss: 'part.boss',
+  animus: 'partShort.animus',
+  echo: 'partShort.echo',
+  outfits: 'part.outfits',
+  mounts: 'part.mounts',
+  quests: 'partShort.quests',
+  titles: 'part.titles',
+})
 
 export function Radar({
   shares,
@@ -121,13 +137,13 @@ export function Radar({
 }) {
   useLang()
   const R = 40
-  const padX = labels ? 46 : 4
-  const padY = labels ? 20 : 4
+  const padX = labels ? 50 : 4
+  const padY = labels ? 22 : 4
   const w = 2 * (R + padX)
   const h = 2 * (R + padY)
   const cx = R + padX
   const cy = R + padY
-  const keys = AXES
+  const keys = PARTS
   const n = keys.length
   const dir = (i: number): [number, number] => {
     const t = (2 * Math.PI * i) / n
@@ -147,7 +163,7 @@ export function Radar({
       height={(size * h) / w}
       viewBox={`0 0 ${w} ${h}`}
       role="img"
-      aria-label={`${title ?? t('radar.title')}: ${keys.map((k) => `${AXIS_LABEL[k]} ${shares[k] == null ? t('radar.notCounted') : pct(shares[k])}`).join(', ')}`}
+      aria-label={`${title ?? t('radar.title')}: ${keys.map((k) => `${PART_LABEL[k]} ${shares[k] == null ? t('radar.notCounted') : pct(shares[k])}`).join(', ')}`}
     >
       <polygon points={ring(0.5)} className="radar-ring" />
       <path d={keys.map((_, i) => `M${cx} ${cy}L${at(i, R)}`).join('')} className="radar-axis" />
@@ -156,17 +172,17 @@ export function Radar({
       {labels &&
         keys.map((k, i) => {
           const [x, y] = dir(i)
-          const r = R + 6
+          const r = R + 5
           const tx = cx + x * r
           const ty = cy + y * r
-          const anchor = Math.abs(x) < 0.01 ? 'middle' : x > 0 ? 'start' : 'end'
+          const anchor = Math.abs(x) < 0.2 ? 'middle' : x > 0 ? 'start' : 'end'
           // Labels above the centre sit over their spoke, those below under it, sides centred.
           const top = -6.5 + 6.5 * y
           const off = shares[k] == null
           return (
             <text key={k} x={tx} y={ty + top} textAnchor={anchor} className={off ? 'radar-label off' : 'radar-label'}>
               <tspan x={tx} dy="0.75em" className="radar-name">
-                {AXIS_LABEL[k]}
+                {RADAR_LABEL[k]}
               </tspan>
               <tspan x={tx} dy="1.15em" className="radar-pct">
                 {pct(shares[k])}
@@ -179,47 +195,27 @@ export function Radar({
 }
 
 /**
- * A row inside an area card: a category, or one of the two halves of the charm points (bestiary
- * entries, Echo Wardens), which the score pools but the card shows apart.
+ * The game's points beside a category's count, where it has them (Tibia Draptor shows the same):
+ * charm points for bestiary entries and Echo Wardens, boss points, achievement points.
  */
-type RowKey = PartKey | 'echo'
+function pointsLine(c: Completion, k: PartKey): string | null {
+  const p = k === 'charm' ? c.points.charm : k === 'echo' ? c.points.echo : k === 'boss' ? c.points.boss : k === 'achievements' ? c.points.achievements : null
+  if (!p) return null
+  const unit = k === 'boss' ? t('points.boss') : k === 'achievements' ? t('points.achievements') : t('points.charm')
+  return `${fmt(p.have)} / ${fmt(p.max)} ${unit}`
+}
 
-/** The bestiary area shows its charm points as entries and Echo Wardens. */
-const axisRows = (a: Axis): RowKey[] => (a === 'bestiary' ? ['charm', 'echo', 'animus'] : AXIS_PARTS[a])
-
-/** What a row shows: its name, how far it is, what it counts and the line under the count. */
-function rowData(c: Completion, k: RowKey) {
-  if (k === 'charm')
-    return {
-      label: t('card.subEntries'),
-      have: c.entryPoints,
-      max: c.entryPointsMax,
-      unit: PART_UNIT.charm,
-      on: c.scoreParts.includes('charm'),
-      detail: t('detail.creatures', { n: c.counts.bestiary, total: c.counts.bestiaryTotal }),
-    }
-  if (k === 'echo')
-    return {
-      label: t('section.echo'),
-      have: c.echoPoints,
-      max: c.echoPointsMax,
-      unit: PART_UNIT.charm,
-      on: c.scoreParts.includes('echo'),
-      detail: t('detail.echoOf', { n: c.counts.echo, total: c.counts.echoTotal }),
-    }
-  return {
-    label: PART_LABEL[k],
-    have: c.have[k],
-    max: c.max[k],
-    unit: PART_UNIT[k],
-    on: c.parts.includes(k),
-    detail: PART_DETAIL[k]?.(c),
-  }
+/** A second line under each category's count, where there's more to say. */
+const PART_DETAIL: Partial<Record<PartKey, (c: Completion) => string>> = {
+  boss: (c) => t('detail.bossesKilled', { n: c.counts.bosses }),
+  achievements: (c) => (c.fromProfile.achievements ? t('detail.fromTibia') : ''),
+  titles: (c) => (c.fromProfile.titles ? t('detail.fromTibia') : ''),
+  outfits: (c) => t('detail.outfitsOwned', { n: c.counts.outfits }),
 }
 
 /**
- * One row inside an area card: its share, count and source. With `toggle` it gets a switch to
- * leave it out of the score.
+ * One row inside an area card: its share, count, the game's points and its source. With `toggle`
+ * it gets a switch to leave it out of the score.
  */
 function CategoryRow({
   k,
@@ -227,29 +223,34 @@ function CategoryRow({
   toggle,
   source,
 }: {
-  k: RowKey
+  k: PartKey
   completion: Completion
   toggle?: (k: ScorePart) => void
   source?: PartSource
 }) {
-  const { scoreParts } = completion
-  const { label, have, max, unit, on, detail } = rowData(completion, k)
+  const { parts } = completion
+  const on = parts.includes(k)
+  const have = completion.have[k]
+  const max = completion.max[k]
   const f = max > 0 ? Math.min(1, have / max) : 0
-  const checked = scoreParts.includes(k)
+  const points = pointsLine(completion, k)
+  const detail = PART_DETAIL[k]?.(completion)
   return (
     <div className={`axis-cat cat-${k}${on ? '' : ' part-off'}`}>
       <div className="row between gap-8">
-        <span className="axis-cat-label">{label}</span>
+        <span className="axis-cat-label" title={PART_RULE[k]}>
+          {PART_LABEL[k]}
+        </span>
         <span className="row gap-8">
-          <span className="axis-cat-pct">{fmt(Math.floor(f * 1000) / 10)}%</span>
+          <span className="axis-cat-pct">{formatShare(f)}</span>
           {toggle && (
             <label className="part-toggle" title={on ? t('card.counts') : t('card.leftOut')} onClick={(e) => e.stopPropagation()}>
               <input
                 type="checkbox"
-                checked={checked}
-                disabled={checked && scoreParts.length === 1}
+                checked={on}
+                disabled={on && parts.length === 1}
                 onChange={() => toggle(k)}
-                aria-label={t('card.countPart', { part: label })}
+                aria-label={t('card.countPart', { part: PART_LABEL[k] })}
               />
             </label>
           )}
@@ -257,26 +258,19 @@ function CategoryRow({
       </div>
       <div className="part-foot">
         <span className="num">
-          {have.toLocaleString()} / {max.toLocaleString()} {unit}
+          {fmt(have)} / {fmt(max)} {PART_UNIT[k]}
         </span>
         <span>{on ? detail : t('tabs.notCounted')}</span>
       </div>
+      {points && on && <div className="part-points num">{points}</div>}
       {source && on && <SourceLine source={source} />}
     </div>
   )
 }
 
-/** A second line under each category's count, where there's more to say. */
-const PART_DETAIL: Partial<Record<PartKey, (c: Completion) => string>> = {
-  boss: (c) => t('detail.bosses', { n: c.counts.bosses, total: c.counts.bossTotal, mastered: c.counts.bossesMastered }),
-  achievements: (c) => (c.fromProfile.achievements ? t('detail.fromTibia') : ''),
-  titles: (c) => (c.fromProfile.titles ? t('detail.fromTibia') : ''),
-  outfits: (c) => t('detail.outfits', { n: c.counts.outfits, total: c.counts.outfitsTotal, complete: c.counts.outfitsComplete }),
-}
-
 /**
- * The headline of a character page: the score, the radar and the four areas with their
- * categories. With `onAxis` the area cards pick what the page shows below; with `onToggle` the card
+ * The headline of a character page: the score, the radar and the categories grouped in four
+ * areas. With `onAxis` the area cards pick what the page shows below; with `onToggle` the card
  * has its own edit button that gives each category a switch to leave it out of the score.
  */
 export function CompletionCard({
@@ -298,9 +292,9 @@ export function CompletionCard({
   /** The area open below the card. */
   selected?: Axis
 }) {
-  const { parts, scoreParts } = completion
-  const custom = scoreParts.length < SCORE_PARTS.length
-  const areas = AXES.filter((a) => AXIS_PARTS[a].some((k) => parts.includes(k))).length
+  const { parts } = completion
+  const custom = parts.length < COMPLETION_PARTS.length
+  const live = parts.filter((k) => completion.max[k] > 0).length
   const needs = sources ? parts.filter((k) => sources[k].status === 'todo').length : 0
   const [choosing, setChoosing] = useState(false)
   useLang()
@@ -308,14 +302,12 @@ export function CompletionCard({
   return (
     <section className="card completion" aria-label={t('card.completionOf', { name })}>
       <div className="completion-main">
-        <CompletionRadar completion={completion} size={248} labels />
+        <CompletionRadar completion={completion} size={260} labels />
         <div className="completion-score">
           <div className="completion-head">
-            <span className="eyebrow">{!custom
-                ? t('card.completed')
-                : parts.length < COMPLETION_PARTS.length
-                  ? t('card.completedOf', { n: parts.length, total: COMPLETION_PARTS.length })
-                  : t('card.completedNoEcho')}</span>
+            <span className="eyebrow">
+              {custom ? t('card.completedOf', { n: parts.length, total: COMPLETION_PARTS.length }) : t('card.completed')}
+            </span>
             {onToggle && (
               <button
                 type="button"
@@ -335,9 +327,11 @@ export function CompletionCard({
               </button>
             )}
           </div>
-          <div className="completion-pct">{formatCompletion(completion.ratio)}</div>
+          <div className="completion-pct" title={t('card.draptorRounding')}>
+            {formatCompletion(completion.ratio)}
+          </div>
           <div className="completion-sub">
-            {t('card.averageOf', { n: areas })}
+            {t('card.averageOf', { n: live })}
             {completion.percentile != null && (
               <>
                 {' · '}
@@ -346,7 +340,10 @@ export function CompletionCard({
             )}
           </div>
           <div className="completion-bar" aria-hidden>
-            <span style={{ width: `${completion.ratio * 100}%` }} />
+            <span style={{ width: `${completion.exact * 100}%` }} />
+          </div>
+          <div className="completion-free" title={t('card.freeHint')}>
+            {tr('card.freeScore', { pct: <b>{formatCompletion(completion.free.ratio)}</b> })}
           </div>
         </div>
       </div>
@@ -356,7 +353,6 @@ export function CompletionCard({
           const on = share != null
           // A left-out area still shows how far it is, as if all of it counted.
           const f = share ?? completionRatio(completion.have, completion.max, AXIS_PARTS[a])
-          const ks = axisRows(a)
           return (
             <div
               key={a}
@@ -377,20 +373,14 @@ export function CompletionCard({
             >
               <div className="row between gap-8">
                 <span className="part-label">{AXIS_LABEL[a]}</span>
-                <span className="part-pct">{fmt(Math.floor(f * 1000) / 10)}%</span>
+                <span className="part-pct">{formatShare(f)}</span>
               </div>
               <div className="part-bar" aria-hidden>
                 <span style={{ width: `${Math.min(100, f * 100)}%` }} />
               </div>
               <div className="axis-cats">
-                {ks.map((k) => (
-                  <CategoryRow
-                    key={k}
-                    k={k}
-                    completion={completion}
-                    toggle={toggle}
-                    source={k === 'echo' ? undefined : sources?.[k]}
-                  />
+                {AXIS_PARTS[a].map((k) => (
+                  <CategoryRow key={k} k={k} completion={completion} toggle={toggle} source={sources?.[k]} />
                 ))}
               </div>
             </div>
