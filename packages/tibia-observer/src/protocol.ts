@@ -28,7 +28,7 @@ export type DesktopPrefs = {
 
 export type ObserverState = {
   linked: boolean
-  /** The session stopped working (Observer answered 401); link again. */
+  /** The session stopped working (Observer answered 401/403); link again. */
   expired: boolean
   linkedAt: string | null
   refreshedAt: string | null

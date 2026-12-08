@@ -33,6 +33,14 @@ describe('observerCall', () => {
     expect(err).toBeInstanceOf(ObserverHttpError)
     expect((err as ObserverHttpError).unauthorized).toBe(true)
   })
+
+  it('treats 403 as unauthorized too', async () => {
+    const fetchImpl = (async () => new Response('forbidden', { status: 403 })) as unknown as typeof fetch
+    const err = await observerCall('worlds', { bearerToken: 'x', fetchImpl }).catch((e) => e)
+    expect(err).toBeInstanceOf(ObserverHttpError)
+    expect((err as ObserverHttpError).status).toBe(403)
+    expect((err as ObserverHttpError).unauthorized).toBe(true)
+  })
 })
 
 describe('normalizeAppToken', () => {

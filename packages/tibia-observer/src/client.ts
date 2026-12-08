@@ -29,8 +29,9 @@ export class ObserverHttpError extends Error {
     const cf = /just a moment|cloudflare|cf-ray/i.test(body) ? ' (Cloudflare challenge)' : ''
     super(`Observer ${label} failed: HTTP ${status}${cf}`)
   }
+  /** Observer (or its edge) rejected the bearer: treat as “link again”. */
   get unauthorized() {
-    return this.status === 401
+    return this.status === 401 || this.status === 403
   }
 }
 

@@ -204,7 +204,7 @@ function state(): ObserverState {
   }
 }
 
-/** Run an authenticated call; a 401 marks the session expired. */
+/** Run an authenticated call; 401/403 mark the session expired. */
 async function withBearer<T>(fn: (bearerToken: string) => Promise<T>): Promise<T> {
   const { session } = store.get()
   if (!session) throw new BridgeError(t('eng.linkFirst'), 'notLinked')
