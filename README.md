@@ -20,8 +20,10 @@ get (the Draptor and wiki free flags; titles have none and are left out). Visito
 categories out. GuildStats' "Tibia Completed" (achievement points × 10, titles × 100) is shown
 alongside for reference. The rules live in
 [`packages/shared/src/completion.ts`](packages/shared/src/completion.ts); the maxima are counted over
-the catalog, so they follow game updates. The character score, the planner and the title suggestions
-are in [`apps/web/src/lib/completion.ts`](apps/web/src/lib/completion.ts). Bazaar percentiles leave
+the catalog, so they follow game updates. The character's score is
+[`apps/web/src/lib/completion.ts`](apps/web/src/lib/completion.ts), the planner
+[`planner.ts`](apps/web/src/lib/planner.ts) and the titles its data proves
+[`titles.ts`](apps/web/src/lib/titles.ts). Bazaar percentiles leave
 Echo Wardens out, which auctions don't show.
 
 | Path | Role |
@@ -31,6 +33,8 @@ Echo Wardens out, which auctions don't show.
 | [`data/auctions`](data/auctions) | One JSON line per finished auction (committed, append-only) |
 | [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes, creature rarity, titles from the Cyclopedia page) |
 | [`apps/observer-proxy`](apps/observer-proxy) | Cloudflare Worker that forwards the site's Observer calls to observer.tibia.com (which sends no CORS headers). Allowlisted endpoints and origins only; stores nothing. `bun run --cwd apps/observer-proxy deploy` (needs `wrangler login`). Also records server-save boot times on a cron (KV) and serves them at `/server-save/latest`. The site reads its URL from `VITE_WORKER_URL` |
+| [`packages/shared`](packages/shared) | What the pipeline and the site both need: the site data contract (`siteData.ts`), the score rules (`completion.ts`), creature slugs and event windows |
+| [`scrapers/game-ids`](scrapers/game-ids) | Game, Draptor and Crystal Server ids and spawns (`generated/`), joined onto the catalog by `bazaar-data` |
 | [`packages/tibia-observer`](packages/tibia-observer) | Observer API client, the site's Observer request types, notification diffing |
 | [`scrapers/server-save`](scrapers/server-save) | Server-save boot detection on TibiaData (`src/watch.ts`), run every minute around server save by the Worker's cron in `apps/observer-proxy` |
 
@@ -40,7 +44,9 @@ Echo Wardens out, which auctions don't show.
    the newest down to an epoch, keeps finished auctions as canonical facts (see
    `packages/bazaar-data/src/canon.ts` for key formats) and records the rest so they are never asked
    for again. Details and speed limits: [`packages/bazaar-data/README.md`](packages/bazaar-data/README.md#sync).
-2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`:
+2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`. Every file's shape is
+   defined once, in [`packages/shared/src/siteData.ts`](packages/shared/src/siteData.ts), which
+   both the builder and the site import:
    - `catalog.json`: every trackable entry with a readable name and holder counts, the titles list,
      and the bazaar distribution of completion points
    - `bazaar/<xx>.json`: character name → auction id of its latest snapshot (256 shards by name
@@ -106,5 +112,13 @@ bun run wiki:build       # refresh the TibiaWiki catalog (scrapers/tibia-wiki/ge
 bun run bazaar:sync      # fetch finished auctions newest → epoch (Ctrl-C safe, resumes)
 bun run bazaar:repair    # one-off cleanup of facts from the old caption parser (idempotent)
 bun run site:data
-bun test --cwd packages/bazaar-data
 ```
+
+## Checks
+
+```bash
+bun run typecheck   # every workspace (CI runs the same)
+bun run test        # every workspace's bun tests
+```
+
+Architecture decisions are recorded in [`docs/adr`](docs/adr).
