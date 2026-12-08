@@ -1,6 +1,6 @@
 {
  "source": "tibiadraptor.com/api/v1",
- "fetchedAt": "2026-12-08T01:40:45.756Z",
+ "fetchedAt": "2026-12-08T16:22:25.820Z",
  "achievements": [
   {
    "id": 1,
@@ -35,19 +35,31 @@
   },
   {
    "id": 8,
-   "name": "Dread Lord"
+   "name": "Dread Lord",
+   "exclusive": [
+    "Lord Protector"
+   ]
   },
   {
    "id": 9,
-   "name": "Lord Protector"
+   "name": "Lord Protector",
+   "exclusive": [
+    "Dread Lord"
+   ]
   },
   {
    "id": 10,
-   "name": "Nightmare Knight"
+   "name": "Nightmare Knight",
+   "exclusive": [
+    "Bone Brother"
+   ]
   },
   {
    "id": 11,
-   "name": "Bone Brother"
+   "name": "Bone Brother",
+   "exclusive": [
+    "Nightmare Knight"
+   ]
   },
   {
    "id": 12,
@@ -71,11 +83,19 @@
   },
   {
    "id": 17,
-   "name": "Follower of Azerus"
+   "name": "Follower of Azerus",
+   "exclusive": [
+    "Follower of Palimuth",
+    "Turncoat"
+   ]
   },
   {
    "id": 18,
-   "name": "Follower of Palimuth"
+   "name": "Follower of Palimuth",
+   "exclusive": [
+    "Follower of Azerus",
+    "Turncoat"
+   ]
   },
   {
    "id": 19,
@@ -91,16 +111,28 @@
   },
   {
    "id": 22,
-   "name": "Top AVIN Agent"
+   "name": "Top AVIN Agent",
+   "exclusive": [
+    "Top CGB Agent",
+    "Top TBI Agent"
+   ]
   },
   {
    "id": 23,
    "name": "Top CGB Agent",
-   "free": true
+   "free": true,
+   "exclusive": [
+    "Top AVIN Agent",
+    "Top TBI Agent"
+   ]
   },
   {
    "id": 24,
-   "name": "Top TBI Agent"
+   "name": "Top TBI Agent",
+   "exclusive": [
+    "Top AVIN Agent",
+    "Top CGB Agent"
+   ]
   },
   {
    "id": 25,
@@ -129,11 +161,17 @@
   },
   {
    "id": 31,
-   "name": "Marid Ally"
+   "name": "Marid Ally",
+   "exclusive": [
+    "Efreet Ally"
+   ]
   },
   {
    "id": 32,
-   "name": "Efreet Ally"
+   "name": "Efreet Ally",
+   "exclusive": [
+    "Marid Ally"
+   ]
   },
   {
    "id": 33,
@@ -379,7 +417,11 @@
   },
   {
    "id": 88,
-   "name": "Turncoat"
+   "name": "Turncoat",
+   "exclusive": [
+    "Follower of Azerus",
+    "Follower of Palimuth"
+   ]
   },
   {
    "id": 89,
@@ -537,17 +579,29 @@
   {
    "id": 123,
    "name": "Berserker",
-   "free": true
+   "free": true,
+   "exclusive": [
+    "Mastermind",
+    "Sharpshooter"
+   ]
   },
   {
    "id": 124,
    "name": "Mastermind",
-   "free": true
+   "free": true,
+   "exclusive": [
+    "Berserker",
+    "Sharpshooter"
+   ]
   },
   {
    "id": 125,
    "name": "Sharpshooter",
-   "free": true
+   "free": true,
+   "exclusive": [
+    "Berserker",
+    "Mastermind"
+   ]
   },
   {
    "id": 126,
@@ -657,11 +711,17 @@
   },
   {
    "id": 149,
-   "name": "Skull and Bones"
+   "name": "Skull and Bones",
+   "exclusive": [
+    "Nightmare Walker"
+   ]
   },
   {
    "id": 150,
-   "name": "Nightmare Walker"
+   "name": "Nightmare Walker",
+   "exclusive": [
+    "Skull and Bones"
+   ]
   },
   {
    "id": 151,
@@ -725,11 +785,17 @@
   },
   {
    "id": 166,
-   "name": "Yalahari of Wisdom"
+   "name": "Yalahari of Wisdom",
+   "exclusive": [
+    "Yalahari of Power"
+   ]
   },
   {
    "id": 167,
-   "name": "Yalahari of Power"
+   "name": "Yalahari of Power",
+   "exclusive": [
+    "Yalahari of Wisdom"
+   ]
   },
   {
    "id": 168,
@@ -890,11 +956,17 @@
   },
   {
    "id": 202,
-   "name": "Truth Be Told"
+   "name": "Truth Be Told",
+   "exclusive": [
+    "You Don't Know Jack"
+   ]
   },
   {
    "id": 203,
-   "name": "You Don't Know Jack"
+   "name": "You Don't Know Jack",
+   "exclusive": [
+    "Truth Be Told"
+   ]
   },
   {
    "id": 204,
@@ -11121,5 +11193,122 @@
    "id": 113,
    "name": "Pit Fighter"
   }
- ]
+ ],
+ "events": {
+  "A Piece of Cake": {
+   "achievements": [
+    94,
+    176
+   ],
+   "bestiary": [
+    66
+   ]
+  },
+  "Annual Autumn Vintage": {
+   "achievements": [
+    204
+   ],
+   "bestiary": [
+    554
+   ]
+  },
+  "Bewitched": {
+   "achievements": [
+    94,
+    183,
+    184,
+    185,
+    186,
+    187,
+    188,
+    486
+   ],
+   "bestiary": [
+    438
+   ]
+  },
+  "Demon's Lullaby": {
+   "achievements": [
+    177,
+    178
+   ]
+  },
+  "Orcsoberfest": {
+   "achievements": [
+    496,
+    497,
+    499
+   ],
+   "bestiary": [
+    613,
+    614,
+    615,
+    616,
+    617
+   ]
+  },
+  "Rise of Devovorga": {
+   "achievements": [
+    94,
+    96,
+    97,
+    98,
+    99,
+    100,
+    101,
+    102,
+    103,
+    104
+   ]
+  },
+  "The Lightbearer": {
+   "bestiary": [
+    104,
+    105,
+    106,
+    226,
+    227,
+    228,
+    229,
+    230,
+    478,
+    508
+   ]
+  },
+  "Winterlight Solstice": {
+   "achievements": [
+    480,
+    481
+   ],
+   "bestiary": [
+    592,
+    593,
+    594,
+    595
+   ]
+  },
+  "Christmas": {
+   "achievements": [
+    112,
+    118
+   ],
+   "bestiary": [
+    284
+   ]
+  },
+  "Halloween": {
+   "achievements": [
+    139
+   ]
+  },
+  "Flower Month": {
+   "achievements": [
+    73,
+    253
+   ],
+   "bestiary": [
+    166
+   ]
+  }
+ }
 }

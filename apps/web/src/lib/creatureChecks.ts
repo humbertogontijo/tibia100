@@ -6,6 +6,8 @@
  * every viewer's timezone; the UI shows the resulting instants in the viewer's local time.
  */
 
+import { occurrenceOn, type EventWindow } from '@tibia100/shared/catalog/events'
+
 export const SERVER_TIMEZONE = 'Europe/Berlin'
 
 export type BootTime = { hour: number; minute: number; second: number }
@@ -17,8 +19,8 @@ export type CreatureCheck = {
   startOffsetMinutes: number
   /** Minutes between checks. */
   intervalMinutes: number
-  /** Seasonal: only listed while this event is switched on. */
-  event?: 'bewitched'
+  /** Seasonal: only listed while this event (catalog event key) is on. */
+  event?: string
   /** Creatures shown for the check (cycled when several). */
   sprites?: readonly string[]
 }
@@ -195,22 +197,15 @@ export function detectedBoot(data: ServerSaveData | null, world: string, nowMs: 
 
 // ---- seasonal events ------------------------------------------------------------------------
 
-export type CheckEvent = NonNullable<CreatureCheck['event']>
-
 /**
- * Yearly windows of the events checks depend on, server save to server save (TibiaWiki:
- * Bewitched runs "June 21st–25th", i.e. SS June 21 until SS June 26). CipSoft can move an
- * event; Observer and the manual switch cover that.
+ * The run of an event (its yearly `windows` from the catalog, TibiaWiki's dates) in progress at
+ * `nowMs`, as instants: from the server save of its first day until the server save of its last
+ * (Bewitched "June 21st–25th": SS June 21 to SS June 25). Null when it isn't on. CipSoft can move
+ * an event; Observer and the manual switch cover that.
  */
-export const EVENT_SEASONS: Record<CheckEvent, { from: { month: number; day: number }; days: number }> = {
-  bewitched: { from: { month: 6, day: 21 }, days: 5 },
-}
-
-/** Whether `event` is in its yearly window at `nowMs`. */
-export function isEventInSeason(event: CheckEvent, nowMs: number): boolean {
-  const { from, days } = EVENT_SEASONS[event]
-  const { year } = serverParts(nowMs)
-  const start = serverWallToMs({ year, month: from.month, day: from.day }, DEFAULT_BOOT)
-  const end = serverWallToMs(addDays({ year, month: from.month, day: from.day }, days), DEFAULT_BOOT)
-  return nowMs >= start && nowMs < end
+export function eventRunAt(windows: readonly EventWindow[], nowMs: number): { startMs: number; endMs: number } | null {
+  // The server day: the date of the latest server save.
+  const { year, month, day } = serverParts(lastServerSaveMs(nowMs))
+  const run = occurrenceOn(windows, { year, month, day })
+  return run ? { startMs: serverWallToMs(run.start, DEFAULT_BOOT), endMs: serverWallToMs(run.end, DEFAULT_BOOT) } : null
 }

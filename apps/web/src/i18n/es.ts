@@ -1046,7 +1046,7 @@ export const es: Messages = {
   'tools.lastBoot': 'Último arranque: {time} (tu hora).',
   'tools.bewitched': 'El evento Bewitched está activo',
   'tools.bewObserver': '(lo dice Observer; añade a Bane Lord)',
-  'tools.bewSeason': '(del 21 al 25 de junio; añade a Bane Lord)',
+  'tools.bewSeason': '(activo hasta el server save del {end}; añade a Bane Lord)',
   'tools.bewAdds': '(añade a Bane Lord)',
   'tools.bewHint': 'Con Observer vinculado, eventos como Bewitched se activan solos.',
   'tools.alarm': 'Alarma',

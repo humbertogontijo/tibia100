@@ -1,11 +1,11 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { animusPct, holderPct, titlePct, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
-import { AXES, AXIS_PARTS, PART_LABEL, TABS, tileCounted, tileShare, type Axis, type Completion, type PartKey } from '../lib/completion'
+import { animusPct, echoPct, holderPct, titlePct, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
+import { AXES, AXIS_PARTS, hasEcho, PART_LABEL, TABS, tileCounted, tileShare, type Axis, type Completion, type PartKey } from '../lib/completion'
 import { outfitFullPct } from '../lib/insights'
 import { TIER_MAX_PCT } from '../lib/rarity'
 import { fmt, tr, useT } from '../i18n'
 
-/** The catalog list behind each category (titles and Animus Masteries have their own lists). */
+/** The catalog list behind each category (titles, Animus Masteries and Echo Wardens have their own lists). */
 export const PART_METRIC: Partial<Record<PartKey, Metric>> = {
   charm: 'bestiary',
   boss: 'bosstiary',
@@ -27,6 +27,7 @@ export function rareCount(catalog: Catalog, part: PartKey): number {
   const rare = (pct: number | null) => pct == null || pct < TIER_MAX_PCT.epic
   if (part === 'titles') return catalog.title.filter((t) => rare(titlePct(catalog, t))).length
   if (part === 'animus') return catalog.bestiary.filter((e) => rare(animusPct(catalog, e))).length
+  if (part === 'echo') return catalog.bestiary.filter((e) => hasEcho(e) && rare(echoPct(catalog, e))).length
   const m = PART_METRIC[part]!
   return (catalog[m] as AnyEntry[]).filter((e) =>
     rare(m === 'outfit' ? outfitFullPct(catalog, e as OutfitEntry) : holderPct(catalog, m, e)),
@@ -37,6 +38,7 @@ export function rareCount(catalog: Catalog, part: PartKey): number {
 export function partSize(catalog: Catalog, part: PartKey): number {
   if (part === 'titles') return catalog.title.length
   if (part === 'animus') return catalog.bestiary.length
+  if (part === 'echo') return catalog.bestiary.filter(hasEcho).length
   return catalog[PART_METRIC[part]!].length
 }
 

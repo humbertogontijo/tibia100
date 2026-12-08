@@ -23,8 +23,8 @@ import {
   checkTimes,
   DEFAULT_BOOT,
   detectedBoot,
+  eventRunAt,
   formatBootTime,
-  isEventInSeason,
   lastServerSaveMs,
   parseBootTime,
   schedule,
@@ -205,10 +205,12 @@ function CreatureChecker() {
   const boot: BootTime = auto ? (detected?.boot ?? DEFAULT_BOOT) : (parseBootTime(prefs.boot) ?? DEFAULT_BOOT)
   const bootText = formatBootTime(boot)
   const setManualBoot = (b: BootTime) => update({ boot: formatBootTime(b), bootMode: 'manual' })
-  // Bewitched turns on by itself in its yearly window (June 21–25) or when Observer (once linked)
-  // reports it; the switch covers CipSoft moving it.
+  // Bewitched turns on by itself in its yearly window (the catalog's TibiaWiki dates) or when
+  // Observer (once linked) reports it; the switch covers CipSoft moving it.
+  const { catalog } = useCatalogState()
   const observerBewitched = isEventActive(useObserverLive().all, 'bewitched')
-  const seasonBewitched = isEventInSeason('bewitched', now)
+  const bewitchedRun = eventRunAt(catalog?.event?.find((e) => e.key === 'bewitched')?.windows ?? [], now)
+  const seasonBewitched = bewitchedRun !== null
   const autoBewitched = observerBewitched || seasonBewitched
   const bewitched = prefs.bewitched || autoBewitched
   const events = useMemo(() => new Set(bewitched ? ['bewitched'] : []), [bewitched])
@@ -337,8 +339,10 @@ function CreatureChecker() {
               <span className="muted">
                 {observerBewitched
                   ? t('tools.bewObserver')
-                  : seasonBewitched
-                    ? t('tools.bewSeason')
+                  : bewitchedRun
+                    ? t('tools.bewSeason', {
+                        end: new Intl.DateTimeFormat(locale(), { month: 'long', day: 'numeric' }).format(bewitchedRun.endMs),
+                      })
                     : t('tools.bewAdds')}
               </span>
             </span>

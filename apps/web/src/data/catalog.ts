@@ -1,3 +1,4 @@
+import type { EventWindow } from '@tibia100/shared/catalog/events'
 import { labels, t } from '../i18n'
 import { assetUrl } from '../lib/paths'
 
@@ -169,6 +170,19 @@ export type GemModEntry = { key: string; name: string; kind: 'basic' | 'supreme'
 export type QuestLineEntry = { key: string; name: string; gid?: number; tracked?: true; quests: string[] }
 /** A quest, always inside a quest line (`line`: its key). Draptor's list; `did`: Draptor's id. */
 export type SubquestEntry = { key: string; name: string; line: string; did: number }
+/** A yearly event (TibiaWiki): its windows (server save to server save; see
+ * `@tibia100/shared/catalog/events`) and the catalog keys the wiki ties to it. */
+export type EventEntry = {
+  key: string
+  name: string
+  /** The wiki's words for when it runs. */
+  time: string
+  windows: EventWindow[]
+  rewardDays?: number
+  achievement?: string[]
+  bestiary?: string[]
+  bosstiary?: string[]
+}
 export type ExtraList = 'storeOutfit' | 'storeMount' | 'charm' | 'gemMod' | 'questLine' | 'subquest'
 
 export type EntryOf = {
@@ -220,6 +234,8 @@ export type SiteCatalog = {
   gemMod?: GemModEntry[]
   questLine?: QuestLineEntry[]
   subquest?: SubquestEntry[]
+  /** Yearly events (older data files lack them). */
+  event?: EventEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
 export type Catalog = SiteCatalog & {

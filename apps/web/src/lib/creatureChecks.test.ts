@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { bootAnchorMs, detectedBoot, isEventInSeason, nextServerSaveMs, schedule, serverWallToMs, CREATURE_CHECKS, nextCheckMs, type ServerSaveData } from './creatureChecks'
+import { bootAnchorMs, detectedBoot, eventRunAt, nextServerSaveMs, schedule, serverWallToMs, CREATURE_CHECKS, nextCheckMs, type ServerSaveData } from './creatureChecks'
 test('CET/CEST wall clock', () => {
   expect(new Date(serverWallToMs({ year: 2026, month: 12, day: 4 }, { hour: 10, minute: 0, second: 0 })).toISOString()).toBe('2026-12-04T09:00:00.000Z')
   expect(new Date(serverWallToMs({ year: 2026, month: 7, day: 4 }, { hour: 10, minute: 0, second: 0 })).toISOString()).toBe('2026-07-04T08:00:00.000Z')
@@ -41,12 +41,28 @@ test('detectedBoot uses the current cycle only', () => {
   expect(detectedBoot(data, 'Antica', Date.parse('2026-12-05T08:30:00Z'))).not.toBeNull()
 })
 
-test('Bewitched season: SS June 21 to SS June 26 (CEST, 08:00Z)', () => {
-  const at = (iso: string) => isEventInSeason('bewitched', Date.parse(iso))
+// TibiaWiki's "June 21st–25th", as the catalog carries it.
+const BEWITCHED = [{ kind: 'fixed' as const, from: { month: 6, day: 21 }, to: { month: 6, day: 25 } }]
+
+test('Bewitched: SS June 21 to SS June 25 (CEST, 08:00Z)', () => {
+  const at = (iso: string) => eventRunAt(BEWITCHED, Date.parse(iso)) !== null
   expect(at('2027-06-21T07:59:59Z')).toBe(false)
   expect(at('2027-06-21T08:00:00Z')).toBe(true)
-  expect(at('2027-06-25T23:00:00Z')).toBe(true)
-  expect(at('2027-06-26T07:59:59Z')).toBe(true)
-  expect(at('2027-06-26T08:00:00Z')).toBe(false)
+  expect(at('2027-06-24T23:00:00Z')).toBe(true)
+  expect(at('2027-06-25T07:59:59Z')).toBe(true)
+  expect(at('2027-06-25T08:00:00Z')).toBe(false)
   expect(at('2026-12-07T12:00:00Z')).toBe(false)
+  expect(eventRunAt(BEWITCHED, Date.parse('2027-06-22T12:00:00Z'))).toEqual({
+    startMs: Date.parse('2027-06-21T08:00:00Z'),
+    endMs: Date.parse('2027-06-25T08:00:00Z'),
+  })
+})
+
+test('a run across new year (Winterlight Solstice, CET 09:00Z)', () => {
+  const winterlight = [{ kind: 'fixed' as const, from: { month: 12, day: 22 }, to: { month: 1, day: 10 } }]
+  expect(eventRunAt(winterlight, Date.parse('2027-01-05T12:00:00Z'))).toEqual({
+    startMs: Date.parse('2026-12-22T09:00:00Z'),
+    endMs: Date.parse('2027-01-10T09:00:00Z'),
+  })
+  expect(eventRunAt(winterlight, Date.parse('2027-01-10T09:00:00Z'))).toBeNull()
 })

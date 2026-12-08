@@ -21,6 +21,8 @@ import titlesWiki from '../../../scrapers/tibia-wiki/generated/v1/titles.ts'
 import updatesWiki from '../../../scrapers/tibia-wiki/generated/v1/updates.ts'
 import gemModsWiki from '../../../scrapers/tibia-wiki/generated/v1/gemMods.ts'
 import crystalSpawns from '../../../scrapers/game-ids/generated/spawns.json'
+import draptor from '../../../scrapers/game-ids/generated/draptor.json'
+import { wikiEvents } from '../../../scrapers/tibia-wiki/src/events.ts'
 import {
   SAMPLE_PARTS,
   canBeEchoWarden,
@@ -37,6 +39,7 @@ import { rowToAuctionFact, type AuctionFact } from './models.ts'
 import { REPO_ROOT } from './paths.ts'
 import { auctionStartDay, countSince, ECHO_WARDEN_RELEASE, fillVersionsById, versionDates } from './releases.ts'
 import { iterAllFactRows } from './store.ts'
+import { eventCatalog, type EventEntry } from './events.ts'
 
 /** Name index shards (`bazaar/<xx>.json`): each maps names to auction ids, a few KB. */
 export const SHARD_COUNT = 256
@@ -285,6 +288,8 @@ export type SiteCatalog = {
   charm: CharmEntry[]
   /** Fragment Workshop gem mods (TibiaWiki): bonus at grades I–IV; `voc` `Mage` is druids and sorcerers. */
   gemMod: GemModEntry[]
+  /** Yearly events with their dates and what the wiki ties to them (see `events.ts`). */
+  event: EventEntry[]
 }
 
 /** Compact snapshot of one auctioned character (see `encodeBits`). */
@@ -402,6 +407,19 @@ function spawnsFile(): SpawnsFile {
     if (known.has(key)) spawns[key] = [...(spawns[key] ?? []), ...squares]
   }
   return { source: crystalSpawns.source, cell: crystalSpawns.cell, spawns }
+}
+
+/** Draptor's event ties (by Draptor id, see `scrapers/game-ids`) as catalog keys, via each entry's `did`. */
+function draptorEventKeys(lists: { achievement: readonly Base[]; bestiary: readonly Base[] }) {
+  const byDid = (entries: readonly Base[]) => new Map(entries.filter((e) => e.did != null).map((e) => [e.did!, e.key]))
+  const ach = byDid(lists.achievement)
+  const best = byDid(lists.bestiary)
+  const keys = (ids: readonly number[] | undefined, map: Map<number, string>) =>
+    (ids ?? []).map((id) => map.get(id)).filter((k): k is string => k != null)
+  const events = (draptor as { events?: Record<string, { achievements?: number[]; bestiary?: number[] }> }).events ?? {}
+  return Object.fromEntries(
+    Object.entries(events).map(([name, ids]) => [name, { achievement: keys(ids.achievements, ach), bestiary: keys(ids.bestiary, best) }]),
+  )
 }
 
 export function buildSiteData(options: { outDir?: string } = {}) {
@@ -1004,6 +1022,21 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   for (const [section, names] of Object.entries(noDraptorId))
     if (names?.length) console.log(`no Draptor id for ${names.length} ${section}: ${names.slice(0, 12).join(', ')}`)
   const { questLine, subquest } = questCatalog(quest)
+  // Only keys the catalog lists (a creature dropped as junk can't be shown as an event's).
+  const keep = <T extends { key: string }>(entries: readonly T[]) => {
+    const keys = new Set(entries.map((e) => e.key))
+    return (key: string) => keys.has(key)
+  }
+  const inCatalog = { achievement: keep(achievement), bestiary: keep(bestiary), bosstiary: keep(bosstiary) }
+  const event = eventCatalog(wikiEvents(), {
+    achievement: achievementsWiki
+      .filter((a) => a.achievementId)
+      .map((a) => ({ key: String(a.achievementId), text: [a.relatedpages, a.spoiler] }))
+      .filter((a) => inCatalog.achievement(a.key)),
+    bestiary: bestiaryWiki.map((b) => ({ key: creatureKey(b.name), text: [b.location] })).filter((b) => inCatalog.bestiary(b.key)),
+    bosstiary: bosstiaryWiki.map((b) => ({ key: creatureKey(b.name), text: [b.location] })).filter((b) => inCatalog.bosstiary(b.key)),
+  }, draptorEventKeys({ achievement, bestiary }))
+  for (const e of event.filter((e) => !e.windows.length)) console.log(`event without fixed dates on TibiaWiki: ${e.name} (${e.time})`)
 
   const catalog: SiteCatalog = {
     version,
@@ -1038,6 +1071,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     subquest,
     charm: charmCatalog(),
     gemMod: gemModsWiki.map((m) => ({ key: m.slug, name: m.name, kind: m.kind as GemModEntry['kind'], voc: m.vocation, grades: m.grades })),
+    event,
   }
 
   // ---- write --------------------------------------------------------------------------------

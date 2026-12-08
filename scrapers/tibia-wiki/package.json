@@ -7,6 +7,7 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./split-creatures": "./src/splitCreatures.ts",
+    "./events": "./src/events.ts",
     "./generated/v1/achievements": "./generated/v1/achievements.ts",
     "./generated/v1/bestiary": "./generated/v1/bestiary.ts",
     "./generated/v1/bosstiary": "./generated/v1/bosstiary.ts",

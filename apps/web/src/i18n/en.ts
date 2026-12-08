@@ -1047,7 +1047,7 @@ export const en = {
   'tools.lastBoot': 'Last boot {time} your time.',
   'tools.bewitched': 'Bewitched event is on',
   'tools.bewObserver': '(Observer says so; adds Bane Lord)',
-  'tools.bewSeason': '(runs June 21–25; adds Bane Lord)',
+  'tools.bewSeason': '(on until server save {end}; adds Bane Lord)',
   'tools.bewAdds': '(adds Bane Lord)',
   'tools.bewHint': 'With Observer linked, events like Bewitched switch on by themselves.',
   'tools.alarm': 'Alarm',
