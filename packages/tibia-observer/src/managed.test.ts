@@ -32,7 +32,7 @@ const mwcRule = (p: Partial<MiniWorldChangeNotificationRule>): MiniWorldChangeNo
 const char = (name: string, world: string, level: number) => ({ name, world, level }) as CharacterData
 
 describe('watchedWorlds', () => {
-  it('merges site and account characters, site order first, Observer spelling wins', () => {
+  it('watches only the site characters\' worlds, in site order; the account lends its spelling', () => {
     const w = watchedWorlds(
       [
         { name: 'Alt', world: 'bona' },
@@ -40,8 +40,9 @@ describe('watchedWorlds', () => {
       ],
       [char('Low', 'Belobra', 8), char('High', 'Bona', 300)],
     )
-    expect(w.map((x) => x.world)).toEqual(['Bona', 'Antica', 'Belobra'])
-    expect(w[0]).toEqual({ world: 'Bona', sources: ['site', 'account'], characters: ['Alt', 'High'] })
+    expect(w.map((x) => x.world)).toEqual(['Bona', 'Antica'])
+    expect(w[0]).toEqual({ world: 'Bona', sources: ['site', 'account'], characters: ['Alt'] })
+    expect(w[1]).toEqual({ world: 'Antica', sources: ['site'], characters: ['Main'] })
   })
 
   it('ignores characters without a world', () => {

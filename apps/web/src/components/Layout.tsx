@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import { exportBackup, importBackup, isBackup, useCharacters } from '../data/characters'
 import { saveFile } from '../lib/saveFile'
@@ -49,7 +49,9 @@ export function Layout() {
   const t = useT()
   const { catalog, error } = useCatalogState()
   const characters = useCharacters()
-  useSyncSiteCharacters(characters)
+  // Observer watches the worlds of your own characters only, not of ones shared with you.
+  const own = useMemo(() => characters.filter((c) => c.source.kind !== 'shared'), [characters])
+  useSyncSiteCharacters(own)
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
   const navigate = useNavigate()
@@ -97,7 +99,6 @@ export function Layout() {
             <NavItem to="/compare">{t('nav.compare')}</NavItem>
             <NavItem to="/explore">{t('nav.explore')}</NavItem>
             <NavItem to="/map">{t('nav.map')}</NavItem>
-            <NavItem to="/collections">{t('nav.collections')}</NavItem>
             <NavItem to="/tools">{t('nav.tools')}</NavItem>
             <NavItem to="/about">{t('nav.about')}</NavItem>
           </nav>

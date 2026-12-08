@@ -5,6 +5,7 @@ import { ToastProvider } from './components/ui'
 import { CatalogProvider } from './data/CatalogProvider'
 import { routerBasename } from './lib/paths'
 import { AboutPage } from './pages/About'
+import { BriefPage, OldBriefRedirect } from './pages/Brief'
 import { AccountPage } from './pages/Account'
 import { AddCharacterPage } from './pages/AddCharacter'
 import { CharacterPage, SharedCharacterPage } from './pages/Character'
@@ -36,11 +37,13 @@ export default function App() {
               <Route index element={<HomePage />} />
               <Route path="add" element={<AddCharacterPage />} />
               <Route path="c/:id" element={<CharacterPage />} />
+              <Route path="c/:id/today" element={<OldBriefRedirect />} />
               <Route path="c/:id/build" element={<CharacterBuildPage />} />
               <Route path="c/:id/build/:planner" element={<CharacterBuildPage />} />
               <Route path="c/:id/:tool" element={<OldCharacterToolRedirect />} />
               <Route path="snapshot/local" element={<SharedCharacterPage />} />
               <Route path="snapshot/auction" element={<SnapshotPage />} />
+              <Route path="today" element={<BriefPage />} />
               <Route path="compare" element={<ComparePage />} />
               <Route path="explore" element={<ExplorePage />} />
               <Route path="map" element={<MapPage />} />

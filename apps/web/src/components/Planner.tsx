@@ -22,11 +22,14 @@ export function BoostedToday({
   catalog,
   character,
   only,
+  historyLink = true,
 }: {
   catalog: Catalog
   character?: Character
   /** Show just one of the two cards. */
   only?: 'creature' | 'boss'
+  /** The "Boosted history" link under the cards; off where the page puts it elsewhere. */
+  historyLink?: boolean
 }) {
   const fetched = useBoosted()
   const t = useT()
@@ -84,9 +87,11 @@ export function BoostedToday({
           </div>
         </div>
       )}
-      <Link to="/tools/boosted" className="linkish small boosted-history-link">
-        {t('boostHist.link')}
-      </Link>
+      {historyLink && (
+        <Link to="/tools/boosted" className="linkish small boosted-history-link">
+          {t('boostHist.link')}
+        </Link>
+      )}
     </section>
   )
 }

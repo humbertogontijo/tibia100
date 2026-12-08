@@ -6,7 +6,8 @@ import { useCountResets, useScoreParts } from '../data/prefs'
 import { completionOf, formatCompletion } from '../lib/completion'
 import { Avatar, characterMeta } from './CharacterBits'
 import { OBSERVER_PATH, useObserverStatus } from '../observer/ObserverPromo'
-import { IconArrowRight, IconChevronDown, IconPaste, IconPlus, IconUser } from './icons'
+import { IconArrowRight, IconChevronDown, IconCollection, IconSun, IconPaste, IconPlus, IconUser } from './icons'
+import { useCollections } from '../data/collections'
 import { ImportCharacterDialog } from './CharacterTransfer'
 import { Menu } from './ui'
 import { useT } from '../i18n'
@@ -24,6 +25,7 @@ export function CharacterSwitcher() {
   const [pasting, setPasting] = useState(false)
   const currentId = useMatch('/c/:id')?.params.id
   const observer = useObserverStatus()
+  const collections = useCollections()
   const t = useT()
 
   const scored = useMemo(
@@ -103,6 +105,16 @@ export function CharacterSwitcher() {
             <div className="menu-sep" />
           </>
         )}
+        {mine.length > 0 && (
+          <Link to="/today" role="menuitem" className="menu-link">
+            <IconSun /> <span className="grow">{t('brief.title')}</span>
+          </Link>
+        )}
+        <Link to="/collections" role="menuitem" className="menu-link">
+          <IconCollection /> <span className="grow">{t('nav.collections')}</span>
+          {collections.length > 0 && <span className="muted small">{collections.length}</span>}
+        </Link>
+        <div className="menu-sep" />
         <Link to="/add" role="menuitem" className="menu-link">
           <IconPlus /> {t('acct.addCharacter')}
         </Link>

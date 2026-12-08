@@ -5,8 +5,8 @@ import { observerSend } from './engine'
 import { useObserverStatus } from './ObserverPromo'
 
 /**
- * Tell the Observer engine which characters are saved on the site (most recently updated first), so
- * it watches their worlds on Observer. Sent when the list of names/worlds changes; the engine decides
+ * Tell the Observer engine which of your own characters are saved on the site (most recently updated
+ * first), so it watches their worlds on Observer. Sent when the list of names/worlds changes; the engine decides
  * whether anything on Observer has to change (nothing happens until an account is linked).
  */
 export function useSyncSiteCharacters(characters: { name: string; world: string; updatedAt: string }[]) {

@@ -18,7 +18,10 @@ import {
   type ObserverState,
   type WatchStatus,
 } from '@tibia100/tibia-observer'
-import { IconExternal, IconPlus } from '../components/icons'
+import { IconAlert, IconCheck, IconExternal, IconPlus, IconRefresh } from '../components/icons'
+import { Avatar } from '../components/CharacterBits'
+import { useCatalogState } from '../data/CatalogProvider'
+import { useCharacters } from '../data/characters'
 import './observer.css'
 import { labels, locale, t, useLang } from '../i18n'
 import { ChipToggles, ErrorBanner, message, titleCase, useLoad } from './observerUi'
@@ -207,13 +210,6 @@ function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverStat
   return (
     <div className="stack gap-16">
       <WatchCard watch={state.watch} busy={busy} onSync={() => run(send({ type: 'syncWatch' }))} />
-      <Notifications
-        send={send}
-        only={WATCHED}
-        title={t('obs.rightNow')}
-        hint={t('obs.rightNowHint')}
-        empty={t('obs.rightNowEmpty')}
-      />
       <section className="card card-pad stack gap-12">
         <label className="toggle">
           <input
@@ -250,55 +246,109 @@ function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverStat
 }
 
 function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean; onSync: () => void }) {
+  const characters = useCharacters()
+  const { catalog } = useCatalogState()
+  const byName = new Map(characters.map((c) => [c.name.trim().toLowerCase(), c]))
   const skipped = new Set([...watch.skipped.mwc, ...watch.skipped.raid])
+  const lower = (list: string[]) => new Set(list.map((w) => w.toLowerCase()))
+  const mwc = lower(watch.mwc)
+  const raid = lower(watch.raid)
+  const skippedMwc = lower(watch.skipped.mwc)
+  const skippedRaid = lower(watch.skipped.raid)
+  const covered = watch.worlds.filter((w) => mwc.has(w.world.toLowerCase()) && raid.has(w.world.toLowerCase())).length
+  const status = (on: boolean, left: boolean, label: string) => (
+    <span className={`obs-pill${on ? ' on' : left ? ' warn' : ''}`} title={left ? t('obs.noSlot') : undefined}>
+      {on ? <IconCheck /> : left ? <IconAlert /> : null}
+      {label}
+    </span>
+  )
   return (
-    <section className="card card-pad stack gap-12">
-      <div className="row gap-8">
+    <section className="card obs-watch">
+      <header className="obs-watch-head">
         <div className="grow">
-          <h2 className="section-title">{t('obs.tabHome')}</h2>
+          <div className="row gap-8">
+            <span className="live-dot" aria-hidden />
+            <h2 className="section-title">{t('obs.tabHome')}</h2>
+          </div>
           <p className="muted small">{t('obs.watchingText')}</p>
         </div>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={onSync} disabled={busy}>
-          {busy ? t('obs.syncing') : t('obs.syncNow')}
+        <button type="button" className="btn btn-sm" onClick={onSync} disabled={busy}>
+          <IconRefresh /> {busy ? t('obs.syncing') : t('obs.syncNow')}
         </button>
-      </div>
-      {watch.worlds.length === 0 && (
-        <p className="muted">{watch.syncedAt ? t('obs.noWorlds') : t('obs.notSynced')}</p>
-      )}
+      </header>
+
       {watch.worlds.length > 0 && (
-        <ul className="obs-list">
-          {watch.worlds.map((w) => (
-            <li key={w.world} className="obs-row">
-              <div className="grow" style={{ minWidth: 0 }}>
-                <b>{w.world}</b>
-                <div className="muted small">{w.characters.join(', ')}</div>
-              </div>
-              <div className="chips obs-flags">
-                {watch.mwc.includes(w.world) && (
-                  <span className="chip" aria-pressed>
-                    {t('world.mwc')}
-                  </span>
-                )}
-                {watch.raid.includes(w.world) && (
-                  <span className="chip" aria-pressed>
-                    {t('world.raids')}
-                  </span>
-                )}
-                {skipped.has(w.world) && <span className="chip obs-dim">{t('obs.noSlot')}</span>}
-              </div>
-            </li>
-          ))}
+        <div className="obs-stats">
+          <div>
+            <b>{watch.worlds.length}</b>
+            <span>{t('obs.statWorlds')}</span>
+          </div>
+          <div>
+            <b>{watch.worlds.reduce((n, w) => n + w.characters.length, 0)}</b>
+            <span>{t('obs.statCharacters')}</span>
+          </div>
+          <div className={covered < watch.worlds.length ? 'warn' : 'ok'}>
+            <b>
+              {covered}/{watch.worlds.length}
+            </b>
+            <span>{t('obs.statCovered')}</span>
+          </div>
+        </div>
+      )}
+
+      {skipped.size > 0 && (
+        <div className="banner banner-warn obs-watch-banner">
+          <IconAlert />
+          <span>{t('obs.slotsHint', { n: skipped.size })}</span>
+        </div>
+      )}
+
+      {watch.worlds.length === 0 ? (
+        <p className="muted obs-watch-empty">{watch.syncedAt ? t('obs.noWorlds') : t('obs.notSynced')}</p>
+      ) : (
+        <ul className="obs-worlds">
+          {watch.worlds.map((w) => {
+            const k = w.world.toLowerCase()
+            return (
+              <li key={w.world} className={`obs-world${skipped.has(w.world) ? ' warn' : ''}`}>
+                <div className="obs-world-head">
+                  <b>{w.world}</b>
+                  {w.sources.includes('account') && (
+                    <span className="obs-world-tag" title={t('obs.onAccountHint')}>
+                      {t('obs.onAccount')}
+                    </span>
+                  )}
+                </div>
+                <ul className="obs-world-chars">
+                  {w.characters.slice(0, 3).map((name) => {
+                    const c = byName.get(name.trim().toLowerCase())
+                    return (
+                      <li key={name}>
+                        {c ? <Avatar catalog={catalog} character={c} small /> : <span className="avatar avatar-sm" />}
+                        <span className="small">{name}</span>
+                      </li>
+                    )
+                  })}
+                  {w.characters.length > 3 && (
+                    <li className="obs-world-more" title={w.characters.slice(3).join(', ')}>
+                      <span className="small">+{w.characters.length - 3}</span>
+                    </li>
+                  )}
+                </ul>
+                <div className="obs-world-status">
+                  {status(mwc.has(k), skippedMwc.has(k), t('world.mwc'))}
+                  {status(raid.has(k), skippedRaid.has(k), t('world.raids'))}
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
-      {skipped.size > 0 && (
-        <p className="field-hint">
-          {t('obs.slotsHint')}
-        </p>
-      )}
-      <p className="field-hint">
+
+      <footer className="obs-watch-foot field-hint">
         {t('obs.lastSynced', { date: fmt(watch.syncedAt) })}
-        {watch.error ? ` · ${t('obs.failed', { error: watch.error })}` : ''}
-      </p>
+        {watch.error && <span className="obs-problem"> · {t('obs.failed', { error: watch.error })}</span>}
+      </footer>
     </section>
   )
 }

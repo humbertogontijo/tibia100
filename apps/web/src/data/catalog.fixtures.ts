@@ -17,6 +17,7 @@ export function testCatalog(fields: Record<string, unknown>): Catalog {
     questLine: [],
     subquest: [],
     event: [],
+    mwc: [],
     updates: [],
   }
   return indexCatalog({ ...empty, ...fields } as unknown as SiteCatalog)

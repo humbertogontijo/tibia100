@@ -24,6 +24,7 @@ import { ECHO_WARDEN_RELEASE } from '../releases.ts'
 import { indexCatalog, questLines, sortByName, trackedLists, versions, wikiEntries, type Tracked } from './catalog.ts'
 import { COUNT_SAMPLE_MAX, evenSample, quantiles } from './encode.ts'
 import { siteEvents } from './events.ts'
+import { siteMiniWorldChanges } from './miniWorldChanges.ts'
 import { loadFacts } from './facts.ts'
 import { releaseDays, settleHolders, updateDigest } from './shares.ts'
 import { tallyAuctions } from './tally.ts'
@@ -72,6 +73,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     if (names?.length) console.log(`no Draptor id for ${names.length} ${section}: ${names.slice(0, 12).join(', ')}`)
   const { questLine, subquest } = questCatalog(quest)
   const event = siteEvents(c)
+  const mwc = siteMiniWorldChanges(c)
 
   const { total } = tally
   const catalog: SiteCatalog = {
@@ -105,6 +107,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     charm: charmCatalog(),
     gemMod: gemModsWiki.map((m) => ({ key: m.slug, name: m.name, kind: m.kind as GemModEntry['kind'], voc: m.vocation, grades: m.grades })),
     event,
+    mwc,
   }
 
   // ---- write --------------------------------------------------------------------------------

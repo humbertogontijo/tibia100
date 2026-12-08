@@ -85,13 +85,15 @@ function subscribe(l: () => void) {
 
 const pluralRules = new Map<Lang, Intl.PluralRules>()
 
-function pick(value: Messages[MessageKey], vars?: Vars): string {
+function pick(value: Messages[MessageKey] | undefined, vars?: Vars): string | undefined {
+  if (value == null) return undefined
   if (typeof value === 'string') return value
   const n = Number(vars?.n ?? 0)
   let rules = pluralRules.get(current)
   if (!rules) pluralRules.set(current, (rules = new Intl.PluralRules(locale())))
   // CLDR puts 0 in Portuguese's "one"; "0 personagens" reads better.
-  return n !== 0 && rules.select(n) === 'one' ? value.one : value.other
+  const form = n !== 0 && rules.select(n) === 'one' ? value.one : value.other
+  return form ?? value.other ?? value.one
 }
 
 function fill(s: string, vars?: Vars): string {
@@ -103,20 +105,25 @@ function fill(s: string, vars?: Vars): string {
   })
 }
 
+function message(key: MessageKey, vars?: Vars): string {
+  const raw = pick(DICTS[current][key] ?? en[key], vars)
+  // Missing during hot reload (or a bad cast): show the key rather than crashing the tree.
+  return fill(raw ?? String(key), vars)
+}
+
 /**
  * Translate `key` into the current language. `{name}` placeholders are filled from `vars`
  * (numbers formatted for the locale); plural messages pick their form from `vars.n`.
  */
 export function t(key: MessageKey, vars?: Vars): string {
-  const value = DICTS[current][key] ?? en[key]
-  return fill(pick(value, vars), vars)
+  return message(key, vars)
 }
 
 /** Like `t`, for messages with React nodes (links, bold) in their placeholders. */
 export function tr(key: MessageKey, vars: Record<string, ReactNode>): ReactNode {
   const plain: Vars = {}
   for (const [k, v] of Object.entries(vars)) if (typeof v === 'string' || typeof v === 'number') plain[k] = v
-  const s = pick(DICTS[current][key] ?? en[key], plain)
+  const s = message(key, plain)
   const parts = s.split(/\{(\w+)\}/g)
   return parts.map((p, i) => {
     if (i % 2 === 0) return p

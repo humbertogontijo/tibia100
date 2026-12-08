@@ -1,6 +1,6 @@
 /**
  * Rules Tibia100 keeps on the user's Observer account without asking: one mini world change rule
- * and one raid rule per world the user's characters play on, plus the event notifications.
+ * and one raid rule per world the user's own Tibia100 characters play on, plus the event notifications.
  *
  * The user may still edit those rules (in the Observer app or the advanced editor) as long as the
  * edit doesn't take away what Tibia100 relies on: every reconcile re-enables the rule, re-adds every
@@ -50,23 +50,26 @@ const strongest = (a: NotificationSettings | undefined, b: NotificationSettings 
 const union = (a: number[] | undefined, b: number[]) => [...new Set([...(a ?? []), ...b])].sort((x, y) => x - y)
 
 /**
- * Worlds to watch, most important first: the site's characters in the order given (the site sends
- * the most recently updated first), then the linked account's characters by level.
+ * Worlds to watch, most important first: the worlds of the user's own Tibia100 characters, in the
+ * order given (the site sends the most recently updated first). Characters only on the linked
+ * account don't add worlds; they only lend Observer's spelling and mark the world as on the account.
  */
 export function watchedWorlds(site: SiteCharacter[], account: CharacterData[]): WatchedWorld[] {
   const out = new Map<string, WatchedWorld>()
-  const add = (world: string, name: string, source: WatchSource) => {
-    const k = key(world)
-    if (!k) return
-    const w = out.get(k) ?? { world: world.trim(), sources: [], characters: [] }
-    // Observer spells world names canonically; prefer its spelling.
-    if (source === 'account') w.world = world.trim()
-    if (!w.sources.includes(source)) w.sources.push(source)
-    if (!w.characters.includes(name)) w.characters.push(name)
+  for (const c of site) {
+    const k = key(c.world)
+    if (!k) continue
+    const w = out.get(k) ?? { world: c.world.trim(), sources: ['site'], characters: [] }
+    if (!w.characters.includes(c.name)) w.characters.push(c.name)
     out.set(k, w)
   }
-  for (const c of site) add(c.world, c.name, 'site')
-  for (const c of [...account].sort((a, b) => b.level - a.level)) add(c.world, c.name, 'account')
+  for (const c of account) {
+    const w = out.get(key(c.world))
+    if (!w) continue
+    // Observer spells world names canonically; prefer its spelling.
+    w.world = c.world.trim()
+    if (!w.sources.includes('account')) w.sources.push('account')
+  }
   return [...out.values()]
 }
 

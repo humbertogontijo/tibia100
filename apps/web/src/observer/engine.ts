@@ -23,7 +23,10 @@ import {
   reconcileManagedRules,
   ruleLimits,
   watchedWorlds,
+  worldActivity,
   type AccountData,
+  type AllNotifications,
+  type WorldActivity,
   type BridgeRequest,
   type BridgeSend,
   type DesktopItem,
@@ -70,6 +73,43 @@ type Stored = {
   advanced?: boolean
   /** The last `/Account/allNotifications` answer; pages read this instead of calling Observer. */
   live?: ObserverLiveData
+  /** Raids and mini world changes seen on watched worlds, kept a few days (Observer has no history). */
+  activityLog?: ActivityLogEntry[]
+}
+
+/** A raid or mini world change on a watched world, as polls saw it come and go. */
+export type ActivityLogEntry = WorldActivity & { world: string; firstSeen: string; lastSeen: string }
+
+const LOG_KEEP_MS = 4 * 24 * 3600_000
+const LOG_MAX = 400
+
+/** Fold one poll's answer into the log: new items start, ones still active get a fresh `lastSeen`. */
+function logActivity(log: ActivityLogEntry[], all: AllNotifications, worlds: string[], at: string): ActivityLogEntry[] {
+  const byKey = new Map(log.map((e) => [`${e.world.toLowerCase()}|${e.key}`, e]))
+  for (const world of worlds) {
+    for (const a of worldActivity(all, world)) {
+      if (a.kind === 'event') continue
+      // A raid's key doesn't change from announced to started; keep its start time once known.
+      const k = `${world.toLowerCase()}|${a.key}`
+      const prev = byKey.get(k)
+      byKey.set(k, prev ? { ...prev, ...a, startsAt: a.startsAt ?? prev.startsAt, lastSeen: at } : { ...a, world, firstSeen: at, lastSeen: at })
+    }
+  }
+  const cutoff = Date.parse(at) - LOG_KEEP_MS
+  return [...byKey.values()]
+    .filter((e) => Date.parse(e.lastSeen) >= cutoff)
+    .sort((a, b) => b.firstSeen.localeCompare(a.firstSeen))
+    .slice(0, LOG_MAX)
+}
+
+/** What polls have seen on the watched worlds lately, newest first. */
+export function readActivityLog(): ActivityLogEntry[] {
+  return store.get().activityLog ?? []
+}
+
+/** When the last poll ran (null before the first). */
+export function lastPollAt(): string | null {
+  return store.get().lastPoll?.at ?? null
 }
 
 const EMPTY_WATCH: WatchStatus = { worlds: [], mwc: [], raid: [], skipped: { mwc: [], raid: [] }, syncedAt: null, error: null }
@@ -217,8 +257,8 @@ const errorText = (err: unknown) => (err instanceof Error ? err.message : String
 let syncing: Promise<void> = Promise.resolve()
 
 /**
- * Keep one mini world change rule and one raid rule per watched world (site characters + linked
- * account characters) and the event notifications on. With `base`, those are the settings the
+ * Keep one mini world change rule and one raid rule per watched world (the worlds of the site's own
+ * characters) and the event notifications on. With `base`, those are the settings the
  * user just edited: enforce on them and store them. Without, fetch the account's current settings
  * first and only write when something has to change. Runs one at a time.
  */
@@ -315,7 +355,9 @@ function poll(): Promise<void> {
       const at = new Date().toISOString()
       // Only rewrite `live` when it changed: pages listen for that key to refresh.
       const live = JSON.stringify(all) === JSON.stringify(s.live?.all) ? {} : { live: { all, at } }
-      store.set({ seen, lastPoll: { at, error: null }, ...live })
+      const worlds = (s.watch?.worlds ?? []).map((w) => w.world)
+      const activityLog = logActivity(s.activityLog ?? [], all, worlds, at)
+      store.set({ seen, lastPoll: { at, error: null }, activityLog, ...live })
       if (!prefs.enabled) return
       for (const item of show.slice(0, BURST)) notify(item)
       if (show.length > BURST) {
@@ -434,7 +476,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       return state()
     }
     case 'unlink':
-      store.remove(['session', 'cache', 'seen', 'lastPoll', 'managedRuleIds', 'watch', 'live'])
+      store.remove(['session', 'cache', 'seen', 'lastPoll', 'managedRuleIds', 'watch', 'live', 'activityLog'])
       return state()
     case 'refresh':
       await refresh()

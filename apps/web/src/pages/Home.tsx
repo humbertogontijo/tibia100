@@ -9,6 +9,7 @@ import { UpdateDigestList } from '../components/UpdateDigest'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ObserverPromo } from '../observer/ObserverPromo'
+import { BriefPreview } from './Brief'
 import { formatCompletion, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
 import type { Owned } from '../lib/insights'
 import { fmt, labels, tr, useT } from '../i18n'
@@ -85,6 +86,8 @@ function Welcome() {
       <header className="char-head">
         <h1>{t('home.title')}</h1>
       </header>
+
+      {catalog && <BriefPreview catalog={catalog} />}
 
       <section className="card completion" aria-label={t('home.howComplete')}>
         <div className="completion-main">

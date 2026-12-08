@@ -197,6 +197,26 @@ export type EventEntry = {
   bestiary?: string[]
   bosstiary?: string[]
 }
+/** A mini world change (TibiaWiki) and the catalog entries it offers: creatures and bosses that
+ * spawn during it, and the achievements, mounts, outfits and quests it rewards. */
+export type MiniWorldChangeEntry = {
+  key: string
+  /** As Tibia and Observer name it ("Nomads"). */
+  name: string
+  /** Its wiki page ("Nomads Mini World Change"). */
+  wiki: string
+  /** Other names it goes by, its variants and areas ("Nightmare River", "Hunter Camp"). */
+  aliases?: string[]
+  /** What the town crier says while it's on. */
+  messages?: string[]
+  location?: string
+  achievement?: string[]
+  bestiary?: string[]
+  bosstiary?: string[]
+  quest?: string[]
+  outfit?: string[]
+  mount?: string[]
+}
 export type ExtraList = 'storeOutfit' | 'storeMount' | 'charm' | 'gemMod' | 'questLine' | 'subquest'
 
 /** What a named update added (with the patches after it), by catalog key per list. */
@@ -241,6 +261,7 @@ export type SiteCatalog = {
   questLine: QuestLineEntry[]
   subquest: SubquestEntry[]
   event: EventEntry[]
+  mwc: MiniWorldChangeEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
 // ---- bazaar/<xx>.json and auctions/<xxx>.json ----------------------------------------------------

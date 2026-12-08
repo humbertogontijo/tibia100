@@ -60,6 +60,7 @@ export function CharacterView({
   onChange,
   headerActions,
   banner,
+  afterSummary,
 }: {
   catalog: Catalog;
   character: Character;
@@ -67,6 +68,8 @@ export function CharacterView({
   onChange?: (next: Character) => void;
   headerActions?: ReactNode;
   banner?: ReactNode;
+  /** Under the completion card, above the category lists (the character's collections). */
+  afterSummary?: ReactNode;
 }) {
   const [params, setParams] = useSearchParams();
   const [parts, togglePart, resetParts] = useScoreParts();
@@ -386,6 +389,8 @@ export function CharacterView({
           sources={sources}
           selected={axisOfTab(part)}
         />
+
+        {!editing && afterSummary}
 
         <section
           ref={tabsRef}

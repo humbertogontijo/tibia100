@@ -5,12 +5,19 @@
  * - the notification mentions an entry by name ("Ferumbras", "Dragon Lord", an achievement), or
  * - the thing itself (an event or mini world change title, e.g. "Bewitched") shows up in an
  *   entry's own text: an achievement's description or how-to, or the places a creature lives.
+ *
+ * Mini world changes don't go through either: they offer exactly what their hand-written list
+ * (`catalog.mwc`, from TibiaWiki) says, and nothing when it isn't one we know. Guessing from names
+ * offered unrelated things (the Nightmare outfit for "Nightmare River", desert creatures for "Nomads").
  */
 import type { WorldActivity } from '@tibia100/tibia-observer'
 import { METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
+import type { MiniWorldChangeEntry } from '@tibia100/shared/siteData'
 import { hasComplete, type Character } from '../data/characters'
 
 export type RelatedEntry = { metric: Metric; key: string; name: string }
+/** What an activity offers, and whether the character already has it (always false without one). */
+export type Offer = RelatedEntry & { owned: boolean }
 
 /** Names shorter than this are too common to count as a mention ("Rat", "Orc"). */
 const MIN_NAME = 4
@@ -51,13 +58,54 @@ function index(catalog: Catalog): Indexed[] {
   return list
 }
 
-/** Entries related to `item`, most interesting first; with a character, only the ones it's missing. */
-export function relatedEntries(catalog: Catalog, item: Pick<WorldActivity, 'text' | 'topic'>, character?: Character, max = 6): RelatedEntry[] {
+/**
+ * The catalog's mini world change a notification is about. Observer may name it, a variant of it
+ * ("Nightmare River") or its area ("Hunter Camp"), or carry the town crier's message.
+ */
+export function miniWorldChange(catalog: Catalog, item: Pick<WorldActivity, 'text' | 'topic'>): MiniWorldChangeEntry | null {
+  const list = catalog.mwc ?? []
+  const title = item.topic ? norm(item.topic).trim() : ''
+  const names = (m: MiniWorldChangeEntry) => [m.name, ...(m.aliases ?? [])].map((n) => norm(n).trim())
+  if (title) {
+    const exact = list.find((m) => names(m).includes(title))
+    if (exact) return exact
+    const near = list.find((m) => names(m).some((n) => n.length >= 5 && (title.includes(n) || n.includes(title))))
+    if (near) return near
+  }
+  const text = norm(item.text)
+  return list.find((m) => (m.messages ?? []).some((msg) => text.includes(norm(msg).slice(0, 48)))) ?? null
+}
+
+/** Everything `item` is a chance at, missing first (then most interesting first), with ownership. */
+export function activityOffers(catalog: Catalog, item: Pick<WorldActivity, 'text' | 'topic' | 'kind'>, character?: Character): Offer[] {
+  const out = new Map<string, Offer>()
+  const add = (metric: Metric, key: string, name: string) => {
+    const id = `${metric}:${key}`
+    if (!out.has(id)) out.set(id, { metric, key, name, owned: character ? hasComplete(character, metric, key) : false })
+  }
+  if (item.kind === 'miniWorldChange') {
+    // Its list, and only that; one we don't know offers nothing rather than a guess.
+    const m = miniWorldChange(catalog, item)
+    for (const metric of METRICS)
+      for (const key of m?.[metric] ?? []) {
+        const e = (catalog.index[metric] as Map<string, AnyEntry>).get(key)
+        if (e) add(metric, key, e.name)
+      }
+  } else for (const x of matches(catalog, item)) add(x.metric, x.key, x.name)
+  return [...out.values()].sort(
+    (a, b) => Number(a.owned) - Number(b.owned) || ORDER.indexOf(a.metric) - ORDER.indexOf(b.metric) || a.name.localeCompare(b.name),
+  )
+}
+
+function matches(catalog: Catalog, item: Pick<WorldActivity, 'text' | 'topic'>): Indexed[] {
   const text = norm(item.text)
   const topic = item.topic && item.topic.trim().length >= MIN_TOPIC ? norm(item.topic) : null
-  const found = index(catalog).filter(
-    (x) => (x.needle && text.includes(x.needle)) || (topic != null && x.about.includes(topic)),
-  )
+  return index(catalog).filter((x) => (x.needle && text.includes(x.needle)) || (topic != null && x.about.includes(topic)))
+}
+
+/** Entries related to `item`, most interesting first; with a character, only the ones it's missing. */
+export function relatedEntries(catalog: Catalog, item: Pick<WorldActivity, 'text' | 'topic'>, character?: Character, max = 6): RelatedEntry[] {
+  const found = matches(catalog, item)
   // The topic itself is often an entry too (the "Bewitched" quest line); it's still related.
   const seen = new Set<string>()
   return found

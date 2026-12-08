@@ -213,7 +213,7 @@ type ExtraFilter = '' | 'echoMissing' | 'echoHave' | 'animusMissing' | 'animusHa
 type Status = 'done' | 'progress' | 'none'
 const STATUSES: Status[] = ['done', 'progress', 'none']
 
-function statusOf(r: Row): Status {
+export function statusOf(r: Row): Status {
   if (r.complete) return 'done'
   if (r.owned || (r.kills ?? 0) > 0 || r.active) return 'progress'
   return 'none'
@@ -240,6 +240,79 @@ function extraMatches(r: Row, f: ExtraFilter): boolean {
     default:
       return true
   }
+}
+
+/** What a character holds in one category, gathered once for building its rows. */
+export type RowContext = {
+  metric: Metric
+  character?: Character
+  owned: Map<string, number>
+  extras: { echo: Set<string>; animus: Set<string> } | null
+  active: Set<string> | null
+  unreachable: Set<string> | null
+}
+
+export function rowContext(metric: Metric, character?: Character): RowContext {
+  let owned = new Map<string, number>()
+  if (character) {
+    if (metric === 'outfit') owned = new Map(Object.entries(character.outfit))
+    else if (isCreatureMetric(metric)) {
+      const steps = character.steps?.[metric] ?? {}
+      owned = new Map(character[metric].map((k) => [k, steps[k] ?? -1]))
+    } else owned = new Map(character[metric].map((k) => [k, 0]))
+  }
+  return {
+    metric,
+    character,
+    owned,
+    extras:
+      character && metric === 'bestiary'
+        ? { echo: new Set(character.echo ?? []), animus: new Set(character.animus ?? []) }
+        : null,
+    active: character && metric === 'quest' ? new Set(character.questActive ?? []) : null,
+    unreachable: character && metric === 'outfit' ? new Set(character.unobtainable ?? []) : null,
+  }
+}
+
+/** One entry's row: its rarity and, with a character, where they stand on it. */
+export function buildRow(catalog: Catalog, metric: Metric, entry: AnyEntry, ctx: RowContext): Row {
+  const { character, owned, extras, active, unreachable } = ctx
+  const has = owned.has(entry.key)
+  const addons = owned.get(entry.key)
+  const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
+  const pct = outfit ? outfitFullPct(catalog, outfit) : holderPct(catalog, metric, entry)
+  if (isCreatureMetric(metric)) {
+    const step = has && addons! >= 0 ? addons : undefined
+    const row: Row = {
+      entry,
+      pct,
+      owned: has,
+      complete: step === STEP_MAX[metric],
+      step,
+    }
+    if (character) {
+      const kills = character.kills?.[metric]?.[entry.key]
+      if (kills != null) row.kills = kills
+      const th = killThresholds(catalog, metric, entry.key)
+      if (th && !row.complete) row.left = Math.max(0, th[2] - (kills ?? 0))
+    }
+    if (extras) {
+      // Creatures without a known difficulty have no Echo Warden bonus to show.
+      if (creatureEchoPoints(entry as BestiaryEntry) > 0) row.echo = extras.echo.has(entry.key)
+      row.animus = extras.animus.has(entry.key)
+    }
+    return row
+  }
+  const complete = has && (!outfit || outfitComplete(outfit, addons))
+  const row: Row = { entry, pct, owned: has, complete, addons }
+  if (active && !has) row.active = active.has(entry.key)
+  if (unreachable && !complete) row.unobtainable = unreachable.has(entry.key)
+  if (character && metric === 'quest') {
+    row.questLog = true
+    const note = character.notes?.[`quest:${entry.key}`]
+    if (note) row.note = note
+  }
+  return row
 }
 
 export function CategoryPanel({
@@ -315,77 +388,10 @@ export function CategoryPanel({
   const onOpen = (entry: AnyEntry) => setOpened(entry)
   const lang = useLang()
 
-  const owned = useMemo(() => {
-    if (!character) return new Map<string, number>()
-    if (metric === 'outfit') return new Map(Object.entries(character.outfit))
-    if (isCreatureMetric(metric)) {
-      const steps = character.steps?.[metric] ?? {}
-      return new Map(character[metric].map((k) => [k, steps[k] ?? -1]))
-    }
-    return new Map(character[metric].map((k) => [k, 0]))
-  }, [character, metric])
-
-  const extras = useMemo(
-    () =>
-      character && metric === 'bestiary'
-        ? {
-            echo: new Set(character.echo ?? []),
-            animus: new Set(character.animus ?? []),
-          }
-        : null,
-    [character, metric],
-  )
-  const active = useMemo(
-    () => (character && metric === 'quest' ? new Set(character.questActive ?? []) : null),
-    [character, metric],
-  )
-
-  const unreachable = useMemo(
-    () => (character && metric === 'outfit' ? new Set(character.unobtainable ?? []) : null),
-    [character, metric],
-  )
-
+  const ctx = useMemo(() => rowContext(metric, character), [metric, character])
   const rows: Row[] = useMemo(
-    () =>
-      (catalog[metric] as AnyEntry[]).map((entry) => {
-        const has = owned.has(entry.key)
-        const addons = owned.get(entry.key)
-        const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
-        const pct = outfit ? outfitFullPct(catalog, outfit) : holderPct(catalog, metric, entry)
-        if (isCreatureMetric(metric)) {
-          const step = has && addons! >= 0 ? addons : undefined
-          const row: Row = {
-            entry,
-            pct,
-            owned: has,
-            complete: step === STEP_MAX[metric],
-            step,
-          }
-          if (character) {
-            const kills = character.kills?.[metric]?.[entry.key]
-            if (kills != null) row.kills = kills
-            const th = killThresholds(catalog, metric, entry.key)
-            if (th && !row.complete) row.left = Math.max(0, th[2] - (kills ?? 0))
-          }
-          if (extras) {
-            // Creatures without a known difficulty have no Echo Warden bonus to show.
-            if (creatureEchoPoints(entry as BestiaryEntry) > 0) row.echo = extras.echo.has(entry.key)
-            row.animus = extras.animus.has(entry.key)
-          }
-          return row
-        }
-        const complete = has && (!outfit || outfitComplete(outfit, addons))
-        const row: Row = { entry, pct, owned: has, complete, addons }
-        if (active && !has) row.active = active.has(entry.key)
-        if (unreachable && !complete) row.unobtainable = unreachable.has(entry.key)
-        if (character && metric === 'quest') {
-          row.questLog = true
-          const note = character.notes?.[`quest:${entry.key}`]
-          if (note) row.note = note
-        }
-        return row
-      }),
-    [catalog, metric, owned, extras, active, unreachable, character],
+    () => (catalog[metric] as AnyEntry[]).map((entry) => buildRow(catalog, metric, entry, ctx)),
+    [catalog, metric, ctx],
   )
 
   const plan = useMemo(
@@ -771,7 +777,7 @@ export function CategoryPanel({
                 ]}
               />
             )}
-            {extras && (
+            {ctx.extras && (
               <FilterSelect
                 label={t('cat.extras')}
                 value={extraFilter}
@@ -931,8 +937,8 @@ export function CategoryPanel({
         metric={metric}
         entry={opened}
         onClose={() => setOpened(null)}
-        owned={opened && character ? owned.has(opened.key) : undefined}
-        ownedStep={opened && character && isCreatureMetric(metric) ? owned.get(opened.key) : undefined}
+        owned={opened && character ? ctx.owned.has(opened.key) : undefined}
+        ownedStep={opened && character && isCreatureMetric(metric) ? ctx.owned.get(opened.key) : undefined}
       />
     </div>
   )

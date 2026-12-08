@@ -102,6 +102,18 @@ export const IconImage = () => (
     <path d="m21 16-5-5-9 9" />
   </Svg>
 )
+export const IconRefresh = () => (
+  <Svg>
+    <path d="M21 12a9 9 0 1 1-2.6-6.4M21 4v5h-5" />
+  </Svg>
+)
+/** Collections: a stack of goal lists. */
+export const IconCollection = () => (
+  <Svg>
+    <path d="M7 3h10a1 1 0 0 1 1 1v17l-6-4-6 4V4a1 1 0 0 1 1-1Z" />
+    <path d="M10 8l1.5 1.5L14 7" />
+  </Svg>
+)
 export const IconPaste = () => (
   <Svg>
     <rect x="8" y="2" width="8" height="4" rx="1" />
@@ -184,6 +196,13 @@ export const IconSun = () => (
   <Svg>
     <circle cx="12" cy="12" r="4" />
     <path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4" />
+  </Svg>
+)
+export const IconGift = () => (
+  <Svg>
+    <rect x="3" y="8" width="18" height="4" rx="1" />
+    <path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7" />
+    <path d="M7.5 8a2.5 2.5 0 0 1 0-5C10 3 12 8 12 8s2-5 4.5-5a2.5 2.5 0 0 1 0 5" />
   </Svg>
 )
 export const IconMoon = () => (

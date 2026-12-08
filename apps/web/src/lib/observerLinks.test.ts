@@ -33,3 +33,25 @@ test('leaves out what the character already has', () => {
   const c = { ...newCharacter({ name: 'X' }), achievement: ['bewitcher'] }
   expect(names(relatedEntries(catalog, { text: 'Bewitched', topic: 'Bewitched' }, c))).toEqual(['Bane Lord'])
 })
+
+test('a mini world change offers exactly its list, owned ones marked and listed last', async () => {
+  const { testCatalog } = await import('../data/catalog.fixtures')
+  const { activityOffers } = await import('./observerLinks')
+  const cat = testCatalog({
+    achievement: [{ key: '7', name: 'Chest Robber', description: '' }],
+    bestiary: [
+      { key: 'nomadblue', name: 'Nomad', loc: [] },
+      // Met around the nomads, and its text even mentions them, but it isn't on the list.
+      { key: 'hyaena', name: 'Hyaena', loc: ['Nomads'] },
+    ],
+    mwc: [{ key: 'nomads', name: 'Nomads', wiki: 'Nomads Mini World Change', messages: [], achievement: ['7'], bestiary: ['nomadblue'] }],
+  })
+  const c = { ...newCharacter({ name: 'X' }), bestiary: ['nomadblue'], steps: { bestiary: { nomadblue: 4 } } }
+  const offers = activityOffers(cat, { kind: 'miniWorldChange', text: 'Nomads', topic: 'Nomads' }, c)
+  expect(offers.map((o) => [o.name, o.owned])).toEqual([
+    ['Chest Robber', false],
+    ['Nomad', true],
+  ])
+  // One that isn't on our list offers nothing, rather than whatever its name happens to match.
+  expect(activityOffers(cat, { kind: 'miniWorldChange', text: 'Hyaena', topic: 'Hyaena' }, c)).toEqual([])
+})

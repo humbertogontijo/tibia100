@@ -1,7 +1,7 @@
 /**
  * Collections: goal lists a player makes, mixing anything the catalog has (achievements, creatures,
- * bosses, quest lines, outfits, mounts, titles) in named sections, then checks against any of
- * their characters. Like characters, they live only in this browser (localStorage); a share link
+ * bosses, quest lines, outfits, mounts, titles) in named sections, each linked to one of their
+ * characters whose progress its items show. Like characters, they live only in this browser (localStorage); a share link
  * carries one in the URL fragment for someone else to save a copy.
  */
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
@@ -19,6 +19,8 @@ export type Collection = {
   name: string
   description?: string
   sections: CollectionSection[]
+  /** The character whose progress the items show (not carried by share links). */
+  characterId?: string
   updatedAt: string
   /** Set on a copy saved from someone's link. */
   copiedAt?: string
@@ -53,6 +55,7 @@ function coerce(v: unknown): Collection | null {
         name: typeof s.name === 'string' ? s.name : '',
         items: s.items.map(coerceItem).filter((i): i is CollectionItem => !!i),
       })),
+    ...(typeof c.characterId === 'string' && c.characterId ? { characterId: c.characterId } : {}),
     updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date(0).toISOString(),
     ...(typeof c.copiedAt === 'string' ? { copiedAt: c.copiedAt } : {}),
   }
@@ -117,8 +120,14 @@ export function deleteCollection(id: string) {
   write(read().filter((c) => c.id !== id))
 }
 
-export function newCollection(name: string, sectionName: string): Collection {
-  return saveCollection({ id: newId(), name, sections: [{ id: newId(), name: sectionName, items: [] }], updatedAt: '' })
+export function newCollection(name: string, sectionName: string, characterId?: string): Collection {
+  return saveCollection({
+    id: newId(),
+    name,
+    sections: [{ id: newId(), name: sectionName, items: [] }],
+    ...(characterId ? { characterId } : {}),
+    updatedAt: '',
+  })
 }
 
 export function newSection(name: string): CollectionSection {
@@ -201,6 +210,12 @@ export function decodeCollection(fragment: string): Omit<Collection, 'id' | 'upd
   }
 }
 
-export function saveCopy(shared: Omit<Collection, 'id' | 'updatedAt'>): Collection {
-  return saveCollection({ ...shared, id: newId(), updatedAt: '', copiedAt: new Date().toISOString() })
+export function saveCopy(shared: Omit<Collection, 'id' | 'updatedAt'>, characterId?: string): Collection {
+  return saveCollection({ ...shared, ...(characterId ? { characterId } : {}), id: newId(), updatedAt: '', copiedAt: new Date().toISOString() })
+}
+
+/** Whether two versions differ in anything the editor changes. */
+export function sameCollection(a: Collection, b: Collection): boolean {
+  const strip = ({ updatedAt: _u, ...rest }: Collection) => rest
+  return JSON.stringify(strip(a)) === JSON.stringify(strip(b))
 }

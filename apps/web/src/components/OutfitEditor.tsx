@@ -1,9 +1,10 @@
 /**
- * The outfit editor: the site's take on the game's "Customise Character" window. Pick an outfit,
- * addons, a mount and the colours of each part; Copy / Paste use the game's clipboard code, so a
- * look moves between the site and the game client both ways.
+ * The outfit editor: the site's take on the game's "Customise Character" window, laid out like
+ * the client's (preview on top, configure + change appearance below it, the filtered list on the
+ * right). Pick an outfit, addons, a mount and the colours of each part; Copy / Paste use the
+ * game's clipboard code, so a look moves between the site and the game client both ways.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { t, useLang } from '../i18n'
@@ -26,7 +27,7 @@ import {
   type CharacterLook,
 } from '../lib/outfitLook'
 import { IconPaste, IconSearch } from './icons'
-import { Dialog, Segmented, useToast } from './ui'
+import { Dialog, useToast } from './ui'
 import { LookSprite, MountArt, OutfitArt } from './LookSprite'
 
 // ---- the editor --------------------------------------------------------------------------
@@ -41,6 +42,25 @@ const PART_LABEL = {
 } as const
 
 type Target = 'outfit' | 'mount'
+
+const PASTE_KEYS =
+  typeof navigator !== 'undefined' && /Mac|iP(hone|ad|od)/.test(navigator.platform) ? '⌘V' : 'Ctrl+V'
+
+/**
+ * Whether a button may read the clipboard without the browser stepping in each time. Chromium
+ * asks once and then reads quietly; Safari and Firefox pop a one-item "Paste" menu on every read
+ * (they don't support the `clipboard-read` permission, so the query throws), so there we ask for
+ * the key press instead, which hands the text over with no menu.
+ */
+async function canReadClipboardQuietly(): Promise<boolean> {
+  if (!navigator.clipboard?.readText || !navigator.permissions?.query) return false
+  try {
+    const s = await navigator.permissions.query({ name: 'clipboard-read' as PermissionName })
+    return s.state !== 'denied'
+  } catch {
+    return false
+  }
+}
 
 async function readClipboard(): Promise<string | null> {
   try {
@@ -80,12 +100,13 @@ export function OutfitEditor({
   const [look, setLook] = useState<CharacterLook>(start)
   const [target, setTarget] = useState<Target>('outfit')
   const [part, setPart] = useState<Part>('head')
-  const [onlyMine, setOnlyMine] = useState(true)
   const [query, setQuery] = useState('')
   const [movement, setMovement] = useState(true)
   const [pasteBox, setPasteBox] = useState(false)
   const [pasteText, setPasteText] = useState('')
   const [lastMount, setLastMount] = useState(0)
+  const listRef = useRef<HTMLDivElement>(null)
+  const paletteRef = useRef<HTMLDivElement>(null)
 
   // Fresh state each time it opens.
   useEffect(() => {
@@ -100,6 +121,17 @@ export function OutfitEditor({
     setPasteText('')
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Bring the chosen entry into view when the list (re)appears.
+  useEffect(() => {
+    if (!open) return
+    const id = requestAnimationFrame(() => {
+      const on = listRef.current?.querySelector<HTMLElement>('.look-item.on')
+      const list = listRef.current
+      if (on && list) list.scrollTop = on.offsetTop - list.clientHeight / 2 + on.clientHeight / 2
+    })
+    return () => cancelAnimationFrame(id)
+  }, [open, target])
+
   const current = outfitOfLook(catalog, look.outfit)
   const mountKey = String(look.mount)
   const ownedMounts = useMemo(() => new Set(character.mount), [character.mount])
@@ -108,18 +140,18 @@ export function OutfitEditor({
     const q = query.trim().toLowerCase()
     return catalog.outfit
       .filter((o) => lookFor(o, character.sex) != null)
-      .filter((o) => !onlyMine || o.key in character.outfit || o.key === current?.key)
+      .filter((o) => o.key in character.outfit)
       .filter((o) => !q || o.name.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [catalog, character, onlyMine, query, current?.key])
+  }, [catalog, character, query])
 
   const mounts = useMemo(() => {
     const q = query.trim().toLowerCase()
     return catalog.mount
-      .filter((m) => !onlyMine || ownedMounts.has(m.key) || m.key === mountKey)
+      .filter((m) => ownedMounts.has(m.key))
       .filter((m) => !q || m.name.toLowerCase().includes(q))
       .sort((a, b) => a.name.localeCompare(b.name))
-  }, [catalog, ownedMounts, onlyMine, query, mountKey])
+  }, [catalog, ownedMounts, query])
 
   const colors = target === 'outfit' ? look.colors : look.mountColors
   const setColors = (next: OutfitColors) =>
@@ -159,12 +191,16 @@ export function OutfitEditor({
   }
 
   async function paste() {
-    const text = await readClipboard()
-    if (text != null && applyCode(text)) {
-      setPasteBox(false)
-      return
+    if (await canReadClipboardQuietly()) {
+      const text = await readClipboard()
+      if (text != null && applyCode(text)) {
+        setPasteBox(false)
+        return
+      }
+      if (text != null && text.trim()) toast(t('look.notACode'))
     }
-    if (text != null && text.trim()) toast(t('look.notACode'))
+    // No quiet read: open the field and let the paste key fill it.
+    setPasteText('')
     setPasteBox(true)
   }
 
@@ -175,21 +211,46 @@ export function OutfitEditor({
       const el = e.target as HTMLElement | null
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return
       const text = e.clipboardData?.getData('text') ?? ''
-      if (applyCode(text)) e.preventDefault()
-      else if (text.trim()) toast(t('look.notACode'))
+      if (applyCode(text)) {
+        e.preventDefault()
+        setPasteBox(false)
+      } else if (text.trim()) toast(t('look.notACode'))
     }
     document.addEventListener('paste', onPaste)
     return () => document.removeEventListener('paste', onPaste)
   })
 
+  /** Arrow keys walk the palette like the game's grid (one roving tab stop). */
+  function paletteKeys(e: KeyboardEvent<HTMLDivElement>) {
+    const step = { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -PALETTE_COLUMNS, ArrowDown: PALETTE_COLUMNS }[e.key]
+    if (step == null) return
+    e.preventDefault()
+    const next = colors[part] + step
+    if (next < 0 || next >= PALETTE_SIZE) return
+    setColors({ ...colors, [part]: next })
+    paletteRef.current?.querySelector<HTMLElement>(`[data-i="${next}"]`)?.focus()
+  }
+
   const outfitName = current?.name ?? t('look.unknownOutfit', { id: look.outfit })
   const mountName = look.mount ? (catalog.index.mount.get(mountKey)?.name ?? t('look.unknownMount', { id: look.mount })) : null
+  const shownMount = look.mounted && mountName ? mountName : t('look.noMount')
+  const ownsAddon = (bit: 1 | 2) => addonOwned >= 0 && (addonOwned & bit) !== 0
+  const mountEntry = catalog.index.mount.get(mountKey)
+
+  // Only a look this character actually has can be saved (a pasted code may carry anything).
+  const problem = !current || !(current.key in character.outfit)
+    ? t('look.problemOutfit', { name: outfitName })
+    : !noAddons && ([1, 2] as const).some((bit) => look.addons & bit && !ownsAddon(bit))
+      ? t('look.problemAddons', { name: outfitName })
+      : look.mounted && !(mountEntry && ownedMounts.has(mountEntry.key))
+        ? t('look.problemMount', { name: shownMount })
+        : null
 
   return (
     <Dialog
       open={open}
       onClose={onClose}
-      wide
+      wide={940}
       title={t('look.title')}
       subtitle={t('look.subtitle')}
       footer={
@@ -207,12 +268,18 @@ export function OutfitEditor({
             </button>
           )}
           <span className="grow" />
+          {problem && (
+            <span className="look-problem" role="status">
+              {problem}
+            </span>
+          )}
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
           <button
             type="button"
             className="btn btn-primary"
+            disabled={problem != null}
             onClick={() => {
               onSave(look)
               onClose()
@@ -224,35 +291,51 @@ export function OutfitEditor({
       }
     >
       <div className="look-editor">
-        <div className="look-preview">
-          <div className="look-stage">
-            <LookSprite look={look} animate={movement} alt={outfitName} />
-          </div>
-          <div className="look-caption">
-            <b>{outfitName}</b>
-            {look.mounted && mountName && <span className="muted small">{mountName}</span>}
-          </div>
-          <div className="look-toggles">
-            <label className={noAddons ? 'disabled' : ''}>
-              <input
-                type="checkbox"
-                disabled={noAddons}
-                checked={(look.addons & 1) !== 0}
-                onChange={(e) => setLook((l) => ({ ...l, addons: e.target.checked ? l.addons | 1 : l.addons & ~1 }))}
-              />
-              {t('look.addon', { n: 1 })}
-              {addonOwned >= 0 && !(addonOwned & 1) && !noAddons && <span className="muted small"> · {t('look.notOwned')}</span>}
+        {/* ---- preview ---- */}
+        <section className="look-panel look-preview" aria-label={t('look.previewCaption')}>
+          <h3 className="look-cap">{t('look.previewCaption')}</h3>
+          <div className="look-checks">
+            <label>
+              <input type="checkbox" checked={movement} onChange={(e) => setMovement(e.target.checked)} />
+              {t('look.movement')}
             </label>
-            <label className={noAddons ? 'disabled' : ''}>
-              <input
-                type="checkbox"
-                disabled={noAddons}
-                checked={(look.addons & 2) !== 0}
-                onChange={(e) => setLook((l) => ({ ...l, addons: e.target.checked ? l.addons | 2 : l.addons & ~2 }))}
-              />
-              {t('look.addon', { n: 2 })}
-              {addonOwned >= 0 && !(addonOwned & 2) && !noAddons && <span className="muted small"> · {t('look.notOwned')}</span>}
-            </label>
+          </div>
+          <div className={`look-stage${movement ? ' moving' : ''}`}>
+            <div className="look-figure" key={`${look.outfit}|${look.addons}|${look.mounted ? look.mount : 0}`}>
+              <LookSprite look={look} animate={movement} alt={outfitName} />
+            </div>
+            <div className="look-nameplate">
+              <b>{outfitName}</b>
+              {look.mounted && mountName && <span>{mountName}</span>}
+            </div>
+          </div>
+        </section>
+
+        {/* ---- configure ---- */}
+        <section className="look-panel look-config" aria-label={t('look.configureCaption')}>
+          <h3 className="look-cap">{t('look.configureCaption')}</h3>
+          <div className="look-checks">
+            {([1, 2] as const).map((bit) => {
+              const on = (look.addons & bit) !== 0
+              // An addon the character lacks can't be turned on, only off (after a paste).
+              const locked = noAddons || (!ownsAddon(bit) && !on)
+              return (
+              <label key={bit} className={locked ? 'disabled' : ''}>
+                <input
+                  type="checkbox"
+                  disabled={locked}
+                  checked={(look.addons & bit) !== 0}
+                  onChange={(e) =>
+                    setLook((l) => ({ ...l, addons: e.target.checked ? l.addons | bit : l.addons & ~bit }))
+                  }
+                />
+                <span>
+                  {t('look.addon', { n: bit })}
+                  {!noAddons && !ownsAddon(bit) && <span className="look-tag">{t('look.notOwned')}</span>}
+                </span>
+              </label>
+              )
+            })}
             <label className={!look.mount && !lastMount ? 'disabled' : ''}>
               <input
                 type="checkbox"
@@ -266,29 +349,104 @@ export function OutfitEditor({
               />
               {t('look.mounted')}
             </label>
-            <label>
-              <input type="checkbox" checked={movement} onChange={(e) => setMovement(e.target.checked)} />
-              {t('look.movement')}
-            </label>
           </div>
-          <div className="look-clip">
-            <button type="button" className="btn btn-sm" onClick={() => copy('all')}>
-              {t('look.copyAll')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={() => copy('colors')}>
-              {t('look.copyColors')}
-            </button>
-            <button type="button" className="btn btn-sm" onClick={paste}>
-              <IconPaste /> {t('look.paste')}
-            </button>
+        </section>
+
+        {/* ---- change appearance ---- */}
+        <section className="look-panel look-appearance" aria-label={t('look.appearanceCaption')}>
+          <h3 className="look-cap">{t('look.appearanceCaption')}</h3>
+          <div className="look-targets" role="radiogroup" aria-label={t('look.appearanceCaption')}>
+            {(
+              [
+                ['outfit', t('look.outfitRow'), outfitName],
+                ['mount', t('look.mountRow'), shownMount],
+              ] as const
+            ).map(([value, label, name]) => (
+              <label key={value} className={`look-target${target === value ? ' on' : ''}`}>
+                <input
+                  type="radio"
+                  name="look-target"
+                  checked={target === value}
+                  onChange={() => {
+                    setTarget(value)
+                    setQuery('')
+                  }}
+                />
+                <span className="look-target-label">{label}</span>
+                <span className="look-target-name">{name}</span>
+              </label>
+            ))}
           </div>
+
+          <div className="look-colorize">
+            <div className="look-colors">
+              <div className="look-parts" role="tablist">
+                {PARTS.map((p) => (
+                  <button
+                    key={p}
+                    type="button"
+                    role="tab"
+                    aria-selected={part === p}
+                    className={part === p ? 'on' : ''}
+                    onClick={() => setPart(p)}
+                  >
+                    <span className="swatch" style={{ background: paletteCss(colors[p]) }} />
+                    <span>{t(PART_LABEL[p])}</span>
+                  </button>
+                ))}
+              </div>
+              <div
+                ref={paletteRef}
+                className={`palette${target === 'mount' && !look.mounted ? ' idle' : ''}`}
+                role="radiogroup"
+                aria-label={t(PART_LABEL[part])}
+                style={{ gridTemplateColumns: `repeat(${PALETTE_COLUMNS}, 1fr)` }}
+                onKeyDown={paletteKeys}
+              >
+                {Array.from({ length: PALETTE_SIZE }, (_, i) => (
+                  <button
+                    key={i}
+                    type="button"
+                    role="radio"
+                    data-i={i}
+                    tabIndex={colors[part] === i ? 0 : -1}
+                    aria-checked={colors[part] === i}
+                    aria-label={String(i)}
+                    className={colors[part] === i ? 'on' : ''}
+                    style={{ background: paletteCss(i) }}
+                    onClick={() => setColors({ ...colors, [part]: i })}
+                  />
+                ))}
+              </div>
+              {target === 'mount' && !look.mounted && <p className="muted small">{t('look.mountColorsHint')}</p>}
+            </div>
+
+            <div className="look-clip">
+              <button type="button" className="btn btn-sm" onClick={() => copy('all')}>
+                {t('look.copyAll')}
+              </button>
+              <button type="button" className="btn btn-sm" onClick={() => copy('colors')}>
+                {t('look.copyColors')}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-sm${pasteBox ? ' on' : ''}`}
+                title={t('look.pasteTitle', { keys: PASTE_KEYS })}
+                onClick={paste}
+              >
+                <IconPaste /> {t('look.paste')}
+              </button>
+            </div>
+          </div>
+
           {pasteBox && (
             <div className="field look-paste">
               <input
                 className="input"
                 autoFocus
                 value={pasteText}
-                placeholder={t('look.pastePlaceholder')}
+                placeholder={t('look.pasteKeys', { keys: PASTE_KEYS })}
+                aria-label={t('look.pastePlaceholder')}
                 onChange={(e) => {
                   setPasteText(e.target.value)
                   if (applyCode(e.target.value)) {
@@ -296,43 +454,39 @@ export function OutfitEditor({
                     setPasteText('')
                   }
                 }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape') {
+                    e.preventDefault()
+                    e.stopPropagation()
+                    setPasteBox(false)
+                  }
+                }}
                 onFocus={(e) => e.target.select()}
               />
               <span className="field-hint">{t('look.pasteHint')}</span>
             </div>
           )}
-        </div>
+        </section>
 
-        <div className="look-side">
-          <Segmented<Target>
-            label={t('look.title')}
-            value={target}
-            onChange={(v) => {
-              setTarget(v)
-              setQuery('')
-            }}
-            options={[
-              { value: 'outfit', label: t('metric1.outfit') },
-              { value: 'mount', label: t('metric1.mount') },
-            ]}
-          />
-          <div className="look-list-head">
-            <div className="search">
-              <IconSearch />
-              <input
-                className="input"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder={target === 'outfit' ? t('look.searchOutfits') : t('look.searchMounts')}
-              />
-            </div>
-            <label className="look-only">
-              <input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} />
-              {t('look.onlyMine')}
-            </label>
+        {/* ---- filter + list ---- */}
+        <section className="look-panel look-browse" aria-label={target === 'outfit' ? t('look.filterOutfits') : t('look.filterMounts')}>
+          <h3 className="look-cap">{target === 'outfit' ? t('look.filterOutfits') : t('look.filterMounts')}</h3>
+          <div className="search">
+            <IconSearch />
+            <input
+              className="input"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder={target === 'outfit' ? t('look.searchOutfits') : t('look.searchMounts')}
+            />
           </div>
 
-          <div className="look-list" role="listbox" aria-label={target === 'outfit' ? t('metric.outfit') : t('metric.mount')}>
+          <div
+            ref={listRef}
+            className="look-list"
+            role="listbox"
+            aria-label={target === 'outfit' ? t('metric.outfit') : t('metric.mount')}
+          >
             {target === 'outfit'
               ? outfits.map((o) => {
                   const id = lookFor(o, character.sex)!
@@ -343,7 +497,7 @@ export function OutfitEditor({
                       type="button"
                       role="option"
                       aria-selected={on}
-                      className={`look-item${on ? ' on' : ''}${o.key in character.outfit ? '' : ' unowned'}`}
+                      className={`look-item${on ? ' on' : ''}`}
                       onClick={() =>
                         setLook((l) => ({
                           ...l,
@@ -380,7 +534,7 @@ export function OutfitEditor({
                         type="button"
                         role="option"
                         aria-selected={on}
-                        className={`look-item${on ? ' on' : ''}${ownedMounts.has(m.key) ? '' : ' unowned'}`}
+                        className={`look-item${on ? ' on' : ''}`}
                         onClick={() => {
                           setLook((l) => ({ ...l, mount: id, mounted: true }))
                           setLastMount(id)
@@ -392,49 +546,13 @@ export function OutfitEditor({
                     )
                   }),
                 ]}
-            {((target === 'outfit' && !outfits.length) || (target === 'mount' && !mounts.length && onlyMine)) && (
-              <p className="muted small look-empty">{onlyMine ? t('look.noneOwned') : t('look.noMatch')}</p>
+            {((target === 'outfit' && !outfits.length) || (target === 'mount' && !mounts.length)) && (
+              <p className="muted small look-empty">
+                {query.trim() ? t('look.noMatch') : target === 'outfit' ? t('look.noneOwned') : t('look.noMountsOwned')}
+              </p>
             )}
           </div>
-
-          <div className="look-colors">
-            <div className="look-parts" role="tablist">
-              {PARTS.map((p) => (
-                <button
-                  key={p}
-                  type="button"
-                  role="tab"
-                  aria-selected={part === p}
-                  className={part === p ? 'on' : ''}
-                  onClick={() => setPart(p)}
-                >
-                  <span className="swatch" style={{ background: paletteCss(colors[p]) }} />
-                  {t(PART_LABEL[p])}
-                </button>
-              ))}
-            </div>
-            <div
-              className="palette"
-              role="radiogroup"
-              aria-label={t(PART_LABEL[part])}
-              style={{ gridTemplateColumns: `repeat(${PALETTE_COLUMNS}, 1fr)` }}
-            >
-              {Array.from({ length: PALETTE_SIZE }, (_, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  role="radio"
-                  aria-checked={colors[part] === i}
-                  aria-label={String(i)}
-                  className={colors[part] === i ? 'on' : ''}
-                  style={{ background: paletteCss(i) }}
-                  onClick={() => setColors({ ...colors, [part]: i })}
-                />
-              ))}
-            </div>
-            {target === 'mount' && !look.mounted && <p className="muted small">{t('look.mountColorsHint')}</p>}
-          </div>
-        </div>
+        </section>
       </div>
     </Dialog>
   )

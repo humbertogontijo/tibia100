@@ -196,7 +196,8 @@ export function Dialog({
   subtitle?: ReactNode
   children: ReactNode
   footer?: ReactNode
-  wide?: boolean
+  /** true: 760px; a number: that width in px. */
+  wide?: boolean | number
 }) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
@@ -215,7 +216,7 @@ export function Dialog({
     <dialog
       ref={ref}
       className="dialog"
-      style={wide ? { width: 'min(760px, calc(100vw - 24px))' } : undefined}
+      style={wide ? { width: `min(${wide === true ? 760 : wide}px, calc(100vw - 24px))` } : undefined}
       aria-labelledby={titleId}
       onClose={() => {
         if (openRef.current) onClose()

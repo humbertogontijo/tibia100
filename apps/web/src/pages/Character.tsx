@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { CharacterCollections } from '../components/CharacterCollections'
 import { CharacterView } from '../components/CharacterView'
 import { localRef } from '../data/lookedUp'
-import { IconCompare, IconMore, IconExport, IconTrash, IconWrench } from '../components/icons'
+import { IconCompare, IconSun, IconMore, IconExport, IconTrash, IconWrench } from '../components/icons'
 import { Dialog, Menu, useToast } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import {
@@ -87,6 +88,7 @@ export function CharacterPage() {
         character={character}
         editable={editable}
         onChange={(next) => saveCharacter(next)}
+        afterSummary={<CharacterCollections catalog={catalog} character={character} canCreate={editable} />}
         banner={
           !editable ? (
             <div className="banner" style={{ marginBottom: 20 }}>
@@ -96,25 +98,30 @@ export function CharacterPage() {
         }
         headerActions={
           <>
-            {/* On phones these show as icons only (.btn-label), with the label as their name. */}
-            <Link to={`/compare?a=${localRef(character.id)}`} className="btn" aria-label={t('nav.compare')} title={t('nav.compare')}>
-              <IconCompare /> <span className="btn-label">{t('nav.compare')}</span>
-            </Link>
-            <Link to={`/c/${character.id}/build`} className="btn" aria-label={t('build.title')} title={t('build.title')}>
-              <IconWrench /> <span className="btn-label">{t('build.title')}</span>
-            </Link>
-            {editable && (
-              <button type="button" className="btn" aria-label={t('share.export')} title={t('share.export')} onClick={() => setDialog('export')}>
-                <IconExport /> <span className="btn-label">{t('share.export')}</span>
-              </button>
-            )}
             <Menu
               trigger={(toggle) => (
-                <button type="button" className="btn btn-icon" aria-label={t('char.more')} onClick={toggle}>
+                <button type="button" className="btn btn-icon" aria-label={t('char.more')} title={t('char.more')} onClick={toggle}>
                   <IconMore />
                 </button>
               )}
             >
+              <Link to={`/compare?a=${localRef(character.id)}`} role="menuitem" className="menu-link">
+                <IconCompare /> {t('nav.compare')}
+              </Link>
+              <Link to={`/c/${character.id}/build`} role="menuitem" className="menu-link">
+                <IconWrench /> {t('build.title')}
+              </Link>
+              {editable && (
+                <Link to={`/today?char=${character.id}`} role="menuitem" className="menu-link">
+                  <IconSun /> {t('brief.title')}
+                </Link>
+              )}
+              {editable && (
+                <button type="button" role="menuitem" onClick={() => setDialog('export')}>
+                  <IconExport /> {t('share.export')}
+                </button>
+              )}
+              <div className="menu-sep" />
               <button type="button" role="menuitem" className="danger" onClick={() => setDialog('delete')}>
                 <IconTrash /> {editable ? t('char.delete') : t('char.removeFromList')}
               </button>

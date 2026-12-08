@@ -64,7 +64,7 @@ const fmtDay = (d: string) => {
   return Number.isNaN(ms) ? d : fmtDate(ms, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
-function art(metric: Metric, entry: AnyEntry): string | string[] | null {
+export function entryArt(metric: Metric, entry: AnyEntry): string | string[] | null {
   switch (metric) {
     case 'outfit': {
       const o = entry as OutfitEntry
@@ -107,7 +107,7 @@ export function EntryDetailsDialog({
   const pct = outfitEntry ? outfitFullPct(catalog, outfitEntry) : holderPct(catalog, metric, entry)
   const holders = outfitEntry ? outfitCompleteHolders(outfitEntry) : entry.holders
   const tier = tierOf(pct)
-  const sprite = art(metric, entry)
+  const sprite = entryArt(metric, entry)
   const ach = metric === 'achievement' ? (entry as AchievementEntry) : null
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
   const odds = oneIn(pct)

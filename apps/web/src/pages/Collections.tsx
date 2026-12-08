@@ -1,14 +1,29 @@
 /**
- * Collections: `/collections` lists them, `/collections/:id` edits one (sections of goals, checked
- * against a character), `/collections/shared#…` previews one from a link and saves a copy.
+ * Collections: `/collections` lists them (`?char=` narrows to one character's), `/collections/:id`
+ * shows one with its linked character's progress on every item and edits it in a draft (like a
+ * character's page), `/collections/shared#…` previews one from a link and saves a copy.
  */
-import { useMemo, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
-import { EntryArt } from '../components/Slot'
-import { useToast } from '../components/ui'
-import { METRIC_LABEL, STEP_LABEL, isCreatureMetric, normalizeLookup, type Catalog } from '../data/catalog'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Avatar } from '../components/CharacterBits'
+import { buildRow, rowContext, type RowContext } from '../components/CategoryPanel'
+import { EntryRow } from '../components/CategoryRow'
+import { EntryDetailsProvider, useOpenEntry } from '../components/EntryDetails'
+import { ListRow } from '../components/ListRow'
+import { EntryArt, Slot } from '../components/Slot'
+import { IconCheck, IconCollection, IconEdit, IconExport, IconMore, IconPlus, IconSearch, IconTrash, IconX } from '../components/icons'
+import { Dialog, Menu, RarityCell, Segmented, useToast } from '../components/ui'
+import {
+  holderPct,
+  METRIC_SINGULAR,
+  normalizeLookup,
+  titlePct,
+  type AnyEntry,
+  type Catalog,
+  type Metric,
+} from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
-import { stepOf, useCharacters, type Character } from '../data/characters'
+import { useCharacters, type Character } from '../data/characters'
 import {
   COLLECTION_KINDS,
   collectionLink,
@@ -19,6 +34,7 @@ import {
   itemProgress,
   newCollection,
   newSection,
+  sameCollection,
   saveCollection,
   saveCopy,
   useCollection,
@@ -26,49 +42,26 @@ import {
   type Collection,
   type CollectionItem,
   type CollectionKind,
+  type CollectionSection,
 } from '../data/collections'
-import { ownedTitles } from '../lib/titles'
+import { ownedTitles, titleName } from '../lib/titles'
+import { outfitFullPct } from '../lib/insights'
+import { tierOf } from '../lib/rarity'
 import { useT } from '../i18n'
+import { PageSkeleton } from './Character'
 
-const CHAR_KEY = 'tibia100.collectionCharacter'
+type T = ReturnType<typeof useT>
 
-/** The character progress is checked against, remembered between visits. */
-function useProgressCharacter(): [Character | undefined, Character[], (id: string) => void] {
+/** Your own characters first, then shared ones. */
+function useLinkable(): Character[] {
   const characters = useCharacters()
-  const [id, setId] = useState<string>(() => {
-    try {
-      return localStorage.getItem(CHAR_KEY) ?? ''
-    } catch {
-      return ''
-    }
-  })
-  const pick = (next: string) => {
-    setId(next)
-    try {
-      localStorage.setItem(CHAR_KEY, next)
-    } catch {
-      /* storage blocked */
-    }
-  }
-  return [characters.find((c) => c.id === id) ?? characters[0], characters, pick]
-}
-
-function CharacterPick({ character, characters, onPick }: { character?: Character; characters: Character[]; onPick: (id: string) => void }) {
-  const t = useT()
-  if (!characters.length) return <span className="muted small">{t('coll.noCharacters')}</span>
-  return (
-    <label className="coll-char">
-      {t('coll.progressFor')}
-      <select className="input" value={character?.id ?? ''} onChange={(e) => onPick(e.target.value)}>
-        {characters.map((c) => (
-          <option key={c.id} value={c.id}>
-            {c.name}
-          </option>
-        ))}
-      </select>
-    </label>
+  return useMemo(
+    () => [...characters].sort((a, b) => Number(a.source.kind === 'shared') - Number(b.source.kind === 'shared')),
+    [characters],
   )
 }
+
+// ---- progress -------------------------------------------------------------------------------------
 
 type Tally = { done: number; total: number; share: number }
 
@@ -86,10 +79,43 @@ function tally(catalog: Catalog, c: Character | undefined, items: CollectionItem
 
 function Meter({ value }: { value: number }) {
   return (
-    <span className="coll-meter" aria-hidden="true">
+    <span className={`coll-meter${value >= 1 ? ' full' : ''}`} aria-hidden="true">
       <span style={{ width: `${Math.round(value * 100)}%` }} />
     </span>
   )
+}
+
+/** The overall share as a ring with the percentage inside. */
+function Ring({ value, size = 64 }: { value: number; size?: number }) {
+  const r = 15.5
+  const len = 2 * Math.PI * r
+  const pct = Math.floor(value * 100)
+  return (
+    <span className={`coll-ring${value >= 1 ? ' full' : ''}`} style={{ width: size, height: size }} aria-hidden="true">
+      <svg viewBox="0 0 36 36">
+        <circle className="track" cx="18" cy="18" r={r} />
+        <circle className="bar" cx="18" cy="18" r={r} strokeDasharray={`${len * value} ${len}`} />
+      </svg>
+      <b style={{ fontSize: Math.max(11, size * 0.24) }}>{value >= 1 ? <IconCheck /> : `${pct}%`}</b>
+    </span>
+  )
+}
+
+// ---- item rarity & art (cards, search) ------------------------------------------------------------
+
+function entryOf(catalog: Catalog, item: CollectionItem): AnyEntry | null {
+  if (item.kind === 'title') return (catalog.titleIndex.get(item.key) as AnyEntry | undefined) ?? null
+  return (catalog.index[item.kind].get(item.key) as AnyEntry | undefined) ?? null
+}
+
+function itemPct(catalog: Catalog, item: CollectionItem, entry: AnyEntry): number | null {
+  if (item.kind === 'title') return titlePct(catalog, entry as never)
+  if (item.kind === 'outfit') return outfitFullPct(catalog, entry as never)
+  return holderPct(catalog, item.kind, entry)
+}
+
+function kindLabel(kind: CollectionKind, t: T): string {
+  return kind === 'title' ? t('coll.kindTitle') : METRIC_SINGULAR[kind]
 }
 
 // ---- list -----------------------------------------------------------------------------------------
@@ -98,19 +124,24 @@ export function CollectionsPage() {
   const t = useT()
   const { catalog } = useCatalogState()
   const collections = useCollections()
-  const [character, characters, pick] = useProgressCharacter()
-  const [name, setName] = useState('')
-  const [link, setLink] = useState('')
+  const characters = useLinkable()
+  const [params, setParams] = useSearchParams()
+  const charFilter = params.get('char') ?? ''
   const navigate = useNavigate()
-  const titles = useMemo(() => (catalog && character ? ownedTitles(catalog, character) : undefined), [catalog, character])
+  const [opening, setOpening] = useState(false)
+
+  if (!catalog) return <PageSkeleton />
+
+  const byId = new Map(characters.map((c) => [c.id, c]))
+  const shown = [...collections]
+    .filter((c) => !charFilter || c.characterId === charFilter)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const countFor = (id: string) => collections.filter((c) => c.characterId === id).length
 
   const create = () => {
-    const c = newCollection(name.trim() || t('coll.untitled'), t('coll.firstSection'))
-    navigate(`/collections/${c.id}`)
-  }
-  const openLink = () => {
-    const hash = link.split('#')[1]
-    if (hash) navigate(`/collections/shared#${hash}`)
+    const owner = charFilter || characters.find((c) => c.source.kind !== 'shared')?.id || characters[0]?.id
+    const c = newCollection(t('coll.untitled'), t('coll.firstSection'), owner)
+    navigate(`/collections/${c.id}`, { state: { edit: true } })
   }
 
   return (
@@ -120,59 +151,149 @@ export function CollectionsPage() {
           <h1>{t('coll.title')}</h1>
           <p>{t('coll.sub')}</p>
         </div>
-        <CharacterPick character={character} characters={characters} onPick={pick} />
+        <div className="row gap-8 wrap">
+          <button type="button" className="btn" onClick={() => setOpening(true)}>
+            {t('coll.fromLink')}
+          </button>
+          <button type="button" className="btn btn-primary" onClick={create}>
+            <IconPlus /> {t('coll.new')}
+          </button>
+        </div>
       </div>
 
-      <section className="card card-pad coll-create">
-        <input
-          className="input"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && create()}
-          placeholder={t('coll.namePlaceholder')}
-          aria-label={t('coll.name')}
-        />
-        <button className="btn btn-primary" onClick={create}>
-          {t('coll.create')}
-        </button>
-      </section>
-
-      {collections.length === 0 ? (
-        <p className="muted coll-empty">{t('coll.empty')}</p>
-      ) : (
-        <div className="coll-grid">
-          {[...collections]
-            .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-            .map((c) => {
-              const items = c.sections.flatMap((s) => s.items)
-              const tl = catalog ? tally(catalog, character, items, titles) : null
-              return (
-                <Link key={c.id} to={`/collections/${c.id}`} className="card card-pad coll-card">
-                  <b>{c.name}</b>
-                  {c.description && <span className="muted small coll-desc">{c.description}</span>}
-                  <span className="muted small">{t('coll.counts', { items: items.length, sections: c.sections.length })}</span>
-                  {tl && character && tl.total > 0 && (
-                    <span className="coll-card-progress">
-                      <Meter value={tl.share} />
-                      <span className="small">{t('coll.done', { done: tl.done, total: tl.total })}</span>
-                    </span>
-                  )}
-                </Link>
-              )
-            })}
+      {characters.length > 1 && collections.length > 0 && (
+        <div className="coll-filter" role="group" aria-label={t('coll.filterBy')}>
+          <button type="button" className="coll-chip" aria-pressed={!charFilter} onClick={() => setParams({}, { replace: true })}>
+            {t('coll.everyone')} <span className="count">{collections.length}</span>
+          </button>
+          {characters
+            .filter((c) => countFor(c.id) > 0 || c.id === charFilter)
+            .map((c) => (
+              <button
+                key={c.id}
+                type="button"
+                className="coll-chip"
+                aria-pressed={charFilter === c.id}
+                onClick={() => setParams({ char: c.id }, { replace: true })}
+              >
+                <Avatar catalog={catalog} character={c} small />
+                {c.name} <span className="count">{countFor(c.id)}</span>
+              </button>
+            ))}
         </div>
       )}
 
-      <section className="card card-pad coll-import">
-        <h2 className="section-title">{t('coll.fromLink')}</h2>
-        <div className="coll-create">
-          <input className="input" value={link} onChange={(e) => setLink(e.target.value)} placeholder={t('coll.linkPlaceholder')} aria-label={t('coll.fromLink')} />
-          <button className="btn" onClick={openLink} disabled={!link.includes('#')}>
+      {shown.length === 0 ? (
+        <div className="card coll-empty">
+          <span className="coll-empty-icon">
+            <IconCollection />
+          </span>
+          <h3>{charFilter && byId.get(charFilter) ? t('coll.emptyFor', { name: byId.get(charFilter)!.name }) : t('coll.emptyTitle')}</h3>
+          <p className="muted">{t('coll.empty')}</p>
+          <div className="row gap-8 wrap" style={{ justifyContent: 'center' }}>
+            <button type="button" className="btn btn-primary" onClick={create}>
+              <IconPlus /> {t('coll.new')}
+            </button>
+            <button type="button" className="btn" onClick={() => setOpening(true)}>
+              {t('coll.fromLink')}
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="coll-grid">
+          {shown.map((c) => (
+            <CollectionCard key={c.id} catalog={catalog} collection={c} character={c.characterId ? byId.get(c.characterId) : undefined} />
+          ))}
+        </div>
+      )}
+
+      <OpenLinkDialog open={opening} onClose={() => setOpening(false)} />
+    </div>
+  )
+}
+
+function CollectionCard({ catalog, collection, character }: { catalog: Catalog; collection: Collection; character?: Character }) {
+  const t = useT()
+  const items = collection.sections.flatMap((s) => s.items)
+  const titles = useMemo(() => (character ? ownedTitles(catalog, character) : undefined), [catalog, character])
+  const tl = tally(catalog, character, items, titles)
+  const preview = items.slice(0, 6)
+  return (
+    <Link to={`/collections/${collection.id}`} className="card coll-card">
+      <div className="coll-card-art" aria-hidden="true">
+        {preview.length ? (
+          preview.map((i) => {
+            const entry = entryOf(catalog, i)
+            const done = character ? itemDone(catalog, character, i, titles) : false
+            return (
+              <Slot key={`${i.kind}:${i.key}`} tier={entry ? tierOf(itemPct(catalog, i, entry)) : undefined} size={44} className={done ? 'is-done' : undefined}>
+                {entry ? <EntryArt metric={i.kind} entry={entry} sex={character?.sex} /> : null}
+              </Slot>
+            )
+          })
+        ) : (
+          <span className="muted small">{t('coll.noItemsYet')}</span>
+        )}
+        {items.length > preview.length && <span className="coll-card-more">+{items.length - preview.length}</span>}
+      </div>
+      <div className="coll-card-body">
+        <b className="coll-card-name">{collection.name}</b>
+        {collection.description && <span className="muted small coll-desc">{collection.description}</span>}
+        <span className="muted small">{t('coll.counts', { items: items.length, sections: collection.sections.length })}</span>
+      </div>
+      <div className="coll-card-foot">
+        {character ? (
+          <span className="coll-card-who">
+            <Avatar catalog={catalog} character={character} small />
+            <span className="small">{character.name}</span>
+          </span>
+        ) : (
+          <span className="muted small">{t('coll.unlinked')}</span>
+        )}
+        {character && tl.total > 0 && (
+          <span className="coll-card-progress">
+            <Meter value={tl.share} />
+            <span className="small">{t('coll.done', { done: tl.done, total: tl.total })}</span>
+          </span>
+        )}
+      </div>
+    </Link>
+  )
+}
+
+function OpenLinkDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const t = useT()
+  const navigate = useNavigate()
+  const [link, setLink] = useState('')
+  const hash = link.split('#')[1]
+  const go = () => hash && navigate(`/collections/shared#${hash}`)
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={t('coll.fromLink')}
+      footer={
+        <>
+          <button type="button" className="btn btn-ghost" onClick={onClose}>
+            {t('common.cancel')}
+          </button>
+          <button type="button" className="btn btn-primary" onClick={go} disabled={!hash}>
             {t('coll.open')}
           </button>
-        </div>
-      </section>
-    </div>
+        </>
+      }
+    >
+      <input
+        className="input"
+        autoFocus
+        value={link}
+        onChange={(e) => setLink(e.target.value)}
+        onKeyDown={(e) => e.key === 'Enter' && go()}
+        placeholder={t('coll.linkPlaceholder')}
+        aria-label={t('coll.fromLink')}
+        style={{ width: '100%' }}
+      />
+    </Dialog>
   )
 }
 
@@ -182,35 +303,57 @@ export function CollectionPage() {
   const { id } = useParams()
   const collection = useCollection(id)
   const { catalog } = useCatalogState()
-  const t = useT()
+  const characters = useLinkable()
+  const location = useLocation()
   if (!collection) return <Navigate to="/collections" replace />
-  if (!catalog) return <p className="muted">{t('common.loading')}</p>
-  return <CollectionView catalog={catalog} collection={collection} onChange={saveCollection} />
+  if (!catalog) return <PageSkeleton />
+  const character = characters.find((c) => c.id === collection.characterId)
+  return (
+    <CollectionView
+      key={collection.id}
+      catalog={catalog}
+      collection={collection}
+      character={character}
+      characters={characters}
+      onLink={(characterId) => saveCollection({ ...collection, characterId })}
+      onChange={saveCollection}
+      startEditing={(location.state as { edit?: boolean } | null)?.edit === true}
+    />
+  )
 }
 
 export function SharedCollectionPage() {
   const { hash } = useLocation()
   const { catalog } = useCatalogState()
+  const characters = useLinkable()
   const navigate = useNavigate()
   const t = useT()
   const shared = useMemo(() => decodeCollection(hash), [hash])
+  const [charId, setCharId] = useState('')
   if (!shared) {
     return (
-      <div className="card card-pad">
-        <p>{t('coll.badLink')}</p>
-        <Link to="/collections">{t('coll.title')}</Link>
+      <div className="card coll-empty">
+        <h3>{t('coll.badLink')}</h3>
+        <Link to="/collections" className="btn">
+          {t('coll.title')}
+        </Link>
       </div>
     )
   }
-  if (!catalog) return <p className="muted">{t('common.loading')}</p>
+  if (!catalog) return <PageSkeleton />
+  const character = characters.find((c) => c.id === charId) ?? characters[0]
   return (
     <CollectionView
       catalog={catalog}
       collection={{ ...shared, id: '', updatedAt: '' }}
+      character={character}
+      characters={characters}
+      onLink={setCharId}
       banner={
-        <div className="banner coll-banner">
-          <span>{t('coll.sharedBanner')}</span>
-          <button className="btn btn-primary" onClick={() => navigate(`/collections/${saveCopy(shared).id}`)}>
+        <div className="banner banner-accent coll-banner">
+          <IconCollection />
+          <span className="grow">{t('coll.sharedBanner')}</span>
+          <button type="button" className="btn btn-primary" onClick={() => navigate(`/collections/${saveCopy(shared, character?.id).id}`)}>
             {t('coll.saveCopy')}
           </button>
         </div>
@@ -219,32 +362,76 @@ export function SharedCollectionPage() {
   )
 }
 
+type Show = 'all' | 'todo' | 'done'
+
 function CollectionView({
   catalog,
-  collection,
+  collection: saved,
+  character,
+  characters,
+  onLink,
   onChange,
+  startEditing = false,
   banner,
 }: {
   catalog: Catalog
   collection: Collection
+  character?: Character
+  characters: Character[]
+  /** Linking a character is a display choice: it saves straight away, outside the draft. */
+  onLink: (characterId: string) => void
   /** Absent: read-only (a shared link). */
   onChange?: (c: Collection) => void
-  banner?: React.ReactNode
+  startEditing?: boolean
+  banner?: ReactNode
 }) {
   const t = useT()
   const toast = useToast()
   const navigate = useNavigate()
-  const [character, characters, pick] = useProgressCharacter()
-  const titles = useMemo(() => (character ? ownedTitles(catalog, character) : undefined), [catalog, character])
+  // Edits go to a draft that only reaches the saved collection on Apply.
+  const [draft, setDraft] = useState<Collection | null>(() => (startEditing && onChange ? saved : null))
+  const editing = draft != null
+  const collection = draft ?? saved
+  const dirty = draft != null && !sameCollection(saved, draft)
+  const [show, setShow] = useState<Show>('all')
   const [adding, setAdding] = useState<string | null>(null)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const titles = useMemo(() => (character ? ownedTitles(catalog, character) : undefined), [catalog, character])
+  const contexts = useMemo(() => {
+    const out = new Map<Metric, RowContext>()
+    return (m: Metric) => {
+      let c = out.get(m)
+      if (!c) out.set(m, (c = rowContext(m, character)))
+      return c
+    }
+  }, [character])
+
+  useEffect(() => {
+    if (!dirty) return
+    const warn = (e: BeforeUnloadEvent) => e.preventDefault()
+    window.addEventListener('beforeunload', warn)
+    return () => window.removeEventListener('beforeunload', warn)
+  }, [dirty])
+
   const all = collection.sections.flatMap((s) => s.items)
   const overall = tally(catalog, character, all, titles)
-  const edit = onChange
-  const update = (patch: Partial<Collection>) => edit?.({ ...collection, ...patch })
-  const setSections = (sections: Collection['sections']) => update({ sections })
+  const update = (patch: Partial<Collection>) => setDraft((d) => d && { ...d, ...patch })
+  const setSections = (sections: CollectionSection[]) => update({ sections })
+  const isDone = (i: CollectionItem) => (character ? itemDone(catalog, character, i, titles) : false)
+  const visibleItems = (items: CollectionItem[]) =>
+    editing || !character || show === 'all' ? items : items.filter((i) => isDone(i) === (show === 'done'))
+
+  function apply() {
+    if (draft && dirty && onChange) {
+      onChange(draft)
+      toast(t('coll.saved'), { label: t('view.undo'), run: () => onChange(saved) })
+    }
+    setDraft(null)
+    setAdding(null)
+  }
 
   const share = async () => {
-    const url = collectionLink(collection)
+    const url = collectionLink(saved)
     try {
       await navigator.clipboard.writeText(url)
       toast(t('coll.linkCopied'))
@@ -253,201 +440,466 @@ function CollectionView({
     }
   }
 
-  return (
-    <div>
-      <p className="small muted">
-        <Link to="/collections">← {t('coll.title')}</Link>
-      </p>
-      {banner}
-      <header className="coll-head">
-        <div className="grow">
-          {edit ? (
-            <input className="input coll-name" value={collection.name} onChange={(e) => update({ name: e.target.value })} aria-label={t('coll.name')} />
-          ) : (
-            <h1>{collection.name}</h1>
-          )}
-          {edit ? (
-            <textarea
-              className="input coll-description"
-              value={collection.description ?? ''}
-              onChange={(e) => update({ description: e.target.value || undefined })}
-              placeholder={t('coll.descriptionPlaceholder')}
-              rows={2}
-              aria-label={t('coll.description')}
-            />
-          ) : (
-            collection.description && <p className="muted">{collection.description}</p>
-          )}
-        </div>
-        <div className="coll-head-side">
-          <CharacterPick character={character} characters={characters} onPick={pick} />
-          {character && overall.total > 0 && (
-            <span className="coll-card-progress">
-              <Meter value={overall.share} />
-              <span className="small">{t('coll.done', { done: overall.done, total: overall.total })}</span>
-            </span>
-          )}
-          {edit && (
-            <span className="coll-head-actions">
-              <button className="btn" onClick={() => void share()} disabled={!all.length}>
-                {t('coll.share')}
-              </button>
-              <button
-                className="btn"
-                onClick={() => {
-                  if (window.confirm(t('coll.deleteConfirm', { name: collection.name }))) {
-                    deleteCollection(collection.id)
-                    navigate('/collections')
-                  }
-                }}
-              >
-                {t('coll.delete')}
-              </button>
-            </span>
-          )}
-        </div>
-      </header>
+  const link = (id: string) => {
+    if (draft) update({ characterId: id })
+    else onLink(id)
+  }
 
-      {collection.sections.map((section, si) => {
-        const tl = tally(catalog, character, section.items, titles)
-        const setSection = (patch: Partial<typeof section>) => setSections(collection.sections.map((s, i) => (i === si ? { ...s, ...patch } : s)))
-        const move = (d: number) => {
-          const next = [...collection.sections]
-          ;[next[si], next[si + d]] = [next[si + d]!, next[si]!]
-          setSections(next)
-        }
-        return (
-          <section key={section.id} className="card coll-section">
-            <div className="coll-section-head">
-              {edit ? (
-                <input className="input" value={section.name} onChange={(e) => setSection({ name: e.target.value })} aria-label={t('coll.sectionName')} placeholder={t('coll.sectionName')} />
+  const shownSections = editing ? collection.sections : collection.sections.filter((s) => visibleItems(s.items).length > 0)
+
+  return (
+    <EntryDetailsProvider catalog={catalog} character={character}>
+      <div>
+        <p className="small muted coll-back">
+          <Link to="/collections">← {t('coll.title')}</Link>
+        </p>
+        {banner}
+
+        <header className={`card coll-hero${editing ? ' editing' : ''}`}>
+          <div className="coll-hero-main">
+            <span className="coll-hero-icon" aria-hidden="true">
+              <IconCollection />
+            </span>
+            <div className="grow coll-hero-text">
+              {editing ? (
+                <>
+                  <input
+                    className="input coll-name"
+                    value={collection.name}
+                    onChange={(e) => update({ name: e.target.value })}
+                    aria-label={t('coll.name')}
+                    placeholder={t('coll.name')}
+                  />
+                  <textarea
+                    className="input coll-description"
+                    value={collection.description ?? ''}
+                    onChange={(e) => update({ description: e.target.value || undefined })}
+                    placeholder={t('coll.descriptionPlaceholder')}
+                    rows={2}
+                    aria-label={t('coll.description')}
+                  />
+                </>
               ) : (
-                <h2 className="section-title">{section.name || t('coll.untitledSection')}</h2>
+                <>
+                  <h1>{collection.name || t('coll.untitled')}</h1>
+                  {collection.description && <p className="coll-hero-desc">{collection.description}</p>}
+                </>
               )}
-              {character && tl.total > 0 && <span className="muted small">{t('coll.done', { done: tl.done, total: tl.total })}</span>}
-              {edit && (
-                <span className="coll-section-actions">
-                  <button className="btn" onClick={() => move(-1)} disabled={si === 0} aria-label={t('coll.moveUp')}>
-                    ↑
+              <LinkedCharacter catalog={catalog} character={character} characters={characters} onPick={link} />
+            </div>
+            <div className="coll-hero-actions">
+              {onChange &&
+                (editing ? (
+                  <span className="editing-tag">
+                    <IconEdit /> {t('view.editing')}
+                  </span>
+                ) : (
+                  <button type="button" className="btn" onClick={() => setDraft(saved)}>
+                    <IconEdit /> {t('view.edit')}
                   </button>
-                  <button className="btn" onClick={() => move(1)} disabled={si === collection.sections.length - 1} aria-label={t('coll.moveDown')}>
-                    ↓
+                ))}
+              {onChange && (
+                <>
+                  <button type="button" className="btn" onClick={() => void share()} disabled={!saved.sections.some((s) => s.items.length)} title={t('coll.share')} aria-label={t('coll.share')}>
+                    <IconExport /> <span className="btn-label">{t('coll.share')}</span>
                   </button>
-                  <button
-                    className="btn"
-                    onClick={() => (!section.items.length || window.confirm(t('coll.deleteSectionConfirm'))) && setSections(collection.sections.filter((_, i) => i !== si))}
-                    aria-label={t('coll.deleteSection')}
+                  <Menu
+                    trigger={(toggle) => (
+                      <button type="button" className="btn btn-icon" aria-label={t('char.more')} onClick={toggle}>
+                        <IconMore />
+                      </button>
+                    )}
                   >
-                    ✕
-                  </button>
-                </span>
+                    <button type="button" role="menuitem" className="danger" onClick={() => setConfirmDelete(true)}>
+                      <IconTrash /> {t('coll.delete')}
+                    </button>
+                  </Menu>
+                </>
               )}
             </div>
-            {section.items.length === 0 && <p className="muted small coll-section-empty">{t('coll.sectionEmpty')}</p>}
-            <ul className="coll-items">
-              {section.items.map((item) => (
-                <ItemRow
-                  key={`${item.kind}:${item.key}`}
-                  catalog={catalog}
-                  item={item}
-                  character={character}
-                  titles={titles}
-                  onRemove={edit ? () => setSection({ items: section.items.filter((i) => i !== item) }) : undefined}
-                />
-              ))}
-            </ul>
-            {edit &&
-              (adding === section.id ? (
-                <ItemSearch
-                  catalog={catalog}
-                  taken={new Set(section.items.map((i) => `${i.kind}:${i.key}`))}
-                  onAdd={(item) => setSection({ items: [...section.items, item] })}
-                  onDone={() => setAdding(null)}
-                />
-              ) : (
-                <button className="btn coll-add" onClick={() => setAdding(section.id)}>
-                  {t('coll.addItems')}
-                </button>
-              ))}
-          </section>
-        )
-      })}
-      {edit && (
-        <button className="btn" onClick={() => setSections([...collection.sections, newSection('')])}>
-          {t('coll.addSection')}
-        </button>
-      )}
-    </div>
+          </div>
+          {character && overall.total > 0 && (
+            <div className="coll-hero-progress">
+              <Ring value={overall.share} />
+              <div className="grow">
+                <b>{t('coll.done', { done: overall.done, total: overall.total })}</b>
+                <span className="muted small">
+                  {overall.done === overall.total ? t('coll.allDone', { name: character.name }) : t('coll.toGo', { n: overall.total - overall.done })}
+                </span>
+                <div className="coll-hero-sections">
+                  {collection.sections
+                    .filter((s) => s.items.length)
+                    .map((s) => {
+                      const st = tally(catalog, character, s.items, titles)
+                      return (
+                        <span key={s.id} className="coll-hero-section" title={s.name}>
+                          <span className="small">{s.name || t('coll.untitledSection')}</span>
+                          <Meter value={st.share} />
+                        </span>
+                      )
+                    })}
+                </div>
+              </div>
+            </div>
+          )}
+        </header>
+
+        {!editing && character && all.length > 0 && (
+          <div className="coll-toolbar">
+            <Segmented
+              label={t('filter.show')}
+              value={show}
+              onChange={setShow}
+              options={[
+                { value: 'all', label: t('filter.all') },
+                { value: 'todo', label: t('coll.todoN', { n: overall.total - overall.done }) },
+                { value: 'done', label: t('coll.doneN', { n: overall.done }) },
+              ]}
+            />
+          </div>
+        )}
+
+        {!editing && all.length === 0 && (
+          <div className="card coll-empty">
+            <span className="coll-empty-icon">
+              <IconCollection />
+            </span>
+            <h3>{t('coll.nothingYet')}</h3>
+            {onChange && (
+              <button type="button" className="btn btn-primary" onClick={() => setDraft(saved)}>
+                <IconPlus /> {t('coll.addItems')}
+              </button>
+            )}
+          </div>
+        )}
+
+        {!editing && all.length > 0 && shownSections.length === 0 && <p className="muted coll-none">{t('filter.nothingMatches')}</p>}
+
+        {(all.length > 0 || editing) &&
+          shownSections.map((section) => {
+            const si = collection.sections.indexOf(section)
+            const st = tally(catalog, character, section.items, titles)
+            const items = visibleItems(section.items)
+            const setSection = (patch: Partial<CollectionSection>) =>
+              setSections(collection.sections.map((s, i) => (i === si ? { ...s, ...patch } : s)))
+            const moveSection = (d: number) => {
+              const next = [...collection.sections]
+              ;[next[si], next[si + d]] = [next[si + d]!, next[si]!]
+              setSections(next)
+            }
+            const moveItem = (from: number, d: number) => {
+              const next = [...section.items]
+              ;[next[from], next[from + d]] = [next[from + d]!, next[from]!]
+              setSection({ items: next })
+            }
+            return (
+              <section key={section.id} className="coll-section">
+                <div className="coll-section-head">
+                  {editing ? (
+                    <input
+                      className="input"
+                      value={section.name}
+                      onChange={(e) => setSection({ name: e.target.value })}
+                      aria-label={t('coll.sectionName')}
+                      placeholder={t('coll.sectionName')}
+                    />
+                  ) : (
+                    <h2 className="section-title">{section.name || t('coll.untitledSection')}</h2>
+                  )}
+                  {character && st.total > 0 && (
+                    <span className="coll-section-progress">
+                      <Meter value={st.share} />
+                      <span className="muted small">{t('coll.done', { done: st.done, total: st.total })}</span>
+                    </span>
+                  )}
+                  {editing && (
+                    <span className="coll-section-actions">
+                      <button type="button" className="btn btn-sm" onClick={() => moveSection(-1)} disabled={si === 0} aria-label={t('coll.moveUp')} title={t('coll.moveUp')}>
+                        ↑
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() => moveSection(1)}
+                        disabled={si === collection.sections.length - 1}
+                        aria-label={t('coll.moveDown')}
+                        title={t('coll.moveDown')}
+                      >
+                        ↓
+                      </button>
+                      <button
+                        type="button"
+                        className="btn btn-sm"
+                        onClick={() =>
+                          (!section.items.length || window.confirm(t('coll.deleteSectionConfirm'))) &&
+                          setSections(collection.sections.filter((_, i) => i !== si))
+                        }
+                        aria-label={t('coll.deleteSection')}
+                        title={t('coll.deleteSection')}
+                      >
+                        <IconTrash />
+                      </button>
+                    </span>
+                  )}
+                </div>
+                {editing && section.items.length === 0 && <p className="muted small coll-section-empty">{t('coll.sectionEmpty')}</p>}
+                {items.length > 0 && (
+                  <div className="list" role="list">
+                    {items.map((item) => {
+                      const idx = section.items.indexOf(item)
+                      return (
+                        <div key={`${item.kind}:${item.key}`} className={`coll-row${editing ? ' editing' : ''}`}>
+                          <ItemRow catalog={catalog} item={item} character={character} titles={titles} context={contexts} />
+                          {editing && (
+                            <span className="coll-row-actions">
+                              <button type="button" className="btn btn-ghost btn-sm btn-icon" onClick={() => moveItem(idx, -1)} disabled={idx === 0} aria-label={t('coll.moveItemUp')}>
+                                ↑
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm btn-icon"
+                                onClick={() => moveItem(idx, 1)}
+                                disabled={idx === section.items.length - 1}
+                                aria-label={t('coll.moveItemDown')}
+                              >
+                                ↓
+                              </button>
+                              <button
+                                type="button"
+                                className="btn btn-ghost btn-sm btn-icon coll-remove"
+                                onClick={() => setSection({ items: section.items.filter((i) => i !== item) })}
+                                aria-label={t('coll.remove', { name: itemName(catalog, item) ?? item.key })}
+                              >
+                                <IconX />
+                              </button>
+                            </span>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                )}
+                {editing &&
+                  (adding === section.id ? (
+                    <ItemSearch
+                      catalog={catalog}
+                      character={character}
+                      taken={new Set(section.items.map((i) => `${i.kind}:${i.key}`))}
+                      onAdd={(item) => setSection({ items: [...section.items, item] })}
+                      onDone={() => setAdding(null)}
+                    />
+                  ) : (
+                    <button type="button" className="btn coll-add" onClick={() => setAdding(section.id)}>
+                      <IconPlus /> {t('coll.addItems')}
+                    </button>
+                  ))}
+              </section>
+            )
+          })}
+
+        {editing && (
+          <button type="button" className="btn coll-add-section" onClick={() => setSections([...collection.sections, newSection('')])}>
+            <IconPlus /> {t('coll.addSection')}
+          </button>
+        )}
+
+        {editing && (
+          <div className="edit-bar" role="region" aria-label={t('view.editing')}>
+            <span className="grow">
+              <b>{t('view.editing')}</b>
+              <span className="muted"> · {dirty ? t('coll.unsaved') : t('view.noChanges')}</span>
+            </span>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => {
+                setDraft(null)
+                setAdding(null)
+              }}
+            >
+              {t('common.cancel')}
+            </button>
+            <button type="button" className="btn btn-primary" onClick={apply}>
+              <IconCheck /> {t('view.apply')}
+            </button>
+          </div>
+        )}
+
+        <Dialog
+          open={confirmDelete}
+          onClose={() => setConfirmDelete(false)}
+          title={t('coll.deleteConfirm', { name: saved.name })}
+          footer={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setConfirmDelete(false)}>
+                {t('common.cancel')}
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={() => {
+                  deleteCollection(saved.id)
+                  navigate('/collections')
+                }}
+              >
+                <IconTrash /> {t('coll.delete')}
+              </button>
+            </>
+          }
+        >
+          <p className="muted">{t('coll.deleteSub', { n: all.length })}</p>
+        </Dialog>
+      </div>
+    </EntryDetailsProvider>
   )
 }
 
+/** The character the items are checked against: who it is, and a picker to link another. */
+function LinkedCharacter({
+  catalog,
+  character,
+  characters,
+  onPick,
+}: {
+  catalog: Catalog
+  character?: Character
+  characters: Character[]
+  onPick: (id: string) => void
+}) {
+  const t = useT()
+  if (!characters.length)
+    return (
+      <span className="coll-linked muted small">
+        <Link to="/add">{t('coll.noCharacters')}</Link>
+      </span>
+    )
+  return (
+    <label className={`coll-linked${character ? '' : ' unlinked'}`}>
+      {character ? <Avatar catalog={catalog} character={character} small /> : <span className="avatar avatar-sm" />}
+      <span className="coll-linked-text">
+        <span className="muted small">{character ? t('coll.trackingFor') : t('coll.linkPrompt')}</span>
+        <select value={character?.id ?? ''} onChange={(e) => e.target.value && onPick(e.target.value)} aria-label={t('coll.linkPrompt')}>
+          {!character && <option value="">{t('coll.pickCharacter')}</option>}
+          {characters.map((c) => (
+            <option key={c.id} value={c.id}>
+              {c.name}
+            </option>
+          ))}
+        </select>
+      </span>
+    </label>
+  )
+}
+
+/** One goal: the same row the character's lists show (steps, kills, addons, notes), read-only. */
 function ItemRow({
   catalog,
   item,
   character,
   titles,
-  onRemove,
+  context,
 }: {
   catalog: Catalog
   item: CollectionItem
   character?: Character
   titles?: Set<string>
-  onRemove?: () => void
+  context: (m: Metric) => RowContext
 }) {
   const t = useT()
-  const name = itemName(catalog, item)
-  const entry = item.kind === 'title' ? catalog.titleIndex.get(item.key) : catalog.index[item.kind].get(item.key)
-  const done = character ? itemDone(catalog, character, item, titles) : false
-  let state = ''
-  if (character && !done && item.kind !== 'title' && isCreatureMetric(item.kind) && character[item.kind].includes(item.key)) {
-    const step = stepOf(character, item.kind, item.key)
-    if (step != null) state = STEP_LABEL[item.kind][step] ?? ''
+  const open = useOpenEntry()
+  const entry = entryOf(catalog, item)
+  if (!entry)
+    return (
+      <ListRow
+        as="div"
+        art={null}
+        rated={false}
+        name={item.key}
+        meta={`${kindLabel(item.kind, t)} · ${t('coll.notInCatalog')}`}
+      />
+    )
+  if (item.kind === 'title') {
+    const on = titles?.has(item.key) ?? false
+    const pct = itemPct(catalog, item, entry)
+    const te = catalog.titleIndex.get(item.key)!
+    return (
+      <ListRow
+        as="div"
+        art={<EntryArt metric="title" entry={entry} />}
+        pct={pct}
+        owned={character ? on : undefined}
+        name={titleName(te, { sex: character?.sex ?? 'male' })}
+        tags={<span className="tag">{t('coll.kindTitle')}</span>}
+        meta={te.description ?? te.notes ?? undefined}
+        right={<RarityCell pct={pct} />}
+      />
+    )
   }
+  const metric: Metric = item.kind
+  const row = buildRow(catalog, metric, entry, context(metric))
   return (
-    <li className={`coll-item${done ? ' done' : ''}`}>
-      <span className="coll-item-art">{entry ? <EntryArt metric={item.kind} entry={entry as never} /> : null}</span>
-      <span className="grow">
-        <span className="coll-item-name">{name ?? item.key}</span>
-        <span className="muted small">
-          {kindLabel(item.kind, t)}
-          {state ? ` · ${state}` : ''}
-          {!name ? ` · ${t('coll.notInCatalog')}` : ''}
-        </span>
-      </span>
-      {character && <span className={`coll-check${done ? ' on' : ''}`} aria-label={done ? t('coll.isDone') : t('coll.notDone')}>{done ? '✓' : ''}</span>}
-      {onRemove && (
-        <button className="btn coll-remove" onClick={onRemove} aria-label={t('coll.remove', { name: name ?? item.key })}>
-          ✕
-        </button>
-      )}
-    </li>
+    <EntryRow
+      metric={metric}
+      row={row}
+      showOwned={Boolean(character)}
+      editable={false}
+      sex={character?.sex ?? 'male'}
+      catalog={catalog}
+      onToggle={() => {}}
+      onOpen={open ? () => open({ metric, key: item.key }) : undefined}
+    />
   )
 }
 
-function kindLabel(kind: CollectionKind, t: ReturnType<typeof useT>): string {
-  return kind === 'title' ? t('coll.kindTitle') : METRIC_LABEL[kind]
-}
-
 /** Search across everything the catalog has; a click adds the item. */
-function ItemSearch({ catalog, taken, onAdd, onDone }: { catalog: Catalog; taken: Set<string>; onAdd: (i: CollectionItem) => void; onDone: () => void }) {
+function ItemSearch({
+  catalog,
+  character,
+  taken,
+  onAdd,
+  onDone,
+}: {
+  catalog: Catalog
+  character?: Character
+  taken: Set<string>
+  onAdd: (i: CollectionItem) => void
+  onDone: () => void
+}) {
   const t = useT()
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<CollectionKind | ''>('')
+  const titles = useMemo(() => (character ? ownedTitles(catalog, character) : undefined), [catalog, character])
   const results = useMemo(() => {
     const q = normalizeLookup(query.trim())
     if (q.length < 2) return []
-    const out: (CollectionItem & { name: string })[] = []
+    const out: (CollectionItem & { name: string; entry: AnyEntry })[] = []
     for (const k of kind ? [kind] : COLLECTION_KINDS) {
-      const list = (k === 'title' ? catalog.title : catalog[k]) as { key: string; name: string }[]
-      for (const e of list) if (normalizeLookup(e.name).includes(q)) out.push({ kind: k, key: e.key, name: e.name })
+      const list = (k === 'title' ? catalog.title : catalog[k]) as unknown as AnyEntry[]
+      for (const e of list) if (normalizeLookup(e.name).includes(q)) out.push({ kind: k, key: e.key, name: e.name, entry: e })
     }
-    return out.sort((a, b) => Number(normalizeLookup(b.name).startsWith(q)) - Number(normalizeLookup(a.name).startsWith(q)) || a.name.localeCompare(b.name)).slice(0, 30)
+    return out
+      .sort(
+        (a, b) =>
+          Number(normalizeLookup(b.name).startsWith(q)) - Number(normalizeLookup(a.name).startsWith(q)) || a.name.localeCompare(b.name),
+      )
+      .slice(0, 40)
   }, [catalog, query, kind])
   return (
     <div className="coll-search">
-      <div className="coll-create">
-        <input className="input" autoFocus value={query} onChange={(e) => setQuery(e.target.value)} placeholder={t('coll.searchPlaceholder')} aria-label={t('coll.searchPlaceholder')} />
-        <select className="input" value={kind} onChange={(e) => setKind(e.target.value as CollectionKind | '')} aria-label={t('coll.kind')}>
+      <div className="coll-search-bar">
+        <span className="coll-search-input">
+          <IconSearch />
+          <input
+            className="input"
+            autoFocus
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => e.key === 'Escape' && onDone()}
+            placeholder={t('coll.searchPlaceholder')}
+            aria-label={t('coll.searchPlaceholder')}
+          />
+        </span>
+        <select className="select" value={kind} onChange={(e) => setKind(e.target.value as CollectionKind | '')} aria-label={t('coll.kind')}>
           <option value="">{t('coll.anyKind')}</option>
           {COLLECTION_KINDS.map((k) => (
             <option key={k} value={k}>
@@ -455,28 +907,39 @@ function ItemSearch({ catalog, taken, onAdd, onDone }: { catalog: Catalog; taken
             </option>
           ))}
         </select>
-        <button className="btn" onClick={onDone}>
+        <button type="button" className="btn" onClick={onDone}>
           {t('coll.doneAdding')}
         </button>
       </div>
       {results.length > 0 && (
-        <ul className="coll-results">
+        <ul className="picker-list coll-results">
           {results.map((r) => {
             const id = `${r.kind}:${r.key}`
             const has = taken.has(id)
+            const pct = itemPct(catalog, r, r.entry)
+            const mine = character ? itemDone(catalog, character, r, titles) : false
             return (
               <li key={id}>
-                <button className="linkish" disabled={has} onClick={() => onAdd({ kind: r.kind, key: r.key })}>
-                  {has ? '✓ ' : '+ '}
-                  {r.name}
+                <button type="button" className={`picker-opt${has ? ' disabled' : ''}`} disabled={has} onClick={() => onAdd({ kind: r.kind, key: r.key })}>
+                  <Slot tier={tierOf(pct)} size={32}>
+                    <EntryArt metric={r.kind} entry={r.entry} sex={character?.sex} />
+                  </Slot>
+                  <span className="nm grow">{r.name}</span>
+                  <span className="muted small">{kindLabel(r.kind, t)}</span>
+                  {mine && (
+                    <span className="coll-has" title={t('cat.youHave')}>
+                      <IconCheck />
+                    </span>
+                  )}
+                  <span className="coll-add-mark">{has ? <IconCheck /> : <IconPlus />}</span>
                 </button>
-                <span className="muted small"> · {kindLabel(r.kind, t)}</span>
               </li>
             )
           })}
         </ul>
       )}
       {query.trim().length >= 2 && !results.length && <p className="muted small">{t('coll.noResults')}</p>}
+      {query.trim().length < 2 && <p className="muted small">{t('coll.searchHint')}</p>}
     </div>
   )
 }
