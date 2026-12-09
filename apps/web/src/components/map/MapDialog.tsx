@@ -4,10 +4,10 @@
  * instead when there is one (a new tab or a copied link still gets the page).
  */
 import { createContext, useContext, useRef, useState, type MouseEvent, type ReactNode } from 'react'
-import { Link, useMatch } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { Dialog } from '../ui'
 import { MapExplorer, type MapState } from './MapExplorer'
-import { mapHref, mapStateOf, rememberMapCharacter, type MapTarget } from './mapLinks'
+import { mapHref, mapStateOf, type MapTarget } from './mapLinks'
 import { findPlace, useAreas } from '../../data/areas'
 import { useSpawns } from '../../data/spawns'
 import { useT } from '../../i18n'
@@ -20,13 +20,11 @@ export const useOpenMap = () => useContext(OpenMap)
 export function MapProvider({ children }: { children: ReactNode }) {
   const t = useT()
   const [state, setState] = useState<MapState | null>(null)
-  // On a character's pages, the map shows that character's progress.
-  const routeCharacter = useMatch('/c/:id/*')?.params.id
   // Each opening starts the map over (centering, search text).
   const opened = useRef(0)
   const open = (target: MapTarget) => {
     opened.current++
-    setState(mapStateOf({ ...(routeCharacter ? { ch: routeCharacter } : {}), ...target }))
+    setState(mapStateOf(target))
   }
   return (
     <OpenMap.Provider value={open}>
@@ -49,10 +47,7 @@ export function MapProvider({ children }: { children: ReactNode }) {
             <MapExplorer
               key={opened.current}
               state={state}
-              onChange={(next) => {
-                if (next.ch !== undefined) rememberMapCharacter(next.ch)
-                setState((s) => s && { ...s, ...next })
-              }}
+              onChange={(next) => setState((s) => s && { ...s, ...next })}
             />
           </div>
         )}

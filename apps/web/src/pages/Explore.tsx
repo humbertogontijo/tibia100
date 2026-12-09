@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { EntryDetailsProvider } from "../components/EntryDetails";
 import { CategoryPanel } from "../components/CategoryPanel";
-import { CharacterSelect } from "../components/CharacterSelect";
+import { useAdoptCharacterParam } from "../components/OpenCharacter";
 import { CreatureExtraPanel } from "../components/CreatureExtraPanel";
 import {
   PART_METRIC,
@@ -11,7 +11,7 @@ import {
 import { TitlesPanel } from "../components/TitlesPanel";
 import { TierKey } from "../components/ui";
 import { useCatalogState } from "../data/CatalogProvider";
-import { useCharacters } from "../data/characters";
+import { useActiveCharacter } from "../data/characters";
 import { useStoredChoice } from "../data/prefs";
 import { PARTS, type PartKey } from "../lib/completion";
 import { TIER_MAX_PCT } from "../lib/rarity";
@@ -20,14 +20,14 @@ import { fmt, fmtDate, tr, useT } from '../i18n'
 
 export function ExplorePage() {
   const { catalog } = useCatalogState();
-  const characters = useCharacters();
+  useAdoptCharacterParam("char");
+  const character = useActiveCharacter() ?? undefined;
   const [params, setParams] = useSearchParams();
   const [lastTab, setLastTab] = useStoredChoice<PartKey>("tibia100.explore.tab", PARTS, "achievements");
   const rawCat = params.get("cat");
   const part: PartKey = rawCat && (PARTS as string[]).includes(rawCat) ? (rawCat as PartKey) : lastTab;
   const metric = PART_METRIC[part];
-  const charId = params.get("char") ?? "";
-  const character = characters.find((c) => c.id === charId);
+  const charId = character?.id ?? "";
   const t = useT();
 
   const set = (k: string, v: string) => {
@@ -61,16 +61,6 @@ export function ExplorePage() {
               })}
             </p>
           </div>
-          {characters.length > 0 && (
-            <label className="field" style={{ minWidth: 220 }}>
-              <span className="field-label">{t("explore.highlight")}</span>
-              <CharacterSelect
-                characters={characters}
-                value={charId}
-                onChange={(id) => set("char", id)}
-              />
-            </label>
-          )}
         </div>
 
         <p className="meta-line">

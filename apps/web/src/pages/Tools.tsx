@@ -1,17 +1,17 @@
 /**
- * Tools: the map and utilities for playing Tibia, each a tab at /tools/<id>, under one character
- * picker (`?ch=<character id>`, remembered per browser) that the character tools follow: the map
+ * Tools: the map and utilities for playing Tibia, each a tab at /tools/<id>. The character tools
+ * follow the character selected in the account menu (old `?ch=<id>` links select it): the map
  * (its state in the URL too, see `components/map/mapLinks.ts`), the charm planner and the Fragment
  * Workshop (changes save straight away; shared characters are read-only). The boss chances and the
- * creature checker follow the picked character's world (the checker's settings are site-wide, see
+ * creature checker follow the selected character's world (the checker's settings are site-wide, see
  * `data/creatureChecker`).
  */
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, NavLink, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { CharmsPanel } from '../components/CharmsPanel'
 import { WorkshopPanel } from '../components/WorkshopPanel'
 import { MapExplorer, type MapState } from '../components/map/MapExplorer'
-import { mapStateFrom, mapStateParams, rememberMapCharacter, rememberedCharacterChoice } from '../components/map/mapLinks'
+import { mapStateFrom, mapStateParams } from '../components/map/mapLinks'
 import { IconBell, IconBellOff } from '../components/icons'
 import { BoostedHistory } from '../components/BoostedHistory'
 import { BossChances } from '../components/BossChances'
@@ -20,11 +20,11 @@ import { AlarmSoundSettings, AlarmStatus, countdown, orderChecks, ServerBootSett
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCreatureChecker } from '../data/creatureChecker'
 import type { Catalog } from '../data/catalog'
-import { saveCharacter, useCharacters, type Character } from '../data/characters'
+import { saveCharacter, useActiveCharacter, type Character } from '../data/characters'
 import { useStoredChoice } from '../data/prefs'
 import type { CreatureCheck } from '../lib/creatureChecks'
 import { useT } from '../i18n'
-import { CharacterSelect } from '../components/CharacterSelect'
+import { useAdoptCharacterParam } from '../components/OpenCharacter'
 
 const TOOLS = [
   { id: 'map', label: 'nav.map' },
@@ -41,25 +41,15 @@ const TOOL_IDS: readonly ToolId[] = TOOLS.map((x) => x.id)
 export function ToolsPage() {
   const { tool } = useParams()
   const t = useT()
-  const [params, setParams] = useSearchParams()
+  const { search } = useLocation()
   const [lastTool, setLastTool] = useStoredChoice<ToolId>('tibia100.tools.tab', TOOL_IDS, TOOLS[0].id)
   const validTool = TOOLS.find((x) => x.id === tool)?.id
   useEffect(() => {
     if (validTool && validTool !== lastTool) setLastTool(validTool)
   }, [validTool, lastTool, setLastTool])
-  const characters = useCharacters()
-  // The character: the link's, else the last pick (none included), else the first of your own.
-  const wanted = params.get('ch') ?? rememberedCharacterChoice()
-  const character =
-    wanted === null ? (characters.find((c) => c.source.kind !== 'shared') ?? null) : (characters.find((c) => c.id === wanted) ?? null)
-  const pickCharacter = (id: string) => {
-    rememberMapCharacter(id)
-    const next = new URLSearchParams(params)
-    if (id) next.set('ch', id)
-    else next.delete('ch')
-    setParams(next, { replace: true })
-  }
-  if (!validTool) return <Navigate to={`/tools/${lastTool}${character ? `?ch=${character.id}` : ''}`} replace />
+  useAdoptCharacterParam('ch')
+  const character = useActiveCharacter()
+  if (!validTool) return <Navigate to={`/tools/${lastTool}${search}`} replace />
   return (
     <div>
       <div className="page-head tools-head">
@@ -67,21 +57,15 @@ export function ToolsPage() {
           <h1>{t('nav.tools')}</h1>
           <p>{t('tools.sub')}</p>
         </div>
-        {characters.length > 0 && (
-          <label className="field tools-character">
-            <span className="field-label">{t('map.character')}</span>
-            <CharacterSelect characters={characters} value={character?.id ?? ''} onChange={pickCharacter} />
-          </label>
-        )}
       </div>
       <div className="tabs" role="tablist" aria-label={t('nav.tools')}>
         {TOOLS.map((x) => (
-          <NavLink key={x.id} to={`/tools/${x.id}${character ? `?ch=${character.id}` : ''}`} role="tab" aria-selected={tool === x.id}>
+          <NavLink key={x.id} to={`/tools/${x.id}`} role="tab" aria-selected={tool === x.id}>
             {t(x.label)}
           </NavLink>
         ))}
       </div>
-      {tool === 'map' && <MapTool character={character} />}
+      {tool === 'map' && <MapTool />}
       {(tool === 'charms' || tool === 'workshop') && <BuildTool tool={tool} character={character} />}
       {tool === 'creature-checker' && <CreatureChecker character={character} />}
       {tool === 'boosted' && <WithCatalog>{(catalog) => <BoostedHistory catalog={catalog} />}</WithCatalog>}
@@ -90,15 +74,15 @@ export function ToolsPage() {
   )
 }
 
-/** The map, its state in the URL; the page's picker chooses the character. */
-function MapTool({ character }: { character: Character | null }) {
+/** The map, its state in the URL; it shows the selected character. */
+function MapTool() {
   const [params, setParams] = useSearchParams()
-  const state: MapState = { ...mapStateFrom(params), ch: character?.id ?? '' }
+  const state: MapState = mapStateFrom(params)
   const onChange = (next: Partial<MapState>) => setParams(mapStateParams({ ...state, ...next }), { replace: true })
-  return <MapExplorer state={state} onChange={onChange} characterPicker={false} />
+  return <MapExplorer state={state} onChange={onChange} />
 }
 
-/** The charm planner or the Fragment Workshop for the picked character. */
+/** The charm planner or the Fragment Workshop for the selected character. */
 function BuildTool({ tool, character }: { tool: 'charms' | 'workshop'; character: Character | null }) {
   const { catalog } = useCatalogState()
   const t = useT()

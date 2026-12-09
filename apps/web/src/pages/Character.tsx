@@ -1,22 +1,21 @@
-import { useEffect, useMemo, useState } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { CharacterCollections } from '../components/CharacterCollections'
 import { CharacterView } from '../components/CharacterView'
 import { localRef } from '../data/lookedUp'
-import { IconCompare, IconMore, IconExport, IconTrash } from '../components/icons'
+import { IconCompare, IconMore, IconExport, IconTrash, IconUser } from '../components/icons'
 import { Dialog, Menu, useToast } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import {
-  defaultCharacter,
   deleteCharacter,
   PROFILE_MAX_AGE_MS,
-  rememberLastCharacter,
   saveCharacter,
   updateCharacter,
-  useCharacter,
+  useActiveCharacter,
   useCharacters,
   type Character,
 } from '../data/characters'
+import { useOpenCharacter } from '../components/OpenCharacter'
 import { findOnTibia, normalizeName } from '../data/lookup'
 
 /**
@@ -58,42 +57,27 @@ import { decodeShare, savedCopyOf, saveShared } from '../lib/share'
 import { ExportCharacterDialog } from '../components/CharacterTransfer'
 import { tr, useT } from '../i18n'
 
-export function CharacterRedirect() {
-  const characters = useCharacters()
-  const target = defaultCharacter(characters)
-  return <Navigate to={target ? `/c/${target.id}` : '/add'} replace />
-}
-
+/** `/character`: the character selected in the account menu. */
 export function CharacterPage() {
-  const { id } = useParams()
-  const character = useCharacter(id)
-  const allCharacters = useCharacters()
-  const switchList = useMemo(
-    () =>
-      [...allCharacters].sort((a, b) => {
-        const aShared = a.source.kind === 'shared' ? 1 : 0
-        const bShared = b.source.kind === 'shared' ? 1 : 0
-        return aShared - bShared || b.updatedAt.localeCompare(a.updatedAt)
-      }),
-    [allCharacters],
-  )
+  const character = useActiveCharacter()
+  const characters = useCharacters()
   const { catalog } = useCatalogState()
   const navigate = useNavigate()
   const toast = useToast()
   const [dialog, setDialog] = useState<'export' | 'delete' | null>(null)
   const t = useT()
-  useProfileRefresh(character)
-  useEffect(() => {
-    if (character) rememberLastCharacter(character.id)
-  }, [character?.id])
+  useProfileRefresh(character ?? undefined)
 
   if (!character) {
     return (
-      <div className="empty card">
-        <h3>{t('char.notFound')}</h3>
-        <p>{t('char.notFoundText')}</p>
-        <Link to="/" className="btn" style={{ marginTop: 14 }}>
-          {t('char.goHome')}
+      <div className="card coll-empty">
+        <span className="coll-empty-icon">
+          <IconUser />
+        </span>
+        <h3>{t('char.noneSelected')}</h3>
+        <p className="muted">{characters.length ? t('char.noneSelectedText') : t('char.noCharactersText')}</p>
+        <Link to="/add" className={characters.length ? 'btn' : 'btn btn-primary'}>
+          {t('acct.addCharacter')}
         </Link>
       </div>
     )
@@ -105,10 +89,9 @@ export function CharacterPage() {
   return (
     <>
       <CharacterView
+        key={character.id}
         catalog={catalog}
         character={character}
-        characters={switchList}
-        onSelectCharacter={(c) => navigate(`/c/${c.id}`)}
         editable={editable}
         onChange={(next) => saveCharacter(next)}
         afterSummary={<CharacterCollections catalog={catalog} character={character} canCreate={editable} />}
@@ -187,6 +170,7 @@ export function SharedCharacterPage() {
   const { catalog } = useCatalogState()
   useCharacters() // re-render when the saved list changes
   const navigate = useNavigate()
+  const openCharacter = useOpenCharacter()
   const toast = useToast()
   const [shared] = useState(() => decodeShare(hash))
   const t = useT()
@@ -222,7 +206,7 @@ export function SharedCharacterPage() {
           <span className="grow">
             {tr('char.sharedBanner', { name: <b>{shared.name}</b> })}
           </span>
-          <button type="button" className="btn btn-sm" onClick={() => navigate(`/c/${save().id}`)}>
+          <button type="button" className="btn btn-sm" onClick={() => openCharacter(save().id)}>
             {existing ? t('share.updateCopy') : t('common.save')}
           </button>
           <button type="button" className="btn btn-sm btn-primary" onClick={() => navigate(`/compare?b=${localRef(save().id)}`)}>

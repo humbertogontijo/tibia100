@@ -234,33 +234,66 @@ export function getCharacter(id: string): Character | undefined {
   return read().find((c) => c.id === id)
 }
 
-const LAST_CHAR_KEY = 'tibia100.lastChar'
+// ---- the selected character ---------------------------------------------------------------------
+// One character (or none) is selected for the whole site: the account menu picks it, and the
+// character page, Today, Explore, Tools and the map all show it. It lives in localStorage, so it
+// follows to every tab (a `storage` event switches the open ones too).
 
-export function rememberLastCharacter(id: string): void {
+const ACTIVE_KEY = 'tibia100.activeChar'
+/** Where earlier versions kept "the last character" (the character page's, Today's, the map's). */
+const OLD_ACTIVE_KEYS = ['tibia100.lastChar', 'tibia100.brief.char', 'tibia100.mapCharacter']
+const activeListeners = new Set<() => void>()
+
+function readActiveId(): string {
   try {
-    localStorage.setItem(LAST_CHAR_KEY, id)
+    const id = localStorage.getItem(ACTIVE_KEY)
+    if (id !== null) return id
+    for (const k of OLD_ACTIVE_KEYS) {
+      const old = localStorage.getItem(k)
+      if (old) return old
+    }
   } catch {
     /* storage blocked */
   }
+  return memoryActive
 }
+/** The pick when storage is blocked: kept for this page load. */
+let memoryActive = ''
 
-export function lastCharacterId(): string | null {
+/** Selects a character for the whole site; '' selects none. */
+export function setActiveCharacter(id: string): void {
+  memoryActive = id
   try {
-    return localStorage.getItem(LAST_CHAR_KEY)
+    localStorage.setItem(ACTIVE_KEY, id)
+    for (const k of OLD_ACTIVE_KEYS) localStorage.removeItem(k)
   } catch {
-    return null
+    /* storage blocked: memoryActive holds it */
+  }
+  for (const l of activeListeners) l()
+}
+
+function subscribeActive(fn: () => void) {
+  activeListeners.add(fn)
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === ACTIVE_KEY || e.key === null) fn()
+  }
+  window.addEventListener('storage', onStorage)
+  return () => {
+    activeListeners.delete(fn)
+    window.removeEventListener('storage', onStorage)
   }
 }
 
-/** The character to open by default: the last one visited, else the most recently updated own character, else any saved one. */
-export function defaultCharacter(list: Character[]): Character | undefined {
-  const id = lastCharacterId()
-  if (id) {
-    const found = list.find((c) => c.id === id)
-    if (found) return found
-  }
-  const own = list.filter((c) => c.source.kind !== 'shared').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-  return own[0] ?? list[0]
+/** The selected character's id ('' for none), as stored: it may name one since deleted. */
+export function useActiveCharacterId(): string {
+  return useSyncExternalStore(subscribeActive, readActiveId, () => '')
+}
+
+/** The selected character, or null when none is (or it was deleted). */
+export function useActiveCharacter(): Character | null {
+  const id = useActiveCharacterId()
+  const all = useCharacters()
+  return (id && all.find((c) => c.id === id)) || null
 }
 
 const ownedKeys = (c: Character, m: Metric): string[] => (m === 'outfit' ? Object.keys(c.outfit) : c[m])

@@ -29,13 +29,12 @@ import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode
 import { CreatureArt } from '../LookSprite'
 import { SearchCombo, type ComboOption } from '../SearchCombo'
 import { useCatalogState } from '../../data/CatalogProvider'
-import { useCharacters, type Character } from '../../data/characters'
+import { useActiveCharacter } from '../../data/characters'
 import { anchorOf, areaNameOf, findPlace, forEachRun, gridOf, isPlace, labelOf, subareaAt, subareaById, useAreas } from '../../data/areas'
 import { useMapNpcs } from '../../data/mapNpcs'
 import { busiestSquare, floorsOf, useSpawns, type SpawnSquare } from '../../data/spawns'
 import { floorGroups, groupLevel, type SpawnGroup } from '../../lib/spawnGroups'
 import { useT } from '../../i18n'
-import { CharacterSelect } from '../CharacterSelect'
 
 const TILES = 'https://tibiamaps.github.io/tibia-map-data'
 /** TibiaMaps' `bounds.json`: the floor images' top-left tile and size (1 px per tile). */
@@ -66,9 +65,9 @@ const floorName = (z: number) => String(z).padStart(2, '0')
  * name (a subarea, else an area: a raid's), `ch` a saved character's id, `tab` the side panel's tool
  * (one at a time, so each gets the panel's full height).
  */
-export type MapState = { c: string; z: number | null; a: number; n: string; p: string; ch: string; tab: MapTab }
+export type MapState = { c: string; z: number | null; a: number; n: string; p: string; tab: MapTab }
 export type MapTab = 'bestiary' | 'npcs' | 'echo' | 'exiva'
-export const NO_MAP_STATE: MapState = { c: '', z: null, a: 0, n: '', p: '', ch: '', tab: 'bestiary' }
+export const NO_MAP_STATE: MapState = { c: '', z: null, a: 0, n: '', p: '', tab: 'bestiary' }
 
 type View = { x: number; y: number; s: number }
 /** The tiles in view and the scale, reported once the map stops moving. */
@@ -81,20 +80,16 @@ const EMPTY: SpawnSquare[] = []
 export function MapExplorer({
   state,
   onChange,
-  characterPicker = true,
 }: {
   state: MapState
   /** Changes to `state`; `z: GROUND` is the ground floor (the page leaves it out of the URL). */
   onChange: (next: Partial<MapState>) => void
-  /** Whether the panel picks the character itself (false where the page above already does). */
-  characterPicker?: boolean
 }) {
   const t = useT()
   const { catalog } = useCatalogState()
   const { spawns, failed } = useSpawns()
   const areas = useAreas()
-  const characters = useCharacters()
-  const character: Character | null = characters.find((c) => c.id === state.ch) ?? null
+  const character = useActiveCharacter()
   const world = character?.world.trim() ?? ''
   const npcs = useMapNpcs(world)
   const key = state.c
@@ -256,18 +251,6 @@ export function MapExplorer({
       <div className="map-page">
         <div className="map-tools">
           <section className="map-section map-fields">
-            {characterPicker && characters.length > 0 && (
-              <div className="map-field">
-                <label htmlFor="map-character">{t('map.character')}</label>
-                <CharacterSelect
-                  id="map-character"
-                  className="input select"
-                  characters={characters}
-                  value={character?.id ?? ''}
-                  onChange={(ch) => update({ ch })}
-                />
-              </div>
-            )}
             <div className="map-field">
               <label htmlFor="map-floor">{t('map.floor')}</label>
               <select id="map-floor" className="input select" value={z} onChange={(e) => update({ z: Number(e.target.value) })}>

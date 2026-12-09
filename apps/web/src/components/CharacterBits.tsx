@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { CharacterLink } from './OpenCharacter'
 import { METRIC_LABEL, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { AXES, AXIS_LABEL, axisShare, completionOf } from '../lib/completion'
@@ -77,7 +77,7 @@ export function CharacterCard({ catalog, character }: { catalog: Catalog | null;
   useLang()
   const completion = catalog ? completionOf(catalog, character, parts, resets) : null
   return (
-    <Link to={`/c/${character.id}`} className="card char-card">
+    <CharacterLink id={character.id} className="card char-card">
       <div className="head">
         <Avatar catalog={catalog} character={character} />
         <div className="grow">
@@ -105,7 +105,7 @@ export function CharacterCard({ catalog, character }: { catalog: Catalog | null;
       {completion && completion.ratio === 0 && (
         <span className="muted small">{t('card.fillIn')}</span>
       )}
-    </Link>
+    </CharacterLink>
   )
 }
 

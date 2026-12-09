@@ -56,8 +56,6 @@ const IMPORT_TABS = new Set<PartKey>(["achievements", "quests", "outfits", "moun
 export function CharacterView({
   catalog,
   character: saved,
-  characters,
-  onSelectCharacter,
   editable,
   onChange,
   headerActions,
@@ -66,8 +64,6 @@ export function CharacterView({
 }: {
   catalog: Catalog;
   character: Character;
-  characters?: Character[];
-  onSelectCharacter?: (character: Character) => void;
   editable: boolean;
   onChange?: (next: Character) => void;
   headerActions?: ReactNode;
@@ -325,8 +321,6 @@ export function CharacterView({
         <CharacterHeader
           catalog={catalog}
           character={character}
-          characters={characters}
-          onSelectCharacter={onSelectCharacter}
           onCustomizeAvatar={editable && onChange ? () => setLookOpen(true) : undefined}
           metaExtra={
             character.source.kind === "bazaar" ? (

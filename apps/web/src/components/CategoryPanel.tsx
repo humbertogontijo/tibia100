@@ -659,7 +659,7 @@ export function CategoryPanel({
             {actions}
             {/* Where to hunt: the map's Bestiary tool (points and time per subarea). */}
             {character && metric === 'bestiary' && (
-              <MapLink to={{ ch: character.id, tab: 'bestiary' }} className="btn">
+              <MapLink to={{ tab: 'bestiary' }} className="btn">
                 {t('map.bestiaryOnMap')}
               </MapLink>
             )}

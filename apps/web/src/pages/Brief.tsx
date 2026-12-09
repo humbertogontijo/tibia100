@@ -1,11 +1,11 @@
 /**
- * The daily brief (`/today`, `?char=` picks the character): one page a player opens each day (or whenever a raid might be
+ * Today (`/today`, the daily brief, for the character selected in the account menu): one page a player opens each day (or whenever a raid might be
  * on) to see how their character's world is going. Today's boosted creature and boss (the same on
  * every world), the character's daily status on Observer, what's on its world now, and its raids (always
  * shown, so players know where they'd appear).
  */
-import { useEffect, useMemo, type ReactNode } from 'react'
-import { Link, Navigate, useParams, useSearchParams, type SetURLSearchParams } from 'react-router-dom'
+import { useMemo, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { worldActivity, type CharacterData, type WorldActivity } from '@tibia100/tibia-observer'
 import { Avatar } from '../components/CharacterBits'
 import { CharacterHeader } from '../components/CharacterHeader'
@@ -15,7 +15,8 @@ import { Traders } from '../components/map/Traders'
 import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../components/icons'
 import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
-import { lastCharacterId, rememberLastCharacter, useCharacters, type Character } from '../data/characters'
+import { useActiveCharacter, useCharacters, type Character } from '../data/characters'
+import { CHARACTER_PATH, useAdoptCharacterParam } from '../components/OpenCharacter'
 import { readActivityLog } from '../observer/engine'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { useObserverCharacters } from '../observer/useObserverCharacters'
@@ -24,20 +25,7 @@ import { WorldNow } from '../observer/WorldNow'
 import { fmtDate, locale, useT } from '../i18n'
 import { PageSkeleton } from './Character'
 
-const CHAR_KEY = 'tibia100.brief.char'
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-
-/** Remembers the character the brief was last opened on. */
-function useRememberCharacter(id: string) {
-  useEffect(() => {
-    rememberLastCharacter(id)
-    try {
-      localStorage.setItem(CHAR_KEY, id)
-    } catch {
-      /* storage blocked */
-    }
-  }, [id])
-}
 
 /** Your own characters, most recently updated first: the ones a brief can be for. */
 export function useBriefCharacters(): Character[] {
@@ -48,52 +36,38 @@ export function useBriefCharacters(): Character[] {
   )
 }
 
-/** The character the brief opens on: the last one looked at, else the most recently updated. */
-export function defaultBriefCharacter(list: Character[]): Character | undefined {
-  const sharedId = lastCharacterId()
-  if (sharedId) {
-    const found = list.find((c) => c.id === sharedId)
-    if (found) return found
-  }
-  let id: string | null = null
-  try {
-    id = localStorage.getItem(CHAR_KEY)
-  } catch {
-    /* storage blocked */
-  }
-  return list.find((c) => c.id === id) ?? list[0]
-}
-
-/** Old address `/c/:id/today`. */
-export function OldBriefRedirect() {
-  const { id } = useParams()
-  return <Navigate to={`/today?char=${id ?? ''}`} replace />
+/** The selected character, when it is one of yours (a brief is for your own). */
+function useBriefCharacter(): Character | null {
+  const active = useActiveCharacter()
+  return active && active.source.kind !== 'shared' ? active : null
 }
 
 export function BriefPage() {
-  const [params, setParams] = useSearchParams()
+  useAdoptCharacterParam('char')
   const list = useBriefCharacters()
+  const character = useBriefCharacter()
   const { catalog } = useCatalogState()
   const t = useT()
-  const character = list.find((c) => c.id === params.get('char')) ?? defaultBriefCharacter(list)
-  if (!list.length) {
+  if (!list.length || !character) {
     return (
       <div className="card coll-empty">
         <span className="coll-empty-icon">
           <IconSun />
         </span>
         <h3>{t('brief.title')}</h3>
-        <p className="muted">{t('brief.noCharacters')}</p>
-        <Link to="/add" className="btn btn-primary">
-          {t('acct.addCharacter')}
-        </Link>
+        <p className="muted">{list.length ? t('brief.pickOwn') : t('brief.noCharacters')}</p>
+        {!list.length && (
+          <Link to="/add" className="btn btn-primary">
+            {t('acct.addCharacter')}
+          </Link>
+        )}
       </div>
     )
   }
-  if (!catalog || !character) return <PageSkeleton />
+  if (!catalog) return <PageSkeleton />
   return (
     <EntryDetailsProvider catalog={catalog} character={character}>
-      <Brief key={character.id} catalog={catalog} character={character} list={list} setParams={setParams} />
+      <Brief key={character.id} catalog={catalog} character={character} />
     </EntryDetailsProvider>
   )
 }
@@ -118,8 +92,7 @@ export function useBriefSummary(character: Character): BriefSummary {
 
 /** The landing page's look at today: the summary for your character, and a way in. */
 export function BriefPreview({ catalog }: { catalog: Catalog }) {
-  const list = useBriefCharacters()
-  const character = defaultBriefCharacter(list)
+  const character = useBriefCharacter()
   if (!character) return null
   return <Preview catalog={catalog} character={character} />
 }
@@ -129,7 +102,7 @@ function Preview({ catalog, character }: { catalog: Catalog; character: Characte
   const s = useBriefSummary(character)
   const today = fmtDate(new Date().toISOString(), { weekday: 'long', month: 'long', day: 'numeric' })
   return (
-    <Link to={`/today?char=${character.id}`} className="card brief-preview">
+    <Link to="/today" className="card brief-preview">
       <Avatar catalog={catalog} character={character} />
       <span className="grow">
         <span className="brief-eyebrow">
@@ -162,9 +135,8 @@ function Preview({ catalog, character }: { catalog: Catalog; character: Characte
   )
 }
 
-function Brief({ catalog, character, list, setParams }: { catalog: Catalog; character: Character; list: Character[]; setParams: SetURLSearchParams }) {
+function Brief({ catalog, character }: { catalog: Catalog; character: Character }) {
   const t = useT()
-  useRememberCharacter(character.id)
   const { linked, world, now, watched, onObserver } = useBriefSummary(character)
   const today = fmtDate(new Date().toISOString(), { weekday: 'long', month: 'long', day: 'numeric' })
   const others = now.some((a) => a.kind !== 'raid')
@@ -174,12 +146,7 @@ function Brief({ catalog, character, list, setParams }: { catalog: Catalog; char
       <CharacterHeader
         catalog={catalog}
         character={character}
-        characters={list}
-        onSelectCharacter={(c) => {
-          rememberLastCharacter(c.id)
-          setParams({ char: c.id }, { replace: true })
-        }}
-        avatarLink={`/c/${character.id}`}
+        avatarLink={CHARACTER_PATH}
         below={
           <span className="brief-eyebrow brief-date">
             <IconSun /> {today}
@@ -202,7 +169,7 @@ function Brief({ catalog, character, list, setParams }: { catalog: Catalog; char
       </BriefSection>
 
       <BriefSection title={t('map.tradersTitle')}>
-        <Traders world={world} characterId={character.id} />
+        <Traders world={world} />
       </BriefSection>
 
       {!world ? (

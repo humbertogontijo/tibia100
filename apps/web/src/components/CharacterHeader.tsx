@@ -2,20 +2,15 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { useT } from '../i18n'
 import { Avatar, characterMeta } from './CharacterBits'
-import { IconCheck, IconChevronDown, IconPlus } from './icons'
-import { Menu } from './ui'
 
 /**
- * Shared sticky character header for both the character page (`/c/:id`) and daily brief (`/today`).
- * Keeps avatar, character switcher, and metadata in the same layout on both pages.
+ * Shared sticky character header for both the character page (`/character`) and Today (`/today`).
+ * Keeps avatar and metadata in the same layout on both pages; the account menu switches characters.
  */
 export function CharacterHeader({
   catalog,
   character,
-  characters,
-  onSelectCharacter,
   avatarLink,
   onCustomizeAvatar,
   metaExtra,
@@ -24,17 +19,13 @@ export function CharacterHeader({
 }: {
   catalog: Catalog | null
   character: Character
-  characters?: Character[]
-  onSelectCharacter?: (character: Character) => void
   avatarLink?: string
   onCustomizeAvatar?: () => void
   metaExtra?: ReactNode
   below?: ReactNode
   actions?: ReactNode
 }) {
-  const t = useT()
   const { sentinelRef, stuck } = useStickyHead()
-  const canSwitch = Boolean(characters && characters.length > 0 && onSelectCharacter)
   const meta = characterMeta(character)
 
   const avatar = (
@@ -58,52 +49,7 @@ export function CharacterHeader({
           avatar
         )}
         <div className="grow">
-          {canSwitch ? (
-            <div className="char-pick-menu">
-              <Menu
-                trigger={(toggle) => (
-                  <button
-                    type="button"
-                    className="char-pick"
-                    onClick={toggle}
-                    aria-haspopup="menu"
-                    title={t('brief.switch')}
-                  >
-                    <span className="char-pick-name">{character.name}</span>
-                    <IconChevronDown />
-                  </button>
-                )}
-              >
-                {characters!.map((c) => (
-                  <button
-                    key={c.id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={c.id === character.id}
-                    className="brief-pick-opt"
-                    onClick={() => onSelectCharacter!(c)}
-                  >
-                    <Avatar catalog={catalog} character={c} small />
-                    <span className="grow">
-                      <b>{c.name}</b>
-                      <span className="muted small">{characterMeta(c).join(' · ')}</span>
-                    </span>
-                    {c.id === character.id && <IconCheck />}
-                  </button>
-                ))}
-                <div className="menu-sep" />
-                <Link to="/add" role="menuitem" className="menu-link">
-                  <IconPlus /> {t('acct.addCharacter')}
-                </Link>
-              </Menu>
-            </div>
-          ) : avatarLink ? (
-            <h1>
-              <Link to={avatarLink}>{character.name}</Link>
-            </h1>
-          ) : (
-            <h1>{character.name}</h1>
-          )}
+          <h1>{character.name}</h1>
           {(meta.length > 0 || metaExtra) && (
             <div className="meta">
               {meta.map((m, i) => (

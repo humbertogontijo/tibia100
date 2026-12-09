@@ -1,5 +1,6 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { CharacterLink, useOpenCharacter } from '../components/OpenCharacter'
 import { IconInfo, IconSearch } from '../components/icons'
 import { Combobox, Segmented, useToast } from '../components/ui'
 import { METRIC_LABEL, METRICS, type Catalog } from '../data/catalog'
@@ -15,6 +16,8 @@ import {
   type BazaarMatch,
   type TibiaDataCharacter,
 } from '../data/lookup'
+import { useObserverStatus } from '../observer/ObserverPromo'
+import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { fmt, fmtDate, tr, useT } from '../i18n'
 
 const VOCATIONS = [
@@ -38,6 +41,7 @@ export function AddCharacterPage() {
   const { catalog } = useCatalogState()
   const characters = useCharacters()
   const navigate = useNavigate()
+  const openCharacter = useOpenCharacter()
   const toast = useToast()
   const t = useT()
 
@@ -51,6 +55,16 @@ export function AddCharacterPage() {
   const [query, setQuery] = useState(searched)
   const [bazaar, setBazaar] = useState<Status<BazaarMatch>>({ state: 'idle' })
   const [tibia, setTibia] = useState<Status<TibiaDataCharacter>>({ state: 'idle' })
+
+  // With Observer linked: the characters it has seen that aren't saved here yet.
+  const onAccount = useObserverCharacters(useObserverStatus() === 'linked')
+  const notAdded = useMemo(
+    () =>
+      onAccount
+        .filter((o) => !characters.some((c) => normalizeName(c.name) === normalizeName(o.name)))
+        .sort((a, b) => b.level - a.level),
+    [onAccount, characters],
+  )
 
   const [form, setForm] = useState({ name: '', world: '', vocation: '', level: '', sex: 'male' as Sex })
   const [useSnapshot, setUseSnapshot] = useState(true)
@@ -158,7 +172,7 @@ export function AddCharacterPage() {
       if (cmpOther) pair.set(cmpSlot === 'a' ? 'b' : 'a', cmpOther)
       navigate(`/compare?${pair}`)
     } else {
-      navigate(`/c/${c.id}`)
+      openCharacter(c.id)
     }
   }
 
@@ -189,6 +203,31 @@ export function AddCharacterPage() {
             <IconSearch /> {t('add.lookUp')}
           </button>
         </div>
+        {notAdded.length > 0 && (
+          <div className="add-seen">
+            <span className="muted small">{t('add.seenByObserver')}</span>
+            <ul>
+              {notAdded.map((o) => (
+                <li key={o.characterId}>
+                  <button
+                    type="button"
+                    className="add-seen-row"
+                    aria-current={normalizeName(o.name) === normalizeName(searched) || undefined}
+                    onClick={() => {
+                      setQuery(o.name)
+                      setParams({ name: o.name, ...returnTo })
+                    }}
+                  >
+                    <b>{o.name}</b>
+                    <span className="muted small">
+                      {[t('plan.level', { level: o.level }), String(o.vocation).replace(/([a-z])([A-Z])/g, '$1 $2'), o.world].join(' · ')}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
         {searched && (
           <div className="lookup-status">
             <StatusLine
@@ -293,9 +332,9 @@ export function AddCharacterPage() {
               <span className="grow">
                 {tr('add.already', { name: <b>{existing.name}</b> })}
               </span>
-              <Link to={`/c/${existing.id}`} className="btn btn-sm">
+              <CharacterLink id={existing.id} className="btn btn-sm">
                 {t('add.openIt')}
-              </Link>
+              </CharacterLink>
             </div>
           )}
 

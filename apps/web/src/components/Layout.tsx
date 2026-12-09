@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
+import { Link, NavLink, Outlet } from 'react-router-dom'
+import { CHARACTER_PATH, useOpenCharacter } from './OpenCharacter'
 import { MapProvider } from './map/MapDialog'
 import { exportBackup, importBackup, isBackup, useCharacters } from '../data/characters'
 import { saveFile } from '../lib/saveFile'
@@ -56,7 +57,7 @@ export function Layout() {
   useSyncSiteCharacters(own)
   const toast = useToast()
   const fileRef = useRef<HTMLInputElement>(null)
-  const navigate = useNavigate()
+  const openCharacter = useOpenCharacter()
 
   function download() {
     saveFile(exportBackup(catalog), `Tibia100-backup-${new Date().toISOString().slice(0, 10)}.json`)
@@ -81,7 +82,7 @@ export function Layout() {
     if (read.kind === 'draptor' && !read.name) return toast(t('layout.draptorNoName'))
     const { character, updated } = await saveTransfer(read, catalog)
     toast(updated ? t('share.updated', { name: character.name }) : t('share.added', { name: character.name }))
-    navigate(`/c/${character.id}`)
+    openCharacter(character.id)
   }
 
   return (
@@ -99,7 +100,7 @@ export function Layout() {
               {t('nav.home')}
             </NavItem>
             <NavItem to="/today">{t('nav.today')}</NavItem>
-            <NavItem to="/c">{t('nav.character')}</NavItem>
+            <NavItem to={CHARACTER_PATH}>{t('nav.character')}</NavItem>
             <NavItem to="/compare">{t('nav.compare')}</NavItem>
             <NavItem to="/explore">{t('nav.explore')}</NavItem>
             <NavItem to="/tools">{t('nav.tools')}</NavItem>

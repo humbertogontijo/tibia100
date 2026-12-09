@@ -6,10 +6,11 @@ import { CatalogProvider } from './data/CatalogProvider'
 import { CreatureCheckerProvider } from './data/creatureChecker'
 import { routerBasename } from './lib/paths'
 import { AboutPage } from './pages/About'
-import { BriefPage, OldBriefRedirect } from './pages/Brief'
+import { BriefPage } from './pages/Brief'
 import { AccountPage } from './pages/Account'
 import { AddCharacterPage } from './pages/AddCharacter'
-import { CharacterPage, CharacterRedirect, SharedCharacterPage } from './pages/Character'
+import { CharacterPage, SharedCharacterPage } from './pages/Character'
+import { CHARACTER_PATH, SelectCharacterRedirect } from './components/OpenCharacter'
 import { CharacterBuildRedirect, OldCharacterToolRedirect } from './pages/CharacterTool'
 import { ComparePage } from './pages/Compare'
 import { ExplorePage } from './pages/Explore'
@@ -39,9 +40,10 @@ export default function App() {
               <Route element={<Layout />}>
                 <Route index element={<HomePage />} />
                 <Route path="add" element={<AddCharacterPage />} />
-                <Route path="c" element={<CharacterRedirect />} />
-                <Route path="c/:id" element={<CharacterPage />} />
-                <Route path="c/:id/today" element={<OldBriefRedirect />} />
+                <Route path="character" element={<CharacterPage />} />
+                <Route path="c" element={<Navigate to={CHARACTER_PATH} replace />} />
+                <Route path="c/:id" element={<SelectCharacterRedirect to={CHARACTER_PATH} />} />
+                <Route path="c/:id/today" element={<SelectCharacterRedirect to="/today" />} />
                 <Route path="c/:id/build" element={<CharacterBuildRedirect />} />
                 <Route path="c/:id/build/:planner" element={<CharacterBuildRedirect />} />
                 <Route path="c/:id/:tool" element={<OldCharacterToolRedirect />} />

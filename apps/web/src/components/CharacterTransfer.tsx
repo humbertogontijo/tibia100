@@ -7,6 +7,7 @@
  */
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useOpenCharacter } from './OpenCharacter'
 import { useCatalogState } from '../data/CatalogProvider'
 import type { Character } from '../data/characters'
 import { auctionPath } from '../data/lookup'
@@ -207,6 +208,7 @@ export function ImportCharacterDialog({
 }) {
   const toast = useToast()
   const navigate = useNavigate()
+  const openCharacter = useOpenCharacter()
   const { catalog } = useCatalogState()
   const t = useT()
   const fileRef = useRef<HTMLInputElement>(null)
@@ -266,7 +268,7 @@ export function ImportCharacterDialog({
       toast(updated ? t('share.updated', { name: character.name }) : t('share.added', { name: character.name }))
       close()
       if (onAdded) onAdded(character)
-      else navigate(`/c/${character.id}`)
+      else openCharacter(character.id)
     } catch {
       setBusy(false)
       toast(t('share.invalid'))

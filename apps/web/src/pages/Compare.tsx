@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from 'react'
-import type { CharacterData } from '@tibia100/tibia-observer'
 import { Link, useSearchParams } from 'react-router-dom'
 import { Avatar, characterMeta } from '../components/CharacterBits'
 import { IconAlert, IconChevronDown, IconPaste, IconPlus, IconSearch, IconExport, IconSwap } from '../components/icons'
@@ -9,13 +8,11 @@ import { Menu } from '../components/ui'
 import { Slot } from '../components/Slot'
 import { type Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
-import { useCharacters, type Character } from '../data/characters'
+import { useActiveCharacter, useCharacters, type Character } from '../data/characters'
 import { auctionRef, formatRef, localRef, parseRef, searchBazaar, useLookedUp, type CompareRef, type LookedUp } from '../data/lookedUp'
 import { characterFromBazaar, normalizeName, type BazaarMatch } from '../data/lookup'
 import { completionOf, formatCompletion } from '../lib/completion'
 import { useCountResets, useScoreParts } from '../data/prefs'
-import { useObserverStatus } from '../observer/ObserverPromo'
-import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { PageSkeleton } from './Character'
 import { fmtDate, useT } from '../i18n'
 
@@ -24,8 +21,6 @@ import { fmtDate, useT } from '../i18n'
 import { CompareCompletion, Diff, type ListKind } from '../components/CompareDiff'
 
 type Slot = 'a' | 'b'
-
-const sameName = (x: string, y: string) => x.trim().toLowerCase() === y.trim().toLowerCase()
 
 export function ComparePage() {
   const characters = useCharacters()
@@ -47,7 +42,10 @@ export function ComparePage() {
     if (!ref || (ref.kind === 'local' && !characters.some((c) => c.id === ref.id))) return null
     return formatRef(ref)
   }
-  const idA = known(params.get('a')) ?? (ordered[0] ? localRef(ordered[0].id) : '')
+  // Slot A starts on the character selected in the account menu.
+  const active = useActiveCharacter()
+  const first = active ?? ordered[0]
+  const idA = known(params.get('a')) ?? (first ? localRef(first.id) : '')
   const idB = known(params.get('b')) ?? (ordered.map((c) => localRef(c.id)).find((r) => r !== idA) ?? '')
   const refA = parseRef(idA)
   const refB = parseRef(idB)
@@ -61,13 +59,6 @@ export function ComparePage() {
         : undefined
   const a = resolve(refA, lookA)
   const b = resolve(refB, lookB)
-  const onAccount = useObserverCharacters(useObserverStatus() === 'linked')
-  const notAdded = useMemo(
-    () =>
-      onAccount.filter((o) => !characters.some((c) => sameName(c.name, o.name))).sort((x, y) => y.level - x.level),
-    [onAccount, characters],
-  )
-
   const setPair = (na: string, nb: string) => {
     const next = new URLSearchParams()
     if (na) next.set('a', na)
@@ -97,7 +88,6 @@ export function ComparePage() {
           slotRef={idA}
           otherId={idB}
           characters={characters}
-          notAdded={notAdded}
           onPick={(id) => pick('a', id)}
         />
         <button
@@ -117,7 +107,6 @@ export function ComparePage() {
           slotRef={idB}
           otherId={idA}
           characters={characters}
-          notAdded={notAdded}
           onPick={(id) => pick('b', id)}
         />
       </div>
@@ -160,8 +149,7 @@ export function ComparePage() {
 
 /**
  * One side of the comparison: the chosen character (or an empty slot) opening a menu with your
- * characters, the ones shared with you and, with Observer linked, the ones on your Tibia account that
- * aren't added yet. Typing a name filters those and finds its Char Bazaar sale, which can be picked
+ * characters and the ones shared with you. Typing a name filters those and finds its Char Bazaar sale, which can be picked
  * as is (`auction:<id>`, compared without saving it). Adding or pasting from here puts the new character in this slot. Once a character is chosen,
  * it can be shared from here too.
  */
@@ -172,7 +160,6 @@ function CompareSlot({
   slotRef,
   otherId,
   characters,
-  notAdded,
   onPick,
 }: {
   slot: Slot
@@ -183,8 +170,6 @@ function CompareSlot({
   slotRef: string
   otherId: string
   characters: Character[]
-  /** Characters on the linked Tibia account that aren't saved here yet. */
-  notAdded: CharacterData[]
   onPick: (id: string) => void
 }) {
   const { catalog } = useCatalogState()
@@ -210,7 +195,6 @@ function CompareSlot({
   const shown = scored.filter((x) => hit(x.c.name))
   const mine = shown.filter((x) => x.c.source.kind !== 'shared').sort((x, y) => (y.exact ?? 0) - (x.exact ?? 0))
   const friends = shown.filter((x) => x.c.source.kind === 'shared')
-  const account = notAdded.filter((o) => hit(o.name))
   const close = () => {
     setQuery('')
     // The search field's clicks don't close the menu, so click outside it.
@@ -321,7 +305,7 @@ function CompareSlot({
               e.preventDefault()
               if (found?.state === 'found') return pickAuction(found.match)
               const only = [...mine, ...friends]
-              if (q && only.length === 1 && !account.length) {
+              if (q && only.length === 1) {
                 onPick(localRef(only[0]!.c.id))
                 close()
               }
@@ -363,28 +347,13 @@ function CompareSlot({
             </div>
           )}
           <div className="menu-sep" />
-          {(mine.length > 0 || friends.length > 0 || account.length > 0) && (
+          {(mine.length > 0 || friends.length > 0) && (
             <>
               <div className="switcher-pop">
                 {mine.length > 0 && <div className="switcher-group">{t('cmp.yours')}</div>}
                 {mine.map(item)}
                 {friends.length > 0 && <div className="switcher-group">{t('acct.sharedWithYou')}</div>}
                 {friends.map(item)}
-                {account.length > 0 && <div className="switcher-group">{t('cmp.onAccount')}</div>}
-                {account.map((o) => (
-                  <Link key={o.characterId} to={addLink(o.name)} role="menuitem" className="menu-link switcher-item">
-                    <span className="avatar avatar-sm">
-                      <IconPlus />
-                    </span>
-                    <span className="grow" style={{ minWidth: 0 }}>
-                      <span className="switcher-name">{o.name}</span>
-                      <span className="muted small switcher-meta">
-                        {t('plan.level', { level: o.level })} · {o.world}
-                      </span>
-                    </span>
-                    <span className="small muted">{t('imp.add')}</span>
-                  </Link>
-                ))}
               </div>
               <div className="menu-sep" />
             </>
