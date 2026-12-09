@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { bootAnchorMs, detectedBoot, eventRunAt, nextServerSaveMs, schedule, serverWallToMs, CREATURE_CHECKS, nextCheckMs, type ServerSaveData } from './creatureChecks'
+import { bootAnchorMs, detectedBoot, eventRunAt, nextServerSaveMs, pickWorld, schedule, serverWallToMs, CREATURE_CHECKS, nextCheckMs, type ServerSaveData } from './creatureChecks'
 test('CET/CEST wall clock', () => {
   expect(new Date(serverWallToMs({ year: 2026, month: 12, day: 4 }, { hour: 10, minute: 0, second: 0 })).toISOString()).toBe('2026-12-04T09:00:00.000Z')
   expect(new Date(serverWallToMs({ year: 2026, month: 7, day: 4 }, { hour: 10, minute: 0, second: 0 })).toISOString()).toBe('2026-07-04T08:00:00.000Z')
@@ -65,4 +65,11 @@ test('a run across new year (Winterlight Solstice, CET 09:00Z)', () => {
     endMs: Date.parse('2027-01-10T09:00:00Z'),
   })
   expect(eventRunAt(winterlight, Date.parse('2027-01-10T09:00:00Z'))).toBeNull()
+})
+
+test('the checker follows the saved world, else your first known one', () => {
+  expect(pickWorld('Antica', ['Secura'], ['Antica', 'Secura'])).toBe('Antica')
+  expect(pickWorld('', ['Zuna', 'Secura'], ['Antica', 'Secura'])).toBe('Secura')
+  expect(pickWorld('', ['Zuna'], ['Antica'])).toBe('Zuna')
+  expect(pickWorld('', [], ['Antica'])).toBe('')
 })

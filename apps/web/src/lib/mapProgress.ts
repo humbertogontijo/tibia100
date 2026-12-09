@@ -6,7 +6,7 @@
 import { STEP_MAX, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import type { AreasFile } from '../data/areas'
-import { bestiaryPlan, type PlanItem } from './planner'
+import { bestiaryPlan, TRAVEL_HOURS, type PlanItem } from './planner'
 import { bestiaryDone, bossStep } from './progress'
 
 /** Where a character is with a creature: finished, started (at `step` of `max`), or not started. */
@@ -52,16 +52,26 @@ export function mapProgress(catalog: Catalog, c: Character): MapProgress {
   return p
 }
 
-/** Charm points left in each subarea (its surface spawns): the unfinished creatures, very rare ones aside. */
-export function subareaPoints(areas: AreasFile, p: MapProgress): Map<number, number> {
-  const out = new Map<number, number>()
+/** What a subarea still holds for the character: charm points, and rough hours for one trip finishing them. */
+export type SubareaHunt = { gain: number; hours: number }
+
+/**
+ * Per subarea with something left (its surface spawns): the charm points its unfinished creatures
+ * give, very rare ones aside, and the hours one trip there takes to finish them (the same estimate
+ * as the planner's hunting areas: one travel, then each creature's hunt).
+ */
+export function subareaHunts(areas: AreasFile, p: MapProgress): Map<number, SubareaHunt> {
+  const out = new Map<number, SubareaHunt>()
   for (const s of areas.subareas) {
-    let n = 0
+    let gain = 0
+    let hunt = 0
     for (const [key] of s.creatures) {
       const item = p.plan.get(key)
-      if (item && !item.veryRare) n += item.gain
+      if (!item || item.veryRare) continue
+      gain += item.gain
+      hunt += Math.max(0, (item.hours ?? 0) - TRAVEL_HOURS)
     }
-    if (n) out.set(s.id, n)
+    if (gain) out.set(s.id, { gain, hours: TRAVEL_HOURS + hunt })
   }
   return out
 }

@@ -39,7 +39,7 @@ export function useAreas(): AreasFile | null {
   return areas
 }
 
-/** Which subarea covers each surface tile, and each shaped subarea's border tiles. */
+/** Which subarea covers each surface tile. */
 export type SubareaGrid = {
   x: number
   y: number
@@ -78,28 +78,6 @@ export function subareaAt(g: SubareaGrid, x: number, y: number): number {
   const cx = x - g.x
   const cy = y - g.y
   return cx >= 0 && cy >= 0 && cx < g.width && cy < g.height ? g.ids[cy * g.width + cx]! : 0
-}
-
-/** Calls `fn(x, y)` for each tile of `id` (every subarea when `id` is null) next to a tile of another. */
-export function forEachBorderTile(g: SubareaGrid, id: number | null, fn: (x: number, y: number, id: number) => void, subareas?: MapSubarea[]): void {
-  const { ids, width: w, height: h } = g
-  // A tile on the grid's edge borders the outside; inside, compare with the four neighbours.
-  const check = (i: number, cx: number, cy: number) => {
-    const v = ids[i]!
-    if (cx === 0 || cy === 0 || cx === w - 1 || cy === h - 1 || ids[i - 1] !== v || ids[i + 1] !== v || ids[i - w] !== v || ids[i + w] !== v)
-      fn(cx + g.x, cy + g.y, v)
-  }
-  if (id === null) {
-    for (let cy = 0, i = 0; cy < h; cy++)
-      for (let cx = 0; cx < w; cx++, i++) if (ids[i] !== 0) check(i, cx, cy)
-    return
-  }
-  const s = subareas?.find((x) => x.id === id)
-  if (s)
-    forEachRun(s, (x, y, len) => {
-      const cy = y - g.y
-      for (let cx = x - g.x; cx < x - g.x + len; cx++) check(cy * w + cx, cx, cy)
-    })
 }
 
 const grids = new WeakMap<AreasFile, SubareaGrid>()

@@ -2,7 +2,8 @@ import { describe, expect, test } from 'bun:test'
 import { testCatalog } from '../data/catalog.fixtures'
 import type { Character } from '../data/characters'
 import { type AreasFile, type MapSubarea } from '../data/areas'
-import { mapProgress, subareaPoints } from './mapProgress'
+import { mapProgress, subareaHunts } from './mapProgress'
+import { TRAVEL_HOURS } from './planner'
 
 const catalog = testCatalog({
   bestiary: [
@@ -69,8 +70,15 @@ describe('map progress', () => {
   const areas = { subareas: subs } as AreasFile
 
   test('counts the charm points a subarea still holds, very rare creatures aside', () => {
-    const points = subareaPoints(areas, p)
-    expect(points.has(1)).toBe(false)
-    expect(points.get(2)).toBe(25)
+    const hunts = subareaHunts(areas, p)
+    expect(hunts.has(1)).toBe(false)
+    expect(hunts.get(2)?.gain).toBe(25)
   })
+
+  test('one trip per subarea: the travel once, then each creature it holds', () => {
+    const bear = p.plan.get('bear')!
+    const hours = hunts().get(2)!.hours
+    expect(hours).toBeCloseTo(TRAVEL_HOURS + Math.max(0, (bear.hours ?? 0) - TRAVEL_HOURS))
+  })
+  const hunts = () => subareaHunts(areas, p)
 })

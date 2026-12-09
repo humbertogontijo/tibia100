@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { anchorOf, forEachBorderTile, inBox, labelOf, subareaAt, subareaGrid, type MapSubarea } from './areas'
+import { anchorOf, inBox, labelOf, subareaAt, subareaGrid, type MapSubarea } from './areas'
 
 const sub = (id: number, origin: [number, number, number] | null, runs: number[], label: MapSubarea['label'] = null): MapSubarea => ({
   id,
@@ -23,16 +23,6 @@ describe('areas', () => {
     expect(subareaAt(g, 103, 200)).toBe(0)
     expect(subareaAt(g, 99, 200)).toBe(0)
     expect(subareaAt(g, 500, 500)).toBe(0)
-  })
-
-  test('border tiles skip the inside', () => {
-    const tiles: string[] = []
-    forEachBorderTile(g, 1, (x, y) => tiles.push(`${x},${y}`), subs)
-    expect(tiles).toHaveLength(8)
-    expect(tiles).not.toContain('101,201')
-    let all = 0
-    forEachBorderTile(g, null, () => all++)
-    expect(all).toBe(10)
   })
 
   test('a label falls back to the middle row', () => {

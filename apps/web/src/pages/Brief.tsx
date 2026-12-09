@@ -1,22 +1,21 @@
 /**
  * The daily brief (`/today`, `?char=` picks the character): one page a player opens each day (or whenever a raid might be
  * on) to see how their character's world is going. Today's boosted creature and boss (the same on
- * every world), the character's daily status on Observer, what's on its world now, its raids (always
- * shown, so players know where they'd appear), and how its collections stand.
+ * every world), the character's daily status on Observer, what's on its world now, and its raids (always
+ * shown, so players know where they'd appear).
  */
 import { useEffect, useMemo, type ReactNode } from 'react'
 import { Link, Navigate, useParams, useSearchParams, type SetURLSearchParams } from 'react-router-dom'
 import { worldActivity, type CharacterData, type WorldActivity } from '@tibia100/tibia-observer'
-import { Avatar, characterMeta } from '../components/CharacterBits'
+import { Avatar } from '../components/CharacterBits'
+import { CharacterHeader } from '../components/CharacterHeader'
 import { EntryDetailsProvider } from '../components/EntryDetails'
 import { BoostedToday } from '../components/Planner'
 import { Traders } from '../components/map/Traders'
-import { CharacterCollections } from '../components/CharacterCollections'
-import { IconAlert, IconArrowRight, IconCheck, IconChevronDown, IconGift, IconSun } from '../components/icons'
-import { Menu } from '../components/ui'
+import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../components/icons'
 import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
-import { useCharacters, type Character } from '../data/characters'
+import { lastCharacterId, rememberLastCharacter, useCharacters, type Character } from '../data/characters'
 import { readActivityLog } from '../observer/engine'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { useObserverCharacters } from '../observer/useObserverCharacters'
@@ -31,6 +30,7 @@ const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().t
 /** Remembers the character the brief was last opened on. */
 function useRememberCharacter(id: string) {
   useEffect(() => {
+    rememberLastCharacter(id)
     try {
       localStorage.setItem(CHAR_KEY, id)
     } catch {
@@ -50,6 +50,11 @@ export function useBriefCharacters(): Character[] {
 
 /** The character the brief opens on: the last one looked at, else the most recently updated. */
 export function defaultBriefCharacter(list: Character[]): Character | undefined {
+  const sharedId = lastCharacterId()
+  if (sharedId) {
+    const found = list.find((c) => c.id === sharedId)
+    if (found) return found
+  }
   let id: string | null = null
   try {
     id = localStorage.getItem(CHAR_KEY)
@@ -88,12 +93,6 @@ export function BriefPage() {
   if (!catalog || !character) return <PageSkeleton />
   return (
     <EntryDetailsProvider catalog={catalog} character={character}>
-      <div className="page-head brief-head">
-        <div>
-          <h1>{t('brief.title')}</h1>
-          <p>{t('brief.sub')}</p>
-        </div>
-      </div>
       <Brief key={character.id} catalog={catalog} character={character} list={list} setParams={setParams} />
     </EntryDetailsProvider>
   )
@@ -171,52 +170,25 @@ function Brief({ catalog, character, list, setParams }: { catalog: Catalog; char
   const others = now.some((a) => a.kind !== 'raid')
 
   return (
-    <div className="brief">
-      <header className="card brief-hero">
-        <Link to={`/c/${character.id}`} className="brief-avatar" aria-label={character.name}>
-          <Avatar catalog={catalog} character={character} large />
-        </Link>
-        <div className="grow">
-          <span className="brief-eyebrow">
-            <IconSun /> {t('brief.title')} · {today}
+    <div>
+      <CharacterHeader
+        catalog={catalog}
+        character={character}
+        characters={list}
+        onSelectCharacter={(c) => {
+          rememberLastCharacter(c.id)
+          setParams({ char: c.id }, { replace: true })
+        }}
+        avatarLink={`/c/${character.id}`}
+        below={
+          <span className="brief-eyebrow brief-date">
+            <IconSun /> {today}
           </span>
-          {list.length > 1 ? (
-            <Menu
-              trigger={(toggle) => (
-                <button type="button" className="brief-name brief-pick" onClick={toggle} aria-haspopup="menu" title={t('brief.switch')}>
-                  {character.name}
-                  <IconChevronDown />
-                </button>
-              )}
-            >
-              {list.map((c) => (
-                <button
-                  key={c.id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={c.id === character.id}
-                  className="brief-pick-opt"
-                  onClick={() => setParams({ char: c.id }, { replace: true })}
-                >
-                  <Avatar catalog={catalog} character={c} small />
-                  <span className="grow">
-                    <b>{c.name}</b>
-                    <span className="muted small">{characterMeta(c).join(' · ')}</span>
-                  </span>
-                  {c.id === character.id && <IconCheck />}
-                </button>
-              ))}
-            </Menu>
-          ) : (
-            <h2 className="brief-name">
-              <Link to={`/c/${character.id}`}>{character.name}</Link>
-            </h2>
-          )}
-          <div className="muted small">{characterMeta(character).join(' · ')}</div>
-        </div>
-      </header>
+        }
+      />
 
-      {onObserver && <StatusStrip c={onObserver} />}
+      <div className="brief">
+        {onObserver && <StatusStrip c={onObserver} />}
 
       <BriefSection
         title={t('boosted.today')}
@@ -265,8 +237,7 @@ function Brief({ catalog, character, list, setParams }: { catalog: Catalog; char
           />
         </>
       )}
-
-      <CharacterCollections catalog={catalog} character={character} max={4} />
+      </div>
     </div>
   )
 }

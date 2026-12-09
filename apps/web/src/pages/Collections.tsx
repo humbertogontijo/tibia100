@@ -48,6 +48,8 @@ import { ownedTitles, titleName } from '../lib/titles'
 import { outfitFullPct } from '../lib/insights'
 import { tierOf } from '../lib/rarity'
 import { useT } from '../i18n'
+import { ListBar } from '../components/ListControls'
+import { useListView } from '../components/useListView'
 import { PageSkeleton } from './Character'
 
 type T = ReturnType<typeof useT>
@@ -129,13 +131,24 @@ export function CollectionsPage() {
   const charFilter = params.get('char') ?? ''
   const navigate = useNavigate()
   const [opening, setOpening] = useState(false)
+  const mine = collections.filter((c) => !charFilter || c.characterId === charFilter)
+  const byName = (a: Collection, b: Collection) => a.name.localeCompare(b.name)
+  const list = useListView<Collection, 'recent' | 'name'>(mine, {
+    scope: 'collections',
+    sorts: {
+      recent: { label: t('coll.sortRecent'), dir: 'desc', compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt) },
+      name: { label: t('filter.az'), dir: 'asc', compare: byName },
+    },
+    defaultSort: 'recent',
+    primary: 2,
+    tieBreak: byName,
+    search: (c) => [c.name, c.description ?? ''],
+  })
 
   if (!catalog) return <PageSkeleton />
 
   const byId = new Map(characters.map((c) => [c.id, c]))
-  const shown = [...collections]
-    .filter((c) => !charFilter || c.characterId === charFilter)
-    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  const shown = list.items
   const countFor = (id: string) => collections.filter((c) => c.characterId === id).length
 
   const create = () => {
@@ -161,29 +174,40 @@ export function CollectionsPage() {
         </div>
       </div>
 
-      {characters.length > 1 && collections.length > 0 && (
-        <div className="coll-filter" role="group" aria-label={t('coll.filterBy')}>
-          <button type="button" className="coll-chip" aria-pressed={!charFilter} onClick={() => setParams({}, { replace: true })}>
-            {t('coll.everyone')} <span className="count">{collections.length}</span>
-          </button>
-          {characters
-            .filter((c) => countFor(c.id) > 0 || c.id === charFilter)
-            .map((c) => (
-              <button
-                key={c.id}
-                type="button"
-                className="coll-chip"
-                aria-pressed={charFilter === c.id}
-                onClick={() => setParams({ char: c.id }, { replace: true })}
-              >
-                <Avatar catalog={catalog} character={c} small />
-                {c.name} <span className="count">{countFor(c.id)}</span>
-              </button>
-            ))}
-        </div>
+      {collections.length > 0 && (
+        <ListBar
+          list={list}
+          search={{ label: t('coll.search', { n: collections.length }), placeholder: t('coll.search', { n: collections.length }) }}
+          count={(n) => t('coll.countN', { n })}
+          view={
+            characters.length > 1 && (
+              <div className="coll-filter" role="group" aria-label={t('coll.filterBy')}>
+                <button type="button" className="coll-chip" aria-pressed={!charFilter} onClick={() => setParams({}, { replace: true })}>
+                  {t('coll.everyone')} <span className="count">{collections.length}</span>
+                </button>
+                {characters
+                  .filter((c) => countFor(c.id) > 0 || c.id === charFilter)
+                  .map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      className="coll-chip"
+                      aria-pressed={charFilter === c.id}
+                      onClick={() => setParams({ char: c.id }, { replace: true })}
+                    >
+                      <Avatar catalog={catalog} character={c} small />
+                      {c.name} <span className="count">{countFor(c.id)}</span>
+                    </button>
+                  ))}
+              </div>
+            )
+          }
+        />
       )}
 
-      {shown.length === 0 ? (
+      {shown.length === 0 && list.active ? (
+        <p className="muted">{t('filter.nothingMatches')}</p>
+      ) : shown.length === 0 ? (
         <div className="card coll-empty">
           <span className="coll-empty-icon">
             <IconCollection />

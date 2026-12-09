@@ -23,14 +23,14 @@ import { completionOf, PART_LABEL, TABS, type PartKey } from "../lib/completion"
 import { provenTitles } from "../lib/titles";
 import { partSources } from "../lib/partSources";
 import { useCountResets, useScoreParts, useStoredChoice } from "../data/prefs";
-import { Avatar, characterMeta, Showcase } from "./CharacterBits";
+import { Showcase } from "./CharacterBits";
+import { CharacterHeader } from "./CharacterHeader";
 import { CategoryPanel } from "./CategoryPanel";
 import { CompletionCard, SourceBanner } from "./Completion";
 import { IconCheck, IconEdit, IconImage, IconPaste, IconPlus, IconTrophy } from "./icons";
 import { AchievementImportDialog } from "./AchievementImportDialog";
 import { AddItemsDialog } from "./AddItemsDialog";
 import { AXIS_TABS, axisOfTab, CategoryNav, PART_METRIC, parsePart } from "./PartTabs";
-import { BoostedToday } from "./Planner";
 import { TitlesPanel } from "./TitlesPanel";
 import { OutfitEditor } from "./OutfitEditor";
 import { ExtrasPanel } from "./ExtrasPanel";
@@ -40,7 +40,6 @@ import { bestiaryStepFromKills, bossStepFromKills, killThresholds } from "../dat
 import { Dialog, useToast } from "./ui";
 import { ScreenshotImport } from "./ScreenshotImport";
 import { HuntLogImport } from "./HuntLogImport";
-import { WorldNow } from "../observer/WorldNow";
 import { t, tr, useLang } from '../i18n'
 
 
@@ -57,6 +56,8 @@ const IMPORT_TABS = new Set<PartKey>(["achievements", "quests", "outfits", "moun
 export function CharacterView({
   catalog,
   character: saved,
+  characters,
+  onSelectCharacter,
   editable,
   onChange,
   headerActions,
@@ -65,6 +66,8 @@ export function CharacterView({
 }: {
   catalog: Catalog;
   character: Character;
+  characters?: Character[];
+  onSelectCharacter?: (character: Character) => void;
   editable: boolean;
   onChange?: (next: Character) => void;
   headerActions?: ReactNode;
@@ -116,7 +119,6 @@ export function CharacterView({
   const toast = useToast();
   const [dialog, setDialog] = useState<"achievements" | "add" | "scan" | "hunt" | null>(null);
   const [lookOpen, setLookOpen] = useState(false);
-  const { sentinelRef, stuck } = useStickyHead();
   // Edits go to a draft that only reaches the saved character on Apply.
   const [draft, setDraft] = useState<Character | null>(null);
   // Cancel with changes asks first: the draft can hold a whole session of ticks.
@@ -320,50 +322,28 @@ export function CharacterView({
     <EntryDetailsProvider catalog={catalog} character={character}>
       <div>
         {banner}
-        <div ref={sentinelRef} aria-hidden />
-        <header className={stuck ? "char-head char-head-sticky stuck" : "char-head char-head-sticky"}>
-          <Avatar
-            catalog={catalog}
-            character={character}
-            large
-            onCustomize={editable && onChange ? () => setLookOpen(true) : undefined}
-          />
-          {editable && onChange && (
-            <OutfitEditor
-              open={lookOpen}
-              onClose={() => setLookOpen(false)}
-              catalog={catalog}
-              character={character}
-              onSave={(look) => {
-                // A display choice, not an edit: save it straight away (and keep any draft in step).
-                onChange(withLook(saved, look));
-                setDraft((d) => d && withLook(d, look));
-              }}
-            />
-          )}
-          <div className="grow">
-            <h1>{character.name}</h1>
-            <div className="meta">
-              {characterMeta(character).map((m, i) => (
-                <span key={m}>
-                  {i > 0 && <span className="dot">· </span>}
-                  {m}
-                </span>
-              ))}
-              {character.source.kind === "bazaar" && (
-                <span className="muted">
-                  <span className="dot">· </span>
-                  {tr("view.forkedLink", {
-                    snapshot: (
-                      <Link to={auctionPath(character.source.auctionId)}>
-                        {t("view.snapshot")}
-                      </Link>
-                    ),
-                    date: character.source.auctionDate,
-                  })}
-                </span>
-              )}
-            </div>
+        <CharacterHeader
+          catalog={catalog}
+          character={character}
+          characters={characters}
+          onSelectCharacter={onSelectCharacter}
+          onCustomizeAvatar={editable && onChange ? () => setLookOpen(true) : undefined}
+          metaExtra={
+            character.source.kind === "bazaar" ? (
+              <span className="muted">
+                <span className="dot">· </span>
+                {tr("view.forkedLink", {
+                  snapshot: (
+                    <Link to={auctionPath(character.source.auctionId)}>
+                      {t("view.snapshot")}
+                    </Link>
+                  ),
+                  date: character.source.auctionDate,
+                })}
+              </span>
+            ) : undefined
+          }
+          below={
             <Showcase
               catalog={catalog}
               character={character}
@@ -377,21 +357,36 @@ export function CharacterView({
                   : undefined
               }
             />
-          </div>
-          <div className="char-head-actions">
-            {editable &&
-              (editing ? (
-                <span className="editing-tag">
-                  <IconEdit /> {t("view.editing")}
-                </span>
-              ) : (
-                <button type="button" className="btn" onClick={startEditing}>
-                  <IconEdit /> {t("view.edit")}
-                </button>
-              ))}
-            {headerActions}
-          </div>
-        </header>
+          }
+          actions={
+            <>
+              {editable &&
+                (editing ? (
+                  <span className="editing-tag">
+                    <IconEdit /> {t("view.editing")}
+                  </span>
+                ) : (
+                  <button type="button" className="btn" onClick={startEditing}>
+                    <IconEdit /> {t("view.edit")}
+                  </button>
+                ))}
+              {headerActions}
+            </>
+          }
+        />
+        {editable && onChange && (
+          <OutfitEditor
+            open={lookOpen}
+            onClose={() => setLookOpen(false)}
+            catalog={catalog}
+            character={character}
+            onSave={(look) => {
+              // A display choice, not an edit: save it straight away (and keep any draft in step).
+              onChange(withLook(saved, look));
+              setDraft((d) => d && withLook(d, look));
+            }}
+          />
+        )}
 
         {editable && !editing && saved.achievement.length === 0 && (
           <div className="banner banner-accent import-cta">
@@ -405,8 +400,6 @@ export function CharacterView({
             </button>
           </div>
         )}
-
-        {editable && <WorldNow catalog={catalog} character={saved} />}
 
         <CompletionCard
           completion={completion}
@@ -440,16 +433,6 @@ export function CharacterView({
           {sources && <SourceBanner source={sources[part]} />}
           {sources && part === "charm" && completion.parts.includes("animus") && (
             <SourceBanner source={sources.animus} />
-          )}
-
-          {(part === "charm" || part === "boss") && (
-            <div className="part-boosted">
-              <BoostedToday
-                catalog={catalog}
-                character={character}
-                only={part === "charm" ? "creature" : "boss"}
-              />
-            </div>
           )}
 
           {part === "titles" ? (
@@ -725,25 +708,4 @@ function countChanges(a: Character, b: Character): number {
     for (const k of y) if (!x.has(k)) n++;
   }
   return n;
-}
-
-/**
- * The character header sticks under the top bar; `stuck` says when it's pinned, for the line under
- * it. It never changes size, so pinning can't move the page.
- */
-function useStickyHead() {
-  const sentinelRef = useRef<HTMLDivElement>(null);
-  const [stuck, setStuck] = useState(false);
-  useEffect(() => {
-    const sentinel = sentinelRef.current;
-    if (!sentinel) return;
-    const top = document.querySelector<HTMLElement>(".topbar")?.offsetHeight ?? 0;
-    const io = new IntersectionObserver(
-      ([e]) => setStuck(!e.isIntersecting && e.boundingClientRect.top < top),
-      { rootMargin: `-${top}px 0px 0px 0px` },
-    );
-    io.observe(sentinel);
-    return () => io.disconnect();
-  }, []);
-  return { sentinelRef, stuck };
 }

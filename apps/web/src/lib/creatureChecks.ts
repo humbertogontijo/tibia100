@@ -195,6 +195,16 @@ export function detectedBoot(data: ServerSaveData | null, world: string, nowMs: 
   return { boot: { hour, minute, second }, toMs }
 }
 
+// ---- which world ---------------------------------------------------------------------------
+
+/**
+ * The world the checker follows: the one saved, else the first of your worlds the server list
+ * knows, else your first. '' when there is none.
+ */
+export function pickWorld(saved: string, myWorlds: readonly string[], allWorlds: readonly string[]): string {
+  return saved || myWorlds.find((w) => allWorlds.includes(w)) || myWorlds[0] || ''
+}
+
 // ---- seasonal events ------------------------------------------------------------------------
 
 /**

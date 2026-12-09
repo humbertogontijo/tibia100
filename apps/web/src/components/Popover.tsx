@@ -20,7 +20,8 @@ export function Popover({
   className?: string
   buttonClass: string
   role?: 'dialog' | 'note'
-  children: ReactNode
+  /** The panel; a function gets a way to close it (e.g. a "Done" button). */
+  children: ReactNode | ((close: () => void) => ReactNode)
 }) {
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLSpanElement>(null)
@@ -41,7 +42,7 @@ export function Popover({
       </button>
       {open && (
         <span className="popover-pop" id={id} role={role}>
-          {children}
+          {typeof children === 'function' ? children(() => setOpen(false)) : children}
         </span>
       )}
     </span>

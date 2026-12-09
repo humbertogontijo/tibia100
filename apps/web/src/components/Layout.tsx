@@ -6,6 +6,7 @@ import { saveFile } from '../lib/saveFile'
 import { readTransfer, saveTransfer } from '../lib/transfer'
 import { useCatalogState } from '../data/CatalogProvider'
 import { CharacterSwitcher } from './CharacterSwitcher'
+import { CreatureAlarmMenu } from './CreatureAlarmMenu'
 import { BrandMark, IconAlert, IconMoon, IconSun } from './icons'
 import { useToast } from './ui'
 import { useSyncSiteCharacters } from '../observer/siteSync'
@@ -98,7 +99,7 @@ export function Layout() {
               {t('nav.home')}
             </NavItem>
             <NavItem to="/today">{t('nav.today')}</NavItem>
-            <NavItem to="/collections">{t('nav.collections')}</NavItem>
+            <NavItem to="/c">{t('nav.character')}</NavItem>
             <NavItem to="/compare">{t('nav.compare')}</NavItem>
             <NavItem to="/explore">{t('nav.explore')}</NavItem>
             <NavItem to="/tools">{t('nav.tools')}</NavItem>
@@ -107,6 +108,7 @@ export function Layout() {
             </NavItem>
           </nav>
           <div className="topbar-actions">
+            <CreatureAlarmMenu />
             <LanguagePicker />
             <button
               type="button"

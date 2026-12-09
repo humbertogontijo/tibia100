@@ -820,6 +820,30 @@ main {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
 }
+.showcase-edit {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.65;
+  cursor: pointer;
+  transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+.showcase-edit:hover {
+  opacity: 1;
+  color: var(--text);
+  background: var(--surface-2);
+}
+.showcase-edit svg {
+  width: 13px;
+  height: 13px;
+}
 .pct {
   font-variant-numeric: tabular-nums;
   font-weight: 600;
@@ -998,8 +1022,62 @@ main {
   align-items: center;
   margin-bottom: 24px;
 }
-.char-head h1 {
+.char-head h1,
+.char-head .char-pick-name {
   font-size: clamp(24px, 4vw, 34px);
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.char-head h1 a {
+  color: inherit;
+  text-decoration: none;
+}
+.char-head h1 a:hover {
+  color: var(--accent);
+}
+.char-pick-menu .menu {
+  display: flex;
+  width: fit-content;
+}
+.char-pick-menu .menu-pop {
+  left: 0;
+  right: auto;
+  width: min(340px, calc(100vw - 48px));
+  max-height: 360px;
+  overflow-y: auto;
+}
+.char-avatar-link {
+  flex: none;
+  border-radius: 50%;
+}
+.brief-date {
+  margin-top: 8px;
+}
+.char-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 0 -8px;
+  padding: 2px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--text);
+  cursor: pointer;
+}
+.char-pick svg {
+  width: 18px;
+  height: 18px;
+  color: var(--muted);
+  flex: none;
+}
+.char-pick:hover {
+  border-color: var(--border);
+  background: var(--surface-2);
+}
+.char-pick:hover svg {
+  color: var(--accent);
 }
 .char-head .meta {
   color: var(--text-2);
@@ -1012,12 +1090,14 @@ main {
   color: var(--border-strong);
 }
 /* The header's avatar fills the height of the name, meta and showcase beside it. */
-.char-head > .avatar-lg {
+.char-head > .avatar-lg,
+.char-head > .char-avatar-link > .avatar-lg {
   width: 104px;
   height: 104px;
 }
 @media (max-width: 719px) {
-  .char-head > .avatar-lg {
+  .char-head > .avatar-lg,
+  .char-head > .char-avatar-link > .avatar-lg {
     width: 80px;
     height: 80px;
   }
@@ -2377,6 +2457,130 @@ a > svg,
   font-weight: 600;
 }
 
+/* ---- creature alarms (top bar): the bell and its panel ---------------------------------- */
+.alarm-trigger {
+  position: relative;
+  gap: 5px;
+}
+.alarm-trigger.alarm-trigger-on {
+  color: var(--accent);
+  padding: 0 8px;
+}
+.alarm-next {
+  font-size: 12px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Alarms are on but the browser holds their sound until a click: a dot says so. */
+.alarm-trigger.alarm-trigger-locked::after {
+  content: '';
+  position: absolute;
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--danger);
+}
+.alarm-count {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+.alarm-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 8px);
+  z-index: 30;
+  display: grid;
+  gap: 12px;
+  width: min(380px, calc(100vw - 24px));
+  max-height: min(72vh, 640px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+}
+.alarm-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  flex-wrap: wrap;
+}
+.alarm-pop-head > b {
+  color: var(--text);
+  font-size: 15px;
+}
+.alarm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.alarm-list li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+.alarm-list li.alarmed {
+  border-color: color-mix(in srgb, var(--accent) 60%, var(--border));
+}
+.alarm-check-name {
+  display: block;
+  color: var(--text);
+  font-weight: 600;
+}
+.alarm-check-next {
+  display: block;
+}
+.alarm-check-count {
+  color: var(--text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.alarm-list li.alarmed .alarm-check-count {
+  color: var(--accent);
+}
+.alarm-open {
+  justify-self: end;
+  font-size: 13px;
+  font-weight: 600;
+}
+@media (max-width: 520px) {
+  .alarm-pop {
+    position: fixed;
+    top: 68px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    max-height: calc(100vh - 80px);
+  }
+}
+
 /* ---- tools: creature checker -------------------------------------------------------- */
 .tabs a {
   text-decoration: none;
@@ -2544,30 +2748,6 @@ a > svg,
 }
 
 /* ---- filters ------------------------------------------------------------------------- */
-.filters {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-.filters-top {
-  display: flex;
-  gap: 10px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.filters-show {
-  display: flex;
-  gap: 8px 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.filters-bar {
-  display: flex;
-  gap: 8px 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
 .filter-select {
   display: inline-flex;
   align-items: center;
@@ -2582,9 +2762,6 @@ a > svg,
   font-size: 13px;
   padding-top: 0;
   padding-bottom: 0;
-}
-.filters-count {
-  margin-left: auto;
 }
 .filter-check {
   display: inline-flex;
@@ -2608,17 +2785,6 @@ a > svg,
   gap: 8px 12px;
 }
 @media (max-width: 600px) {
-  .filters-show .seg {
-    width: 100%;
-  }
-  .filters-show .seg button {
-    flex: 1;
-  }
-  .filters-bar {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 8px;
-  }
   .filter-select {
     flex-direction: column;
     align-items: stretch;
@@ -2629,14 +2795,6 @@ a > svg,
   .filter-select .select {
     width: 100%;
     min-width: 0;
-  }
-  .filters-bar > .btn,
-  .filters-bar > .filters-count {
-    grid-column: 1 / -1;
-    justify-self: start;
-  }
-  .filters-count {
-    margin-left: 0;
   }
 }
 .added-tag {
@@ -3763,35 +3921,6 @@ button.slot-badge:focus-visible {
   color: var(--t-legendary);
 }
 
-/* Bestiary "Hunting areas" view: one collapsible card per place, its creatures' rows inside. */
-.area-groups {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.area-group {
-  padding: 0;
-  overflow: hidden;
-}
-.area-group summary {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 14px;
-  cursor: pointer;
-  list-style: none;
-}
-.area-group summary::-webkit-details-marker {
-  display: none;
-}
-.area-group[open] summary {
-  border-bottom: 1px solid var(--border);
-}
-.area-group > .list {
-  border: 0;
-  border-radius: 0;
-}
-
 /* List rows that open the entry's details. */
 .plan-row[data-openable] {
   cursor: pointer;
@@ -4125,10 +4254,6 @@ button.showcase-badge {
     grid-template-columns: 1fr;
   }
 }
-.part-boosted:not(:empty) {
-  margin-bottom: 16px;
-}
-
 /* ==========================================================================
    Tibia Observer: account menu row, home card, hints
    ========================================================================== */
@@ -5475,11 +5600,11 @@ button.showcase-badge {
   margin: 0;
 }
 .map-npc.on {
-  width: 12px;
-  height: 12px;
-  margin: -6px 0 0 -6px;
+  background: #ff4040;
+}
+.map-npc.pick:hover,
+.map-npc.open {
   background: #ffd25a;
-  box-shadow: 0 0 0 3px rgba(255, 210, 90, 0.45);
 }
 .map-npc-look.traveler {
   z-index: 1;
@@ -5501,38 +5626,32 @@ button.showcase-badge {
   font-weight: 600;
   white-space: nowrap;
 }
-.map-npc-look.on {
-  z-index: 1;
-  border-radius: 50%;
-  background: rgba(255, 210, 90, 0.3);
-  box-shadow: 0 0 0 2px #ffd25a;
-  filter: none;
-}
 .map-npc-look,
 .map-look {
   position: absolute;
   display: flex;
   align-items: center;
   justify-content: center;
+  border-radius: 4px;
+  transform: translate(-50%, -50%);
   pointer-events: auto;
 }
 .map-npc-look {
   width: 44px;
   height: 44px;
-  transform: translate(-50%, -50%);
   filter: drop-shadow(0 0 2px rgba(79, 195, 255, 0.9));
 }
 .map-look {
   width: 32px;
   height: 32px;
-  border-radius: 4px;
-  transform: translate(-50%, -50%);
 }
 .map-look.done > :first-child {
   filter: grayscale(1);
   opacity: 0.5;
 }
-.map-look.on {
+.map-look.on,
+.map-npc-look.on {
+  z-index: 1;
   background: rgba(255, 64, 64, 0.35);
 }
 /* Markers and NPCs of the selected subarea can be clicked. */
@@ -5542,12 +5661,10 @@ button.showcase-badge {
   cursor: pointer;
 }
 .map-look.pick:hover,
-.map-look.open {
+.map-look.open,
+.map-npc-look.pick:hover,
+.map-npc-look.open {
   background: rgba(255, 220, 60, 0.35);
-}
-.map-npc-look.pick:hover {
-  border-radius: 50%;
-  background: rgba(79, 195, 255, 0.3);
 }
 .map-npc-look canvas,
 .map-npc-look img,
@@ -6430,9 +6547,15 @@ button.showcase-badge {
   align-items: center;
   gap: 18px;
   padding: 20px;
+  margin-bottom: 0;
   background:
     radial-gradient(90% 160% at 100% 0%, color-mix(in srgb, var(--accent) 16%, transparent), transparent 55%),
     var(--surface);
+}
+.brief-hero h1,
+.brief-hero .char-pick-name {
+  font-size: 24px;
+  line-height: 1.2;
 }
 .brief-head {
   margin-bottom: 0;
@@ -6764,9 +6887,6 @@ button.showcase-badge {
 .trader-hint {
   margin: 0;
 }
-.area-groups-map {
-  margin: 0 0 10px;
-}
 
 .map-link-sep::before {
   content: ' · ';
@@ -6793,10 +6913,6 @@ button.showcase-badge {
   color: var(--text);
 }
 @media (max-width: 600px) {
-  .filters-sort > .sort-control {
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
   .sort-control .sort-label {
     display: none;
   }
@@ -7068,8 +7184,12 @@ button.compact-axis:focus-visible {
 }
 .tool-bar-controls .filter-select .select,
 .tool-bar-controls .sort-dir,
-.tool-bar-controls .tool-filters-btn {
+.tool-bar-controls .list-bar-filters-btn {
   height: 30px;
+}
+.tool-bar-controls .list-bar-panel {
+  margin-left: auto;
+  flex: none;
 }
 .tool-bar-controls .filter-select .select {
   width: auto;
@@ -7081,24 +7201,6 @@ button.compact-axis:focus-visible {
   padding: 0 8px;
   flex: none;
 }
-.tool-filters {
-  margin-left: auto;
-  flex: none;
-}
-.tool-filters-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 9px;
-  font-size: 12px;
-}
-.tool-filters-btn.on {
-  border-color: var(--accent);
-}
-.tool-filters-btn svg {
-  width: 14px;
-  height: 14px;
-}
 .tool-filters-n {
   min-width: 16px;
   padding: 0 4px;
@@ -7109,7 +7211,129 @@ button.compact-axis:focus-visible {
   line-height: 16px;
   text-align: center;
 }
-.tool-filters .popover-pop {
+
+/* ---- list bar (ListBar): search + Filters, then show + sort, then active filters ------------- */
+.list-bar {
+  display: grid;
   gap: 8px;
-  min-width: 180px;
+  margin-bottom: 14px;
+}
+.list-bar-top,
+.list-bar-main,
+.list-bar-active {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.list-bar-top .search {
+  min-width: 0;
+}
+.list-bar-filters-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+}
+.list-bar-filters-btn.on {
+  border-color: var(--accent);
+}
+.list-bar-filters-btn svg {
+  width: 15px;
+  height: 15px;
+}
+/* The count keeps to the right; everything wraps when there's no room. */
+.list-bar-main .filters-count,
+.list-bar-active .list-bar-panel .popover-pop {
+  gap: 12px;
+  width: 280px;
+  max-width: min(320px, calc(100vw - 32px));
+  padding: 14px;
+  font-size: 13px;
+}
+.list-bar-panel-title {
+  font-weight: 650;
+  color: var(--text);
+}
+.list-bar-panel .filter-select {
+  display: grid;
+  gap: 4px;
+}
+.list-bar-panel .filter-select .select,
+.list-bar-panel .filter-text .input {
+  width: 100%;
+  height: 34px;
+}
+.list-bar-panel-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+.list-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px 0 10px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.list-chip svg {
+  width: 13px;
+  height: 13px;
+  color: var(--text-2);
+}
+.list-chip:hover svg {
+  color: var(--text);
+}
+@media (max-width: 600px) {
+  .list-bar-top {
+    flex-wrap: nowrap;
+  }
+  /* The button keeps only its icon and count; the search takes the rest of the row. */
+  .list-bar-filters-word {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .list-bar-show {
+    width: 100%;
+  }
+  .list-bar-show button {
+    flex: 1;
+  }
+  .list-bar-main .sort-control {
+    width: 100%;
+  }
+  /* The panel becomes a sheet along the bottom of the screen. */
+  .list-bar-panel .popover-pop {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    top: auto;
+    width: auto;
+    max-width: none;
+    max-height: 75vh;
+    overflow-y: auto;
+    padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  }
+  .list-bar-panel .filter-select .select,
+  .list-bar-panel-foot .btn {
+    height: 40px;
+  }
+}
+.list-bar .coll-filter {
+  margin-bottom: 0;
 }

@@ -9,7 +9,7 @@ import { formatPct, tierOf } from '../lib/rarity'
 import { outfitSprite } from '../lib/sprites'
 import { defaultLook, lookForSex, type CharacterLook } from '../lib/outfitLook'
 import { LookSprite } from './LookSprite'
-import { IconShirt } from './icons'
+import { IconEdit, IconShirt } from './icons'
 import { ScoreBadge } from './Completion'
 import { useOpenEntry } from './EntryDetails'
 import { CheckButton, Dialog, Sprite } from './ui'
@@ -174,13 +174,15 @@ export function Showcase({
       {onPick && (
         <button
           type="button"
-          className="linkish small"
+          className="showcase-edit"
+          title={t('card.change')}
+          aria-label={t('card.change')}
           onClick={() => {
             setChoice(shown.map(showcaseId))
             setOpen(true)
           }}
         >
-          {t('card.change')}
+          <IconEdit />
         </button>
       )}
       {onPick && (

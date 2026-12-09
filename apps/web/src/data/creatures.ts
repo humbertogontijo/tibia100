@@ -15,6 +15,9 @@ export type CreatureStatsMap = Record<string, CreatureStats>
 let pending: Promise<CreatureStatsMap> | null = null
 let loaded: CreatureStatsMap | null = null
 
+/** The stats if already loaded (filters read this; `useCreatureStats` loads them). */
+export const creatureStatsNow = (): CreatureStatsMap | null => loaded
+
 export function loadCreatureStats(): Promise<CreatureStatsMap> {
   pending ??= fetch(assetUrl('data/creatures.json'), { cache: 'no-cache' })
     .then((res) => {

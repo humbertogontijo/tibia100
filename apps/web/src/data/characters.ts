@@ -234,6 +234,35 @@ export function getCharacter(id: string): Character | undefined {
   return read().find((c) => c.id === id)
 }
 
+const LAST_CHAR_KEY = 'tibia100.lastChar'
+
+export function rememberLastCharacter(id: string): void {
+  try {
+    localStorage.setItem(LAST_CHAR_KEY, id)
+  } catch {
+    /* storage blocked */
+  }
+}
+
+export function lastCharacterId(): string | null {
+  try {
+    return localStorage.getItem(LAST_CHAR_KEY)
+  } catch {
+    return null
+  }
+}
+
+/** The character to open by default: the last one visited, else the most recently updated own character, else any saved one. */
+export function defaultCharacter(list: Character[]): Character | undefined {
+  const id = lastCharacterId()
+  if (id) {
+    const found = list.find((c) => c.id === id)
+    if (found) return found
+  }
+  const own = list.filter((c) => c.source.kind !== 'shared').sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+  return own[0] ?? list[0]
+}
+
 const ownedKeys = (c: Character, m: Metric): string[] => (m === 'outfit' ? Object.keys(c.outfit) : c[m])
 
 /**

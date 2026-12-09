@@ -6,15 +6,14 @@
 import { useMemo, useState } from 'react'
 import { anchorOf, areaNameOf, inBox, subareaById, type AreasFile, type TileBox } from '../../data/areas'
 import type { MapNpcSpot } from '../../data/mapNpcs'
-import { useFlippableSort } from '../../data/prefs'
 import { SearchCombo, type ComboOption } from '../SearchCombo'
 import { NpcLook, npcHint, travelerNote } from './npcText'
 import { LookStrip, SubareaList, type SubareaRow } from './SubareaList'
 import { ToolBar, type ToolToggle } from './ToolBar'
+import { useListView } from '../useListView'
 import { useT } from '../../i18n'
 
 type Sort = 'npcs' | 'name'
-const NATURAL: Record<Sort, 'asc' | 'desc'> = { npcs: 'desc', name: 'asc' }
 const LOOKS = 6
 
 type Option = ComboOption & ({ kind: 'npc'; npc: number; look?: number[] } | { kind: 'subarea'; sub: number })
@@ -53,9 +52,6 @@ export function NpcList({
   const [typed, setTyped] = useState<{ for: number | null; text: string } | null>(null)
   const own = typed?.for === picked ? typed : null
   const query = own ? own.text : pickedName
-  const [inView, setInView] = useState(false)
-  const sortState = useFlippableSort<Sort>('map.npcs', NATURAL, 'name')
-  const sort = sortState.value
   /** NPC indexes by subarea; the travellers (no subarea) apart. */
   const { bySub, travelers } = useMemo(() => {
     const bySub = new Map<number, number[]>()
@@ -105,12 +101,9 @@ export function NpcList({
   // Typed text filters by any name; the picked NPC's own name (untouched) only where it stands.
   const q = query.trim().toLowerCase()
   const exact = !own && !!pickedName
-  const rows = useMemo(() => {
-    const box = inView ? viewport : null
-    const nameOf = (id: number) => subareaById(areas, id)!.name
-    const name = (a: number, b: number) => nameOf(a).localeCompare(nameOf(b))
-    const ids = [...bySub.keys()]
-      .filter((id) => {
+  const found = useMemo(
+    () =>
+      [...bySub.keys()].filter((id) => {
         if (!q) return true
         const here = bySub.get(id)!
         if (exact) return here.some((i) => npcs[i]!.name.toLowerCase() === q)
@@ -120,17 +113,33 @@ export function NpcList({
           areaNameOf(areas, s.area).toLowerCase().includes(q) ||
           here.some((i) => npcs[i]!.name.toLowerCase().includes(q))
         )
-      })
-      .filter((id) => {
-        const at = box && (anchorOf(areas, id) ?? [npcs[bySub.get(id)![0]!]!.x, npcs[bySub.get(id)![0]!]!.y])
-        return !box || (!!at && inBox(box, at[0], at[1]))
-      })
-      .sort(sort === 'npcs' ? (a, b) => bySub.get(b)!.length - bySub.get(a)!.length || name(a, b) : name)
-    if (sortState.flipped) ids.reverse()
-    return ids.map(rowOf)
-    // The viewport only matters with "in view" on: panning doesn't redo the list otherwise.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bySub, q, exact, inView && viewport, sort, sortState.flipped, areas])
+      }),
+    [bySub, q, exact, areas, npcs],
+  )
+  const nameOf = (id: number) => subareaById(areas, id)!.name
+  const byName = (a: number, b: number) => nameOf(a).localeCompare(nameOf(b))
+  const list = useListView<number, Sort>(found, {
+    scope: 'map.npcs',
+    sorts: {
+      name: { label: t('filter.az'), dir: 'asc', compare: byName },
+      npcs: { label: t('map.sortNpcs'), dir: 'desc', compare: (a, b) => bySub.get(a)!.length - bySub.get(b)!.length },
+    },
+    defaultSort: 'name',
+    tieBreak: byName,
+    filters: {
+      inView: {
+        kind: 'check',
+        label: t('map.inView'),
+        hint: t('map.inViewHint'),
+        match: (id) => {
+          const first = npcs[bySub.get(id)![0]!]!
+          const at = viewport && (anchorOf(areas, id) ?? [first.x, first.y])
+          return !viewport || (!!at && inBox(viewport, at[0], at[1]))
+        },
+      },
+    },
+  })
+  const rows = list.items.map(rowOf)
 
   const pinned = selected && bySub.has(selected) ? rowOf(selected) : null
   const pickedNpc = picked != null ? npcs[picked] : undefined
@@ -179,14 +188,8 @@ export function NpcList({
         title={t('map.tabNpcs')}
         count={t('echo.countShort', { n: rows.length })}
         info={<p>{t('map.npcInfo')}</p>}
-        sort={{
-          ...sortState,
-          options: [
-            { value: 'name' as const, label: t('filter.az') },
-            { value: 'npcs' as const, label: t('map.sortNpcs') },
-          ],
-        }}
-        toggles={[{ label: t('map.inView'), on: inView, onChange: setInView, hint: t('map.inViewHint') }, display]}
+        list={list}
+        display={display}
       />
       <div className="tool-filter">
         <SearchCombo<Option>

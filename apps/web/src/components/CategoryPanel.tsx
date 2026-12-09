@@ -4,8 +4,8 @@
  * (editable), shared characters (read-only) and Explore (no character). Bestiary rows also carry
  * the creature's Echo Warden and Animus Mastery, as the Cyclopedia shows them on its entry.
  */
-import { MapLink, PlaceMapLink } from './map/MapDialog'
-import { useDeferredValue, useMemo, useState, type ReactNode } from 'react'
+import { MapLink } from './map/MapDialog'
+import { useMemo, useState, type ReactNode } from 'react'
 import {
   holderPct,
   isCreatureMetric,
@@ -13,6 +13,7 @@ import {
   STEP_LABEL,
   STEP_MAX,
   METRIC_SINGULAR,
+  normalizeLookup,
   type AchievementEntry,
   type AnyEntry,
   type BestiaryEntry,
@@ -24,15 +25,13 @@ import {
 } from '../data/catalog'
 import { addedAt, type Character, type Sex } from '../data/characters'
 import { byRarity, outfitComplete, outfitFullPct } from '../lib/insights'
-import { byDone, byGrade, gameOrder, ordinal } from '../lib/gameOrder'
-import { useCountResets, useSortPref } from '../data/prefs'
+import { byDone, gameOrder, ordinal } from '../lib/gameOrder'
+import { useCountResets } from '../data/prefs'
 import {
   achievementPlan,
   bestiaryPlan,
   bossPlan,
   byValue,
-  groupByArea,
-  type AreaGroup,
   mountPlan,
   outfitPlan,
   questPlan,
@@ -41,35 +40,13 @@ import {
 import { blockedAchievements, outfitExclusions, type OutfitBlock } from '../lib/questChoices'
 import { BOSS_CLASSES, creatureEchoPoints, type BossClass } from '@tibia100/shared/completion'
 import { killThresholds } from '../data/characterFile'
-import { CREATURE_ELEMENTS, useCreatureStats, type CreatureElement, type CreatureStatsMap } from '../data/creatures'
-import { tierOf, type Tier } from '../lib/rarity'
+import { CREATURE_ELEMENTS, creatureStatsNow, useCreatureStats, type CreatureElement } from '../data/creatures'
 import { EntryDetailsDialog } from './EntryDetails'
-import { Segmented } from './ui'
-import { formatHours } from './Planner'
-import { FilterCheck, FilterSelect, ListFilters, RarityFilter, SortControl } from './ListControls'
+import { FilterCheck, ListBar } from './ListControls'
+import { rarityFilter, useListView, type ListFilter, type ListSort } from './useListView'
 import { fmt, fmtDate, labels, t, useLang } from '../i18n'
 
 import { EntryRow, type ExtraField, type Row } from './CategoryRow'
-
-type Ownership = 'all' | 'owned' | 'missing'
-type View = 'creatures' | 'areas'
-const VIEWS: View[] = ['creatures', 'areas']
-/** The sorts that make sense for hunting areas (see `areaOrder`). */
-const AREA_SORTS = ['quick', 'value', 'points', 'name'] as const
-
-/** Hunting areas in `sort`'s order: what's left per hour, most left, shortest trip, or by name.
- * Places with nothing left go after the rest, by name. */
-function areaOrder(sort: Sort): (a: AreaGroup<Row>, b: AreaGroup<Row>) => number {
-  const byPlace = (a: AreaGroup<Row>, b: AreaGroup<Row>) => a.place.localeCompare(b.place)
-  if (sort === 'name') return byPlace
-  return (a, b) => {
-    if ((a.hours == null) !== (b.hours == null)) return a.hours == null ? 1 : -1
-    if (a.hours == null || b.hours == null) return byPlace(a, b)
-    const d =
-      sort === 'points' ? b.gain - a.gain : sort === 'quick' ? a.hours - b.hours : b.gain / b.hours - a.gain / a.hours
-    return d || byPlace(a, b)
-  }
-}
 
 /**
  * Whether a row is under "mine". Bestiary and bosstiary: only what's done (completed / mastered),
@@ -237,6 +214,7 @@ const FACET_LABEL: Record<Metric, string> = labels({
 
 /** Bestiary filter on the Echo Warden / Animus Mastery ('' any). */
 type ExtraFilter = '' | 'echoMissing' | 'echoHave' | 'animusMissing' | 'animusHave'
+const EXTRA_FILTERS = ['echoMissing', 'echoHave', 'animusMissing', 'animusHave'] as const
 
 /** Where a row stands: finished, started (owned without every addon or step, kills
  * recorded, marked in progress), or untouched. */
@@ -249,13 +227,6 @@ export function statusOf(r: Row): Status {
   return 'none'
 }
 
-/** Free account (the entry's `free` flag) or Premium. */
-type Account = 'free' | 'premium'
-/** Outfits and mounts: the regular ones (what the score counts), the store's, or those the player
- * marked out of reach. */
-type Origin = 'regular' | 'store' | 'unobtainable'
-/** Quests: in the game's quest log or not. */
-type LogFilter = 'log' | 'nolog'
 
 function extraMatches(r: Row, f: ExtraFilter): boolean {
   switch (f) {
@@ -388,56 +359,21 @@ export function CategoryPanel({
    * `render(false)` the ones the character has, under the list when no origin is picked. */
   store?: { render: (all: boolean) => ReactNode; count: number }
 }) {
-  const [query, setQuery] = useState('')
-  const deferredQuery = useDeferredValue(query)
   // A character's page opens on what's left, best first.
   const planning = Boolean(character) && !explore
-  const [ownership, setOwnership] = useState<Ownership>(planning ? 'missing' : 'all')
-  // The button sorts first, then the rest (the "More" dropdown).
-  const primary = primarySorts(metric, planning)
-  const sorts = [...primary, ...sortsFor(metric, planning).filter((s) => !primary.includes(s))]
-  const [sort, setSort] = useSortPref<Sort>(
-    `${planning ? 'char' : 'all'}.${metric}`,
-    sorts,
-    planning ? primary[0]! : 'rarest',
-  )
-  // Bestiary with a character: the creatures, or where to hunt them (grouped by hunting area).
-  const [view, setView] = useSortPref<View>('char.bestiary.view', VIEWS, 'creatures')
-  const areaView = planning && metric === 'bestiary' && view === 'areas'
-  const [areaSort, setAreaSort] = useSortPref<Sort>('char.bestiary.areas', AREA_SORTS, 'quick')
-  // The creatures' order (inside each area too, in the areas view).
-  const listSort = areaView ? areaSort : sort
-  // The ASC / DESC button: the order upside down, until another sort is picked.
-  const [flipped, setFlipped] = useState(false)
-  const flip = (d: 'asc' | 'desc'): 'asc' | 'desc' => (flipped ? (d === 'asc' ? 'desc' : 'asc') : d)
   const [resets, setResets] = useCountResets()
-  const [facet, setFacet] = useState<string | null>(null)
-  const [tier, setTier] = useState<Tier | null>(null)
-  /** Bestiary / bosstiary: '' any, 'none' not started, 'unknown', or a step number. */
-  const [stepFilter, setStepFilter] = useState('')
-  const [extraFilter, setExtraFilter] = useState<ExtraFilter>('')
-  const [status, setStatus] = useState<Status | ''>('')
-  const [account, setAccount] = useState<Account | ''>('')
-  const [origin, setOrigin] = useState<Origin | ''>('')
-  const [logFilter, setLogFilter] = useState<LogFilter | ''>('')
-  /** Creatures: weak to an element (takes over 100%), and dropping an item (name contains). */
-  const [weak, setWeak] = useState<CreatureElement | ''>('')
-  const [drops, setDrops] = useState('')
-  const deferredDrops = useDeferredValue(drops)
-  // Combat numbers and loot load only once a filter needs them.
-  const stats = useCreatureStats(isCreatureMetric(metric) && (weak !== '' || drops.trim() !== ''))
-  const [limit, setLimit] = useState(PAGE)
   const [opened, setOpened] = useState<AnyEntry | null>(null)
   // Clicking an entry always opens its details; in edit mode the checkbox marks it.
   const onOpen = (entry: AnyEntry) => setOpened(entry)
   const lang = useLang()
+  const sex: Sex = character?.sex ?? 'male'
 
   const ctx = useMemo(() => {
     const c = rowContext(metric, character)
     if (character && metric === 'outfit') c.otherSide = outfitExclusions(catalog, character).blocked
     return c
   }, [catalog, metric, character])
-  const rows: Row[] = useMemo(
+  const allRows: Row[] = useMemo(
     () => (catalog[metric] as AnyEntry[]).map((entry) => buildRow(catalog, metric, entry, ctx)),
     [catalog, metric, ctx],
   )
@@ -446,15 +382,20 @@ export function CategoryPanel({
     () => (character && planning ? planOf(catalog, metric, character, resets) : new Map<string, PlanItem>()),
     [catalog, metric, character, planning, resets],
   )
-  // Achievements on quest sides the character didn't take (only reachable with a costly reset).
+  // Achievements on quest sides the character didn't take (only reachable with a costly reset):
+  // left out of the plan unless resets count.
   const blocked = useMemo(
     () => (character && metric === 'achievement' ? blockedAchievements(catalog, character.achievement) : new Map()),
     [catalog, metric, character],
   )
+  const rows = useMemo(
+    () => (planning && !resets && blocked.size ? allRows.filter((r) => r.owned || !blocked.has(r.entry.key)) : allRows),
+    [allRows, planning, resets, blocked],
+  )
 
   const facets = useMemo(() => {
     const counts = new Map<string, number>()
-    for (const r of rows) {
+    for (const r of allRows) {
       const f = facetOf(metric, r.entry)
       if (f) counts.set(f, (counts.get(f) ?? 0) + 1)
     }
@@ -468,140 +409,204 @@ export function CategoryPanel({
           : (a: [string, number], b: [string, number]) => b[1] - a[1]
     return [...counts.entries()].sort(order).map(([f]) => f)
     // `lang`: achievement categories are translated.
-  }, [rows, metric, lang])
+  }, [allRows, metric, lang])
 
-  const ownedCount = rows.filter((r) => isMine(metric, r)).length
-  // Outfits without all their addons still count as missing; the other side of a quest choice doesn't.
-  const missingCount = rows.filter((r) => !r.complete && !r.otherSide).length
-
-  const visible = useMemo(() => {
-    const q = deferredQuery.trim().toLowerCase()
-    const list = rows.filter((r) => {
-      if (ownership === 'owned' && !isMine(metric, r)) return false
-      if (ownership === 'missing' && (r.complete || r.otherSide)) return false
-      if (facet && facetOf(metric, r.entry) !== facet) return false
-      if (tier && tierOf(r.pct) !== tier) return false
-      if (stepFilter && stepKey(r) !== stepFilter) return false
-      if (extraFilter && !extraMatches(r, extraFilter)) return false
-      if (status && statusOf(r) !== status) return false
-      if (account && (account === 'free') !== (r.entry.free === true)) return false
-      if (origin && (origin === 'unobtainable') !== (r.unobtainable === true)) return false
-      if (logFilter && (logFilter === 'log') !== ((r.entry as QuestEntry).log === true)) return false
-      if (stats && !creatureMatches(stats[r.entry.key], weak, deferredDrops)) return false
-      if (planning && !r.owned && !resets && blocked.has(r.entry.key)) return false
-      if (q) {
-        const hay =
-          metric === 'achievement'
-            ? `${r.entry.name} ${(r.entry as AchievementEntry).description ?? ''}`
-            : r.entry.name
-        if (!hay.toLowerCase().includes(q)) return false
+  // ---- sorts
+  // The button sorts first, then the rest (the "More" dropdown).
+  const primary = primarySorts(metric, planning)
+  const sortKeys: Sort[] = [...primary, ...sortsFor(metric, planning).filter((s) => !primary.includes(s))]
+  const sortDef = (s: Sort): ListSort<Row> => {
+    const label = sortLabel(s, planning)
+    const dir = naturalDir(s, planning)
+    switch (s) {
+      case 'value':
+      case 'points':
+      case 'quick': {
+        // What's worth doing first, in the plan's order; the rest after, rarest first.
+        const cmp = planCompare(s, metric)
+        const sign = dir === 'desc' ? -1 : 1
+        return {
+          label,
+          dir,
+          compare: (a, b) => sign * cmp(plan.get(a.entry.key)!, plan.get(b.entry.key)!),
+          last: { when: (r) => !plan.has(r.entry.key), compare: byRarity },
+        }
       }
-      return true
-    })
-    if (listSort === 'recent' && character) {
-      // Owned first, newest addition first; the rest by rarity.
-      const when = new Map(list.filter((r) => r.owned).map((r) => [r.entry.key, addedAt(character, metric, r.entry.key)]))
-      list.sort((a, b) => {
-        if (a.owned !== b.owned) return a.owned ? -1 : 1
-        if (a.owned) return when.get(b.entry.key)! - when.get(a.entry.key)! || byRarity(a, b)
-        return byRarity(a, b)
-      })
-    } else if (listSort === 'value' || listSort === 'points' || listSort === 'quick') {
-      // What's worth doing first, in the plan's order; the rest after, rarest first.
-      const cmp = planCompare(listSort, metric)
-      list.sort((a, b) => {
-        const pa = plan.get(a.entry.key)
-        const pb = plan.get(b.entry.key)
-        if (pa && pb) return cmp(pa, pb)
-        if (pa || pb) return pa ? -1 : 1
-        return byRarity(a, b)
-      })
-    } else if (listSort === 'game') list.sort(gameOrder(metric, character?.sex ?? 'male'))
-    else if (listSort === 'grade') list.sort(byGrade)
-    else if (listSort === 'doneFirst' || listSort === 'doneLast') list.sort(byDone(listSort === 'doneFirst'))
-    else if (listSort === 'name') list.sort((a, b) => a.entry.name.localeCompare(b.entry.name))
-    else if (listSort === 'killsLeft') list.sort(byKillsLeft)
-    else if (listSort === 'exp') list.sort((a, b) => expOf(b) - expOf(a) || a.entry.name.localeCompare(b.entry.name))
-    else if (listSort === 'ratio') list.sort((a, b) => ratioOf(b) - ratioOf(a) || a.entry.name.localeCompare(b.entry.name))
-    else if (listSort === 'rarest') list.sort(byRarity)
-    else list.sort((a, b) => -byRarity(a, b))
-    if (flipped) {
-      // The plan's orders keep what's already done after the rest, whichever way they run.
-      if (listSort === 'value' || listSort === 'points' || listSort === 'quick') {
-        const todo = list.filter((r) => plan.has(r.entry.key))
-        return [...todo.reverse(), ...list.filter((r) => !plan.has(r.entry.key))]
+      case 'recent': {
+        // Owned, newest addition first; the rest by rarity.
+        const when = (r: Row) => (character ? addedAt(character, metric, r.entry.key) : 0)
+        return { label, dir, compare: (a, b) => when(a) - when(b), last: { when: (r) => !r.owned, compare: byRarity } }
       }
-      list.reverse()
+      case 'game':
+        return { label, dir, compare: gameOrder(metric, sex) }
+      case 'grade':
+        return { label, dir, compare: (a, b) => gradeOf(a) - gradeOf(b) }
+      case 'doneFirst':
+      case 'doneLast':
+        return { label, dir, compare: byDone(s === 'doneFirst') }
+      case 'name':
+        return { label, dir, compare: byName }
+      case 'killsLeft':
+        // Completed ones last; unknown thresholds after the known.
+        return {
+          label,
+          dir,
+          compare: (a, b) => (a.left ?? 1e12) - (b.left ?? 1e12),
+          last: { when: (r) => r.complete, compare: byName },
+        }
+      case 'exp':
+        return { label, dir, compare: (a, b) => expOf(a) - expOf(b) }
+      case 'ratio':
+        return { label, dir, compare: (a, b) => ratioOf(a) - ratioOf(b) }
+      case 'rarest':
+        return { label, dir, compare: rarity }
+      case 'common':
+        // With a character this is difficulty: the most common (easiest) first.
+        return { label, dir, compare: planning ? (a, b) => -rarity(a, b) : rarity }
     }
-    return list
-  }, [
-    rows,
-    deferredQuery,
-    ownership,
-    facet,
-    tier,
-    stepFilter,
-    extraFilter,
-    status,
-    account,
-    origin,
-    logFilter,
-    stats,
-    weak,
-    deferredDrops,
-    listSort,
-    flipped,
-    metric,
-    character,
-    plan,
-    blocked,
-    resets,
-    planning,
-  ])
-
-  const shown = visible.slice(0, limit)
-  const filtered =
-    Boolean(query.trim()) ||
-    tier != null ||
-    facet != null ||
-    stepFilter !== '' ||
-    extraFilter !== '' ||
-    status !== '' ||
-    account !== '' ||
-    origin !== '' ||
-    logFilter !== '' ||
-    weak !== '' ||
-    drops.trim() !== ''
-  // Each filter's counts, over every row.
-  const tally = <K extends string>(of: (r: Row) => K | null) => {
-    const out = new Map<K, number>()
-    for (const r of rows) {
-      const k = of(r)
-      if (k != null) out.set(k, (out.get(k) ?? 0) + 1)
-    }
-    return out
   }
-  const statusCounts = tally(statusOf)
-  const accountCounts = tally<Account>((r) => (r.entry.free ? 'free' : 'premium'))
-  const hasFree = (accountCounts.get('free') ?? 0) > 0
-  const unobtainableCount = rows.filter((r) => r.unobtainable).length
-  const showOrigin = (metric === 'outfit' || metric === 'mount') && (store != null || unobtainableCount > 0)
-  const logCount = metric === 'quest' ? rows.filter((r) => (r.entry as QuestEntry).log).length : 0
-  const storeView = origin === 'store' && store != null
-  // Hunting areas: the visible creatures grouped by where they live.
-  const areas = useMemo(() => {
-    if (!areaView) return []
-    const list = groupByArea(
-      visible,
-      (r) => (r.entry as BestiaryEntry).loc,
-      (r) => plan.get(r.entry.key),
-    ).sort(areaOrder(areaSort))
-    if (!flipped) return list
-    if (areaSort === 'name') return list.reverse()
-    // Places with nothing left stay last.
-    return [...list.filter((a) => a.hours != null).reverse(), ...list.filter((a) => a.hours == null)]
-  }, [areaView, areaSort, visible, plan, flipped])
+  const sorts = Object.fromEntries(sortKeys.map((s) => [s, sortDef(s)])) as Record<Sort, ListSort<Row>>
+
+  // ---- filters
   const creatureMetric = isCreatureMetric(metric) ? metric : null
+  const unobtainableCount = allRows.filter((r) => r.unobtainable).length
+  const showOrigin = (metric === 'outfit' || metric === 'mount') && (store != null || unobtainableCount > 0)
+  const hasLog = metric === 'quest' && allRows.some((r) => (r.entry as QuestEntry).log)
+  const hasFree = allRows.some((r) => r.entry.free)
+  const hasUnknownStep = creatureMetric != null && allRows.some((r) => r.owned && r.step == null)
+  // Combat numbers and loot: read once loaded (`useCreatureStats` below loads them on demand).
+  // Until then the weakness and loot filters let everything through.
+  const statOf = (r: Row) => creatureStatsNow()?.[r.entry.key]
+  const loaded = () => creatureStatsNow() != null
+  const filters: Record<string, ListFilter<Row>> = {
+    ...(character && {
+      show: {
+        kind: 'show',
+        label: t('filter.show'),
+        initial: planning ? 'missing' : 'all',
+        options: [
+          { value: 'all', label: t('filter.all') },
+          { value: 'owned', label: (n: number) => countLabelled(explore ? t('cat.has') : t('cat.mine'), n) },
+          { value: 'missing', label: (n: number) => countLabelled(t('cat.missing'), n) },
+        ],
+        // Outfits without all their addons still count as missing; the other side of a quest choice doesn't.
+        match: (r: Row, v: string) => (v === 'owned' ? isMine(metric, r) : v === 'missing' ? !r.complete && !r.otherSide : true),
+      },
+      status: {
+        kind: 'choice',
+        label: t('filter.status'),
+        anyLabel: t('filter.all'),
+        options: STATUSES.map((st) => ({ value: st, label: t(`status.${st}`) })),
+        match: (r: Row, v: string) => statusOf(r) === v,
+      },
+    }),
+    ...(hasFree && {
+      account: {
+        kind: 'choice',
+        label: t('filter.account'),
+        anyLabel: t('filter.all'),
+        hint: t('filter.accountHint'),
+        options: (['free', 'premium'] as const).map((a) => ({ value: a, label: t(`acctType.${a}`) })),
+        match: (r: Row, v: string) => (v === 'free') === (r.entry.free === true),
+      },
+    }),
+    ...(showOrigin && {
+      origin: {
+        kind: 'choice',
+        label: t('filter.origin'),
+        anyLabel: t('filter.all'),
+        hint: t('filter.originHint'),
+        options: [
+          { value: 'regular', label: t('origin.regular') },
+          // The store's items aren't rows: picking it shows the store's list instead.
+          ...(store ? [{ value: 'store', label: t('origin.store'), count: store.count }] : []),
+          ...(metric === 'outfit' && character ? [{ value: 'unobtainable', label: t('origin.unobtainable') }] : []),
+        ],
+        match: (r: Row, v: string) => v !== 'store' && (v === 'unobtainable') === (r.unobtainable === true),
+      },
+    }),
+    ...(hasLog && {
+      log: {
+        kind: 'choice',
+        label: t('filter.questLog'),
+        anyLabel: t('filter.all'),
+        hint: t('filter.questLogHint'),
+        options: [
+          { value: 'log', label: t('questLog.in') },
+          { value: 'nolog', label: t('questLog.out') },
+        ],
+        match: (r: Row, v: string) => (v === 'log') === ((r.entry as QuestEntry).log === true),
+      },
+    }),
+    rarity: rarityFilter(t('filter.rarity'), (r: Row) => r.pct),
+    ...(creatureMetric &&
+      character && {
+        step: {
+          kind: 'choice',
+          label: t('cat.step'),
+          // Lowest first, as the Cyclopedia lists them (bosstiary: No Kills … Mastery).
+          options: [
+            { value: 'none', label: creatureMetric === 'bosstiary' ? t('planner.notKilled') : t('cat.notStarted') },
+            ...(hasUnknownStep ? [{ value: 'unknown', label: t('cat.stepUnknown') }] : []),
+            ...STEP_LABEL[creatureMetric].map((label, st) => ({ value: String(st), label })),
+          ],
+          match: (r: Row, v: string) => stepKey(r) === v,
+        },
+      }),
+    ...(ctx.extras && {
+      extras: {
+        kind: 'choice',
+        label: t('cat.extras'),
+        anyLabel: t('filter.all'),
+        options: EXTRA_FILTERS.map((f) => ({ value: f, label: t(`cat.${f}`) })),
+        match: (r: Row, v: string) => extraMatches(r, v as ExtraFilter),
+      },
+    }),
+    ...(creatureMetric && {
+      weak: {
+        kind: 'choice',
+        label: t('filter.weakTo'),
+        anyLabel: t('filter.all'),
+        hint: t('filter.weakToHint'),
+        noCounts: true,
+        options: CREATURE_ELEMENTS.map((el) => ({ value: el, label: t(`element.${el}`) })),
+        match: (r: Row, v: string) => !loaded() || (statOf(r)?.res?.[v as CreatureElement] ?? 0) > 100,
+      },
+      drops: {
+        kind: 'text',
+        label: t('filter.drops'),
+        placeholder: t('filter.dropsHint'),
+        match: (r: Row, q: string) => !loaded() || Boolean(statOf(r)?.loot?.some(([name]) => normalizeLookup(name).includes(q))),
+      },
+    }),
+    ...(facets.length > 1 && {
+      facet: {
+        kind: 'choice',
+        label: FACET_LABEL[metric],
+        anyLabel: t('filter.all'),
+        options: facets.map((f) => ({ value: f, label: f })),
+        match: (r: Row, v: string) => facetOf(metric, r.entry) === v,
+      },
+    }),
+  }
+
+  const list = useListView(rows, {
+    scope: `${planning ? 'char' : 'all'}.${metric}`,
+    sorts,
+    defaultSort: planning ? sortKeys[0]! : 'rarest',
+    primary: primary.length,
+    tieBreak: byName,
+    search: (r) => (metric === 'achievement' ? [r.entry.name, (r.entry as AchievementEntry).description ?? ''] : r.entry.name),
+    filters,
+    page: PAGE,
+  })
+  // Combat numbers and loot load only once a filter needs them.
+  useCreatureStats(creatureMetric != null && (list.value('weak') !== '' || String(list.value('drops')).trim() !== ''))
+  const sort = list.sort.value
+  const visible = list.items
+  const origin = list.value('origin')
+  const storeView = origin === 'store' && store != null
+
   const entryRow = (r: Row, i: number) => (
     <EntryRow
       key={r.entry.key}
@@ -628,314 +633,50 @@ export function CategoryPanel({
       showCount
     />
   )
-  const stepCounts = useMemo(() => {
-    const out = new Map<string, number>()
-    for (const r of rows) out.set(stepKey(r), (out.get(stepKey(r)) ?? 0) + 1)
-    return out
-  }, [rows])
   // Bestiary / bosstiary: also what the visible ones still give, in points.
   const gainLeft = isCreatureMetric(metric) ? visible.reduce((n, r) => n + (plan.get(r.entry.key)?.gain ?? 0), 0) : 0
-  const countLabel = [
-    `${fmt(visible.length)} ${visible.length === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}`,
-    gainLeft ? `+${fmt(gainLeft)} ${metric === 'bestiary' ? t('sectionUnit.charm') : t('sectionUnit.boss')}` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ')
-  const sex: Sex = character?.sex ?? 'male'
+  const countLabel = (n: number) =>
+    [
+      `${fmt(n)} ${n === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}`,
+      gainLeft ? `+${fmt(gainLeft)} ${metric === 'bestiary' ? t('sectionUnit.charm') : t('sectionUnit.boss')}` : null,
+    ]
+      .filter(Boolean)
+      .join(' · ')
 
   return (
     <div>
-      <ListFilters
+      <ListBar
+        list={list}
         search={{
-          value: query,
-          onChange: (v) => {
-            setQuery(v)
-            setLimit(PAGE)
-          },
           label: t('cat.search', { what: METRIC_LABEL[metric] }),
           placeholder: t('cat.searchN', {
             n: catalog[metric].length,
             what: METRIC_LABEL[metric].toLowerCase(),
           }),
         }}
-        actions={actions}
-        sort={
-          areaView ? (
-            <SortControl
-              value={areaSort}
-              onChange={(v) => {
-                setAreaSort(v)
-                setFlipped(false)
-              }}
-              dir={flip(naturalDir(areaSort, true))}
-              onFlip={() => setFlipped((f) => !f)}
-              primary={AREA_SORTS.length}
-              options={AREA_SORTS.map((s) => ({
-                value: s,
-                label: sortLabel(s),
-              }))}
-            />
-          ) : (
-            <SortControl
-              value={sort}
-              onChange={(v) => {
-                setSort(v)
-                setFlipped(false)
-              }}
-              dir={flip(naturalDir(sort, planning))}
-              onFlip={() => setFlipped((f) => !f)}
-              primary={primary.length}
-              options={sorts.map((s) => ({
-                value: s,
-                label: sortLabel(s, planning),
-              }))}
-            />
-          )
-        }
-        view={
-          planning &&
-          metric === 'bestiary' && (
-            <Segmented
-              label={t('cat.view')}
-              value={view}
-              onChange={(v) => {
-                setView(v)
-                setLimit(PAGE)
-              }}
-              options={[
-                { value: 'creatures', label: t('cat.viewCreatures') },
-                { value: 'areas', label: t('cat.viewAreas') },
-              ]}
-            />
-          )
-        }
-        show={
-          character && (
-            <Segmented
-              label={t('filter.show')}
-              value={ownership}
-              onChange={(v) => {
-                setOwnership(v)
-                setLimit(PAGE)
-              }}
-              options={[
-                { value: 'all', label: t('filter.all') },
-                {
-                  value: 'owned',
-                  label: (
-                    <>
-                      {explore ? t('cat.has') : t('cat.mine')}
-                      <span className="count">{ownedCount}</span>
-                    </>
-                  ),
-                },
-                {
-                  value: 'missing',
-                  label: (
-                    <>
-                      {t('cat.missing')}
-                      <span className="count">{missingCount}</span>
-                    </>
-                  ),
-                },
-              ]}
-            />
-          )
-        }
-        filters={
+        actions={
           <>
-            {character && (
-              <FilterSelect
-                label={t('filter.status')}
-                value={status}
-                anyLabel={t('filter.all')}
-                onChange={(v) => {
-                  setStatus(v)
-                  setLimit(PAGE)
-                }}
-                options={STATUSES.map((s) => ({ value: s, label: t(`status.${s}`), count: statusCounts.get(s) ?? 0 }))}
-              />
-            )}
-            {hasFree && (
-              <FilterSelect
-                label={t('filter.account')}
-                value={account}
-                anyLabel={t('filter.all')}
-                hint={t('filter.accountHint')}
-                onChange={(v) => {
-                  setAccount(v)
-                  setLimit(PAGE)
-                }}
-                options={(['free', 'premium'] as const).map((a) => ({
-                  value: a,
-                  label: t(`acctType.${a}`),
-                  count: accountCounts.get(a) ?? 0,
-                }))}
-              />
-            )}
-            {showOrigin && (
-              <FilterSelect
-                label={t('filter.origin')}
-                value={origin}
-                anyLabel={t('filter.all')}
-                hint={t('filter.originHint')}
-                onChange={(v) => {
-                  setOrigin(v)
-                  setLimit(PAGE)
-                }}
-                options={[
-                  { value: 'regular' as const, label: t('origin.regular'), count: rows.length - unobtainableCount },
-                  ...(store ? [{ value: 'store' as const, label: t('origin.store'), count: store.count }] : []),
-                  ...(metric === 'outfit' && character
-                    ? [{ value: 'unobtainable' as const, label: t('origin.unobtainable'), count: unobtainableCount }]
-                    : []),
-                ]}
-              />
-            )}
-            {logCount > 0 && (
-              <FilterSelect
-                label={t('filter.questLog')}
-                value={logFilter}
-                anyLabel={t('filter.all')}
-                hint={t('filter.questLogHint')}
-                onChange={(v) => {
-                  setLogFilter(v)
-                  setLimit(PAGE)
-                }}
-                options={[
-                  { value: 'log' as const, label: t('questLog.in'), count: logCount },
-                  { value: 'nolog' as const, label: t('questLog.out'), count: rows.length - logCount },
-                ]}
-              />
-            )}
-            <RarityFilter
-              value={tier ?? ''}
-              onChange={(v) => {
-                setTier(v || null)
-                setLimit(PAGE)
-              }}
-              pcts={rows.map((r) => r.pct)}
-            />
-            {creatureMetric && character && (
-              <FilterSelect
-                label={t('cat.step')}
-                value={stepFilter}
-                onChange={(v) => {
-                  setStepFilter(v)
-                  setLimit(PAGE)
-                }}
-                // Lowest first, as the Cyclopedia lists them (bosstiary: No Kills … Mastery).
-                options={[
-                  {
-                    value: 'none',
-                    label: creatureMetric === 'bosstiary' ? t('planner.notKilled') : t('cat.notStarted'),
-                    count: stepCounts.get('none') ?? 0,
-                    disabled: false,
-                  },
-                  ...(stepCounts.get('unknown')
-                    ? [
-                        {
-                          value: 'unknown',
-                          label: t('cat.stepUnknown'),
-                          count: stepCounts.get('unknown')!,
-                        },
-                      ]
-                    : []),
-                  ...STEP_LABEL[creatureMetric].map((label, st) => ({
-                    value: String(st),
-                    label,
-                    count: stepCounts.get(String(st)) ?? 0,
-                  })),
-                ]}
-              />
-            )}
-            {ctx.extras && (
-              <FilterSelect
-                label={t('cat.extras')}
-                value={extraFilter}
-                anyLabel={t('filter.all')}
-                onChange={(v) => {
-                  setExtraFilter(v as ExtraFilter)
-                  setLimit(PAGE)
-                }}
-                options={(['echoMissing', 'echoHave', 'animusMissing', 'animusHave'] as const).map((f) => ({
-                  value: f,
-                  label: t(`cat.${f}`),
-                  count: rows.filter((r) => extraMatches(r, f)).length,
-                }))}
-              />
-            )}
-            {creatureMetric && (
-              <FilterSelect
-                label={t('filter.weakTo')}
-                value={weak}
-                anyLabel={t('filter.all')}
-                hint={t('filter.weakToHint')}
-                onChange={(v) => {
-                  setWeak(v)
-                  setLimit(PAGE)
-                }}
-                options={CREATURE_ELEMENTS.map((el) => ({ value: el, label: t(`element.${el}`) }))}
-              />
-            )}
-            {creatureMetric && (
-              <label className="filter-select filter-text">
-                <span>{t('filter.drops')}</span>
-                <input
-                  type="search"
-                  value={drops}
-                  placeholder={t('filter.dropsHint')}
-                  onChange={(e) => {
-                    setDrops(e.target.value)
-                    setLimit(PAGE)
-                  }}
-                />
-              </label>
-            )}
-            {facets.length > 1 && (
-              <FilterSelect
-                label={FACET_LABEL[metric]}
-                value={facet ?? ''}
-                anyLabel={t('filter.all')}
-                onChange={(v) => {
-                  setFacet(v || null)
-                  setLimit(PAGE)
-                }}
-                options={facets.map((f) => ({ value: f, label: f }))}
-              />
-            )}
-            {planning && metric === 'achievement' && (
-              <FilterCheck
-                label={t('planner.countResets')}
-                checked={resets}
-                count={blocked.size}
-                hint={`${t('planner.resetsHelp')}${blocked.size ? ` ${t('planner.resetsHidden', { n: blocked.size })}` : ''}`}
-                onChange={(on) => {
-                  setResets(on)
-                  setLimit(PAGE)
-                }}
-              />
+            {actions}
+            {/* Where to hunt: the map's Bestiary tool (points and time per subarea). */}
+            {character && metric === 'bestiary' && (
+              <MapLink to={{ ch: character.id, tab: 'bestiary' }} className="btn">
+                {t('map.bestiaryOnMap')}
+              </MapLink>
             )}
           </>
         }
         count={countLabel}
-        onClear={
-          filtered
-            ? () => {
-                setQuery('')
-                setTier(null)
-                setFacet(null)
-                setStepFilter('')
-                setExtraFilter('')
-                setStatus('')
-                setAccount('')
-                setOrigin('')
-                setLogFilter('')
-                setWeak('')
-                setDrops('')
-                setLimit(PAGE)
-              }
-            : undefined
+        settings={
+          planning &&
+          metric === 'achievement' && (
+            <FilterCheck
+              label={t('planner.countResets')}
+              checked={resets}
+              count={blocked.size}
+              hint={`${t('planner.resetsHelp')}${blocked.size ? ` ${t('planner.resetsHidden', { n: blocked.size })}` : ''}`}
+              onChange={setResets}
+            />
+          )
         }
       />
 
@@ -946,7 +687,7 @@ export function CategoryPanel({
           <div className="empty">
             <h3>{t('cat.nothingHere')}</h3>
             <p>
-              {ownership === 'owned' && !query
+              {list.value('show') === 'owned' && !list.query
                 ? editable
                   ? t('cat.noneMarked', {
                       what: METRIC_LABEL[metric].toLowerCase(),
@@ -958,57 +699,22 @@ export function CategoryPanel({
             </p>
           </div>
         </div>
-      ) : areaView ? (
-        <div className="area-groups">
-          {character && metric === 'bestiary' && (
-            <p className="area-groups-map">
-              <MapLink to={{ ch: character.id, tab: 'bestiary' }} className="btn btn-sm">
-                {t('map.bestiaryOnMap')}
-              </MapLink>
-            </p>
-          )}
-          {areas.slice(0, limit).map((a) => (
-            <details key={a.place} className="area-group card">
-              <summary>
-                <div className="grow" style={{ minWidth: 0 }}>
-                  <div className="plan-name">
-                    <b>{a.place}</b>
-                    <span className="tag">{t('planner.creatures', { n: a.rows.length })}</span>
-                  </div>
-                  <div className="plan-meta">
-                    {a.hours != null ? `${t('planner.hunting', { time: formatHours(a.hours) })} · ` : ''}
-                    {a.rows.map((r) => r.entry.name).join(', ')}
-                  </div>
-                  <PlaceMapLink place={a.place} />
-                </div>
-                {a.gain > 0 && <span className="gain">+{fmt(a.gain)}</span>}
-              </summary>
-              <div className="list" role="list">
-                {a.rows.map((r, i) => entryRow(r, i))}
-              </div>
-            </details>
-          ))}
-        </div>
       ) : (
         <div className="list" role="list">
-          {shown.map((r, i) => entryRow(r, i))}
+          {list.shown.map((r, i) => entryRow(r, i))}
         </div>
       )}
-      {!storeView && (areaView ? areas.length : visible.length) > limit && (
+      {!storeView && list.more > 0 && (
         <div className="list-more">
-          <button type="button" className="btn btn-sm" onClick={() => setLimit((l) => l + PAGE * 2)}>
-            {t('planner.showMore', {
-              n: (areaView ? areas.length : visible.length) - limit,
-            })}
+          <button type="button" className="btn btn-sm" onClick={list.showMore}>
+            {t('planner.showMore', { n: list.more })}
           </button>
         </div>
       )}
       <p className="muted small" style={{ marginTop: 10 }}>
-        {areaView
-          ? `${t('planner.byAreaHelp')} `
-          : sort === 'value' || sort === 'points' || sort === 'quick' || (planning && sort === 'common')
-            ? `${isCreatureMetric(metric) ? t('planner.bestValueHelp') : (SORT_HELP[metric] ?? '')} `
-            : ''}
+        {sort === 'value' || sort === 'points' || sort === 'quick' || (planning && sort === 'common')
+          ? `${isCreatureMetric(metric) ? t('planner.bestValueHelp') : (SORT_HELP[metric] ?? '')} `
+          : ''}
         {editable ? t('cat.editHint') : t('cat.viewHint')}
       </p>
       {store && origin === '' && <div style={{ marginTop: 12 }}>{store.render(false)}</div>}
@@ -1030,24 +736,21 @@ function stepKey(r: Row): string {
   return r.step == null ? 'unknown' : String(r.step)
 }
 
-/** Kills still needed first; unknown thresholds and completed ones last. */
-function byKillsLeft(a: Row, b: Row): number {
-  const la = a.complete ? Infinity : (a.left ?? 1e12)
-  const lb = b.complete ? Infinity : (b.left ?? 1e12)
-  return la - lb || a.entry.name.localeCompare(b.entry.name)
-}
+const byName = (a: Row, b: Row) => a.entry.name.localeCompare(b.entry.name)
+/** Rarer first; nobody-has-it (no share known) before the rest. Ties are left to the list's tie-break. */
+const rarity = (a: Row, b: Row) => (a.pct == null || b.pct == null ? (a.pct == null ? -1 : 0) + (b.pct == null ? 1 : 0) : a.pct - b.pct)
+const gradeOf = (r: Row) => (r.entry as AchievementEntry).grade ?? 0
+/** A show option's label with its count. */
+const countLabelled = (label: string, n: number) => (
+  <>
+    {label}
+    <span className="count">{fmt(n)}</span>
+  </>
+)
 
 const expOf = (r: Row) => (r.entry as BestiaryEntry).exp ?? -1
 /** Experience per hit point: how fast a creature levels you for the damage it takes. */
 const ratioOf = (r: Row) => {
   const e = r.entry as BestiaryEntry
   return e.exp != null && e.hp ? e.exp / e.hp : -1
-}
-
-/** Whether a creature passes the weakness and loot filters (unknown stats pass neither). */
-function creatureMatches(s: CreatureStatsMap[string] | undefined, weak: CreatureElement | '', drops: string): boolean {
-  if (weak && !((s?.res?.[weak] ?? 0) > 100)) return false
-  const q = drops.trim().toLowerCase()
-  if (q && !s?.loot?.some(([name]) => name.toLowerCase().includes(q))) return false
-  return true
 }

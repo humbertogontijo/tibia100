@@ -1,32 +1,24 @@
 /**
  * The head of every map tool (bestiary, NPCs, Echo Wardens, exiva), so they all read
  * the same: a title with an optional count, actions and an "i" for the explanation, then one row
- * with the sort and a "Filters" menu of on / off switches (its button counts the ones on). Labels
+ * with the sort and the Filters panel (the same button and chips as every list's `ListBar`). Labels
  * stay short; anything longer goes in `info` or a switch's `hint` (its hover text).
  */
 import type { ReactNode } from 'react'
 import { InfoTip } from '../InfoTip'
-import { IconSliders } from '../icons'
-import { Popover } from '../Popover'
-import { FilterCheck, SortControl, type Choice } from '../ListControls'
-import { useT } from '../../i18n'
+import { ActiveFilters, FilterCheck, FiltersButton, SortControl } from '../ListControls'
+import type { ListView } from '../useListView'
 
+/** A display switch of the map's own (e.g. creature looks): it sits in the Filters panel, but isn't a filter. */
 export type ToolToggle = { label: string; on: boolean; onChange: (on: boolean) => void; hint?: string }
-export type ToolSort<S extends string> = {
-  value: S
-  options: Choice<S>[]
-  onChange: (v: S) => void
-  dir?: 'asc' | 'desc'
-  onFlip?: () => void
-}
 
-export function ToolBar<S extends string>({
+export function ToolBar<T, S extends string>({
   title,
   count,
   actions,
   info,
-  sort,
-  toggles,
+  list,
+  display,
 }: {
   title: ReactNode
   /** A short tally beside the title ("12 subareas"). */
@@ -35,11 +27,11 @@ export function ToolBar<S extends string>({
   actions?: ReactNode
   /** The explanation behind the "i". */
   info?: ReactNode
-  sort?: ToolSort<S>
-  toggles?: ToolToggle[]
+  /** The list's sort and filters (see `useListView`); its search is the tool's own box. */
+  list?: ListView<T, S>
+  display?: ToolToggle
 }) {
-  const t = useT()
-  const on = toggles?.filter((x) => x.on).length ?? 0
+  const panel = list?.filters.some((f) => f.def.kind !== 'show') || display
   return (
     <div className="tool-bar">
       <div className="tool-bar-head">
@@ -50,29 +42,19 @@ export function ToolBar<S extends string>({
           {info && <InfoTip>{info}</InfoTip>}
         </span>
       </div>
-      {(sort || toggles?.length) && (
+      {list && (
         <div className="tool-bar-controls">
-          {sort && <SortControl value={sort.value} options={sort.options} onChange={sort.onChange} dir={sort.dir} onFlip={sort.onFlip} />}
-          {toggles && toggles.length > 0 && (
-            <Popover
-              className="tool-filters"
-              buttonClass={`btn btn-sm tool-filters-btn${on ? ' on' : ''}`}
-              label={t('common.filters')}
-              button={
-                <>
-                  <IconSliders />
-                  {t('common.filters')}
-                  {on > 0 && <span className="tool-filters-n">{on}</span>}
-                </>
-              }
-            >
-              {toggles.map((x) => (
-                <FilterCheck key={x.label} label={x.label} checked={x.on} onChange={x.onChange} hint={x.hint} />
-              ))}
-            </Popover>
+          <SortControl {...list.sort} />
+          {panel && (
+            <FiltersButton
+              list={list}
+              small
+              settings={display && <FilterCheck label={display.label} checked={display.on} onChange={display.onChange} hint={display.hint} />}
+            />
           )}
         </div>
       )}
+      {list?.active && <ActiveFilters list={list} />}
     </div>
   )
 }

@@ -1,22 +1,29 @@
-import { useMemo, useState } from 'react'
-import { normalizeLookup, titlePct, type Catalog } from '../data/catalog'
+import { useMemo } from 'react'
+import { titlePct, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { ownedTitles, titleName } from '../lib/titles'
-import { tierOf, type Tier } from '../lib/rarity'
 import { IconCrown } from './icons'
-import { CheckButton, RarityCell, Segmented } from './ui'
+import { CheckButton, RarityCell } from './ui'
 import { ListRow } from './ListRow'
 import { labels, tr, useT } from '../i18n'
-import { FilterSelect, ListFilters, RarityFilter, SortControl } from './ListControls'
+import { ListBar } from './ListControls'
+import { rarityFilter, useListView, type ListSort } from './useListView'
 import { titleOrder } from '../lib/gameOrder'
-import { useSortPref } from '../data/prefs'
 
-type Filter = 'all' | 'have' | 'missing'
 /** `value` and `points` are the buttons every category has: titles give no points, so value is how
  * common a title is and the prize how rare. */
 type Sort = 'value' | 'points' | 'game' | 'rarest' | 'common' | 'name'
-/** Titles: permanent ones, or the ones that can be lost (the game's title filters). */
-type Kept = '' | 'permanent' | 'temporary'
+type Row = {
+  key: string
+  name: string
+  on: boolean
+  text: string
+  tags: (string | null)[]
+  pct: number | null
+  /** Permanent, or can be lost (the game's title filters). */
+  permanent: boolean | null
+}
+const byName = (a: Row, b: Row) => a.name.localeCompare(b.name)
 
 const SORT_LABEL: Record<Sort, string> = labels({
   value: 'sort.value',
@@ -45,22 +52,11 @@ export function TitlesPanel({
   editable?: boolean
   onToggle?: (key: string, on: boolean) => void
 }) {
-  // A character's page opens on what's left.
-  const [filter, setFilter] = useState<Filter>(character ? 'missing' : 'all')
-  // The same buttons as every category (see CategoryPanel's `primarySorts`); the rest sit under More.
-  const sorts: Sort[] = character ? ['common', 'value', 'points', 'game', 'name'] : ['rarest', 'game', 'name', 'common']
-  const [flipped, setFlipped] = useState(false)
-  const [sort, setSort] = useSortPref<Sort>(`${character ? 'char' : 'all'}.titles`, sorts, character ? 'common' : 'rarest')
-  const [kept, setKept] = useState<Kept>('')
-  const [tier, setTier] = useState<Tier | null>(null)
-  const [query, setQuery] = useState('')
-  const [limit, setLimit] = useState(PAGE)
-  const owned = useMemo(() => (character ? ownedTitles(catalog, character) : new Set<string>()), [catalog, character])
-  const q = normalizeLookup(query)
-  const sex = { sex: character?.sex ?? 'male' }
   const t = useT()
+  const owned = useMemo(() => (character ? ownedTitles(catalog, character) : new Set<string>()), [catalog, character])
+  const sex = { sex: character?.sex ?? 'male' }
 
-  const rows = catalog.title.map((e) => ({
+  const rows: Row[] = catalog.title.map((e) => ({
     key: e.key,
     name: titleName(e, sex),
     on: owned.has(e.key),
@@ -69,114 +65,72 @@ export function TitlesPanel({
     pct: titlePct(catalog, e),
     permanent: e.permanent as boolean | null,
   }))
-  const visible = rows
-    .filter(
-      (r) =>
-        (filter === 'all' || (filter === 'have') === r.on) &&
-        (!tier || tierOf(r.pct) === tier) &&
-        (!kept || r.permanent === (kept === 'permanent')) &&
-        (!q || normalizeLookup(r.name).includes(q) || normalizeLookup(r.text).includes(q)),
-    )
-    .sort((a, b) => {
-      if (sort === 'game') return titleOrder(a, b)
-      if (sort !== 'name') {
-        const d = (a.pct ?? 0) - (b.pct ?? 0)
-        if (d) return sort === 'rarest' || sort === 'points' ? d : -d
-      }
-      return a.name.localeCompare(b.name)
-    })
-  if (flipped) visible.reverse()
-  const desc = sort === 'value' || sort === 'points' || (sort === 'common' && !character)
-  const dir = desc !== flipped ? 'desc' : 'asc'
-  const have = rows.filter((r) => r.on).length
-  const ranked = !character && (sort === 'rarest' || sort === 'common')
-  const keptCount = (p: boolean) => rows.filter((r) => r.permanent === p).length
 
-  const countLabel = t('planner.titlesN', { n: visible.length })
-  const filtered = Boolean(query.trim()) || filter !== 'all' || tier != null || kept !== ''
+  // Lower `pct` is rarer. The same buttons as every category (see CategoryPanel's `primarySorts`);
+  // the rest sit under More.
+  const rarer = (a: Row, b: Row) => (a.pct ?? 0) - (b.pct ?? 0)
+  const commoner = (a: Row, b: Row) => -rarer(a, b)
+  const game = { label: SORT_LABEL.game, compare: titleOrder, dir: 'asc' as const }
+  const name = { label: SORT_LABEL.name, compare: byName, dir: 'asc' as const }
+  const sorts: Record<string, ListSort<Row>> = character
+    ? {
+        common: { label: t('sort.difficulty'), compare: commoner, dir: 'asc' },
+        value: { label: SORT_LABEL.value, compare: rarer, dir: 'desc' },
+        points: { label: SORT_LABEL.points, compare: commoner, dir: 'desc' },
+        game,
+        name,
+      }
+    : {
+        rarest: { label: t('sort.rarity'), compare: rarer, dir: 'asc' },
+        game,
+        name,
+        common: { label: SORT_LABEL.common, compare: rarer, dir: 'desc' },
+      }
+
+  const list = useListView(rows, {
+    scope: `${character ? 'char' : 'all'}.titles`,
+    sorts,
+    defaultSort: character ? 'common' : 'rarest',
+    primary: character ? 4 : 3,
+    tieBreak: byName,
+    search: (r) => [r.name, r.text],
+    page: PAGE,
+    filters: {
+      // A character's page opens on what's left.
+      ...(character && {
+        show: {
+          kind: 'show',
+          label: t('filter.show'),
+          initial: 'missing',
+          options: [
+            { value: 'all', label: t('filter.all') },
+            { value: 'have', label: (n: number) => t('filter.have', { n }) },
+            { value: 'missing', label: (n: number) => t('filter.missing', { n }) },
+          ],
+          match: (r: Row, v: string) => v === 'all' || (v === 'have') === r.on,
+        },
+      }),
+      rarity: rarityFilter(t('filter.rarity'), (r: Row) => r.pct),
+      kept: {
+        kind: 'choice',
+        label: t('facet.type'),
+        anyLabel: t('filter.all'),
+        options: [
+          { value: 'permanent', label: t('filter.permanent') },
+          { value: 'temporary', label: t('filter.temporary') },
+        ],
+        match: (r, v) => r.permanent === (v === 'permanent'),
+      },
+    },
+  })
+  const ranked = !character && (list.sort.value === 'rarest' || list.sort.value === 'common')
 
   return (
     <div className="stack gap-12">
-      <ListFilters
-        search={{
-          value: query,
-          onChange: (v) => {
-            setQuery(v)
-            setLimit(PAGE)
-          },
-          label: t('titles.searchTitles', { n: rows.length }),
-          placeholder: t('titles.searchTitles', { n: rows.length }),
-        }}
-        sort={
-          <SortControl
-            value={sort}
-            onChange={(v) => {
-              setSort(v)
-              setFlipped(false)
-            }}
-            primary={character ? 4 : 3}
-            dir={dir}
-            onFlip={() => setFlipped((f) => !f)}
-            options={sorts.map((s) => ({
-              value: s,
-              label: character && s === 'common' ? t('sort.difficulty') : !character && s === 'rarest' ? t('sort.rarity') : SORT_LABEL[s],
-            }))}
-          />
-        }
-        show={
-          character && (
-            <Segmented
-              label={t('filter.show')}
-              value={filter}
-              onChange={(f) => {
-                setFilter(f)
-                setLimit(PAGE)
-              }}
-              options={[
-                { value: 'all', label: t('filter.all') },
-                { value: 'have', label: t('filter.have', { n: have }) },
-                { value: 'missing', label: t('filter.missing', { n: rows.length - have }) },
-              ]}
-            />
-          )
-        }
-        filters={
-          <>
-              <RarityFilter
-                value={tier ?? ''}
-                onChange={(v) => {
-                  setTier(v || null)
-                  setLimit(PAGE)
-                }}
-                pcts={rows.map((r) => r.pct)}
-              />
-              <FilterSelect
-                  label={t('facet.type')}
-                  value={kept}
-                  anyLabel={t('filter.all')}
-                  onChange={(v) => {
-                    setKept(v)
-                    setLimit(PAGE)
-                  }}
-                  options={[
-                    { value: 'permanent', label: t('filter.permanent'), count: keptCount(true) },
-                    { value: 'temporary', label: t('filter.temporary'), count: keptCount(false) },
-                  ]}
-                />
-          </>
-        }
-        count={countLabel}
-        onClear={
-          filtered
-            ? () => {
-                setQuery('')
-                setFilter('all')
-                setTier(null)
-                setKept('')
-                setLimit(PAGE)
-              }
-            : undefined
-        }
+      <ListBar
+        list={list}
+        search={{ label: t('titles.searchTitles', { n: rows.length }), placeholder: t('titles.searchTitles', { n: rows.length }) }}
+        count={(n) => t('planner.titlesN', { n })}
       />
       {character?.profile?.titles != null && (
         <p className="small">
@@ -190,7 +144,7 @@ export function TitlesPanel({
         </p>
       )}
       <ul className="plan-list card">
-        {visible.slice(0, limit).map((r, i) => (
+        {list.shown.map((r, i) => (
           <ListRow
             key={r.key}
             rank={ranked ? i + 1 : undefined}
@@ -213,11 +167,11 @@ export function TitlesPanel({
             onOpen={null}
           />
         ))}
-        {!visible.length && <li className="plan-row muted">{t('filter.nothingMatches')}</li>}
+        {!list.items.length && <li className="plan-row muted">{t('filter.nothingMatches')}</li>}
       </ul>
-      {visible.length > limit && (
-        <button type="button" className="btn btn-sm" style={{ alignSelf: 'center' }} onClick={() => setLimit((l) => l + PAGE * 2)}>
-          {t('planner.showMore', { n: visible.length - limit })}
+      {list.more > 0 && (
+        <button type="button" className="btn btn-sm" style={{ alignSelf: 'center' }} onClick={list.showMore}>
+          {t('planner.showMore', { n: list.more })}
         </button>
       )}
     </div>

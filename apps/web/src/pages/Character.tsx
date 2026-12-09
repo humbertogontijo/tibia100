@@ -1,14 +1,16 @@
-import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { CharacterCollections } from '../components/CharacterCollections'
 import { CharacterView } from '../components/CharacterView'
 import { localRef } from '../data/lookedUp'
-import { IconCompare, IconSun, IconMore, IconExport, IconTrash, IconWrench } from '../components/icons'
+import { IconCompare, IconMore, IconExport, IconTrash } from '../components/icons'
 import { Dialog, Menu, useToast } from '../components/ui'
 import { useCatalogState } from '../data/CatalogProvider'
 import {
+  defaultCharacter,
   deleteCharacter,
   PROFILE_MAX_AGE_MS,
+  rememberLastCharacter,
   saveCharacter,
   updateCharacter,
   useCharacter,
@@ -56,15 +58,34 @@ import { decodeShare, savedCopyOf, saveShared } from '../lib/share'
 import { ExportCharacterDialog } from '../components/CharacterTransfer'
 import { tr, useT } from '../i18n'
 
+export function CharacterRedirect() {
+  const characters = useCharacters()
+  const target = defaultCharacter(characters)
+  return <Navigate to={target ? `/c/${target.id}` : '/add'} replace />
+}
+
 export function CharacterPage() {
   const { id } = useParams()
   const character = useCharacter(id)
+  const allCharacters = useCharacters()
+  const switchList = useMemo(
+    () =>
+      [...allCharacters].sort((a, b) => {
+        const aShared = a.source.kind === 'shared' ? 1 : 0
+        const bShared = b.source.kind === 'shared' ? 1 : 0
+        return aShared - bShared || b.updatedAt.localeCompare(a.updatedAt)
+      }),
+    [allCharacters],
+  )
   const { catalog } = useCatalogState()
   const navigate = useNavigate()
   const toast = useToast()
   const [dialog, setDialog] = useState<'export' | 'delete' | null>(null)
   const t = useT()
   useProfileRefresh(character)
+  useEffect(() => {
+    if (character) rememberLastCharacter(character.id)
+  }, [character?.id])
 
   if (!character) {
     return (
@@ -86,6 +107,8 @@ export function CharacterPage() {
       <CharacterView
         catalog={catalog}
         character={character}
+        characters={switchList}
+        onSelectCharacter={(c) => navigate(`/c/${c.id}`)}
         editable={editable}
         onChange={(next) => saveCharacter(next)}
         afterSummary={<CharacterCollections catalog={catalog} character={character} canCreate={editable} />}
@@ -98,6 +121,14 @@ export function CharacterPage() {
         }
         headerActions={
           <>
+            <Link to={`/compare?a=${localRef(character.id)}`} className="btn">
+              <IconCompare /> <span className="btn-label">{t('nav.compare')}</span>
+            </Link>
+            {editable && (
+              <button type="button" className="btn" onClick={() => setDialog('export')}>
+                <IconExport /> <span className="btn-label">{t('share.export')}</span>
+              </button>
+            )}
             <Menu
               trigger={(toggle) => (
                 <button type="button" className="btn btn-icon" aria-label={t('char.more')} title={t('char.more')} onClick={toggle}>
@@ -105,23 +136,6 @@ export function CharacterPage() {
                 </button>
               )}
             >
-              <Link to={`/compare?a=${localRef(character.id)}`} role="menuitem" className="menu-link">
-                <IconCompare /> {t('nav.compare')}
-              </Link>
-              <Link to={`/tools/charms?ch=${character.id}`} role="menuitem" className="menu-link">
-                <IconWrench /> {t('nav.tools')}
-              </Link>
-              {editable && (
-                <Link to={`/today?char=${character.id}`} role="menuitem" className="menu-link">
-                  <IconSun /> {t('brief.title')}
-                </Link>
-              )}
-              {editable && (
-                <button type="button" role="menuitem" onClick={() => setDialog('export')}>
-                  <IconExport /> {t('share.export')}
-                </button>
-              )}
-              <div className="menu-sep" />
               <button type="button" role="menuitem" className="danger" onClick={() => setDialog('delete')}>
                 <IconTrash /> {editable ? t('char.delete') : t('char.removeFromList')}
               </button>

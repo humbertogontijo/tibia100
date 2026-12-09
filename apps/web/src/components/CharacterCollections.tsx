@@ -1,6 +1,6 @@
 /**
  * A character's collections at a glance: each one linked to it, closest to done first, with its
- * progress. Shown on the character's page and in the daily brief.
+ * progress. Shown on the character's page.
  */
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'

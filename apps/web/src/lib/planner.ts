@@ -277,49 +277,6 @@ export function byValue(a: PlanItem, b: PlanItem): number {
 
 export type HuntingArea = { place: string; items: PlanItem[]; gain: number; hours: number }
 
-/** A place and the listed creatures that live there, with what's left to gain on one trip. */
-export type AreaGroup<R> = {
-  place: string
-  rows: R[]
-  /** What's left to gain there (0 when nothing is). */
-  gain: number
-  /** Rough hours for one trip finishing what's left; null when nothing is. */
-  hours: number | null
-}
-
-/**
- * Rows grouped by every place TibiaWiki lists for them (a creature can show up under several),
- * keeping their order; places with fewer than `min` rows are left out. Gain and hours count what's
- * left there as one trip; very rare creatures don't count, you can't plan a trip around them.
- */
-export function groupByArea<R>(
-  rows: R[],
-  locOf: (r: R) => string[] | undefined,
-  planOf: (r: R) => PlanItem | undefined,
-  min = 2,
-): AreaGroup<R>[] {
-  const by = new Map<string, R[]>()
-  for (const r of rows)
-    for (const place of locOf(r) ?? []) {
-      const list = by.get(place) ?? []
-      list.push(r)
-      by.set(place, list)
-    }
-  return [...by]
-    .filter(([, list]) => list.length >= min)
-    .map(([place, list]) => {
-      const left = list.map(planOf).filter((i): i is PlanItem => i != null && !i.veryRare)
-      return {
-        place,
-        rows: list,
-        gain: left.reduce((n, i) => n + i.gain, 0),
-        hours: left.length
-          ? TRAVEL_HOURS + left.reduce((n, i) => n + Math.max(0, (i.hours ?? 0) - TRAVEL_HOURS), 0)
-          : null,
-      }
-    })
-}
-
 /**
  * "If I go to X, what can I finish there?": unfinished creatures grouped by every place TibiaWiki
  * lists for them (a creature can show up under several places), one trip per place, best points per

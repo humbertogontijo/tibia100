@@ -7,17 +7,18 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { anchorOf, areaNameOf, inBox, subareaById, type AreasFile, type MapSubarea, type TileBox } from '../../data/areas'
 import { creatureName, creatureOf, type Catalog } from '../../data/catalog'
-import { useFlippableSort } from '../../data/prefs'
-import { subareaPoints } from '../../lib/mapProgress'
+import { subareaHunts } from '../../lib/mapProgress'
+import { formatHours } from '../../lib/planner'
 import { CreatureArt } from '../LookSprite'
 import { SearchCombo, type ComboOption } from '../SearchCombo'
 import { CreatureGroups, useProgress } from './CreatureGroups'
 import { SubareaList, type SubareaRow } from './SubareaList'
 import { ToolBar, type ToolToggle } from './ToolBar'
+import { useListView, type ListSort } from '../useListView'
 import { fmt, useT } from '../../i18n'
 
-type Sort = 'points' | 'creatures' | 'name'
-const NATURAL: Record<Sort, 'asc' | 'desc'> = { points: 'desc', creatures: 'desc', name: 'asc' }
+type Sort = 'points' | 'perHour' | 'quick' | 'creatures' | 'name'
+const byName = (a: MapSubarea, b: MapSubarea) => a.name.localeCompare(b.name)
 
 type Option = ComboOption & ({ kind: 'creature'; key: string } | { kind: 'subarea'; sub: number })
 
@@ -65,26 +66,23 @@ export function BestiaryList({
   const [typed, setTyped] = useState<{ for: string; text: string } | null>(null)
   const query = typed?.for === active ? typed.text : active ? creatureName(catalog, active) : ''
   const filterText = typed?.for === active ? typed.text.trim().toLowerCase() : ''
-  const [inView, setInView] = useState(false)
-  const [showDone, setShowDone] = useState(false)
-  const sortState = useFlippableSort<Sort>('map.bestiary', NATURAL, 'points')
-  const sort: Sort = sortState.value === 'points' && !progress ? 'creatures' : sortState.value
   const nameOf = (k: string) => creatureName(catalog, k)
 
-  const points = useMemo(() => (progress ? subareaPoints(areas, progress) : null), [areas, progress])
+  const hunts = useMemo(() => (progress ? subareaHunts(areas, progress) : null), [areas, progress])
   const withCreatures = useMemo(() => areas.subareas.filter((s) => s.creatures.length > 0), [areas])
 
   const rowOf = (s: MapSubarea): SubareaRow => {
     const gain = (k: string) => progress?.plan.get(k)?.gain ?? 0
     const looks = s.creatures.map(([k]) => k)
     if (progress) looks.sort((a, b) => gain(b) - gain(a))
-    const p = points?.get(s.id) ?? 0
+    const hunt = hunts?.get(s.id)
+    const creatures = t('map.creaturesN', { n: s.creatures.length })
     return {
       id: s.id,
       name: s.name,
       area: areaNameOf(areas, s.area),
-      meta: t('map.creaturesN', { n: s.creatures.length }),
-      value: points ? p ? <b className="gain-inline">+{fmt(p)}</b> : <span className="muted">0</span> : undefined,
+      meta: hunt ? `${creatures} · ${t('map.huntTime', { time: formatHours(hunt.hours) })}` : creatures,
+      value: hunts ? hunt ? <b className="gain-inline">+{fmt(hunt.gain)}</b> : <span className="muted">0</span> : undefined,
       looks: progress ? looks.filter((k) => gain(k) > 0) : looks,
     }
   }
@@ -107,10 +105,10 @@ export function BestiaryList({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [withCreatures, catalog, areas, t])
 
-  const rows = useMemo(() => {
+  // The search box and the picked creature narrow the list first; then the sort and the switches.
+  const found = useMemo(() => {
     const q = filterText
-    const box = inView ? viewport : null
-    const list = withCreatures
+    return withCreatures
       .filter((s) => !active || s.creatures.some(([k]) => k === active))
       .filter(
         (s) =>
@@ -119,32 +117,60 @@ export function BestiaryList({
           areaNameOf(areas, s.area).toLowerCase().includes(q) ||
           s.creatures.some(([k]) => nameOf(k).toLowerCase().includes(q)),
       )
-      .filter((s) => {
-        const at = box && anchorOf(areas, s.id)
-        return !box || (!!at && inBox(box, at[0], at[1]))
-      })
-      .filter((s) => !points || showDone || (points.get(s.id) ?? 0) > 0)
-    const name = (a: MapSubarea, b: MapSubarea) => a.name.localeCompare(b.name)
-    list.sort(
-      sort === 'points'
-        ? (a, b) => (points?.get(b.id) ?? 0) - (points?.get(a.id) ?? 0) || name(a, b)
-        : sort === 'creatures'
-          ? (a, b) => b.creatures.length - a.creatures.length || name(a, b)
-          : name,
-    )
-    if (sortState.flipped) list.reverse()
-    return list.map(rowOf)
-    // The viewport only matters with "in view" on: panning doesn't redo the list otherwise.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [withCreatures, filterText, active, inView && viewport, showDone, points, sort, sortState.flipped, areas, catalog])
+  }, [withCreatures, filterText, active, areas, catalog])
+  // With a character: points left, and the trip's time (subareas with nothing left go last).
+  const nothingLeft = { when: (s: MapSubarea) => !hunts?.has(s.id), compare: byName }
+  const hunt = (s: MapSubarea) => hunts?.get(s.id) ?? { gain: 0, hours: 1 }
+  const sorts: Partial<Record<Sort, ListSort<MapSubarea>>> = {
+    ...(hunts && {
+      points: { label: t('map.sortPoints'), dir: 'desc' as const, compare: (a: MapSubarea, b: MapSubarea) => hunt(a).gain - hunt(b).gain },
+      perHour: {
+        label: t('map.sortPerHour'),
+        dir: 'desc' as const,
+        compare: (a: MapSubarea, b: MapSubarea) => hunt(a).gain / hunt(a).hours - hunt(b).gain / hunt(b).hours,
+        last: nothingLeft,
+      },
+      quick: {
+        label: t('map.sortQuick'),
+        dir: 'asc' as const,
+        compare: (a: MapSubarea, b: MapSubarea) => hunt(a).hours - hunt(b).hours,
+        last: nothingLeft,
+      },
+    }),
+    creatures: { label: t('map.sortCreatures'), dir: 'desc', compare: (a, b) => a.creatures.length - b.creatures.length },
+    name: { label: t('filter.az'), dir: 'asc', compare: byName },
+  }
+  const list = useListView(found, {
+    scope: 'map.bestiary',
+    sorts: sorts as Record<Sort, ListSort<MapSubarea>>,
+    defaultSort: hunts ? 'points' : 'creatures',
+    tieBreak: byName,
+    filters: {
+      inView: {
+        kind: 'check',
+        label: t('map.inView'),
+        hint: t('map.inViewHint'),
+        match: (s) => {
+          const at = viewport && anchorOf(areas, s.id)
+          return !viewport || (!!at && inBox(viewport, at[0], at[1]))
+        },
+      },
+      ...(hunts && {
+        done: {
+          kind: 'check' as const,
+          label: t('echo.doneChip'),
+          hint: t('map.showDoneHint'),
+          includes: true,
+          match: (s: MapSubarea) => hunts.has(s.id),
+        },
+      }),
+    },
+  })
+  const rows = list.items.map(rowOf)
 
   const selectedSub = selected ? subareaById(areas, selected) : undefined
   const pinned = selectedSub && selectedSub.creatures.length ? rowOf(selectedSub) : null
-  const sorts = [
-    ...(progress ? [{ value: 'points' as const, label: t('map.sortPoints') }] : []),
-    { value: 'creatures' as const, label: t('map.sortCreatures') },
-    { value: 'name' as const, label: t('filter.az') },
-  ]
 
   return (
     <>
@@ -154,17 +180,13 @@ export function BestiaryList({
         info={
           <>
             <p>{t('map.bestiaryInfo')}</p>
-            {progress && <p>{t('map.shadeLegend', { name: progress.character.name })}</p>}
+            {progress && <p>{t('map.huntInfo')}</p>}
             <p>{t('map.zoomHint')}</p>
             {clickHint && <p>{t('map.clickHint')}</p>}
           </>
         }
-        sort={{ ...sortState, value: sort, options: sorts }}
-        toggles={[
-          { label: t('map.inView'), on: inView, onChange: setInView, hint: t('map.inViewHint') },
-          ...(progress ? [{ label: t('echo.doneChip'), on: showDone, onChange: setShowDone, hint: t('map.showDoneHint') }] : []),
-          display,
-        ]}
+        list={list}
+        display={display}
       />
       <div className="tool-filter">
         <SearchCombo<Option>

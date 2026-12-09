@@ -17,22 +17,16 @@ export { formatHours } from '../lib/planner'
 export function BoostedToday({
   catalog,
   character,
-  only,
   historyLink = true,
 }: {
   catalog: Catalog
   character?: Character
-  /** Show just one of the two cards. */
-  only?: 'creature' | 'boss'
   /** The "Boosted history" link under the cards; off where the page puts it elsewhere. */
   historyLink?: boolean
 }) {
   const fetched = useBoosted()
   const t = useT()
-  const boosted = fetched && {
-    creature: only === 'boss' ? null : fetched.creature,
-    boss: only === 'creature' ? null : fetched.boss,
-  }
+  const boosted = fetched
   if (!boosted || (!boosted.creature && !boosted.boss)) return null
   const creatureKey = boosted.creature ? catalog.byName.bestiary.get(normalizeLookup(boosted.creature)) : undefined
   const bossKey = boosted.boss ? catalog.byName.bosstiary.get(normalizeLookup(boosted.boss)) : undefined

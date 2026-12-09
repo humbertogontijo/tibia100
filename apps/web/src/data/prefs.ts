@@ -2,7 +2,7 @@
  * Per-browser preferences. Only conveniences live here: losing them (private window, cleared site
  * data) just falls back to the defaults.
  */
-import { useReducer, useState, useSyncExternalStore } from 'react'
+import { useReducer, useSyncExternalStore } from 'react'
 import { SCORE_PARTS, type ScorePart } from '@tibia100/shared/completion'
 
 const PARTS_KEY = 'tibia100.score'
@@ -153,25 +153,4 @@ export function useStoredChoice<T extends string>(key: string, allowed: readonly
 /** A list's sort, remembered per `scope` (e.g. "char.achievement"). */
 export function useSortPref<T extends string>(scope: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
   return useStoredChoice(SORT_PREFIX + scope, allowed, fallback)
-}
-
-/**
- * A remembered sort (`useSortPref`) that can also be reversed for the moment: `natural` gives each
- * order's own direction. Returns what `SortControl` takes (`value`, `onChange`, `dir`, `onFlip`)
- * and `flipped`, for the list to reverse itself. Picking another order un-reverses.
- */
-export function useFlippableSort<T extends string>(scope: string, natural: Record<T, 'asc' | 'desc'>, fallback: T) {
-  const [value, setValue] = useSortPref<T>(scope, Object.keys(natural) as T[], fallback)
-  const [flipped, setFlipped] = useState(false)
-  const flip = (d: 'asc' | 'desc'): 'asc' | 'desc' => (d === 'asc' ? 'desc' : 'asc')
-  return {
-    value,
-    flipped,
-    onChange: (v: T) => {
-      setValue(v)
-      setFlipped(false)
-    },
-    dir: flipped ? flip(natural[value]) : natural[value],
-    onFlip: () => setFlipped((f) => !f),
-  }
 }

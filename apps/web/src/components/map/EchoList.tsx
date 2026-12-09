@@ -5,37 +5,46 @@
  * sized for the map's side panel (`SubareaList`); picking a row shows the subarea on the map and its creatures.
  * Ticking a Warden as defeated is done on the character's bestiary.
  */
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { subareaById, type AreasFile } from '../../data/areas'
 import type { Catalog } from '../../data/catalog'
 import type { Character } from '../../data/characters'
-import { useFlippableSort } from '../../data/prefs'
 import { echoAreas, echoDensity, type EchoArea } from '../../lib/echoAreas'
 import { ToolBar } from './ToolBar'
+import { useListView, type ListSort } from '../useListView'
 import { CreatureGroups } from './CreatureGroups'
 import { SubareaList, type SubareaRow } from './SubareaList'
 import { fmt, useT } from '../../i18n'
 
 type Sort = 'density' | 'points' | 'small' | 'name'
-/** Each order's natural direction, for the ASC / DESC button. */
-const NATURAL: Record<Sort, 'asc' | 'desc'> = { density: 'desc', points: 'desc', small: 'asc', name: 'asc' }
 
-/** In the size-based orders, the surer the size the earlier: CipSoft's own shape, then the map's
- * points, then TibiaWiki's, then unknown. */
-function order(sort: Sort): (a: EchoArea, b: EchoArea) => number {
-  const name = (a: EchoArea, b: EchoArea) => a.sub.name.localeCompare(b.sub.name)
-  const rank = (a: EchoArea) => (a.tiles == null ? 3 : a.basis === 'mask' ? 0 : a.basis === 'official' ? 1 : 2)
-  const sized = (f: (a: EchoArea, b: EchoArea) => number) => (a: EchoArea, b: EchoArea) =>
-    rank(a) - rank(b) || f(a, b) || name(a, b)
-  switch (sort) {
-    case 'density':
-      return sized((a, b) => (echoDensity(b) ?? 0) - (echoDensity(a) ?? 0) || b.missingPoints - a.missingPoints)
-    case 'small':
-      return sized((a, b) => (a.tiles ?? 0) - (b.tiles ?? 0))
-    case 'points':
-      return (a, b) => b.missingPoints - a.missingPoints || b.missing - a.missing || name(a, b)
-    case 'name':
-      return name
+const byName = (a: EchoArea, b: EchoArea) => a.sub.name.localeCompare(b.sub.name)
+/** How sure the size is: CipSoft's own shape, then the map's points, then TibiaWiki's; unknown last. */
+const rank = (a: EchoArea) => (a.basis === 'mask' ? 0 : a.basis === 'official' ? 1 : 2)
+
+/** The orders. Size-based ones keep subareas of unknown size last, whichever way they run, and the
+ * surer sizes first. */
+function sortsOf(t: (k: 'echo.sortDensity' | 'echo.sortPoints' | 'echo.sortSmall' | 'filter.az') => string): Record<Sort, ListSort<EchoArea>> {
+  const unknownLast = { when: (a: EchoArea) => a.tiles == null, compare: byName }
+  return {
+    density: {
+      label: t('echo.sortDensity'),
+      dir: 'desc',
+      compare: (a, b) => rank(b) - rank(a) || (echoDensity(a) ?? 0) - (echoDensity(b) ?? 0) || a.missingPoints - b.missingPoints,
+      last: unknownLast,
+    },
+    points: {
+      label: t('echo.sortPoints'),
+      dir: 'desc',
+      compare: (a, b) => a.missingPoints - b.missingPoints || a.missing - b.missing,
+    },
+    small: {
+      label: t('echo.sortSmall'),
+      dir: 'asc',
+      compare: (a, b) => rank(a) - rank(b) || (a.tiles ?? 0) - (b.tiles ?? 0),
+      last: unknownLast,
+    },
+    name: { label: t('filter.az'), dir: 'asc', compare: byName },
   }
 }
 
@@ -60,23 +69,19 @@ export function EchoList({
   onPickCreature: (key: string) => void
 }) {
   const t = useT()
-  const sortState = useFlippableSort<Sort>('char.echoAreas', NATURAL, 'density')
-  const { value: sort, flipped } = sortState
-  const [showDone, setShowDone] = useState(false)
-  const [readyOnly, setReadyOnly] = useState(false)
-
   const all = useMemo(() => echoAreas(catalog, areas, character), [catalog, areas, character])
-  const rows = useMemo(() => {
-    const list = all.filter((a) => (showDone || a.missing > 0) && (!readyOnly || a.readyPoints > 0)).sort(order(sort))
-    return flipped ? list.reverse() : list
-  }, [all, sort, flipped, showDone, readyOnly])
+  const list = useListView<EchoArea, Sort>(all, {
+    scope: 'char.echoAreas',
+    sorts: sortsOf(t),
+    defaultSort: 'density',
+    tieBreak: byName,
+    filters: {
+      ready: { kind: 'check', label: t('echo.readyChip'), hint: t('echo.readyOnly'), match: (a) => a.readyPoints > 0 },
+      done: { kind: 'check', label: t('echo.doneChip'), hint: t('echo.showDone'), includes: true, match: (a) => a.missing > 0 },
+    },
+  })
+  const rows = list.items
   const missingTotal = useMemo(() => new Set(all.flatMap((a) => a.creatures.filter((x) => !x.have).map((x) => x.entry.key))).size, [all])
-  const sorts = [
-    { value: 'density' as const, label: t('echo.sortDensity') },
-    { value: 'points' as const, label: t('echo.sortPoints') },
-    { value: 'small' as const, label: t('echo.sortSmall') },
-    { value: 'name' as const, label: t('filter.az') },
-  ]
 
   const rowOf = (a: EchoArea): SubareaRow => ({
     id: a.sub.id,
@@ -118,16 +123,11 @@ export function EchoList({
         info={
           <>
             <p>{t('echo.intro')}</p>
-            <p>{t('map.echoLegend', { name: character.name })}</p>
             <p>{t('echo.count', { n: rows.length, creatures: missingTotal })}</p>
             <p>{t('echo.source')}</p>
           </>
         }
-        sort={{ ...sortState, options: sorts }}
-        toggles={[
-          { label: t('echo.readyChip'), on: readyOnly, onChange: setReadyOnly, hint: t('echo.readyOnly') },
-          { label: t('echo.doneChip'), on: showDone, onChange: setShowDone, hint: t('echo.showDone') },
-        ]}
+        list={list}
       />
       <SubareaList
         rows={shownRows}

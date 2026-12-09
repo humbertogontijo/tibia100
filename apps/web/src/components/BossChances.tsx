@@ -12,22 +12,22 @@ import { useBossChances, useWorkerKills } from '../data/bossChances'
 import { worldChances, type BossChance } from '../lib/bossChances'
 import { lastServerSaveMs, serverParts } from '../lib/creatureChecks'
 import { bossStep } from '../lib/progress'
-import { SortControl } from './ListControls'
+import { ListBar } from './ListControls'
+import { useListView } from './useListView'
 import { CreatureArt } from './LookSprite'
 import { fmt, fmtDate, useT } from '../i18n'
 
 type Sort = 'chance' | 'since' | 'respawn' | 'name'
-type Prefs = { world: string; sort: Sort; dir: 'asc' | 'desc'; hideDone: boolean }
+/** The world picked (the sort is kept with every other list's, by `useListView`). */
+type Prefs = { world: string }
 
 const PREFS_KEY = 'ttf.bossChances.v1'
-const DEFAULT_PREFS: Prefs = { world: '', sort: 'chance', dir: 'desc', hideDone: false }
-/** Each sort's natural direction. */
-const SORT_DIR: Record<Sort, 'asc' | 'desc'> = { chance: 'desc', since: 'desc', respawn: 'asc', name: 'asc' }
+const DEFAULT_PREFS: Prefs = { world: '' }
 
 function loadPrefs(): Prefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY)
-    if (raw) return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<Prefs>) }
+    if (raw) return { world: (JSON.parse(raw) as Partial<Prefs>).world ?? '' }
   } catch {
     /* storage unavailable */
   }
@@ -82,20 +82,31 @@ export function BossChances({ catalog, character }: { catalog: Catalog; characte
     [file, world, today, worker, catalog],
   )
 
-  const rows = useMemo(() => {
-    if (!result) return []
-    const name = (c: BossChance) => catalog.index.bosstiary.get(c.key)?.name ?? c.key
-    const done = (c: BossChance) => !!character && (bossStep(character, c.key) ?? -1) >= STEP_MAX.bosstiary
-    const list = result.chances.filter((c) => !(prefs.hideDone && done(c)))
-    const by: Record<Sort, (a: BossChance, b: BossChance) => number> = {
-      chance: (a, b) => a.chance - b.chance,
-      since: (a, b) => (a.daysSince ?? Infinity) - (b.daysSince ?? Infinity),
-      respawn: (a, b) => a.respawn.window[1] - b.respawn.window[1],
-      name: (a, b) => name(a).localeCompare(name(b)),
-    }
-    const sign = prefs.dir === 'asc' ? 1 : -1
-    return list.sort((a, b) => sign * by[prefs.sort](a, b) || name(a).localeCompare(name(b)))
-  }, [result, catalog, character, prefs.hideDone, prefs.sort, prefs.dir])
+  const name = (c: BossChance) => catalog.index.bosstiary.get(c.key)?.name ?? c.key
+  const byName = (a: BossChance, b: BossChance) => name(a).localeCompare(name(b))
+  const list = useListView<BossChance, Sort>(result?.chances ?? [], {
+    scope: 'tools.bossChances',
+    sorts: {
+      chance: { label: t('bossCh.sortChance'), dir: 'desc', compare: (a, b) => a.chance - b.chance },
+      since: { label: t('bossCh.sortSince'), dir: 'desc', compare: (a, b) => (a.daysSince ?? Infinity) - (b.daysSince ?? Infinity) },
+      respawn: { label: t('bossCh.sortRespawn'), dir: 'asc', compare: (a, b) => a.respawn.window[1] - b.respawn.window[1] },
+      name: { label: t('bossCh.sortName'), dir: 'asc', compare: byName },
+    },
+    defaultSort: 'chance',
+    primary: 3,
+    tieBreak: byName,
+    search: name,
+    filters: {
+      ...(character && {
+        hideDone: {
+          kind: 'check' as const,
+          label: t('bossCh.hideDone'),
+          match: (c: BossChance) => (bossStep(character, c.key) ?? -1) < STEP_MAX.bosstiary,
+        },
+      }),
+    },
+  })
+  const rows = list.items
 
   if (failed) return <p className="muted">{t('bossCh.failed')}</p>
   if (!file) return <p className="muted">{t('common.loading')}</p>
@@ -103,12 +114,6 @@ export function BossChances({ catalog, character }: { catalog: Catalog; characte
   const dateText = (d: string) => fmtDate(`${d}T12:00:00Z`, { month: 'short', day: 'numeric' })
   const sinceText = (c: BossChance) =>
     c.daysSince == null ? t('bossCh.notInYear') : t('bossCh.daysAgo', { n: c.daysSince, date: dateText(c.lastKill!) })
-  const sorts: { value: Sort; label: string }[] = [
-    { value: 'chance', label: t('bossCh.sortChance') },
-    { value: 'since', label: t('bossCh.sortSince') },
-    { value: 'respawn', label: t('bossCh.sortRespawn') },
-    { value: 'name', label: t('bossCh.sortName') },
-  ]
 
   return (
     <section className="card card-pad stack gap-12 boss-chances">
@@ -141,22 +146,11 @@ export function BossChances({ catalog, character }: { catalog: Catalog; characte
           </select>
         </label>
       </div>
-      <div className="row gap-8 wrap" style={{ alignItems: 'center' }}>
-        <SortControl
-          value={prefs.sort}
-          options={sorts}
-          primary={3}
-          onChange={(sort) => update({ sort, dir: SORT_DIR[sort] })}
-          dir={prefs.dir}
-          onFlip={() => update({ dir: prefs.dir === 'asc' ? 'desc' : 'asc' })}
-        />
-        {character && (
-          <label className="row gap-4 small">
-            <input type="checkbox" checked={prefs.hideDone} onChange={(e) => update({ hideDone: e.target.checked })} />
-            {t('bossCh.hideDone')}
-          </label>
-        )}
-      </div>
+      <ListBar
+        list={list}
+        search={{ label: t('bossCh.search', { n: result?.chances.length ?? 0 }), placeholder: t('bossCh.search', { n: result?.chances.length ?? 0 }) }}
+        count={(n) => t('bossCh.bossesN', { n })}
+      />
       <table className="boost-table boss-table">
         <thead>
           <tr>
@@ -196,6 +190,7 @@ export function BossChances({ catalog, character }: { catalog: Catalog; characte
           })}
         </tbody>
       </table>
+      {!rows.length && <p className="muted small">{t('filter.nothingMatches')}</p>}
       <p className="muted small">
         {t('bossCh.asOf', { date: dateText(result!.asOf) })}{' '}
         <a href="https://github.com/tibiamaps/tibia-kill-stats" target="_blank" rel="noreferrer">
