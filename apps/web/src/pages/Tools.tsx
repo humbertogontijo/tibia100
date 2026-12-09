@@ -248,17 +248,6 @@ function CreatureChecker() {
     update({ alarms: alarms.has(id) ? prefs.alarms.filter((x) => x !== id) : [...prefs.alarms, id] })
   }
 
-  // Countdown in the tab title, so it's visible from other tabs.
-  const soonest = plan.checks[0]
-  useEffect(() => {
-    if (!soonest) return
-    const prev = document.title
-    document.title = `${countdown(soonest.nextMs - now)} ${soonest.check.name} · ${t('tools.checker')}`
-    return () => {
-      document.title = prev
-    }
-  }, [soonest, now])
-
   const bootLocal = timeFmt.format(plan.anchorMs)
   const bootHint = (() => {
     if (!auto) return t('tools.usingSet')
@@ -430,7 +419,10 @@ function CreatureChecker() {
       </div>
 
       <ul className="checker-grid">
-        {plan.checks.map(({ check, nextMs, upcoming }) => {
+        {/* The ones with the bell on first (what you're waiting on), then the soonest. */}
+        {[...plan.checks]
+          .sort((a, b) => Number(alarms.has(b.check.id)) - Number(alarms.has(a.check.id)) || a.nextMs - b.nextMs)
+          .map(({ check, nextMs, upcoming }) => {
           const soundOn = alarms.has(check.id)
           return (
             <li key={check.id} className={`card checker-card${soundOn ? ' alarmed' : ''}`}>
