@@ -11,7 +11,7 @@ const SRC = import.meta.dir
 const FILES = ['styles.css', 'observer/observer.css', 'pages/styleguide.css']
 const BREAKPOINTS = new Set([559, 560, 719, 720, 899, 900, 1099, 1100])
 /** Variables a component sets on its element (`style={{ '--slot': … }}`), not tokens. */
-const INLINE_VARS = new Set(['--slot', '--look-size'])
+const INLINE_VARS = new Set(['--slot', '--look-size', '--meter'])
 /** Text set in an SVG's own units, not CSS pixels. */
 const SVG_TEXT = new Set(['.radar-name', '.radar-pct'])
 

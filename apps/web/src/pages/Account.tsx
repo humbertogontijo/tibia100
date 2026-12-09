@@ -82,7 +82,7 @@ export function AccountPage() {
             <h2 id="account-browser" className="section-title">
               {t('browserTransfer.title')}
             </h2>
-            <p className="muted" style={{ marginTop: 4 }}>
+            <p className="muted mt-4">
               {t('browserTransfer.sub')}
             </p>
           </div>

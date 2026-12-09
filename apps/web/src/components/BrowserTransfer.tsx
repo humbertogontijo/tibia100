@@ -116,12 +116,12 @@ export function SendBrowserDialog({
             spellCheck={false}
             autoComplete="off"
           />
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="muted small">
             {t('browserTransfer.targetKeyHint')}
           </span>
         </label>
         {includes && (
-          <p className="muted" style={{ fontSize: 12 }}>
+          <p className="muted small">
             {t('browserTransfer.includes', { items: includes })}
           </p>
         )}
@@ -237,7 +237,7 @@ export function ReceiveBrowserDialog({ open, onClose }: { open: boolean; onClose
               {t('browserTransfer.copyKey')}
             </button>
           </div>
-          <span className="muted" style={{ fontSize: 12 }}>
+          <span className="muted small">
             {t('browserTransfer.yourKeyHint')}
           </span>
         </div>

@@ -5390,7 +5390,7 @@ button.showcase-badge {
 .spawn-name:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: 2px;
+  border-radius: var(--radius-xs);
 }
 .spawn-detail-h {
   font-size: var(--fs-2xs);
@@ -5494,8 +5494,8 @@ button.showcase-badge {
   width: 60px;
   height: 6px;
   margin-right: var(--space-2);
-  border-radius: 3px;
-  background: linear-gradient(var(--accent), var(--accent)) left / var(--w) 100% no-repeat, var(--surface-3);
+  border-radius: var(--radius-xs);
+  background: linear-gradient(var(--accent), var(--accent)) left / var(--meter) 100% no-repeat, var(--surface-3);
 }
 /* The dialog's small tables stay tables on phones. */
 @media (max-width: 559px) {

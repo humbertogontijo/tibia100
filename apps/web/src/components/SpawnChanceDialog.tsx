@@ -130,7 +130,7 @@ function Body({ c, world, today, file }: { c: SpawnChance; world: string; today:
               <tr key={d.day}>
                 <td>{d.day === 0 ? `${t('spawnCh.today')} · ${dateText(today)}` : dateText(addDays(today, d.day))}</td>
                 <td className="num">
-                  <span className="spawn-meter" style={{ '--w': `${Math.round(d.chance * 100)}%` } as React.CSSProperties} />
+                  <span className="spawn-meter" style={{ '--meter': `${Math.round(d.chance * 100)}%` } as React.CSSProperties} />
                   {pct(d.chance)}
                 </td>
                 <td className="num">
