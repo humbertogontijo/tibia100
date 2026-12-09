@@ -8,8 +8,7 @@
  *
  * `/server-save/latest`, `/server-save/<YYYY-MM-DD>`: boot times the cron records (./serverSave).
  * `/boosted/history`: every boosted creature and boss the cron has recorded (./boosted).
- * `/spawns/kills/<World>`: the day the world last killed each world-spawning creature (./spawnKills);
- * `/bosses/kills/<World>` too, its name before, for sites built before the rename.
+ * `/spawns/kills/<World>`: the day the world last killed each world-spawning creature (./spawnKills).
  */
 import { OBSERVER_API_VERSION, OBSERVER_ENDPOINTS } from '@tibia100/tibia-observer'
 import { readHistory, recordBoosted } from './boosted'
@@ -71,7 +70,7 @@ async function spawnKills(request: Request, url: URL, env: Env): Promise<Respons
   const headers = { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=600' }
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'access-control-allow-methods': 'GET' } })
   if (request.method !== 'GET') return json(405, { error: 'GET only' }, headers)
-  const world = decodeURIComponent(url.pathname.slice(url.pathname.indexOf('/kills/') + '/kills/'.length))
+  const world = decodeURIComponent(url.pathname.slice('/spawns/kills/'.length))
   if (!/^[A-Z][a-z]+$/.test(world)) return json(404, { error: 'unknown world' }, headers)
   return json(200, worldKills(await readKills(env), world), headers)
 }
@@ -111,7 +110,7 @@ export default {
     if (url.pathname === '/' || url.pathname === '/health') return json(200, { ok: true })
     if (url.pathname.startsWith('/server-save/')) return serverSave(request, url, env)
     if (url.pathname === '/boosted/history') return boostedHistory(request, env)
-    if (url.pathname.startsWith('/spawns/kills/') || url.pathname.startsWith('/bosses/kills/')) return spawnKills(request, url, env)
+    if (url.pathname.startsWith('/spawns/kills/')) return spawnKills(request, url, env)
     if (!isAllowedOrigin(origin, env)) return json(403, { error: 'origin not allowed' })
     const headers = cors(origin!)
 
