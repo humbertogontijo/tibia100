@@ -2165,9 +2165,16 @@ details.method ul {
 }
 
 /* Character switcher (top bar) */
+.topbar-actions > .menu {
+  display: flex;
+  align-items: center;
+}
 .account-trigger {
   gap: 8px;
-  padding-left: 4px;
+  height: 36px;
+  /* Room for the look to peek past the circle without crossing the left border. */
+  padding: 0 10px 0 10px;
+  overflow: visible;
 }
 .account-trigger > svg {
   width: 16px;
@@ -2177,24 +2184,47 @@ details.method ul {
 .account-face {
   position: relative;
   display: inline-flex;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  overflow: visible;
 }
 .account-face .avatar-sm {
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-sm);
+  position: relative;
+  width: 32px;
+  height: 32px;
+  /* No plate — just the look, so it can read larger against the button. */
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.account-face .avatar-sm .look-canvas,
+.account-face .avatar-sm img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 175%;
+  height: 175%;
+  margin: 0;
+  /* Inline translate from LookSprite still centres opaque pixels; this parks the box. */
+  translate: -50% -50%;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
 .account-face .avatar-sm svg {
-  width: 14px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
 }
 .account-obs {
   position: absolute;
-  right: -3px;
-  bottom: -3px;
+  right: -1px;
+  bottom: -1px;
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  box-shadow: 0 0 0 2px var(--surface);
+  box-shadow: 0 0 0 2px var(--surface-2);
+  z-index: 1;
 }
 .account-obs-linked {
   background: var(--ok);
@@ -2225,9 +2255,32 @@ details.method ul {
   width: min(320px, calc(100vw - 32px));
   max-height: min(60vh, 420px);
   overflow-y: auto;
+  padding: 6px 2px;
 }
 .switcher-item {
-  padding: 7px 10px !important;
+  padding: 10px 10px !important;
+  overflow: visible;
+}
+.switcher-item .avatar-sm {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  overflow: visible;
+}
+.switcher-item .avatar-sm .look-canvas,
+.switcher-item .avatar-sm img {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 165%;
+  height: 165%;
+  margin: 0;
+  translate: -50% -50%;
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.35));
 }
 .switcher-item.active {
   background: var(--surface-3);
