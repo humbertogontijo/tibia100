@@ -33,7 +33,6 @@ import { parseShared, saveShared, shareLink } from './share'
 
 export type TransferFormat = 'link' | 'file' | 'draptor'
 
-export const TRANSFER_FORMATS: TransferFormat[] = ['link', 'file', 'draptor']
 
 /** The two file formats: ours (`file`, the default) and Tibia Draptor's. */
 export type FileFormat = Exclude<TransferFormat, 'link'>

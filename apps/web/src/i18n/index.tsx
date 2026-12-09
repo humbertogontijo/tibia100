@@ -47,9 +47,6 @@ function syncDocument() {
   if (typeof document !== 'undefined') document.documentElement.lang = locale()
 }
 
-export function getLang(): Lang {
-  return current
-}
 
 /** BCP 47 locale for `Intl` / `toLocaleString`. */
 export function locale(lang: Lang = current): string {

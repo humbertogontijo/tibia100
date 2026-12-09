@@ -1,9 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { testCatalog } from '../data/catalog.fixtures'
 import type { Character } from '../data/characters'
-import { subareaGrid, type AreasFile, type MapSubarea } from '../data/areas'
-import type { SpawnsFile } from '../data/spawns'
-import { huntingSpots, mapProgress, subareaPoints } from './mapProgress'
+import { type AreasFile, type MapSubarea } from '../data/areas'
+import { mapProgress, subareaPoints } from './mapProgress'
 
 const catalog = testCatalog({
   bestiary: [
@@ -73,26 +72,5 @@ describe('map progress', () => {
     const points = subareaPoints(areas, p)
     expect(points.has(1)).toBe(false)
     expect(points.get(2)).toBe(25)
-  })
-
-  test('ranks spots by charm points per hour, underground ones under their subarea', () => {
-    const spawns: SpawnsFile = {
-      source: '',
-      cell: 16,
-      spawns: {
-        rat: [[0, 100, 7, 5]],
-        bear: [[32, 100, 7, 2], [48, 100, 7, 2], [0, 100, 8, 1]],
-        // Under subarea 1, on floor 8: wolves and a stray single bear (too few to count there).
-        wolf: [[0, 100, 8, 4]],
-        panther: [[32, 100, 7, 1]],
-      },
-    }
-    const spots = huntingSpots(spawns, subareaGrid(subs), p)
-    expect(spots.map((s) => [s.sub, s.z, s.creatures.map((x) => x.key)])).toEqual([
-      [1, 8, ['wolf']],
-      [2, 7, ['bear']],
-    ])
-    expect(spots[1]!.gain).toBe(25)
-    expect(spots[1]!.at).toEqual([32, 100])
   })
 })

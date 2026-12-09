@@ -101,7 +101,6 @@ export function Layout() {
             <NavItem to="/collections">{t('nav.collections')}</NavItem>
             <NavItem to="/compare">{t('nav.compare')}</NavItem>
             <NavItem to="/explore">{t('nav.explore')}</NavItem>
-            <NavItem to="/map">{t('nav.map')}</NavItem>
             <NavItem to="/tools">{t('nav.tools')}</NavItem>
             <NavItem to="/about" className="nav-about">
               {t('nav.about')}
@@ -129,7 +128,6 @@ export function Layout() {
         </NavItem>
         <NavItem to="/compare">{t('nav.compare')}</NavItem>
         <NavItem to="/explore">{t('nav.explore')}</NavItem>
-        <NavItem to="/map">{t('nav.map')}</NavItem>
         <NavItem to="/tools">{t('nav.tools')}</NavItem>
       </nav>
 

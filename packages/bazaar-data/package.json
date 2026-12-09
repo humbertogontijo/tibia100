@@ -14,7 +14,9 @@
   },
   "dependencies": {
     "@tibia100/game-ids": "workspace:*",
+    "@tibia100/kill-stats": "workspace:*",
     "@tibia100/shared": "workspace:*",
+    "@tibia100/subareas": "workspace:*",
     "@tibia100/tibia-wiki": "workspace:*",
     "cheerio": "^1.1.2",
     "domhandler": "^5.0.3"

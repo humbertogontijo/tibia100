@@ -1,34 +1,49 @@
 /**
- * The world map, laid out like the game's Cyclopedia map: a side panel (search, floor, subarea,
- * markers, a character, and the creatures of the selected subarea, of what is in view, or the
- * character's best hunting spots) beside the map. The `/map` page and the map dialog (`MapDialog`)
+ * The world map, laid out like the game's Cyclopedia map: a side panel beside the map, with
+ * character, floor and subarea on top and one tool at a time below (the bestiary by subarea
+ * (./BestiaryList), NPCs (./NpcList), Echo Wardens (./EchoList), exiva results (./ExivaPanel)).
+ * The map draws only what the open tool is about: creatures for the bestiary, Echo Wardens and
+ * exiva, NPCs for the NPCs tab. The Tools page's map and the map dialog (`MapDialog`)
  * both show it, keeping its state (`MapState`) in the URL or in the dialog.
  *
  * Floor images come from TibiaMaps (github.com/tibiamaps/tibia-map-data, MIT, made for hotlinking);
  * spawns from `spawns.json`; areas, subareas and NPCs from `areas.json`.
  *
  * Subareas only exist on floors 0-7 (their shapes are the surface's): there the map outlines them,
- * a click selects one and the panel lists its creatures. Below, the panel lists what is in view.
- * With a character, the map shades subareas by the charm points they still hold for it, dims the
- * creatures it has finished, and ranks hunting spots (see `lib/mapProgress.ts`).
+ * a click selects one (it blinks yellow, like the game client's) and the panel opens it. Creatures
+ * show as a marker per group of spawns (`lib/spawnGroups.ts`); the selected subarea's markers open
+ * a card with their creatures, and on the NPCs tab its NPCs can be picked. Underground, where there
+ * are no shapes to click, every marker and NPC can be. With a
+ * character, the bestiary tab shades subareas by the charm points they still hold for it and dims
+ * the creatures it has finished (see `lib/mapProgress.ts`).
  */
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
-import { CreatureArt, LookSprite } from '../LookSprite'
+import { echoAreas } from '../../lib/echoAreas'
+import { EchoList } from './EchoList'
+import { BestiaryList } from './BestiaryList'
+import { GROUND, floorLabel } from './floors'
+import { SpawnPlaces } from './SpawnPlaces'
+import { NpcList } from './NpcList'
+import { NpcLook, travelerNote } from './npcText'
+import { CreatureStatus, useProgress } from './CreatureGroups'
+import { ExivaPanel, NO_EXIVA, type ExivaState } from './ExivaPanel'
+import { fitsAll, type Cast } from '../../lib/exiva'
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { CreatureArt } from '../LookSprite'
 import { SearchCombo, type ComboOption } from '../SearchCombo'
 import { useCatalogState } from '../../data/CatalogProvider'
 import { useCharacters, type Character } from '../../data/characters'
-import { creaturesIn, findPlace, forEachBorderTile, forEachRun, gridOf, isPlace, labelOf, subareaAt, useAreas } from '../../data/areas'
-import { useMapNpcs, type MapNpcSpot } from '../../data/mapNpcs'
-import { busiestSquare, floorsOf, useSpawns, type SpawnSquare, type SpawnsFile } from '../../data/spawns'
-import { huntingSpots, mapProgress, subareaPoints, type CreatureState, type HuntingSpot, type MapProgress } from '../../lib/mapProgress'
-import { creatureLook } from '../../lib/outfitRender'
-import { formatHours } from '../../lib/planner'
-import { fmt, useT } from '../../i18n'
+import { anchorOf, areaNameOf, findPlace, forEachBorderTile, forEachRun, gridOf, isPlace, labelOf, subareaAt, subareaById, useAreas } from '../../data/areas'
+import { useMapNpcs } from '../../data/mapNpcs'
+import { busiestSquare, floorsOf, useSpawns, type SpawnSquare } from '../../data/spawns'
+import { subareaPoints } from '../../lib/mapProgress'
+import { floorGroups, groupLevel, type SpawnGroup } from '../../lib/spawnGroups'
+import { useT } from '../../i18n'
+import { CharacterSelect } from '../CharacterSelect'
 
 const TILES = 'https://tibiamaps.github.io/tibia-map-data'
 /** TibiaMaps' `bounds.json`: the floor images' top-left tile and size (1 px per tile). */
 const BOUNDS = { xMin: 31744, yMin: 30976, width: 2560, height: 2048 }
-export const GROUND = 7
+export { GROUND } from './floors'
 const MIN_SCALE = 0.2
 const MAX_SCALE = 8
 const THAIS = { x: 32369, y: 32241 }
@@ -36,18 +51,14 @@ const THAIS = { x: 32369, y: 32241 }
 const SUBAREA_LABELS_AT = 1
 /** NPC and creature looks show from this scale (a 16-tile spawn square is then 32 px). */
 const NPCS_AT = 2
-const LOOKS_AT = 2
-/** Above this many spawn squares around the view, creature looks are left out. */
-const MAX_LOOK_CELLS = 900
+const LOOKS_AT = 0.5
+/** Above this many spawn groups around the view, creature markers are left out. */
+const MAX_SPOTS = 500
 /** Markers are rendered for the view plus a margin, snapped to squares this many tiles wide, so
  * panning only moves their layer and re-renders them when the view crosses into a new square. */
 const MARK_CHUNK = 64
 /** The scale the map zooms to when centering on a search result. */
 const FOCUS_SCALE = 2
-/** "In view" lists creatures only when the view is at most this many tiles across. */
-const IN_VIEW_MAX_TILES = 640
-/** Hunting spots listed at first, and added per "show more". */
-const SPOTS_PAGE = 15
 /** A press that moves less than this (px) is a click. */
 const CLICK_SLOP = 5
 const floorName = (z: number) => String(z).padStart(2, '0')
@@ -55,38 +66,31 @@ const floorName = (z: number) => String(z).padStart(2, '0')
 /**
  * What the map shows, as the page's URL keeps it: `c` creature key, `z` floor (null: not given, the
  * creature's busiest floor or the ground), `a` subarea id, `n` an NPC's name, `p` a place to find by
- * name (a subarea, else an area: a raid's), `ch` a saved character's id, `tab` the panel's list.
+ * name (a subarea, else an area: a raid's), `ch` a saved character's id, `tab` the side panel's tool
+ * (one at a time, so each gets the panel's full height).
  */
 export type MapState = { c: string; z: number | null; a: number; n: string; p: string; ch: string; tab: MapTab }
-export type MapTab = 'creatures' | 'spots'
-export const NO_MAP_STATE: MapState = { c: '', z: null, a: 0, n: '', p: '', ch: '', tab: 'creatures' }
+export type MapTab = 'bestiary' | 'npcs' | 'echo' | 'exiva'
+export const NO_MAP_STATE: MapState = { c: '', z: null, a: 0, n: '', p: '', ch: '', tab: 'bestiary' }
 
 type View = { x: number; y: number; s: number }
 /** The tiles in view and the scale, reported once the map stops moving. */
 type Viewport = { x0: number; y0: number; x1: number; y1: number; s: number }
 /** A request to center the map; `n` makes each request new. */
 type Focus = { x: number; y: number; s: number; n: number }
-/** A search suggestion: a bestiary creature, a boss or an NPC (by its index in `useMapNpcs`). */
-type SearchOption = ComboOption & ({ kind: 'bestiary' | 'bosstiary'; key: string } | { kind: 'npc'; npc: number; look?: number[] })
 const EMPTY: SpawnSquare[] = []
 
-/** The character's map progress, or null without one (read through here, not passed down: see below). */
-function useProgress(chId: string): MapProgress | null {
-  const { catalog } = useCatalogState()
-  const character = useCharacters().find((c) => c.id === chId)
-  return catalog && character ? mapProgress(catalog, character) : null
-}
-
-const floorLabel = (t: ReturnType<typeof useT>, z: number) =>
-  z === GROUND ? t('map.ground', { z }) : z < GROUND ? t('map.above', { z, n: GROUND - z }) : t('map.below', { z, n: z - GROUND })
 
 export function MapExplorer({
   state,
   onChange,
+  characterPicker = true,
 }: {
   state: MapState
   /** Changes to `state`; `z: GROUND` is the ground floor (the page leaves it out of the URL). */
   onChange: (next: Partial<MapState>) => void
+  /** Whether the panel picks the character itself (false where the page above already does). */
+  characterPicker?: boolean
 }) {
   const t = useT()
   const { catalog } = useCatalogState()
@@ -99,62 +103,43 @@ export function MapExplorer({
   const key = state.c
   const z = state.z ?? GROUND
   const onSurface = z <= (areas?.subareaFloor ?? GROUND)
-  const [query, setQuery] = useState('')
   /** The NPC picked in the search, by its index in `npcs`. */
   const [npc, setNpc] = useState<number | null>(null)
   const [showNpcs, setShowNpcs] = useState(true)
   const [showLooks, setShowLooks] = useState(true)
-  const [subQuery, setSubQuery] = useState('')
+  // Text typed in the subarea box, for the subarea selected then: it shows the selected one's
+  // name until something is typed, and a new selection (from anywhere) shows its own.
+  const [typedSub, setTypedSub] = useState<{ for: number; text: string } | null>(null)
+  const [exiva, setExiva] = useState<ExivaState>(NO_EXIVA)
   const [viewport, setViewport] = useState<Viewport | null>(null)
   const [focus, setFocus] = useState<Focus | null>(null)
   const focusN = useRef(0)
   const centerOn = (x: number, y: number, s: number) => setFocus({ x, y, s, n: ++focusN.current })
-  const update = onChange
+  // Each change merges into the latest state, so several in one handler add up (the URL-backed
+  // state only catches up on the next render).
+  const latest = useRef(state)
+  latest.current = state
+  const update = (next: Partial<MapState>) => {
+    latest.current = { ...latest.current, ...next }
+    onChange(latest.current)
+  }
 
-  // Creatures and bosses that spawn somewhere, then NPCs (the same name can stand in several places,
-  // so each NPC names its subarea or floor; the travelling ones say where they are and since when).
-  const searchOptions = useMemo((): SearchOption[] => {
-    if (!catalog || !spawns) return []
-    const list: SearchOption[] = []
-    for (const kind of ['bestiary', 'bosstiary'] as const)
-      for (const e of catalog[kind])
-        if (spawns.spawns[e.key]) list.push({ id: `${kind}:${e.key}`, label: e.name, kind, key: e.key, tag: kind === 'bosstiary' ? t('map.tagBoss') : undefined })
-    const subName = new Map(areas?.subareas.map((s) => [s.id, s.name]))
-    npcs?.forEach((n, i) =>
-      list.push({
-        id: `npc:${i}`,
-        label: n.name,
-        kind: 'npc',
-        npc: i,
-        look: n.look,
-        tag: t('map.tagNpc'),
-        hint: npcHint(t, n) ?? subName.get(n.sub) ?? t('map.floorShort', { z: n.z }),
-      }),
-    )
-    return list.sort((a, b) => a.label.localeCompare(b.label))
-  }, [catalog, spawns, areas, npcs, t])
   const subareaOptions = useMemo((): (ComboOption & { sub: number })[] => {
     if (!areas) return []
-    const areaName = new Map(areas.areas.map((a) => [a.id, a.name]))
     const seen = new Set<string>()
     return areas.subareas
       .filter((s) => isPlace(s) && !seen.has(s.name) && seen.add(s.name))
-      .map((s) => ({ id: String(s.id), sub: s.id, label: s.name, hint: areaName.get(s.area) }))
+      .map((s) => ({ id: String(s.id), sub: s.id, label: s.name, hint: areaNameOf(areas, s.area) }))
       .sort((a, b) => a.label.localeCompare(b.label))
   }, [areas])
-  const nameOf = (k: string) => catalog?.index.bestiary.get(k)?.name ?? catalog?.index.bosstiary.get(k)?.name
   const squares: SpawnSquare[] = (key && spawns?.spawns[key]) || EMPTY
   const floors = useMemo(() => floorsOf(squares), [squares])
   const cell = spawns?.cell ?? 16
 
-  const subarea = areas?.subareas.find((s) => s.id === state.a && s.origin) ?? null
+  const found = areas && state.a ? subareaById(areas, state.a) : undefined
+  const subarea = found?.origin ? found : null
   const selected = onSurface ? subarea : null
-
-  useEffect(() => {
-    if (npc == null) setQuery(key ? (nameOf(key) ?? '') : '')
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, catalog, npc])
-  useEffect(() => setSubQuery(subarea?.name ?? ''), [subarea?.id])
+  const subQuery = typedSub?.for === state.a ? typedSub.text : (subarea?.name ?? '')
 
   /** Centers on where `k` spawns most on floor `fz`. */
   const focusCreature = (k: string, fz: number) => {
@@ -166,8 +151,8 @@ export function MapExplorer({
     const found = npcs?.[i]
     if (!found) return
     setNpc(i)
-    setQuery(found.name)
-    update({ c: '', n: found.name, z: found.z })
+    // A travelling trader stands outside every subarea: picking one leaves the selected subarea.
+    update({ c: '', n: found.name, z: found.z, ...(found.traveler ? { a: 0 } : {}) })
     centerOn(found.x, found.y, Math.max(viewport?.s ?? 0, FOCUS_SCALE))
   }
 
@@ -179,7 +164,10 @@ export function MapExplorer({
     opened.current = true
     if (state.n) {
       const i = npcs.findIndex((n) => n.name.toLowerCase() === state.n.toLowerCase())
-      if (i >= 0) return pickNpc(i)
+      if (i >= 0) {
+        update({ tab: 'npcs' })
+        return pickNpc(i)
+      }
     }
     if (key) {
       const fz = state.z ?? floors[0]?.z ?? z
@@ -198,25 +186,19 @@ export function MapExplorer({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spawns, areas, npcs])
 
-  const pick = (o: SearchOption) => {
-    setQuery(o.label)
-    if (o.kind === 'npc') return pickNpc(o.npc)
-    if (!spawns?.spawns[o.key]) return
+  const clearNpc = () => {
     setNpc(null)
-    const top = floorsOf(spawns.spawns[o.key]!)[0]?.z ?? GROUND
-    update({ c: o.key, n: '', z: top })
-    focusCreature(o.key, top)
+    update({ n: '' })
   }
-  const clearSearch = () => {
-    setNpc(null)
-    setQuery('')
-    update({ c: '', n: '' })
+  /** Going to another subarea drops the picked NPC unless it stands there. */
+  const leaveNpc = (id: number) => {
+    if (id && npc != null && npcs?.[npc]?.sub !== id) clearNpc()
   }
 
-  /** From the list: highlight where it spawns, staying on this floor when it spawns here. */
-  const pickListed = (k: string) => {
+  /** From a list: highlight where it spawns (again: stop), staying on this floor when it spawns here. */
+  const pickListed = (k: string) => (k === key ? update({ c: '' }) : highlightCreature(k))
+  const highlightCreature = (k: string) => {
     setNpc(null)
-    if (k === key) return update({ c: '' })
     const on = spawns?.spawns[k] ? floorsOf(spawns.spawns[k]!) : []
     if (on.some((f) => f.z === z) || !on[0]) return update({ c: k, n: '' })
     update({ c: k, n: '', z: on[0].z })
@@ -226,104 +208,72 @@ export function MapExplorer({
   /** Selects a subarea, going up to the surface when below it, and centers on it. */
   const pickSubarea = (id: number) => {
     update({ a: id, ...(onSurface ? {} : { z: GROUND }) })
-    const s = areas?.subareas.find((x) => x.id === id)
+    const s = areas && subareaById(areas, id)
     const label = s && labelOf(s)
     if (label) centerOn(label[0], label[1], Math.max(viewport?.s ?? 1, 1.5))
   }
 
   const typeSubarea = (name: string) => {
-    setSubQuery(name)
-    if (!name.trim()) update({ a: 0 })
+    if (!name.trim()) return update({ a: 0 })
+    setTypedSub({ for: state.a, text: name })
   }
 
-  /** A hunting spot: its floor, its subarea when it has a shape there, centered on its busiest square. */
-  const goToSpot = (s: HuntingSpot) => {
-    const shaped = s.z <= (areas?.subareaFloor ?? GROUND) && areas?.subareas.some((x) => x.id === s.sub && x.origin)
-    update({ z: s.z, a: shaped ? s.sub : 0 })
-    centerOn(s.at[0] + cell / 2, s.at[1] + cell / 2, Math.max(viewport?.s ?? 0, FOCUS_SCALE))
-  }
+  // Echo Wardens are a character's.
+  const tab: MapTab = state.tab === 'echo' && !character ? 'bestiary' : state.tab
+  const tabs: MapTab[] = character ? ['bestiary', 'npcs', 'echo', 'exiva'] : ['bestiary', 'npcs', 'exiva']
+  const tabLabel = (k: MapTab) =>
+    k === 'bestiary' ? t('map.tabBestiary') : k === 'npcs' ? t('map.tabNpcs') : k === 'echo' ? t('map.tabEcho') : t('exiva.title')
 
-  const listed = useMemo((): { title: string; sub?: string; list: [string, number][] | null } => {
-    if (selected) return { title: selected.name, sub: areas?.areas.find((a) => a.id === selected.area)?.name, list: selected.creatures }
-    if (!spawns || !viewport) return { title: t('map.inView'), list: [] }
-    if (viewport.x1 - viewport.x0 > IN_VIEW_MAX_TILES) return { title: t('map.inView'), list: null }
-    return { title: t('map.inView'), list: creaturesIn(spawns, z, viewport.x0, viewport.y0, viewport.x1, viewport.y1) }
-  }, [selected, spawns, viewport, z, areas, t])
-  const tab = character ? state.tab : 'creatures'
-  const mine = characters.filter((c) => c.source.kind !== 'shared')
-  const shared = characters.filter((c) => c.source.kind === 'shared')
+  // What the map draws for the open tab: creatures for all but NPCs, NPCs only on theirs.
+  const creatureLayer = tab !== 'npcs'
+  // On the Echo Wardens tab the map shades subareas by the Echo Warden points still there.
+  const echoShade = useMemo(() => {
+    if (tab !== 'echo' || !character || !catalog || !areas) return null
+    return new Map(echoAreas(catalog, areas, character).filter((a) => a.missingPoints > 0).map((a) => [a.sub.id, a.missingPoints]))
+  }, [tab, character, catalog, areas])
+
+  /** A list's row: select the subarea (again: clear it). */
+  const toggleArea = (id: number) => (state.a === id ? update({ a: 0 }) : showArea(id))
+  /** Selects a subarea and shows it: its shape, else (none) where its first NPC stands. */
+  const showArea = (id: number) => {
+    const s = areas && subareaById(areas, id)
+    if (s && labelOf(s)) return pickSubarea(id)
+    const at = areas && anchorOf(areas, id)
+    update({ a: id, ...(at ? { z: at[2] } : {}) })
+    if (at) centerOn(at[0], at[1], Math.max(viewport?.s ?? 1, FOCUS_SCALE))
+  }
+  // Where the highlighted creature spawns (floor, then places), under the Bestiary filter.
+  const creatureNote =
+    key && spawns && areas ? (
+      <SpawnPlaces
+        spawns={spawns}
+        areas={areas}
+        creature={key}
+        z={z}
+        onFloor={(fz) => {
+          update({ z: fz })
+          focusCreature(key, fz)
+        }}
+        onGo={(x, y) => centerOn(x + 0.5, y + 0.5, Math.max(viewport?.s ?? 0, FOCUS_SCALE))}
+      />
+    ) : null
 
   return (
     <div className="map-explorer">
       {failed && <p className="muted">{t('map.failed')}</p>}
       <div className="map-page">
         <div className="map-tools">
-          <section className="map-section">
-            <SearchCombo
-              value={query}
-              onInput={(text) => {
-                setQuery(text)
-                if (!text.trim()) clearSearch()
-              }}
-              onPick={pick}
-              onClear={clearSearch}
-              options={searchOptions}
-              icon={(o) => <SearchArt option={o} />}
-              placeholder={spawns ? t('map.search') : t('common.loading')}
-              label={t('map.searchLabel')}
-              clearLabel={t('map.clear')}
-              disabled={!spawns}
-            />
-            {key && spawns && (
-              <p className="muted small map-floors">
-                {floors.length === 0
-                  ? t('map.noSpawns')
-                  : <>
-                      {t('map.spawnsOn')}{' '}
-                      {floors.map((f) => (
-                        <button
-                          key={f.z}
-                          className="chip"
-                          aria-pressed={f.z === z}
-                          onClick={() => {
-                            update({ z: f.z })
-                            focusCreature(key, f.z)
-                          }}
-                        >
-                          {t('map.floorCount', { z: f.z, n: fmt(f.n) })}
-                        </button>
-                      ))}
-                    </>}
-              </p>
-            )}
-            {npc != null && npcs?.[npc]?.traveler && <p className="muted small map-floors">{travelerNote(t, npcs[npc]!)}</p>}
-          </section>
           <section className="map-section map-fields">
-            {characters.length > 0 && (
+            {characterPicker && characters.length > 0 && (
               <div className="map-field">
                 <label htmlFor="map-character">{t('map.character')}</label>
-                <select
+                <CharacterSelect
                   id="map-character"
                   className="input select"
+                  characters={characters}
                   value={character?.id ?? ''}
-                  onChange={(e) => update({ ch: e.target.value })}
-                >
-                  <option value="">{t('map.noCharacter')}</option>
-                  {mine.map((c) => (
-                    <option key={c.id} value={c.id}>
-                      {c.name}
-                    </option>
-                  ))}
-                  {shared.length > 0 && (
-                    <optgroup label={t('map.sharedCharacters')}>
-                      {shared.map((c) => (
-                        <option key={c.id} value={c.id}>
-                          {c.name}
-                        </option>
-                      ))}
-                    </optgroup>
-                  )}
-                </select>
+                  onChange={(ch) => update({ ch })}
+                />
               </div>
             )}
             <div className="map-field">
@@ -336,13 +286,13 @@ export function MapExplorer({
                 ))}
               </select>
             </div>
-            <div className="map-field">
+            <div className="map-field map-field-wide">
               <span>{t('map.subarea')}</span>
               <SearchCombo
                 value={subQuery}
                 onInput={typeSubarea}
                 onPick={(o) => {
-                  setSubQuery(o.label)
+                  setTypedSub(null)
                   pickSubarea(o.sub)
                 }}
                 onClear={() => typeSubarea('')}
@@ -353,72 +303,113 @@ export function MapExplorer({
                 disabled={!areas}
               />
             </div>
-            <label className="map-check">
-              <input type="checkbox" checked={showLooks} onChange={(e) => setShowLooks(e.target.checked)} />
-              {t('map.creatureLooks')}
-            </label>
-            <label className="map-check">
-              <input type="checkbox" checked={showNpcs} onChange={(e) => setShowNpcs(e.target.checked)} />
-              {t('map.npcs')}
-            </label>
-            {/* Shown on every floor (the shading is the surface's), so changing floor doesn't move the list. */}
-            {character && <p className="muted small map-legend">{t('map.shadeLegend', { name: character.name })}</p>}
           </section>
+          <div className="seg map-tabs" role="group" aria-label={t('map.listLabel')}>
+            {tabs.map((k) => (
+              <button key={k} type="button" aria-pressed={tab === k} onClick={() => update({ tab: k })}>
+                {tabLabel(k)}
+                {k === 'exiva' && exiva.casts.length > 0 && <span className="muted"> · {exiva.casts.length}</span>}
+              </button>
+            ))}
+          </div>
         </div>
         <MapView
           z={z}
-          squares={squares}
-          cell={cell}
           surface={onSurface}
           showNpcs={showNpcs}
-          showLooks={showLooks}
-          active={key}
+          showLooks={creatureLayer && showLooks}
+          npcLayer={tab === 'npcs'}
+          shadeLayer={tab === 'bestiary' || tab === 'echo'}
+          active={creatureLayer ? key : ''}
           onPickCreature={pickListed}
+          onPickNpc={(i) => (i === npc ? clearNpc() : pickNpc(i))}
+          area={state.a}
           selected={selected?.id ?? 0}
-          onSelect={(id) => update({ a: id })}
+          onSelect={(id) => {
+            update({ a: id })
+            leaveNpc(id)
+          }}
           focus={focus}
           onViewport={setViewport}
           onFloor={(fz) => update({ z: fz })}
           npc={npc}
           world={world}
           chId={character?.id ?? ''}
+          shade={echoShade}
+          exivaCasts={exiva.casts}
+          exivaPicking={!!exiva.pending}
+          onPickTile={(tile) =>
+            setExiva((e) => (e.pending ? { casts: [...e.casts, { exiva: e.pending, from: [tile.x, tile.y, z] }], pending: null } : e))
+          }
         />
-        <section className="map-list map-section" aria-live="polite">
-          {/* The selected subarea heads both lists: the creatures there, or spots to hunt around it. */}
-          {selected && (
-            <h2 className="map-list-title">
-              {selected.name}
-              {listed.sub && <span className="muted"> · {listed.sub}</span>}
-              <button type="button" className="btn btn-sm" onClick={() => update({ a: 0 })}>
-                {t('map.clear')}
-              </button>
-            </h2>
-          )}
-          {character && (
-            <div className="seg map-tabs" role="group" aria-label={t('map.listLabel')}>
-              {(['creatures', 'spots'] as const).map((k) => (
-                <button key={k} type="button" aria-pressed={tab === k} onClick={() => update({ tab: k })}>
-                  {k === 'creatures' ? t('map.tabCreatures') : t('map.tabSpots')}
-                </button>
-              ))}
-            </div>
-          )}
-          {tab === 'spots' && character ? (
-            <HuntingSpots chId={character.id} onGo={goToSpot} />
-          ) : (
-            <>
-              {!selected && <h2 className="map-list-title">{listed.title}</h2>}
-              {!selected && onSurface && <p className="muted small">{t('map.clickHint')}</p>}
-              {listed.list === null ? (
-                <p className="muted small">{t('map.zoomInToList')}</p>
-              ) : listed.list.length === 0 ? (
-                <p className="muted small">{spawns ? t('map.noneHere') : t('common.loading')}</p>
-              ) : (
-                <CreatureGroups list={listed.list} active={key} onPick={pickListed} chId={character?.id ?? ''} />
-              )}
-            </>
-          )}
-        </section>
+        {tab === 'exiva' ? (
+          <div className="map-list">
+            <ExivaPanel state={exiva} onChange={setExiva} spawns={spawns} onPickCreature={pickListed} active={key} />
+          </div>
+        ) : tab === 'echo' && character ? (
+          <section className="map-list map-section">
+            {catalog && areas ? (
+              <EchoList
+                catalog={catalog}
+                areas={areas}
+                character={character}
+                selected={state.a}
+                onPick={toggleArea}
+                active={key}
+                onPickCreature={pickListed}
+              />
+            ) : (
+              <p className="muted small">{t('common.loading')}</p>
+            )}
+          </section>
+        ) : tab === 'npcs' ? (
+          <section className="map-list map-section">
+            {npcs && areas ? (
+              <NpcList
+                npcs={npcs}
+                areas={areas}
+                selected={state.a}
+                picked={npc}
+                viewport={viewport}
+                onPickSubarea={(id) => {
+                  toggleArea(id)
+                  leaveNpc(id)
+                }}
+                onSelectSubarea={(id) => {
+                  showArea(id)
+                  leaveNpc(id)
+                }}
+                onPickNpc={(i) => pickNpc(i)}
+                onClearNpc={clearNpc}
+                display={{ label: t('map.npcsChip'), on: showNpcs, onChange: setShowNpcs, hint: t('map.npcs') }}
+              />
+            ) : (
+              <p className="muted small">{t('common.loading')}</p>
+            )}
+          </section>
+        ) : (
+          <section className="map-list map-section" aria-live="polite">
+            {catalog && areas ? (
+              <BestiaryList
+                catalog={catalog}
+                areas={areas}
+                chId={character?.id ?? ''}
+                selected={state.a}
+                active={key}
+                viewport={viewport}
+                onPickSubarea={toggleArea}
+                onSelectSubarea={showArea}
+                onPickCreature={pickListed}
+                onClearCreature={() => update({ c: '' })}
+                creatureNote={creatureNote}
+                clickHint={onSurface}
+                display={{ label: t('map.looksChip'), on: showLooks, onChange: setShowLooks, hint: t('map.creatureLooks') }}
+              />
+            ) : (
+              <p className="muted small">{t('common.loading')}</p>
+            )}
+          </section>
+        )}
       </div>
       <p className="muted small map-credit">
         {t('map.credit')}{' '}
@@ -432,181 +423,20 @@ export function MapExplorer({
   )
 }
 
-/** Where a travelling NPC is, in a few words, for search hints; null for the others. */
-function npcHint(t: ReturnType<typeof useT>, n: MapNpcSpot): string | null {
-  if (n.traveler === 'rashid') return t('map.rashidHint', { town: n.town ?? '' })
-  if (n.traveler === 'yasir') return n.maybe && n.maybe > 1 ? t('map.yasirMaybe', { town: n.town ?? '' }) : t('map.yasirHint', { town: n.town ?? '' })
-  return null
-}
-
-/** What the panel says about a travelling NPC once picked. */
-function travelerNote(t: ReturnType<typeof useT>, n: MapNpcSpot): string {
-  if (n.traveler === 'rashid') return t('map.rashidNote', { town: n.town ?? '' })
-  return n.maybe && n.maybe > 1 ? t('map.yasirNoteMaybe', { n: n.maybe }) : t('map.yasirNote', { town: n.town ?? '' })
-}
-
 // Components below read the big data (areas, catalog) from their hooks rather than taking it as
 // props: React's development build logs changed props by walking them, which froze the page.
 
-/** A search suggestion's picture: the creature's or the NPC's look, else a dot. */
-function SearchArt({ option }: { option: SearchOption }) {
-  const { catalog } = useCatalogState()
-  if (option.kind === 'npc') return option.look ? <NpcLook look={option.look} name={option.label} /> : <span className="map-npc static" />
-  const entry = catalog?.index[option.kind].get(option.key)
-  return entry ? <CreatureArt metric={option.kind} entry={entry} still /> : null
-}
-
-/** The listed creatures as the Cyclopedia groups them: common, rare (TibiaWiki "Very Rare"), bosses. */
-function CreatureGroups({
-  list,
-  active,
-  onPick,
-  chId,
-}: {
-  list: [string, number][]
-  active: string
-  onPick: (key: string) => void
-  /** The character whose progress to mark ('' for none). */
-  chId: string
-}) {
-  const t = useT()
-  const { catalog } = useCatalogState()
-  const progress = useProgress(chId)
-  if (!catalog) return null
-  const groups: { title: string; metric: 'bestiary' | 'bosstiary'; items: [string, number][] }[] = [
-    { title: t('map.common'), metric: 'bestiary', items: [] },
-    { title: t('map.rare'), metric: 'bestiary', items: [] },
-    { title: t('map.bosses'), metric: 'bosstiary', items: [] },
-  ]
-  for (const item of list) {
-    const b = catalog.index.bestiary.get(item[0])
-    if (b) groups[b.rare ? 1 : 0]!.items.push(item)
-    else if (catalog.index.bosstiary.has(item[0])) groups[2]!.items.push(item)
-  }
-  return (
-    <>
-      {groups
-        .filter((g) => g.items.length)
-        .map((g) => (
-          <div key={g.title} className="map-group">
-            <h3 className="map-group-title">{g.title}</h3>
-            <ul className="map-creatures">
-              {g.items.map(([k, n]) => {
-                const entry = catalog.index[g.metric].get(k)!
-                const st = progress?.of(k)
-                const gain = progress?.plan.get(k)?.gain
-                return (
-                  <li key={k}>
-                    <button
-                      className={`map-creature${st ? ` ${st.status}` : ''}`}
-                      aria-pressed={k === active}
-                      onClick={() => onPick(k)}
-                      title={[t('map.spawnCount', { n: fmt(n) }), st && stateText(t, st)].filter(Boolean).join(' · ')}
-                    >
-                      <span className="plan-sprite small-sprite">
-                        <CreatureArt metric={g.metric} entry={entry} still />
-                      </span>
-                      <span className="map-creature-name">
-                        {entry.name}
-                        {st && <ProgressMark state={st} />}
-                      </span>
-                      {gain != null && g.metric === 'bestiary' ? (
-                        <span className="gain-inline small">+{fmt(gain)}</span>
-                      ) : (
-                        <span className="muted small">{fmt(n)}</span>
-                      )}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </div>
-        ))}
-    </>
-  )
-}
-
-/** A creature's progress in words: "Finished", "Step 2 of 4 (312 kills)", "Not started". */
-function stateText(t: ReturnType<typeof useT>, st: CreatureState): string {
-  if (st.status === 'done') return t('map.stateDone')
-  if (st.status === 'none') return t('map.stateNone')
-  const step = t('map.stateStep', { step: st.step, max: st.max })
-  return st.kills != null ? `${step} (${t('map.stateKills', { n: fmt(st.kills) })})` : step
-}
-
-/** A check when finished, the steps when started, nothing when not started. */
-function ProgressMark({ state }: { state: CreatureState }) {
-  if (state.status === 'none') return null
-  if (state.status === 'done') return <span className="map-mark done" aria-hidden="true">✓</span>
-  return (
-    <span className="map-mark started" aria-hidden="true">
-      {state.step}/{state.max}
-    </span>
-  )
-}
-
-/** The character's hunting spots, best charm points per hour first; a click goes there. */
-function HuntingSpots({ chId, onGo }: { chId: string; onGo: (s: HuntingSpot) => void }) {
-  const t = useT()
-  const { catalog } = useCatalogState()
-  const { spawns } = useSpawns()
-  const areas = useAreas()
-  const progress = useProgress(chId)
-  const [limit, setLimit] = useState(SPOTS_PAGE)
-  const spots = useMemo(
-    () => (spawns && areas && progress ? huntingSpots(spawns, gridOf(areas), progress) : null),
-    [spawns, areas, progress],
-  )
-  if (!spots || !catalog || !areas || !progress) return <p className="muted small">{t('common.loading')}</p>
-  if (!spots.length) return <p className="muted small">{t('map.spotsNone', { name: progress.character.name })}</p>
-  const subName = new Map(areas.subareas.map((s) => [s.id, s.name]))
-  return (
-    <>
-      <ol className="map-spots">
-        {spots.slice(0, limit).map((s) => (
-          <li key={`${s.sub}:${s.z}:${s.at.join()}`}>
-            <button type="button" className="map-spot" onClick={() => onGo(s)}>
-              <span className="map-spot-head">
-                <b>{(s.sub && subName.get(s.sub)) || t('map.unnamedSpot', { x: s.at[0], y: s.at[1] })}</b>
-                <span className="muted small">{t('map.floorShort', { z: s.z })}</span>
-                <span className="gain-inline small">+{fmt(s.gain)}</span>
-              </span>
-              <span className="map-spot-looks">
-                {s.creatures.slice(0, 6).map((c) => {
-                  const entry = catalog.index.bestiary.get(c.key)
-                  return entry ? (
-                    <span key={c.key} className="map-spot-look" title={`${entry.name} · +${c.item.gain} · ${c.item.effort}`}>
-                      <CreatureArt metric="bestiary" entry={entry} still />
-                    </span>
-                  ) : null
-                })}
-                {s.creatures.length > 6 && <span className="muted small">+{s.creatures.length - 6}</span>}
-              </span>
-              <span className="muted small">
-                {t('map.spotMeta', { n: s.creatures.length, time: formatHours(s.hours) })}
-              </span>
-            </button>
-          </li>
-        ))}
-      </ol>
-      {spots.length > limit && (
-        <button type="button" className="btn btn-sm" onClick={() => setLimit((l) => l + SPOTS_PAGE)}>
-          {t('map.spotsMore', { n: spots.length - limit })}
-        </button>
-      )}
-    </>
-  )
-}
-
 function MapView({
   z,
-  squares,
-  cell,
   surface,
   showNpcs,
   showLooks,
+  npcLayer,
+  shadeLayer,
   active,
   onPickCreature,
+  onPickNpc,
+  area,
   selected,
   onSelect,
   focus,
@@ -615,18 +445,28 @@ function MapView({
   npc,
   world,
   chId,
+  shade,
+  exivaCasts,
+  exivaPicking,
+  onPickTile,
 }: {
   z: number
-  squares: SpawnSquare[]
-  cell: number
   /** Outline and name the subareas (floors 0-7). */
   surface: boolean
   showNpcs: boolean
   /** Draw creature looks in the spawn squares. */
   showLooks: boolean
+  /** Draw NPCs at all (all of them with `showNpcs`, else the picked one and the travellers). */
+  npcLayer: boolean
+  /** Tint subareas by points (the character's charm points, or `shade`). */
+  shadeLayer: boolean
   /** The searched creature, shown first in its squares. */
   active: string
   onPickCreature: (key: string) => void
+  onPickNpc: (i: number) => void
+  /** The subarea selected: on the surface only its creatures and NPCs can be clicked (a click
+   * elsewhere selects a subarea); underground, with no shapes to click, they all can. */
+  area: number
   selected: number
   onSelect: (id: number) => void
   focus: Focus | null
@@ -638,24 +478,41 @@ function MapView({
   world: string
   /** The character whose progress to shade ('' for none). */
   chId: string
+  /** Points per subarea to shade instead of the character's charm points (the Echo Wardens tab). */
+  shade: Map<number, number> | null
+  /** Exiva casts to shade where the target can be on this floor (none: no shading). */
+  exivaCasts: Cast[]
+  /** A pasted exiva waits for where it was cast: the next click picks that tile. */
+  exivaPicking: boolean
+  onPickTile: (tile: { x: number; y: number }) => void
 }) {
   const t = useT()
   const file = useAreas()
   const areas = surface ? file : null
   const grid = file ? gridOf(file) : null
   const box = useRef<HTMLDivElement>(null)
-  const spawnCanvas = useRef<HTMLCanvasElement>(null)
   const borderCanvas = useRef<HTMLCanvasElement>(null)
   const selectCanvas = useRef<HTMLCanvasElement>(null)
   const progressCanvas = useRef<HTMLCanvasElement>(null)
   const progress = useProgress(chId)
   const hoverCanvas = useRef<HTMLCanvasElement>(null)
+  const exivaCanvas = useRef<HTMLCanvasElement>(null)
   const [view, setView] = useState<View>({ x: 0, y: 0, s: 0.5 })
   const [size, setSize] = useState({ w: 0, h: 0 })
+  /** The spawn group whose card is open (its id), closed on another floor or subarea. */
+  const [card, setCard] = useState<string | null>(null)
+  // Zooming regroups the markers, so an open card's group may be gone.
+  const level = groupLevel(view.s).span
+  useEffect(() => setCard(null), [z, area, showLooks, level, active])
+  const closeCard = useCallback(() => setCard(null), [])
   const [hover, setHover] = useState<{ x: number; y: number } | null>(null)
   const [broken, setBroken] = useState(false)
   const pointers = useRef(new Map<number, { x: number; y: number }>())
+  /** The press under way, and what it started on: the map captures the pointer, so the release's own
+   * target is the map, not the marker clicked. */
   const press = useRef<{ x: number; y: number; moved: boolean } | null>(null)
+  /** A press has moved far enough to be a drag (for the cursor). */
+  const [dragging, setDragging] = useState(false)
   const viewRef = useRef(view)
   viewRef.current = view
   const hoverId = areas && grid && hover ? subareaAt(grid, hover.x, hover.y) : 0
@@ -690,25 +547,31 @@ function MapView({
 
   useEffect(() => setBroken(false), [z])
 
-  // The canvases are big, so each redraw clears only what the last one drew.
-  const spawnDrawn = useRef(new Dirty())
-  const hoverDrawn = useRef(new Dirty())
-
+  // Exiva: everything the casts rule out is dimmed (in 2×2 blocks), each cast marked where it was cast.
   useEffect(() => {
-    const ctx = spawnCanvas.current?.getContext('2d')
+    const ctx = exivaCanvas.current?.getContext('2d')
     if (!ctx) return
-    spawnDrawn.current.clear(ctx)
-    for (const [x, y, sz, n] of squares) {
-      if (sz !== z) continue
-      ctx.fillStyle = `rgba(255, 64, 64, ${Math.min(0.95, 0.4 + n * 0.1)})`
-      ctx.fillRect(x - BOUNDS.xMin, y - BOUNDS.yMin, cell, cell)
-      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)'
-      ctx.lineWidth = 1.5
-      ctx.strokeRect(x - BOUNDS.xMin, y - BOUNDS.yMin, cell, cell)
-      spawnDrawn.current.add(x - BOUNDS.xMin - 1, y - BOUNDS.yMin - 1, cell + 2, 1)
-      spawnDrawn.current.add(x - BOUNDS.xMin - 1, y - BOUNDS.yMin + cell + 1, cell + 2, 1)
+    ctx.clearRect(0, 0, BOUNDS.width, BOUNDS.height)
+    if (!exivaCasts.length) return
+    const img = ctx.createImageData(BOUNDS.width, BOUNDS.height)
+    const B = 2
+    for (let by = 0; by < BOUNDS.height; by += B)
+      for (let bx = 0; bx < BOUNDS.width; bx += B) {
+        if (fitsAll(exivaCasts, [bx + BOUNDS.xMin, by + BOUNDS.yMin, z])) continue
+        for (let y = by; y < Math.min(by + B, BOUNDS.height); y++)
+          for (let x = bx; x < Math.min(bx + B, BOUNDS.width); x++) img.data[(y * BOUNDS.width + x) * 4 + 3] = 140
+      }
+    ctx.putImageData(img, 0, 0)
+    ctx.fillStyle = 'rgba(80, 200, 255, 1)'
+    for (const c of exivaCasts) {
+      const [x, y] = [c.from[0] - BOUNDS.xMin, c.from[1] - BOUNDS.yMin]
+      ctx.fillRect(x - 6, y, 13, 1)
+      ctx.fillRect(x, y - 6, 1, 13)
     }
-  }, [squares, z, cell])
+  }, [exivaCasts, z])
+
+  // The canvases are big, so each redraw clears only what the last one drew.
+  const hoverDrawn = useRef(new Dirty())
 
   // Every subarea's border, once: the shapes are the same on every floor that has them.
   useEffect(() => {
@@ -726,13 +589,14 @@ function MapView({
     ctx.putImageData(img, 0, 0)
   }, [grid])
 
-  // With a character: each subarea tinted by the charm points it still holds for them.
+  // With a character: each subarea tinted by the charm points it still holds for them (or by the
+  // `shade` points given).
   useEffect(() => {
     const ctx = progressCanvas.current?.getContext('2d')
     if (!ctx) return
     ctx.clearRect(0, 0, BOUNDS.width, BOUNDS.height)
-    if (!grid || !file || !progress) return
-    const points = subareaPoints(file, progress)
+    if (!grid || !file || !shadeLayer || !(shade || progress)) return
+    const points = shade ?? subareaPoints(file, progress!)
     const most = Math.max(1, ...points.values())
     // Colour per subarea id, by its share of the most (square root, so small ones still show); purple,
     // which no terrain on the map is.
@@ -758,19 +622,18 @@ function MapView({
       }
     }
     ctx.putImageData(img, 0, 0)
-  }, [grid, file, progress])
+  }, [grid, file, progress, shade, shadeLayer])
 
-  // The selection (everything else dimmed, a gold border) and the hovered subarea, on their own
-  // canvases so moving the mouse doesn't redraw the selection.
+  // The selection (filled yellow, blinking, with a gold border: the rest of the map stays as it is)
+  // and the hovered subarea, on their own canvases so moving the mouse doesn't redraw the selection.
   useEffect(() => {
     const ctx = selectCanvas.current?.getContext('2d')
     if (!ctx) return
     ctx.clearRect(0, 0, BOUNDS.width, BOUNDS.height)
     const sel = areas && grid && selected ? areas.subareas.find((x) => x.id === selected) : null
     if (!sel || !grid || !areas) return
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.45)'
-    ctx.fillRect(0, 0, BOUNDS.width, BOUNDS.height)
-    forEachRun(sel, (x, y, len) => ctx.clearRect(x - BOUNDS.xMin, y - BOUNDS.yMin, len, 1))
+    ctx.fillStyle = 'rgba(255, 220, 60, 0.45)'
+    forEachRun(sel, (x, y, len) => ctx.fillRect(x - BOUNDS.xMin, y - BOUNDS.yMin, len, 1))
     ctx.fillStyle = 'rgba(255, 210, 80, 1)'
     forEachBorderTile(grid, selected, (x, y) => ctx.fillRect(x - BOUNDS.xMin, y - BOUNDS.yMin, 1, 1), areas.subareas)
   }, [areas, grid, selected])
@@ -814,17 +677,25 @@ function MapView({
   }
 
   const onPointerDown = (e: React.PointerEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return
-    ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+    if ((e.target as HTMLElement).closest('button, .map-card')) return
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     press.current = pointers.current.size === 1 ? { x: e.clientX, y: e.clientY, moved: false } : null
   }
   const onPointerMove = (e: React.PointerEvent) => {
     const r = box.current!.getBoundingClientRect()
     const prev = pointers.current.get(e.pointerId)
-    setHover(tileAt(e.clientX, e.clientY))
+    const tile = tileAt(e.clientX, e.clientY)
+    setHover((h) => (h && h.x === tile.x && h.y === tile.y ? h : tile))
     if (!prev) return
-    if (press.current && Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > CLICK_SLOP) press.current.moved = true
+    // A drag (or a pinch) keeps the pointer once it starts; a click is left to what it was on.
+    const dragged = !press.current || press.current.moved || Math.hypot(e.clientX - press.current.x, e.clientY - press.current.y) > CLICK_SLOP
+    if (!dragged) return
+    if (press.current && !press.current.moved) {
+      press.current.moved = true
+      setDragging(true)
+    }
+    const el = e.currentTarget as HTMLElement
+    if (!el.hasPointerCapture(e.pointerId)) el.setPointerCapture(e.pointerId)
     const all = [...pointers.current.entries()]
     if (all.length === 2) {
       const other = all.find(([id]) => id !== e.pointerId)![1]
@@ -839,14 +710,22 @@ function MapView({
   const onPointerUp = (e: React.PointerEvent) => {
     const wasPress = pointers.current.has(e.pointerId) && press.current && !press.current.moved && pointers.current.size === 1
     pointers.current.delete(e.pointerId)
-    const look = wasPress && e.type === 'pointerup' ? (e.target as HTMLElement).closest<HTMLElement>('[data-creature]') : null
-    if (look) onPickCreature(look.dataset.creature!)
-    else if (wasPress && e.type === 'pointerup' && areas && grid) {
+    const click = wasPress && e.type === 'pointerup'
+    const target = e.target as HTMLElement
+    const group = click ? target.closest<HTMLElement>('[data-group]') : null
+    const npcAt = click ? target.closest<HTMLElement>('[data-npc]') : null
+    if (click && exivaPicking) onPickTile(tileAt(e.clientX, e.clientY))
+    else if (group) setCard(group.dataset.group === card ? null : group.dataset.group!)
+    else if (npcAt) onPickNpc(Number(npcAt.dataset.npc))
+    // A click beside an open card only closes it.
+    else if (click && card) setCard(null)
+    else if (click && areas && grid) {
       const tile = tileAt(e.clientX, e.clientY)
       const id = subareaAt(grid, tile.x, tile.y)
       onSelect(id === selected ? 0 : id)
     }
     press.current = null
+    setDragging(false)
   }
 
   const zoomButton = (factor: number) => {
@@ -873,10 +752,15 @@ function MapView({
     return () => clearTimeout(id)
   }, [z])
 
+  // One cursor for the whole map, by what a click would do: drop an exiva cast, select (or clear)
+  // the subarea under it, or nothing (an arrow; dragging pans, with a closed hand).
+  const cursor = dragging ? 'grabbing' : exivaPicking ? 'crosshair' : hoverId ? 'pointer' : 'default'
+
   return (
     <div
       ref={box}
       className="map-view"
+      data-cursor={cursor}
       onPointerDown={onPointerDown}
       // Stop the browser from starting a text selection (or image drag) when a drag leaves the map.
       onMouseDown={(e) => { if (!(e.target as HTMLElement).closest('button')) e.preventDefault() }}
@@ -895,17 +779,36 @@ function MapView({
           draggable={false}
           onError={() => setBroken(true)}
         />
-        <canvas ref={progressCanvas} width={BOUNDS.width} height={BOUNDS.height} hidden={!areas || !progress} />
+        <canvas ref={progressCanvas} width={BOUNDS.width} height={BOUNDS.height} hidden={!areas || !shadeLayer || !(shade || progress)} />
         <canvas ref={borderCanvas} width={BOUNDS.width} height={BOUNDS.height} hidden={!areas} />
-        <canvas ref={selectCanvas} width={BOUNDS.width} height={BOUNDS.height} />
+        <canvas ref={selectCanvas} className="map-selection" width={BOUNDS.width} height={BOUNDS.height} />
         <canvas ref={hoverCanvas} width={BOUNDS.width} height={BOUNDS.height} />
-        <canvas ref={spawnCanvas} width={BOUNDS.width} height={BOUNDS.height} />
+        <canvas ref={exivaCanvas} width={BOUNDS.width} height={BOUNDS.height} hidden={!exivaCasts.length} />
       </div>
       <div className="map-marks" aria-hidden="true">
         <div className="map-marks-layer" style={{ transform: `translate(${view.x}px, ${view.y}px)` }}>
           {areas && <Labels {...near} big={view.s < SUBAREA_LABELS_AT} selected={selected} />}
-          {showLooks && view.s >= LOOKS_AT && <SpawnLooks {...near} z={z} active={active} chId={chId} />}
-          {file && <Npcs {...near} z={z} all={showNpcs && view.s >= NPCS_AT} picked={npc} world={world} />}
+          {/* A highlighted creature's markers show alone, at any zoom and with creatures switched off. */}
+          {(active || (showLooks && view.s >= LOOKS_AT)) && <SpawnSpots {...near} z={z} active={active} chId={chId} area={area} anywhere={!surface} open={card} />}
+          {file && npcLayer && <Npcs {...near} z={z} all={showNpcs && view.s >= NPCS_AT} picked={npc} world={world} area={area} anywhere={!surface} />}
+        </div>
+      </div>
+      {/* The card has buttons, so it sits outside the hidden marker layer, moving with it. */}
+      <div className="map-marks">
+        <div className="map-marks-layer" style={{ transform: `translate(${view.x}px, ${view.y}px)` }}>
+          {(showLooks || active) && card && (
+            <SpotCard
+              {...near}
+              z={z}
+              id={card}
+              viewX={view.x}
+              width={size.w}
+              active={active}
+              chId={chId}
+              onPickCreature={onPickCreature}
+              onClose={closeCard}
+            />
+          )}
         </div>
       </div>
       <div className="map-zoom">
@@ -989,8 +892,17 @@ const Labels = memo(function Labels({ big, selected, ...n }: Near & { big: boole
 })
 
 /** NPCs on this floor (`all`), else only the picked one and the travelling traders (always: they're
- * news); with their look, else a dot. The other towns Yasir may be in are marked as maybes. */
-const Npcs = memo(function Npcs({ z, all, picked, world, ...n }: Near & { z: number; all: boolean; picked: number | null; world: string }) {
+ * news); with their look, else a dot. The other towns Yasir may be in are marked as maybes. The
+ * selected subarea's (`area`) NPCs can be clicked to pick them; `anywhere` (underground), all. */
+const Npcs = memo(function Npcs({
+  z,
+  all,
+  picked,
+  world,
+  area,
+  anywhere,
+  ...n
+}: Near & { z: number; all: boolean; picked: number | null; world: string; area: number; anywhere: boolean }) {
   const t = useT()
   const npcs = useMapNpcs(world) ?? []
   const pickedName = picked != null ? npcs[picked]?.name : undefined
@@ -998,82 +910,83 @@ const Npcs = memo(function Npcs({ z, all, picked, world, ...n }: Near & { z: num
     <>
       {npcs.map((p, i) => {
         if (p.z !== z || !(all || i === picked || p.traveler || p.name === pickedName) || !inNear(n, p.x, p.y)) return null
-        const cls = `${i === picked || (p.traveler && p.name === pickedName) ? ' on' : ''}${p.traveler ? ' traveler' : ''}${p.maybe && p.maybe > 1 ? ' maybe' : ''}`
+        const pick = anywhere || (area > 0 && p.sub === area)
+        const cls = `${i === picked || (p.traveler && p.name === pickedName) ? ' on' : ''}${p.traveler ? ' traveler' : ''}${p.maybe && p.maybe > 1 ? ' maybe' : ''}${pick ? ' pick' : ''}`
         const title = p.traveler ? `${p.name} · ${travelerNote(t, p)}` : p.name
+        const data = pick ? { 'data-npc': i } : {}
         return p.look ? (
-          <span key={i} className={`map-npc-look${cls}`} style={spot(n, p.x, p.y)} title={title}>
+          <span key={i} className={`map-npc-look${cls}`} style={spot(n, p.x, p.y)} title={title} {...data}>
             <NpcLook look={p.look} name={p.name} />
             {p.traveler && <span className="map-npc-name">{p.maybe && p.maybe > 1 ? `${p.name}?` : p.name}</span>}
           </span>
         ) : (
-          <span key={i} className={`map-npc${cls}`} style={spot(n, p.x, p.y)} title={title} />
+          <span key={i} className={`map-npc${cls}`} style={spot(n, p.x, p.y)} title={title} {...data} />
         )
       })}
     </>
   )
 })
 
-type Cell = { x: number; y: number; list: [string, number][] }
-const cellsByFloor = new WeakMap<SpawnsFile, Map<number, Map<string, Cell[]>>>()
-/** Floor `z`'s spawn squares, each with its creatures (most spawns first), bucketed by MARK_CHUNK. */
-function cellsOf(spawns: SpawnsFile, z: number): Map<string, Cell[]> {
-  let floors = cellsByFloor.get(spawns)
-  if (!floors) cellsByFloor.set(spawns, (floors = new Map()))
-  let chunks = floors.get(z)
-  if (!chunks) {
-    const at = new Map<string, Cell>()
-    for (const [key, squares] of Object.entries(spawns.spawns))
-      for (const [x, y, sz, n] of squares) {
-        if (sz !== z) continue
-        const k = `${x},${y}`
-        const c = at.get(k) ?? { x, y, list: [] }
-        c.list.push([key, n])
-        at.set(k, c)
-      }
-    chunks = new Map()
-    for (const c of at.values()) {
-      c.list.sort(([a, n], [b, m]) => m - n || a.localeCompare(b))
-      const k = `${Math.floor(c.x / MARK_CHUNK)},${Math.floor(c.y / MARK_CHUNK)}`
-      chunks.get(k)?.push(c) ?? chunks.set(k, [c])
-    }
-    floors.set(z, chunks)
-  }
-  return chunks
+/** The creature a group's marker shows: the searched one, else (with a character) the most common
+ * it hasn't finished, else the most common. */
+function shownIn(g: SpawnGroup, active: string, done: ((k: string) => boolean) | null): string {
+  return (g.list.find(([k]) => k === active) ?? (done && g.list.find(([k]) => !done(k))) ?? g.list[0]!)[0]
 }
 
-/** Each spawn square near the view with the look of its most common creature (the searched one
- * first), "+N" for the others; hovering names them all, clicking picks the shown one. */
-const SpawnLooks = memo(function SpawnLooks({ z, active, chId, ...n }: Near & { z: number; active: string; chId: string }) {
+/** A marker per spawn group near the view (grouped for the zoom: closer in, fewer squares per group):
+ * its creature's look and spawn count. With a creature highlighted, only its spawns are grouped and
+ * shown, until it is cleared (in the panel or on its card); with a subarea selected, only the
+ * markers inside it (underground: under it) show. The selected subarea's markers open a card (`SpotCard`) when
+ * clicked; hovering any names its creatures. */
+const SpawnSpots = memo(function SpawnSpots({
+  z,
+  active,
+  chId,
+  area,
+  anywhere,
+  open,
+  ...n
+}: Near & {
+  z: number
+  active: string
+  chId: string
+  /** The selected subarea (0: none): only its markers show, and only they can be clicked... */
+  area: number
+  /** ...unless anywhere (underground), where all can. */
+  anywhere: boolean
+  open: string | null
+}) {
   const { spawns } = useSpawns()
   const { catalog } = useCatalogState()
+  const file = useAreas()
   const progress = useProgress(chId)
-  const done = (k: string) => progress?.of(k).status === 'done'
-  if (!spawns || !catalog) return null
-  const chunks = cellsOf(spawns, z)
-  const near: Cell[] = []
-  for (let cx = n.x0 / MARK_CHUNK; cx < n.x1 / MARK_CHUNK; cx++)
-    for (let cy = n.y0 / MARK_CHUNK; cy < n.y1 / MARK_CHUNK; cy++) near.push(...(chunks.get(`${cx},${cy}`) ?? []))
-  if (near.length > MAX_LOOK_CELLS) return null
-  const px = spawns.cell * n.s
+  if (!spawns || !catalog || !file) return null
+  const done = progress ? (k: string) => progress.of(k).status === 'done' : null
+  const near = floorGroups(spawns, file, z, groupLevel(n.s), active).filter(
+    (g) => (!area || g.sub === area) && g.x1 > n.x0 && g.x0 < n.x1 && g.y1 > n.y0 && g.y0 < n.y1,
+  )
+  if (near.length > MAX_SPOTS) return null
   const nameOf = (k: string) => catalog.index.bestiary.get(k)?.name ?? catalog.index.bosstiary.get(k)?.name ?? k
   return (
     <>
-      {near.map((c) => {
-        // The searched creature, else (with a character) one it hasn't finished, else the most common.
-        const [shown] = c.list.find(([k]) => k === active) ?? (progress && c.list.find(([k]) => !done(k))) ?? c.list[0]!
+      {near.map((g) => {
+        const shown = shownIn(g, active, done)
         const metric = catalog.index.bestiary.has(shown) ? 'bestiary' : 'bosstiary'
         const entry = catalog.index[metric].get(shown)
         if (!entry) return null
+        const pick = anywhere || (area > 0 && g.sub === area)
+        const allDone = !!done && g.list.every(([k]) => done(k))
+        const on = !!active && g.list.some(([k]) => k === active)
         return (
           <span
-            key={`${c.x},${c.y}`}
-            className={`map-look${shown === active ? ' on' : ''}${done(shown) ? ' done' : ''}`}
-            data-creature={shown}
-            style={{ left: (c.x - BOUNDS.xMin) * n.s, top: (c.y - BOUNDS.yMin) * n.s, width: px, height: px }}
-            title={c.list.map(([k, m]) => `${nameOf(k)} ×${m}${done(k) ? ' ✓' : ''}`).join('\n')}
+            key={g.id}
+            className={`map-look${on ? ' on' : ''}${allDone ? ' done' : ''}${pick ? ' pick' : ''}${g.id === open ? ' open' : ''}`}
+            style={spot(n, g.at[0] - 0.5, g.at[1] - 0.5)}
+            title={g.list.map(([k, m]) => `${nameOf(k)} ×${m}${done?.(k) ? ' ✓' : ''}`).join('\n')}
+            {...(pick ? { 'data-group': g.id } : {})}
           >
             <CellArt metric={metric} entry={entry} still />
-            {c.list.length > 1 && <span className="map-look-more">+{c.list.length - 1}</span>}
+            <span className="map-look-count">{g.spawns > 99 ? '99+' : g.spawns}</span>
           </span>
         )
       })}
@@ -1081,9 +994,74 @@ const SpawnLooks = memo(function SpawnLooks({ z, active, chId, ...n }: Near & { 
   )
 })
 
+/** An open marker's card, beside it (on its left near the map's right edge): how many spawns of how
+ * many creatures, then each creature with the character's progress and its spawns there. Picking
+ * one highlights where it spawns. */
+function SpotCard({
+  z,
+  id,
+  viewX,
+  width,
+  active,
+  chId,
+  onPickCreature,
+  onClose,
+  ...n
+}: Near & {
+  z: number
+  id: string
+  viewX: number
+  width: number
+  active: string
+  chId: string
+  onPickCreature: (key: string) => void
+  onClose: () => void
+}) {
+  const t = useT()
+  const { spawns } = useSpawns()
+  const { catalog } = useCatalogState()
+  const file = useAreas()
+  const progress = useProgress(chId)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const g = spawns && file ? floorGroups(spawns, file, z, groupLevel(n.s), active).find((x) => x.id === id) : undefined
+  if (!g || !catalog) return null
+  const at = spot(n, g.at[0] - 0.5, g.at[1] - 0.5)
+  const flip = at.left + viewX > width - 260
+  return (
+    <div className={`map-card${flip ? ' flip' : ''}`} style={at} role="dialog" aria-label={t('map.spotSpawns', { n: g.spawns })}>
+      <div className="map-card-head">
+        <b>{t('map.spotSpawns', { n: g.spawns })}</b>
+        <span className="muted small">{t('map.spotKinds', { n: g.list.length })}</span>
+        <button type="button" className="map-card-close" onClick={onClose} aria-label={t('common.close')}>
+          ×
+        </button>
+      </div>
+      <ul className="map-card-list">
+        {g.list.map(([k, m]) => {
+          const metric = catalog.index.bestiary.has(k) ? 'bestiary' : 'bosstiary'
+          const entry = catalog.index[metric].get(k)
+          if (!entry) return null
+          return (
+            <li key={k}>
+              <button type="button" className="map-card-row" aria-pressed={k === active} onClick={() => onPickCreature(k)}>
+                <span className="plan-sprite small-sprite">
+                  <CellArt metric={metric} entry={entry} still />
+                </span>
+                <span className="map-card-name">{entry.name}</span>
+                {progress && <CreatureStatus progress={progress} metric={metric} entry={entry} />}
+                <span className="muted small num">×{m}</span>
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+    </div>
+  )
+}
+
 // The sprites keep their props while the map pans, so only their wrappers move.
 const CellArt = memo(CreatureArt)
-const NpcLook = memo(function NpcLook({ look, name }: { look: number[]; name: string }) {
-  const value = useMemo(() => creatureLook(look), [look])
-  return <LookSprite look={value} still fallback={null} alt={name} />
-})

@@ -1,6 +1,12 @@
 #!/usr/bin/env bun
 import { repairAllFacts } from './repair.ts'
-import { buildSiteData } from './site/index.ts'
+import {
+  acquireBuildLock,
+  DEFAULT_SITE_OUT,
+  isSiteDataFresh,
+  siteDataFingerprint,
+  writeSiteDataStamp,
+} from './site/lock.ts'
 import { rebuildRarityStats } from './stats.ts'
 import { loadState, saveState } from './store.ts'
 import { refill } from './refill.ts'
@@ -28,7 +34,8 @@ Commands:
   rebuild-stats     Rebuild rarity stats from local facts only
   repair            Clean facts written by the old caption parser and store achievement titles on
                     facts that only have ids (offline, idempotent; --dry-run)
-  build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR)
+  build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR,
+                    --force). Acquires the build lock and skips if inputs are already up to date.
 
 Sync options:
   --epoch ID         lowest auction id to scan down to (saved; default 1910000)
@@ -179,9 +186,35 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (cmd === 'build-site') {
-    const result = buildSiteData({ outDir: readFlag(args, '--out') })
-    console.log(JSON.stringify(result, null, 2))
-    return 0
+    const outDir = readFlag(args, '--out') ?? DEFAULT_SITE_OUT
+    const force = args.includes('--force')
+    if (!force && isSiteDataFresh(outDir, siteDataFingerprint())) {
+      console.log(JSON.stringify({ outDir, skipped: true, reason: 'up-to-date' }, null, 2))
+      return 0
+    }
+    let waited = false
+    const release = await acquireBuildLock(outDir, {
+      onWait: (holder) => {
+        waited = true
+        console.error(`[site-data] another process (pid ${holder}) is building ${outDir}, waiting…`)
+      },
+    })
+    try {
+      const fp = siteDataFingerprint()
+      if (!force && isSiteDataFresh(outDir, fp)) {
+        console.log(
+          JSON.stringify({ outDir, skipped: true, reason: waited ? 'built-by-other' : 'up-to-date' }, null, 2),
+        )
+        return 0
+      }
+      const { buildSiteData } = await import('./site/index.ts')
+      const result = buildSiteData({ outDir })
+      writeSiteDataStamp(outDir, fp)
+      console.log(JSON.stringify(result, null, 2))
+      return 0
+    } finally {
+      release()
+    }
   }
 
 

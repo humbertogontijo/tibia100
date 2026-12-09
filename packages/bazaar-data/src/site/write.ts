@@ -1,6 +1,6 @@
 /**
  * Write the bundle: name and auction shards, holder files, and the catalog with the files the web
- * app lazy-loads (`creatures.json`, `spawns.json`, `areas.json`).
+ * app lazy-loads (`creatures.json`, `spawns.json`, `areas.json`, `boss-chances.json`).
  */
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -9,11 +9,15 @@ import bosstiaryWiki from '@tibia100/tibia-wiki/generated/v1/bosstiary'
 import crystalSpawns from '@tibia100/game-ids/spawns'
 import mapdata from '@tibia100/game-ids/mapdata'
 import npcLooks from '@tibia100/game-ids/npcs'
+import killStats from '@tibia100/kill-stats/bosses'
+import grownSubareas from '@tibia100/subareas/subareas'
+import type { SubareasFile } from '@tibia100/subareas'
 import {
   AUCTION_CHUNK,
   auctionShard,
   AUCTION_SHARD_COUNT,
   type AreasFile,
+  type BossChancesFile,
   type MapTile,
   holderFileKey,
   METRICS,
@@ -31,6 +35,8 @@ import {
 } from '@tibia100/shared/siteData'
 import { creatureKey } from '../canon.ts'
 import { INLINE_MAX } from './encode.ts'
+import { wikiPlaces } from './wikiText.ts'
+import { cleanStaleBuildDirs } from './lock.ts'
 import type { Holders } from './tally.ts'
 
 /** `creatures.json`: each bestiary and bosstiary creature's stats, by catalog key. */
@@ -60,12 +66,73 @@ function spawnsFile(): SpawnsFile {
 }
 
 /**
- * `areas.json`: the Cyclopedia map's areas, subareas (with their shapes) and NPCs, and the bestiary
- * and bosstiary creatures spawning in each subarea, by catalog key. Lazy-loaded by the map.
+ * `boss-chances.json`: how world-spawning bosses respawn and when each world last killed them (the
+ * kill statistics, `@tibia100/kill-stats`), by bosstiary key. Lazy-loaded by the boss tool.
+ */
+function bossChancesFile(): BossChancesFile {
+  const known = new Set(bosstiaryWiki.map((c) => creatureKey(c.name)))
+  const asOf = killStats.to
+  const bosses: BossChancesFile['bosses'] = {}
+  for (const [name, stats] of Object.entries(killStats.bosses)) {
+    const key = creatureKey(name)
+    if (known.has(key)) bosses[key] = stats as BossChancesFile['bosses'][string]
+  }
+  const day = (d: string) => Date.parse(`${d}T00:00:00Z`) / 86_400_000
+  const lastKill: BossChancesFile['lastKill'] = {}
+  for (const [world, kills] of Object.entries(killStats.lastKill as Record<string, Record<string, string>>)) {
+    const out: Record<string, number> = {}
+    for (const [name, date] of Object.entries(kills)) {
+      const key = creatureKey(name)
+      if (bosses[key]) out[key] = Math.round(day(asOf) - day(date))
+    }
+    lastKill[world] = out
+  }
+  return { source: killStats.source, asOf, bosses, lastKill }
+}
+
+/** Name for matching wiki places to subareas: lowercase letters and digits. */
+const placeKey = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
+
+/**
+ * The creatures TibiaWiki's locations put in each subarea, by subarea id: a `[[link]]` in a
+ * creature's location named like a subarea ("Port Hope" also finds "Port Hope City"). A subarea
+ * named like a whole area ("Edron") is left out: the wiki means the area, not that small subarea.
+ */
+function wikiSubareaCreatures(known: Set<string>): Map<number, Set<string>> {
+  const byName = new Map<string, number>()
+  for (const s of mapdata.subarea) {
+    const n = placeKey(s.name)
+    if (!byName.has(n)) byName.set(n, s.id)
+    if (n.endsWith('city') && !byName.has(n.slice(0, -4))) byName.set(n.slice(0, -4), s.id)
+  }
+  const areaNames = new Set(mapdata.area.map((a) => placeKey(a.name)))
+  const subName = new Map(mapdata.subarea.map((s) => [s.id, s.name]))
+  const out = new Map<number, Set<string>>()
+  for (const c of [...bestiaryWiki, ...bosstiaryWiki] as { name: string; location?: string | null }[]) {
+    const key = creatureKey(c.name)
+    if (!known.has(key)) continue
+    for (const place of wikiPlaces(c.location, 12) ?? []) {
+      const id = byName.get(placeKey(place))
+      if (!id || areaNames.has(placeKey(subName.get(id)!))) continue
+      const set = out.get(id) ?? new Set<string>()
+      set.add(key)
+      out.set(id, set)
+    }
+  }
+  return out
+}
+
+/**
+ * `areas.json`: the Cyclopedia map's areas, subareas (with their shapes and estimated sizes, from
+ * `scrapers/subareas`) and NPCs, and the bestiary and bosstiary creatures of each subarea, by
+ * catalog key: the ones Crystal Server spawns there (with their count), then the ones only
+ * TibiaWiki's locations put there (count 0). The site reads creatures per subarea only from here,
+ * so the map's lists, its shading and Echo Wardens agree. Lazy-loaded by the map.
  */
 function areasFile(): AreasFile {
   const known = new Set([...bestiaryWiki, ...bosstiaryWiki].map((c) => creatureKey(c.name)))
-  const bySubarea = crystalSpawns.subareas as Record<string, Record<string, number>>
+  const wikiIn = wikiSubareaCreatures(known)
+  const grown = grownSubareas.subareas as unknown as SubareasFile['subareas']
   const tile = (t: number[] | null) => (t ? (t as MapTile) : null)
   const looks = new Map(Object.entries(npcLooks.npcs as Record<string, number[]>).map(([name, look]) => [name.toLowerCase(), look]))
   return {
@@ -74,10 +141,12 @@ function areasFile(): AreasFile {
     areas: mapdata.area.map((a) => ({ id: a.id, name: a.name, label: tile(a.label), subareas: a.subareas })),
     subareas: mapdata.subarea.map((s) => {
       const creatures = new Map<string, number>()
-      for (const [name, n] of Object.entries(bySubarea[s.id] ?? {})) {
+      const g = grown[s.id]
+      for (const [name, n] of Object.entries(g?.creatures ?? {})) {
         const key = creatureKey(name)
         if (known.has(key)) creatures.set(key, (creatures.get(key) ?? 0) + n)
       }
+      const wiki = [...(wikiIn.get(s.id) ?? [])].filter((k) => !creatures.has(k)).sort()
       return {
         id: s.id,
         name: s.name,
@@ -85,7 +154,8 @@ function areasFile(): AreasFile {
         label: tile(s.label),
         origin: tile(s.origin),
         runs: (s.runs as number[][]).flat(),
-        creatures: [...creatures].sort(([a, n], [b, m]) => m - n || a.localeCompare(b)),
+        size: g ? { tiles: g.tiles, basis: g.basis } : null,
+        creatures: [...[...creatures].sort(([a, n], [b, m]) => m - n || a.localeCompare(b)), ...wiki.map((k): [string, number] => [k, 0])],
       }
     }),
     npcs: mapdata.npc.flatMap((n): AreasFile['npcs'] => {
@@ -134,77 +204,85 @@ export function writeBundle(
   // running at the same time (the dev server rebuilds on its own) or a page loading mid-build never
   // sees a half-written bundle.
   mkdirSync(outDir, { recursive: true })
+  cleanStaleBuildDirs(outDir)
   const stage = join(outDir, `.build-${process.pid}-${Date.now()}`)
   mkdirSync(stage)
-  const shardDir = join(stage, 'bazaar')
-  mkdirSync(shardDir, { recursive: true })
-  // Names point at the auction's snapshot rather than repeating it: the snapshot already lives in
-  // `auctions/`, and the name shards stay a few KB.
-  const shards = new Map<string, Record<string, number>>()
-  for (const [nameKey, snap] of b.latestByName) {
-    const shard = nameShard(nameKey)
-    const bucket = shards.get(shard) ?? {}
-    bucket[nameKey] = snap.i
-    shards.set(shard, bucket)
-  }
-  const auctionDir = join(stage, 'auctions')
-  mkdirSync(auctionDir, { recursive: true })
-  const auctionShards = new Map<string, Record<string, BazaarSnapshot>>()
-  for (const [id, snap] of b.byAuctionId) {
-    const shard = auctionShard(id)
-    const bucket = auctionShards.get(shard) ?? {}
-    bucket[String(id)] = snap
-    auctionShards.set(shard, bucket)
-  }
-  // "Who had it" lists, fetched when an entry is opened.
-  const holdersDir = join(stage, 'holders')
-  mkdirSync(join(holdersDir, 'auctions'), { recursive: true })
-  const { rows } = b.holders
-  for (let c = 0; c * AUCTION_CHUNK < rows.length; c++) {
-    writeFileSync(
-      join(holdersDir, 'auctions', `${c}.json`),
-      JSON.stringify(rows.slice(c * AUCTION_CHUNK, (c + 1) * AUCTION_CHUNK)),
-    )
-  }
-  for (const metric of METRICS) {
-    mkdirSync(join(holdersDir, metric), { recursive: true })
-    for (const [i, bits] of b.holders.bits[metric]) {
-      const file = holderFile(bits, b.holders)
-      writeFileSync(join(holdersDir, metric, `${holderFileKey(b.lists[metric][i]!.key)}.json`), JSON.stringify(file))
+  try {
+    const shardDir = join(stage, 'bazaar')
+    mkdirSync(shardDir, { recursive: true })
+    // Names point at the auction's snapshot rather than repeating it: the snapshot already lives in
+    // `auctions/`, and the name shards stay a few KB.
+    const shards = new Map<string, Record<string, number>>()
+    for (const [nameKey, snap] of b.latestByName) {
+      const shard = nameShard(nameKey)
+      const bucket = shards.get(shard) ?? {}
+      bucket[nameKey] = snap.i
+      shards.set(shard, bucket)
     }
-  }
+    const auctionDir = join(stage, 'auctions')
+    mkdirSync(auctionDir, { recursive: true })
+    const auctionShards = new Map<string, Record<string, BazaarSnapshot>>()
+    for (const [id, snap] of b.byAuctionId) {
+      const shard = auctionShard(id)
+      const bucket = auctionShards.get(shard) ?? {}
+      bucket[String(id)] = snap
+      auctionShards.set(shard, bucket)
+    }
+    // "Who had it" lists, fetched when an entry is opened.
+    const holdersDir = join(stage, 'holders')
+    mkdirSync(join(holdersDir, 'auctions'), { recursive: true })
+    const { rows } = b.holders
+    for (let c = 0; c * AUCTION_CHUNK < rows.length; c++) {
+      writeFileSync(
+        join(holdersDir, 'auctions', `${c}.json`),
+        JSON.stringify(rows.slice(c * AUCTION_CHUNK, (c + 1) * AUCTION_CHUNK)),
+      )
+    }
+    for (const metric of METRICS) {
+      mkdirSync(join(holdersDir, metric), { recursive: true })
+      for (const [i, bits] of b.holders.bits[metric]) {
+        const file = holderFile(bits, b.holders)
+        writeFileSync(join(holdersDir, metric, `${holderFileKey(b.lists[metric][i]!.key)}.json`), JSON.stringify(file))
+      }
+    }
 
-  let shardBytes = 0
-  for (let i = 0; i < SHARD_COUNT; i++) {
-    const id = i.toString(16).padStart(2, '0')
-    const body = JSON.stringify({ version, characters: shards.get(id) ?? {} })
-    shardBytes += body.length
-    writeFileSync(join(shardDir, `${id}.json`), body)
-  }
-  let auctionBytes = 0
-  for (let i = 0; i < AUCTION_SHARD_COUNT; i++) {
-    const id = i.toString(16).padStart(3, '0')
-    const body = JSON.stringify({ version, auctions: auctionShards.get(id) ?? {} })
-    auctionBytes += body.length
-    writeFileSync(join(auctionDir, `${id}.json`), body)
-  }
-  writeFileSync(join(stage, 'catalog.json'), JSON.stringify(b.catalog))
-  writeFileSync(join(stage, 'creatures.json'), JSON.stringify(creatureStatsFile()))
-  writeFileSync(join(stage, 'spawns.json'), JSON.stringify(spawnsFile()))
-  writeFileSync(join(stage, 'areas.json'), JSON.stringify(areasFile()))
+    let shardBytes = 0
+    for (let i = 0; i < SHARD_COUNT; i++) {
+      const id = i.toString(16).padStart(2, '0')
+      const body = JSON.stringify({ version, characters: shards.get(id) ?? {} })
+      shardBytes += body.length
+      writeFileSync(join(shardDir, `${id}.json`), body)
+    }
+    let auctionBytes = 0
+    for (let i = 0; i < AUCTION_SHARD_COUNT; i++) {
+      const id = i.toString(16).padStart(3, '0')
+      const body = JSON.stringify({ version, auctions: auctionShards.get(id) ?? {} })
+      auctionBytes += body.length
+      writeFileSync(join(auctionDir, `${id}.json`), body)
+    }
+    writeFileSync(join(stage, 'catalog.json'), JSON.stringify(b.catalog))
+    writeFileSync(join(stage, 'creatures.json'), JSON.stringify(creatureStatsFile()))
+    writeFileSync(join(stage, 'spawns.json'), JSON.stringify(spawnsFile()))
+    writeFileSync(join(stage, 'areas.json'), JSON.stringify(areasFile()))
+    writeFileSync(join(stage, 'boss-chances.json'), JSON.stringify(bossChancesFile()))
 
-  // Swap in: folders first, the catalog (which names the version the shards carry) last.
-  for (const dir of ['bazaar', 'auctions', 'holders']) {
-    const live = join(outDir, dir)
-    const old = join(stage, `${dir}.old`)
-    if (existsSync(live)) renameSync(live, old)
-    renameSync(join(stage, dir), live)
-  }
-  renameSync(join(stage, 'creatures.json'), join(outDir, 'creatures.json'))
-  renameSync(join(stage, 'spawns.json'), join(outDir, 'spawns.json'))
-  renameSync(join(stage, 'areas.json'), join(outDir, 'areas.json'))
-  renameSync(join(stage, 'catalog.json'), join(outDir, 'catalog.json'))
-  rmSync(stage, { recursive: true, force: true })
+    // Swap in: folders first, the catalog (which names the version the shards carry) last.
+    for (const dir of ['bazaar', 'auctions', 'holders']) {
+      const live = join(outDir, dir)
+      const old = join(stage, `${dir}.old`)
+      if (existsSync(live)) renameSync(live, old)
+      renameSync(join(stage, dir), live)
+    }
+    renameSync(join(stage, 'creatures.json'), join(outDir, 'creatures.json'))
+    renameSync(join(stage, 'spawns.json'), join(outDir, 'spawns.json'))
+    renameSync(join(stage, 'areas.json'), join(outDir, 'areas.json'))
+    renameSync(join(stage, 'boss-chances.json'), join(outDir, 'boss-chances.json'))
+    renameSync(join(stage, 'catalog.json'), join(outDir, 'catalog.json'))
+    rmSync(stage, { recursive: true, force: true })
 
-  return { shardBytes, auctionBytes }
+    return { shardBytes, auctionBytes }
+  } catch (err) {
+    rmSync(stage, { recursive: true, force: true })
+    throw err
+  }
 }

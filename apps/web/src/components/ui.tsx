@@ -9,6 +9,7 @@ import {
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from 'react'
 import { STEP_LABEL, STEP_MAX, type CreatureMetric } from '../data/catalog'
 import { formatPct, tierOf, TIER_LABEL, type Tier } from '../lib/rarity'
@@ -289,22 +290,29 @@ export const useToast = () => useContext(ToastCtx)
 
 // ---- menu --------------------------------------------------------------------------------
 
-export function Menu({ trigger, children }: { trigger: (toggle: () => void) => ReactNode; children: ReactNode }) {
-  const [open, setOpen] = useState(false)
-  const ref = useRef<HTMLDivElement>(null)
+/** While `open`, a mousedown outside `ref` or Escape calls `close`. */
+export function useDismiss(open: boolean, ref: RefObject<HTMLElement | null>, close: () => void) {
+  const latest = useRef(close)
+  latest.current = close
   useEffect(() => {
     if (!open) return
     const onDoc = (e: MouseEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false)
+      if (!ref.current?.contains(e.target as Node)) latest.current()
     }
-    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && latest.current()
     document.addEventListener('mousedown', onDoc)
     document.addEventListener('keydown', onKey)
     return () => {
       document.removeEventListener('mousedown', onDoc)
       document.removeEventListener('keydown', onKey)
     }
-  }, [open])
+  }, [open, ref])
+}
+
+export function Menu({ trigger, children }: { trigger: (toggle: () => void) => ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  const ref = useRef<HTMLDivElement>(null)
+  useDismiss(open, ref, () => setOpen(false))
   return (
     <div className="menu" ref={ref}>
       {trigger(() => setOpen((o) => !o))}

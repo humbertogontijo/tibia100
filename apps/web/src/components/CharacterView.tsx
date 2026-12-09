@@ -26,7 +26,7 @@ import { useCountResets, useScoreParts, useStoredChoice } from "../data/prefs";
 import { Avatar, characterMeta, Showcase } from "./CharacterBits";
 import { CategoryPanel } from "./CategoryPanel";
 import { CompletionCard, SourceBanner } from "./Completion";
-import { IconCheck, IconEdit, IconImage, IconPlus, IconTrophy } from "./icons";
+import { IconCheck, IconEdit, IconImage, IconPaste, IconPlus, IconTrophy } from "./icons";
 import { AchievementImportDialog } from "./AchievementImportDialog";
 import { AddItemsDialog } from "./AddItemsDialog";
 import { AXIS_TABS, axisOfTab, CategoryNav, PART_METRIC, parsePart } from "./PartTabs";
@@ -39,6 +39,7 @@ import { CharmsPanel } from "./CharmsPanel";
 import { bestiaryStepFromKills, bossStepFromKills, killThresholds } from "../data/characterFile";
 import { Dialog, useToast } from "./ui";
 import { ScreenshotImport } from "./ScreenshotImport";
+import { HuntLogImport } from "./HuntLogImport";
 import { WorldNow } from "../observer/WorldNow";
 import { t, tr, useLang } from '../i18n'
 
@@ -113,7 +114,7 @@ export function CharacterView({
   };
   const metric = PART_METRIC[part];
   const toast = useToast();
-  const [dialog, setDialog] = useState<"achievements" | "add" | "scan" | null>(null);
+  const [dialog, setDialog] = useState<"achievements" | "add" | "scan" | "hunt" | null>(null);
   const [lookOpen, setLookOpen] = useState(false);
   const { sentinelRef, stuck } = useStickyHead();
   // Edits go to a draft that only reaches the saved character on Apply.
@@ -573,6 +574,16 @@ export function CharacterView({
                 <IconImage /> <span>{t("scan.title")}</span>
               </button>
             )}
+            {/* A pasted hunting session adds its kills to both lists. */}
+            {metric && isCreatureMetric(metric) && (
+              <button
+                type="button"
+                className="btn btn-accent edit-bar-import"
+                onClick={() => setDialog("hunt")}
+              >
+                <IconPaste /> <span>{t("hunt.title")}</span>
+              </button>
+            )}
             <button
               type="button"
               className="btn btn-ghost"
@@ -650,6 +661,25 @@ export function CharacterView({
                     onApply={(next, n) => {
                       setDialog(null);
                       commit(next, t("scan.inDraft", { n }));
+                    }}
+                  />
+                )}
+              </Dialog>
+            )}
+            {metric && isCreatureMetric(metric) && (
+              <Dialog
+                open={dialog === "hunt"}
+                onClose={() => setDialog(null)}
+                title={t("hunt.title")}
+                wide
+              >
+                {dialog === "hunt" && (
+                  <HuntLogImport
+                    catalog={catalog}
+                    character={character}
+                    onApply={(next, n) => {
+                      setDialog(null);
+                      commit(next, t("hunt.inDraft", { n }));
                     }}
                   />
                 )}

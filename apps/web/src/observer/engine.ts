@@ -107,10 +107,6 @@ export function readActivityLog(): ActivityLogEntry[] {
   return store.get().activityLog ?? []
 }
 
-/** When the last poll ran (null before the first). */
-export function lastPollAt(): string | null {
-  return store.get().lastPoll?.at ?? null
-}
 
 const EMPTY_WATCH: WatchStatus = { worlds: [], mwc: [], raid: [], skipped: { mwc: [], raid: [] }, syncedAt: null, error: null }
 

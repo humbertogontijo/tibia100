@@ -108,8 +108,8 @@ export function CharacterPage() {
               <Link to={`/compare?a=${localRef(character.id)}`} role="menuitem" className="menu-link">
                 <IconCompare /> {t('nav.compare')}
               </Link>
-              <Link to={`/c/${character.id}/build`} role="menuitem" className="menu-link">
-                <IconWrench /> {t('build.title')}
+              <Link to={`/tools/charms?ch=${character.id}`} role="menuitem" className="menu-link">
+                <IconWrench /> {t('nav.tools')}
               </Link>
               {editable && (
                 <Link to={`/today?char=${character.id}`} role="menuitem" className="menu-link">

@@ -1,6 +1,6 @@
 /**
  * The map in a dialog, so "Show on map" doesn't leave the page: `MapProvider` (in the layout) holds
- * it, `useOpenMap()` opens it on a target, and `MapLink` is a link to `/map` that opens the dialog
+ * it, `useOpenMap()` opens it on a target, and `MapLink` is a link to the map (`/tools/map`) that opens the dialog
  * instead when there is one (a new tab or a copied link still gets the page).
  */
 import { createContext, useContext, useRef, useState, type MouseEvent, type ReactNode } from 'react'

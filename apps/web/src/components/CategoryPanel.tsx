@@ -962,8 +962,8 @@ export function CategoryPanel({
         <div className="area-groups">
           {character && metric === 'bestiary' && (
             <p className="area-groups-map">
-              <MapLink to={{ ch: character.id, tab: 'spots' }} className="btn btn-sm">
-                {t('map.huntOnMap')}
+              <MapLink to={{ ch: character.id, tab: 'bestiary' }} className="btn btn-sm">
+                {t('map.bestiaryOnMap')}
               </MapLink>
             </p>
           )}

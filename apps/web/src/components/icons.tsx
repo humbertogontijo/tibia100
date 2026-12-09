@@ -47,12 +47,6 @@ export const IconUser = () => (
     <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0" />
   </Svg>
 )
-export const IconUsers = () => (
-  <Svg>
-    <circle cx="9" cy="8" r="3.5" />
-    <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M21.5 20a6.5 6.5 0 0 0-4-6" />
-  </Svg>
-)
 export const IconChevronDown = () => (
   <Svg>
     <path d="m6 9 6 6 6-6" />
@@ -158,6 +152,20 @@ export const IconAlert = () => (
 export const IconTrophy = () => (
   <Svg>
     <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
+  </Svg>
+)
+/** The bestiary (a book), for a creature's bestiary progress. */
+export const IconBook = () => (
+  <Svg>
+    <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" />
+    <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" />
+  </Svg>
+)
+/** An echo (ripples), for Echo Wardens. */
+export const IconEcho = () => (
+  <Svg>
+    <circle cx="12" cy="12" r="2" />
+    <path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a9.9 9.9 0 0 0 0 14M19 5a9.9 9.9 0 0 1 0 14" />
   </Svg>
 )
 export const IconSkull = () => (

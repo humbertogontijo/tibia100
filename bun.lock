@@ -12,6 +12,7 @@
       "name": "@tibia100/observer-proxy",
       "version": "0.0.0",
       "dependencies": {
+        "@tibia100/kill-stats": "workspace:*",
         "@tibia100/server-save": "workspace:*",
         "@tibia100/tibia-observer": "workspace:*",
       },
@@ -49,7 +50,9 @@
       "version": "0.1.0",
       "dependencies": {
         "@tibia100/game-ids": "workspace:*",
+        "@tibia100/kill-stats": "workspace:*",
         "@tibia100/shared": "workspace:*",
+        "@tibia100/subareas": "workspace:*",
         "@tibia100/tibia-wiki": "workspace:*",
         "cheerio": "^1.1.2",
         "domhandler": "^5.0.3",
@@ -75,8 +78,30 @@
         "typescript": "^6.0.3",
       },
     },
+    "scrapers/crystal-map": {
+      "name": "@tibia100/crystal-map",
+      "version": "0.0.0",
+      "dependencies": {
+        "@tibia100/game-ids": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.13",
+        "typescript": "^6.0.3",
+      },
+    },
     "scrapers/game-ids": {
       "name": "@tibia100/game-ids",
+      "version": "0.0.0",
+      "dependencies": {
+        "@tibia100/tibia-wiki": "workspace:*",
+      },
+      "devDependencies": {
+        "@types/bun": "^1.3.13",
+        "typescript": "^6.0.3",
+      },
+    },
+    "scrapers/kill-stats": {
+      "name": "@tibia100/kill-stats",
       "version": "0.0.0",
       "dependencies": {
         "@tibia100/tibia-wiki": "workspace:*",
@@ -89,6 +114,20 @@
     "scrapers/server-save": {
       "name": "@tibia100/server-save",
       "version": "0.0.0",
+      "devDependencies": {
+        "@types/bun": "^1.3.13",
+        "typescript": "^6.0.3",
+      },
+    },
+    "scrapers/subareas": {
+      "name": "@tibia100/subareas",
+      "version": "0.0.0",
+      "dependencies": {
+        "@tibia100/crystal-map": "workspace:*",
+        "@tibia100/game-ids": "workspace:*",
+        "@tibia100/tibia-wiki": "workspace:*",
+        "fast-png": "^8.0.0",
+      },
       "devDependencies": {
         "@types/bun": "^1.3.13",
         "typescript": "^6.0.3",
@@ -349,13 +388,19 @@
 
     "@tibia100/bazaar-data": ["@tibia100/bazaar-data@workspace:packages/bazaar-data"],
 
+    "@tibia100/crystal-map": ["@tibia100/crystal-map@workspace:scrapers/crystal-map"],
+
     "@tibia100/game-ids": ["@tibia100/game-ids@workspace:scrapers/game-ids"],
+
+    "@tibia100/kill-stats": ["@tibia100/kill-stats@workspace:scrapers/kill-stats"],
 
     "@tibia100/observer-proxy": ["@tibia100/observer-proxy@workspace:apps/observer-proxy"],
 
     "@tibia100/server-save": ["@tibia100/server-save@workspace:scrapers/server-save"],
 
     "@tibia100/shared": ["@tibia100/shared@workspace:packages/shared"],
+
+    "@tibia100/subareas": ["@tibia100/subareas@workspace:scrapers/subareas"],
 
     "@tibia100/tibia-observer": ["@tibia100/tibia-observer@workspace:packages/tibia-observer"],
 
@@ -471,6 +516,8 @@
 
     "event-target-shim": ["event-target-shim@5.0.1", "", {}, "sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ=="],
 
+    "fast-png": ["fast-png@8.0.0", "", { "dependencies": { "fflate": "^0.8.2", "iobuffer": "^6.0.1" } }, "sha512-gCysNasJ8KEMgfdYIKd/wTDo6ENK1PWT0RJO7O+0pgmuHPw2O6tA1WvdxFRJoLf9V8yFYpG0FA1YgI8X97OhJA=="],
+
     "fdir": ["fdir@6.5.0", "", { "peerDependencies": { "picomatch": "^3 || ^4" }, "optionalPeers": ["picomatch"] }, "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg=="],
 
     "fflate": ["fflate@0.8.3", "", {}, "sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA=="],
@@ -506,6 +553,8 @@
     "iconv-lite": ["iconv-lite@0.6.3", "", { "dependencies": { "safer-buffer": ">= 2.1.2 < 3.0.0" } }, "sha512-4fCk79wshMdzMp2rH06qWrJE4iolqLhCUH+OiuIgU++RB0+94NlDL81atO7GX55uUKueo0txHNtvEyI6D7WdMw=="],
 
     "idb-keyval": ["idb-keyval@6.3.0", "", {}, "sha512-um+2dgAWmYsu615EXpWVwSmapJhON0G43t3Ka/EVaohzPQXSMqKEqeDK/oIW3Ow+BXaF2PvSc+oBTFp793A5Ow=="],
+
+    "iobuffer": ["iobuffer@6.0.1", "", {}, "sha512-SZWYkWNfjIXIBYSDpXDYIgshqtbOPsi4lviawAEceR1Kqk+sHDlcQjWrzNQsii80AyBY0q5c8HCTNjqo74ul+Q=="],
 
     "is-electron": ["is-electron@2.2.2", "", {}, "sha512-FO/Rhvz5tuw4MCWkpMzHFKWD2LsfHzIb7i6MdPYZ/KW7AlxawyLkqdy+jPZP1WubqEADE3O4FUENlJHDfQASRg=="],
 

@@ -1,31 +1,11 @@
 /**
- * The `/map` page: the map explorer (`components/map/MapExplorer.tsx`) with its state in the URL,
- * so a view can be linked: `?c=<creature key>`, `?z=<floor>`, `?a=<subarea id>`, `?n=<NPC name>`,
- * `?p=<place name>`, `?ch=<character id>`, `?tab=spots`.
+ * The old `/map` page: the map is a tool now (`/tools/map`, see `pages/Tools.tsx`); links keep
+ * their query (`?c=`, `?z=`, `?a=`, `?n=`, `?p=`, `?ch=`, `?tab=`).
  */
-import { useSearchParams } from 'react-router-dom'
-import { MapExplorer, type MapState } from '../components/map/MapExplorer'
-import { mapStateFrom, mapStateParams, rememberMapCharacter } from '../components/map/mapLinks'
-import { useT } from '../i18n'
+import { Navigate, useLocation } from 'react-router-dom'
+import { MAP_PATH } from '../components/map/mapLinks'
 
 export function MapPage() {
-  const t = useT()
-  const [params, setParams] = useSearchParams()
-  const state = mapStateFrom(params)
-  const onChange = (next: Partial<MapState>) => {
-    if (next.ch !== undefined) rememberMapCharacter(next.ch)
-    setParams(mapStateParams({ ...state, ...next }), { replace: true })
-  }
-  return (
-    <div>
-      <div className="page-head">
-        <div>
-          <h1>{t('map.title')}</h1>
-          <p>{t('map.sub')}</p>
-        </div>
-      </div>
-      <MapExplorer state={state} onChange={onChange} />
-    </div>
-  )
+  const { search } = useLocation()
+  return <Navigate to={`${MAP_PATH}${search}`} replace />
 }
-

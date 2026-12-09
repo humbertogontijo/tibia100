@@ -73,10 +73,6 @@ export async function loadLook(look: Pick<CharacterLook, 'outfit' | 'mount' | 'm
   return { outfit, mount }
 }
 
-/** Whether the atlas index has frames for this looktype. */
-export async function hasFrames(look: number): Promise<boolean> {
-  return (await loadAtlasIndex())[look] != null
-}
 
 function colorize(base: ImageData, template: ImageData, colors: OutfitColors) {
   const d = base.data

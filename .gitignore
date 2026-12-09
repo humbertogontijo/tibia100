@@ -21,3 +21,9 @@ apps/web/public/data/**
 
 # Local secrets
 .env
+# Kill statistics clone (scrapers/kill-stats build)
+scrapers/kill-stats/.cache/
+# TibiaMaps floor images (scrapers/subareas)
+scrapers/subareas/.cache/
+# Crystal Server sparse checkout (scrapers/crystal-map)
+scrapers/crystal-map/.cache/

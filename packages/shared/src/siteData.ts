@@ -371,6 +371,33 @@ export type SpawnSquare = [number, number, number, number]
  * square), by catalog key. */
 export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]> }
 
+// ---- boss-chances.json ---------------------------------------------------------------------------
+
+/**
+ * How a boss that spawns in the world respawns, from the days between its kills on every world
+ * over a year of kill statistics (`@tibia100/kill-stats`).
+ */
+export type BossRespawn = {
+  /** Gaps between kills observed. */
+  n: number
+  /** Days between kills: 5th, 50th and 95th percentile. */
+  window: [number, number, number]
+  /** `hazard[d - 1]`: the chance it is killed `d` days after the last kill, given none since. */
+  hazard: number[]
+  /** That chance on any day past the end of `hazard`. */
+  tail: number
+}
+
+/** `boss-chances.json`: world-spawning bosses by bosstiary key, and when each world last killed them. */
+export type BossChancesFile = {
+  source: string
+  /** The last kill-statistics day read. */
+  asOf: string
+  bosses: Record<string, BossRespawn>
+  /** World → bosstiary key → days before `asOf` of its last kill there (absent: none in a year). */
+  lastKill: Record<string, Record<string, number>>
+}
+
 // ---- areas.json ----------------------------------------------------------------------------------
 
 /** `[x, y, z]`, a tile. */
@@ -382,6 +409,9 @@ export type MapArea = { id: number; name: string; label: MapTile | null; subarea
  * masks are drawn on floor 7 and the site keeps them for the floors above too; underground subareas
  * are names only. `runs` is flat `row, column, length` triples from `origin`, the tiles it covers.
  */
+/** What a subarea's estimated extent rests on, strongest first: CipSoft's surface mask (exact on
+ * floor 7, the other floors estimated), map.dat's own points (label, NPCs), or TibiaWiki pins only. */
+export type SubareaBasis = 'mask' | 'official' | 'wiki'
 export type MapSubarea = {
   id: number
   name: string
@@ -390,7 +420,12 @@ export type MapSubarea = {
   label: MapTile | null
   origin: MapTile | null
   runs: number[]
-  /** Catalog key and spawn count (Crystal Server's spawns on floors 0-7 within the shape), most first. */
+  /** Its walkable tiles on every floor, as `scrapers/subareas` estimates them; null when nothing
+   * places it. */
+  size: { tiles: number; basis: SubareaBasis } | null
+  /** Catalog key and spawn count (Crystal Server's spawns standing in the subarea as
+   * `scrapers/subareas` estimates it, any floor), most first; then, with count 0, the creatures
+   * only TibiaWiki's locations put there. The one list of a subarea's creatures. */
   creatures: [string, number][]
 }
 /** `[name, x, y, z, subarea id, look]`; `look` is `[look type, head, body, legs, feet, addons]`

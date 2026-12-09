@@ -85,8 +85,6 @@ export const PARTS: PartKey[] = AXES.flatMap((a) => AXIS_PARTS[a])
  */
 export const TABS: PartKey[] = PARTS.filter((k) => k !== 'animus' && k !== 'echo')
 
-/** The tab a category's list is in. */
-export const tabOf = (k: PartKey): PartKey => (k === 'animus' || k === 'echo' ? 'charm' : k)
 
 /** The score area a category belongs to. */
 export function axisOf(k: PartKey): Axis {

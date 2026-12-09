@@ -7,9 +7,9 @@
 import { useEffect, useState } from 'react'
 import { assetUrl } from '../lib/paths'
 
-import type { AreasFile, MapArea, MapNpc, MapSubarea, MapTile, MapTraveler, SpawnsFile } from '@tibia100/shared/siteData'
+import type { AreasFile, MapArea, MapNpc, MapSubarea, MapTile, MapTraveler, SubareaBasis } from '@tibia100/shared/siteData'
 
-export type { AreasFile, MapArea, MapNpc, MapSubarea, MapTile, MapTraveler }
+export type { AreasFile, MapArea, MapNpc, MapSubarea, MapTile, MapTraveler, SubareaBasis }
 
 let pending: Promise<AreasFile> | null = null
 
@@ -110,6 +110,38 @@ export function gridOf(areas: AreasFile): SubareaGrid {
   return g
 }
 
+/** A box of tiles, [x0, x1) × [y0, y1). */
+export type TileBox = { x0: number; y0: number; x1: number; y1: number }
+
+export const inBox = (b: TileBox, x: number, y: number): boolean => x >= b.x0 && x < b.x1 && y >= b.y0 && y < b.y1
+
+type Lookups = { byId: Map<number, MapSubarea>; areaName: Map<number, string>; anchor: Map<number, MapTile> }
+const lookups = new WeakMap<AreasFile, Lookups>()
+function lookupsOf(areas: AreasFile): Lookups {
+  let l = lookups.get(areas)
+  if (!l) {
+    const anchor = new Map<number, MapTile>()
+    for (const [, x, y, z, sub] of areas.npcs) if (!anchor.has(sub)) anchor.set(sub, [x, y, z])
+    for (const s of areas.subareas) {
+      const at = labelOf(s)
+      if (at) anchor.set(s.id, at)
+    }
+    l = { byId: new Map(areas.subareas.map((s) => [s.id, s])), areaName: new Map(areas.areas.map((a) => [a.id, a.name])), anchor }
+    lookups.set(areas, l)
+  }
+  return l
+}
+
+/** A subarea by id (built once per file). */
+export const subareaById = (areas: AreasFile, id: number): MapSubarea | undefined => lookupsOf(areas).byId.get(id)
+
+/** The name of the area listing a subarea ('' when unknown). */
+export const areaNameOf = (areas: AreasFile, areaId: number): string => lookupsOf(areas).areaName.get(areaId) ?? ''
+
+/** Where a subarea is: its label (`labelOf`), else where its first NPC stands (subareas with no
+ * shape, mostly underground); null when neither. */
+export const anchorOf = (areas: AreasFile, id: number): MapTile | null => lookupsOf(areas).anchor.get(id) ?? null
+
 /** Tiles a subarea covers. */
 export function tilesOf(s: MapSubarea): number {
   let n = 0
@@ -153,16 +185,4 @@ export function labelOf(s: MapSubarea): MapTile | null {
   const rows = s.runs.length / 3
   const i = Math.floor(rows / 2) * 3
   return [s.origin[0] + s.runs[i + 1]! + Math.floor(s.runs[i + 2]! / 2), s.origin[1] + s.runs[i]!, s.origin[2]]
-}
-
-/** The creatures spawning in the tile box [x0, x1) × [y0, y1) of floor `z`, by spawn count, most first. */
-export function creaturesIn(spawns: SpawnsFile, z: number, x0: number, y0: number, x1: number, y1: number): [string, number][] {
-  const out: [string, number][] = []
-  const cell = spawns.cell
-  for (const [key, squares] of Object.entries(spawns.spawns)) {
-    let n = 0
-    for (const [x, y, sz, c] of squares) if (sz === z && x + cell > x0 && x < x1 && y + cell > y0 && y < y1) n += c
-    if (n) out.push([key, n])
-  }
-  return out.sort(([a, n], [b, m]) => m - n || a.localeCompare(b))
 }

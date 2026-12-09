@@ -21,11 +21,6 @@ function getWorker(): Promise<Worker> {
   return worker
 }
 
-export async function stopOcr() {
-  const w = worker
-  worker = null
-  if (w) await (await w).terminate()
-}
 
 function canvas(width: number, height: number) {
   const c = document.createElement('canvas')

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { creaturesIn, forEachBorderTile, labelOf, subareaAt, subareaGrid, type MapSubarea } from './areas'
+import { anchorOf, forEachBorderTile, inBox, labelOf, subareaAt, subareaGrid, type MapSubarea } from './areas'
 
 const sub = (id: number, origin: [number, number, number] | null, runs: number[], label: MapSubarea['label'] = null): MapSubarea => ({
   id,
@@ -41,22 +41,12 @@ describe('areas', () => {
     expect(labelOf(subs[2]!)).toBeNull()
   })
 
-  test('creatures in a box', () => {
-    const spawns = {
-      source: '',
-      cell: 16,
-      spawns: {
-        rat: [
-          [96, 192, 8, 2],
-          [400, 400, 8, 5],
-        ] as [number, number, number, number][],
-        bat: [[112, 192, 8, 3]] as [number, number, number, number][],
-        cat: [[96, 192, 7, 1]] as [number, number, number, number][],
-      },
-    }
-    expect(creaturesIn(spawns, 8, 100, 200, 120, 210)).toEqual([
-      ['bat', 3],
-      ['rat', 2],
-    ])
+  test('anchors a subarea at its label, else its first NPC', () => {
+    const file = { areas: [], subareas: subs, npcs: [['Bob', 50, 60, 9, 3]] } as unknown as Parameters<typeof anchorOf>[0]
+    expect(anchorOf(file, 1)).toEqual([101, 201, 7])
+    expect(anchorOf(file, 3)).toEqual([50, 60, 9])
+    expect(anchorOf(file, 99)).toBeNull()
+    expect(inBox({ x0: 0, y0: 0, x1: 10, y1: 10 }, 9, 0)).toBe(true)
+    expect(inBox({ x0: 0, y0: 0, x1: 10, y1: 10 }, 10, 0)).toBe(false)
   })
 })

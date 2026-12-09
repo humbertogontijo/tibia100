@@ -6,6 +6,7 @@ import {
   METRICS,
   type AnyEntry,
   type BestiaryEntry,
+  type BosstiaryEntry,
   type CreatureMetric,
   type EntryBase,
   type EntryOf,
@@ -60,15 +61,6 @@ export const METRIC_SINGULAR: Record<Metric, string> = labels({
   mount: 'metric1.mount',
 })
 
-/** What "having" an entry means, in player words. */
-export const METRIC_VERB: Record<Metric, string> = labels({
-  achievement: 'metricVerb.achievement',
-  bestiary: 'metricVerb.bestiary',
-  bosstiary: 'metricVerb.bosstiary',
-  quest: 'metricVerb.quest',
-  outfit: 'metricVerb.outfit',
-  mount: 'metricVerb.mount',
-})
 
 /**
  * Step names (tibia.com's bazaar step: bestiary 0-4, bosstiary 0-3). Bestiary stages are numbered as
@@ -147,6 +139,17 @@ export function indexCatalog(raw: SiteCatalog): Catalog {
 
 let pending: Promise<Catalog> | null = null
 
+/** A creature by key: the bestiary's entry, else the bosstiary's (a key in both is the bestiary's). */
+export function creatureOf(catalog: Catalog, key: string): { metric: CreatureMetric; entry: BestiaryEntry | BosstiaryEntry } | null {
+  const b = catalog.index.bestiary.get(key)
+  if (b) return { metric: 'bestiary', entry: b as BestiaryEntry }
+  const boss = catalog.index.bosstiary.get(key)
+  return boss ? { metric: 'bosstiary', entry: boss as BosstiaryEntry } : null
+}
+
+/** A creature's name, else its key. */
+export const creatureName = (catalog: Catalog, key: string): string => creatureOf(catalog, key)?.entry.name ?? key
+
 export function loadCatalog(): Promise<Catalog> {
   pending ??= (async () => {
     // Revalidate every time (a 304 when unchanged): the code is hashed per deploy but this URL isn't,
@@ -193,17 +196,4 @@ export function animusPct(catalog: Catalog, e: BestiaryEntry): number | null {
   return e.animus != null && pop > 0 ? (100 * e.animus) / pop : null
 }
 
-/** Percent of bazaar characters with fewer achievement points than `points`. */
-export function pointsPercentile(catalog: Catalog, points: number): number | null {
-  const q = catalog.pointsDistribution
-  if (!q.length) return null
-  return Math.round((100 * q.filter((v) => v < points).length) / q.length)
-}
 
-/** Percent of bazaar characters that own fewer entries than `count` in this metric. */
-export function countPercentile(catalog: Catalog, metric: Metric, count: number): number | null {
-  const q = catalog.distribution[metric]
-  if (!q?.length) return null
-  const below = q.filter((v) => v < count).length
-  return Math.round((100 * below) / q.length)
-}

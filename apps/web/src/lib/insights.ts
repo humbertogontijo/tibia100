@@ -76,6 +76,3 @@ export function rarestOwned(catalog: Catalog, c: Character, limit: number): Owne
     .slice(0, limit)
 }
 
-export function catalogSize(catalog: Catalog, metric: Metric): number {
-  return catalog[metric].length
-}

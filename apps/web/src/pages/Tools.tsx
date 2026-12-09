@@ -1,13 +1,23 @@
 /**
- * Tools: small utilities for playing Tibia. Each tool is a tab at /tools/<id>.
+ * Tools: the map and utilities for playing Tibia, each a tab at /tools/<id>, under one character
+ * picker (`?ch=<character id>`, remembered per browser) that the character tools follow: the map
+ * (its state in the URL too, see `components/map/mapLinks.ts`), the charm planner and the Fragment
+ * Workshop (changes save straight away; shared characters are read-only). The boss chances and the
+ * creature checker show the picked character's world.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { NavLink, Navigate, useParams } from 'react-router-dom'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Link, NavLink, Navigate, useParams, useSearchParams } from 'react-router-dom'
+import { CharmsPanel } from '../components/CharmsPanel'
+import { WorkshopPanel } from '../components/WorkshopPanel'
+import { MapExplorer, type MapState } from '../components/map/MapExplorer'
+import { mapStateFrom, mapStateParams, rememberMapCharacter, rememberedCharacterChoice } from '../components/map/mapLinks'
 import { IconBell, IconBellOff } from '../components/icons'
 import { BoostedHistory } from '../components/BoostedHistory'
+import { BossChances } from '../components/BossChances'
 import { CreatureArt } from '../components/LookSprite'
 import { useCatalogState } from '../data/CatalogProvider'
-import { useCharacters } from '../data/characters'
+import type { Catalog } from '../data/catalog'
+import { saveCharacter, useCharacters, type Character } from '../data/characters'
 import { useServerSave } from '../data/serverSave'
 import {
   ALARM_SOUNDS,
@@ -34,8 +44,13 @@ import {
 import { ObserverHint } from '../observer/ObserverPromo'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
 import { locale, useT } from '../i18n'
+import { CharacterSelect } from '../components/CharacterSelect'
 
 const TOOLS = [
+  { id: 'map', label: 'nav.map' },
+  { id: 'charms', label: 'charms.title' },
+  { id: 'workshop', label: 'workshop.title' },
+  { id: 'bosses', label: 'tools.bosses' },
   { id: 'creature-checker', label: 'tools.checker' },
   { id: 'boosted', label: 'tools.boosted' },
 ] as const
@@ -43,32 +58,88 @@ const TOOLS = [
 export function ToolsPage() {
   const { tool } = useParams()
   const t = useT()
-  if (!TOOLS.some((x) => x.id === tool)) return <Navigate to={`/tools/${TOOLS[0].id}`} replace />
+  const [params, setParams] = useSearchParams()
+  const characters = useCharacters()
+  // The character: the link's, else the last pick (none included), else the first of your own.
+  const wanted = params.get('ch') ?? rememberedCharacterChoice()
+  const character =
+    wanted === null ? (characters.find((c) => c.source.kind !== 'shared') ?? null) : (characters.find((c) => c.id === wanted) ?? null)
+  const pickCharacter = (id: string) => {
+    rememberMapCharacter(id)
+    const next = new URLSearchParams(params)
+    if (id) next.set('ch', id)
+    else next.delete('ch')
+    setParams(next, { replace: true })
+  }
+  if (!TOOLS.some((x) => x.id === tool)) return <Navigate to={`/tools/${TOOLS[0].id}${character ? `?ch=${character.id}` : ''}`} replace />
   return (
     <div>
-      <div className="page-head">
+      <div className="page-head tools-head">
         <div>
           <h1>{t('nav.tools')}</h1>
           <p>{t('tools.sub')}</p>
         </div>
+        {characters.length > 0 && (
+          <label className="field tools-character">
+            <span className="field-label">{t('map.character')}</span>
+            <CharacterSelect characters={characters} value={character?.id ?? ''} onChange={pickCharacter} />
+          </label>
+        )}
       </div>
       <div className="tabs" role="tablist" aria-label={t('nav.tools')}>
         {TOOLS.map((x) => (
-          <NavLink key={x.id} to={`/tools/${x.id}`} role="tab" aria-selected={tool === x.id}>
+          <NavLink key={x.id} to={`/tools/${x.id}${character ? `?ch=${character.id}` : ''}`} role="tab" aria-selected={tool === x.id}>
             {t(x.label)}
           </NavLink>
         ))}
       </div>
-      {tool === 'creature-checker' && <CreatureChecker />}
-      {tool === 'boosted' && <BoostedHistoryTab />}
+      {tool === 'map' && <MapTool character={character} />}
+      {(tool === 'charms' || tool === 'workshop') && <BuildTool tool={tool} character={character} />}
+      {tool === 'creature-checker' && <CreatureChecker character={character} />}
+      {tool === 'boosted' && <WithCatalog>{(catalog) => <BoostedHistory catalog={catalog} />}</WithCatalog>}
+      {tool === 'bosses' && <WithCatalog>{(catalog) => <BossChances catalog={catalog} character={character} />}</WithCatalog>}
     </div>
   )
 }
 
-function BoostedHistoryTab() {
+/** The map, its state in the URL; the page's picker chooses the character. */
+function MapTool({ character }: { character: Character | null }) {
+  const [params, setParams] = useSearchParams()
+  const state: MapState = { ...mapStateFrom(params), ch: character?.id ?? '' }
+  const onChange = (next: Partial<MapState>) => setParams(mapStateParams({ ...state, ...next }), { replace: true })
+  return <MapExplorer state={state} onChange={onChange} characterPicker={false} />
+}
+
+/** The charm planner or the Fragment Workshop for the picked character. */
+function BuildTool({ tool, character }: { tool: 'charms' | 'workshop'; character: Character | null }) {
   const { catalog } = useCatalogState()
   const t = useT()
-  return catalog ? <BoostedHistory catalog={catalog} /> : <p className="muted">{t('common.loading')}</p>
+  if (!character)
+    return (
+      <p className="card card-pad muted">
+        {t('tools.needCharacter')} <Link to="/add">{t('tools.addCharacter')}</Link>
+      </p>
+    )
+  if (!catalog) return <p className="muted">{t('common.loading')}</p>
+  const editable = character.source.kind !== 'shared'
+  const onChange = editable ? (next: Character) => saveCharacter(next) : undefined
+  return (
+    <>
+      {!editable && <div className="banner" style={{ marginBottom: 16 }}>{t('char.readOnly')}</div>}
+      {tool === 'charms' ? (
+        <CharmsPanel catalog={catalog} character={character} editable={editable} onChange={onChange} />
+      ) : (
+        <WorkshopPanel catalog={catalog} character={character} editable={editable} onChange={onChange} />
+      )}
+    </>
+  )
+}
+
+/** A tab that needs the catalog: "loading" until it's in. */
+function WithCatalog({ children }: { children: (catalog: Catalog) => ReactNode }) {
+  const { catalog } = useCatalogState()
+  const t = useT()
+  return catalog ? children(catalog) : <p className="muted">{t('common.loading')}</p>
 }
 
 // ---- creature checker ---------------------------------------------------------------------
@@ -180,7 +251,8 @@ function useNow(stepMs = 1000) {
   return now
 }
 
-function CreatureChecker() {
+/** `character`: the one picked above; its world is the one checked (else the world select). */
+function CreatureChecker({ character }: { character: Character | null }) {
   const [prefs, setPrefs] = useState<Prefs>(loadPrefs)
   const update = (patch: Partial<Prefs>) =>
     setPrefs((p) => {
@@ -199,7 +271,8 @@ function CreatureChecker() {
     [characters],
   )
   const allWorlds = useMemo(() => Object.keys(saveData?.worlds ?? {}).sort(), [saveData])
-  const world = prefs.world || myWorlds.find((w) => allWorlds.includes(w)) || myWorlds[0] || ''
+  const charWorld = character?.world.trim() ?? ''
+  const world = charWorld || prefs.world || myWorlds.find((w) => allWorlds.includes(w)) || myWorlds[0] || ''
   const detected = detectedBoot(saveData, world, now)
   const auto = prefs.bootMode === 'auto'
   const boot: BootTime = auto ? (detected?.boot ?? DEFAULT_BOOT) : (parseBootTime(prefs.boot) ?? DEFAULT_BOOT)
@@ -268,7 +341,12 @@ function CreatureChecker() {
           <div className="row gap-8 wrap" style={{ alignItems: 'flex-end' }}>
             <label className="field" style={{ flex: '1 1 140px' }}>
               <span className="field-label">{t('char.world')}</span>
-              <select className="select" value={world} onChange={(e) => update({ world: e.target.value, bootMode: 'auto' })}>
+              <select
+                className="select"
+                value={world}
+                disabled={!!charWorld}
+                onChange={(e) => update({ world: e.target.value, bootMode: 'auto' })}
+              >
                 {!world && <option value="">{t('tools.chooseWorld')}</option>}
                 {myWorlds.length > 0 && (
                   <optgroup label={t('tools.yourChars')}>

@@ -11,11 +11,10 @@ import {
   asDifficulty,
   bossPointsAt,
   creatureCharmPoints,
-  creatureEchoPoints,
   type BestiaryDifficulty,
   type BossClass,
 } from '@tibia100/shared/completion'
-import { STEP_MAX, animusPct, holderPct, titlePct, type Catalog } from '../data/catalog'
+import { STEP_MAX, holderPct, titlePct, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { fmt, t as msg } from '../i18n'
 import { outfitPct } from './insights'
@@ -189,24 +188,6 @@ export function titlePlan(catalog: Catalog, c: Character, completion: Completion
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-/** Echo Wardens not yet defeated, biggest bonus first (completed entries spawn them more often). */
-export function echoPlan(catalog: Catalog, c: Character): PlanItem[] {
-  const have = new Set(c.echo ?? [])
-  return catalog.bestiary
-    .filter((e) => !have.has(e.key) && creatureEchoPoints(e) > 0)
-    .map((e) => ({
-      kind: 'echo' as const,
-      key: e.key,
-      name: e.name,
-      gain: creatureEchoPoints(e),
-      hours: null,
-      effort: bestiaryDone(c, e.key) ? msg('plan.echoReady') : msg('plan.echoNotReady'),
-      ready: bestiaryDone(c, e.key),
-      pct: null,
-      loc: e.loc,
-      note: e.difficulty ?? undefined,
-    }))
-}
 
 /** Quest lines not marked as done, most common first (common usually means easy). */
 export function questPlan(catalog: Catalog, c: Character): PlanItem[] {
@@ -279,28 +260,6 @@ export function mountPlan(catalog: Catalog, c: Character): PlanItem[] {
     }))
 }
 
-/**
- * Animus Masteries still to unlock. They drop from creatures whose bestiary entry is complete, so
- * finished entries come first.
- */
-export function animusPlan(catalog: Catalog, c: Character): PlanItem[] {
-  const have = new Set(c.animus ?? [])
-  return catalog.bestiary
-    .filter((e) => !have.has(e.key))
-    .map((e) => ({
-      kind: 'animus' as const,
-      key: e.key,
-      name: e.name,
-      gain: 1,
-      hours: null,
-      effort: bestiaryDone(c, e.key) ? msg('plan.animusReady') : msg('plan.animusNotReady'),
-      ready: bestiaryDone(c, e.key),
-      pct: animusPct(catalog, e),
-      loc: e.loc,
-      note: e.difficulty ?? undefined,
-    }))
-    .sort((a, b) => Number(b.ready) - Number(a.ready) || (b.pct ?? -1) - (a.pct ?? -1))
-}
 
 /** A rough duration: minutes under an hour, else hours. */
 export function formatHours(h: number): string {
