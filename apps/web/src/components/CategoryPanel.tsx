@@ -38,7 +38,7 @@ import {
   questPlan,
   type PlanItem,
 } from '../lib/planner'
-import { blockedAchievements } from '../lib/questChoices'
+import { blockedAchievements, outfitExclusions, type OutfitBlock } from '../lib/questChoices'
 import { BOSS_CLASSES, creatureEchoPoints, type BossClass } from '@tibia100/shared/completion'
 import { killThresholds } from '../data/characterFile'
 import { CREATURE_ELEMENTS, useCreatureStats, type CreatureElement, type CreatureStatsMap } from '../data/creatures'
@@ -55,7 +55,7 @@ type Ownership = 'all' | 'owned' | 'missing'
 type View = 'creatures' | 'areas'
 const VIEWS: View[] = ['creatures', 'areas']
 /** The sorts that make sense for hunting areas (see `areaOrder`). */
-const AREA_SORTS = ['value', 'points', 'quick', 'name'] as const
+const AREA_SORTS = ['quick', 'value', 'points', 'name'] as const
 
 /** Hunting areas in `sort`'s order: what's left per hour, most left, shortest trip, or by name.
  * Places with nothing left go after the rest, by name. */
@@ -94,7 +94,7 @@ function sortsFor(metric: Metric, withCharacter: boolean): Sort[] {
       ? ['value', 'points', 'quick']
       : metric === 'achievement'
         ? ['value', 'points']
-        : ['value']
+        : ['value', 'points']
   const out: Sort[] = [...plan, ...(withCharacter && isCreatureMetric(metric) ? (['killsLeft'] as Sort[]) : [])]
   out.push('game', 'rarest', 'common', 'name')
   if (metric === 'bestiary') out.push('exp', 'ratio')
@@ -120,9 +120,36 @@ const SORT_LABEL: Record<Exclude<Sort, 'value'>, string> = labels({
   ratio: 'filter.ratio',
 })
 
-function sortLabel(s: Sort, metric: Metric): string {
-  if (s !== 'value') return SORT_LABEL[s]
-  return isCreatureMetric(metric) ? t('planner.bestValue') : t('planner.mostCommon')
+/** Categories whose entries give points (charm, boss, achievement points): a prize to sort by. */
+const hasPoints = (metric: Metric) => isCreatureMetric(metric) || metric === 'achievement'
+
+/**
+ * The sorts shown as buttons, the same four in every category: difficulty (the default: it tells
+ * every row apart, where value or prize can be the same for all of them), value, prize and the
+ * game's own order, each reversible. Difficulty is the length of the hunt for creatures and bosses
+ * and how common the entry is elsewhere. Quests, outfits and mounts give no points: there the
+ * prize is how rare the entry is. Without a character there is nothing to plan: rarity, the game's
+ * order and the name.
+ */
+function primarySorts(metric: Metric, withCharacter: boolean): Sort[] {
+  if (!withCharacter) return ['rarest', 'game', 'name']
+  return [isCreatureMetric(metric) ? 'quick' : 'common', 'value', 'points', 'game']
+}
+
+function sortLabel(s: Sort, withCharacter = true): string {
+  if (s === 'value') return t('sort.value')
+  if (withCharacter && s === 'points') return t('sort.prize')
+  if (withCharacter && (s === 'quick' || s === 'common')) return t('sort.difficulty')
+  if (!withCharacter && s === 'rarest') return t('sort.rarity')
+  return SORT_LABEL[s]
+}
+
+/** Sorts that start from the highest (the rest start from the lowest, or the first). */
+const DESC_SORTS: Sort[] = ['value', 'points', 'recent', 'exp', 'ratio', 'grade']
+
+/** The direction a sort has before it is reversed. */
+function naturalDir(s: Sort, withCharacter: boolean): 'asc' | 'desc' {
+  return DESC_SORTS.includes(s) || (s === 'common' && !withCharacter) ? 'desc' : 'asc'
 }
 
 /** What's still worth doing for each entry (see the `…Plan` functions), by key. */
@@ -149,6 +176,8 @@ function planCompare(sort: Sort, metric: Metric): (a: PlanItem, b: PlanItem) => 
     if (sort === 'quick') return (a, b) => (a.hours ?? 1e9) - (b.hours ?? 1e9) || byValue(a, b)
     return byValue
   }
+  // No points to win (quests, outfits, mounts): the prize is how rare it is, nobody-has-it first.
+  if (sort === 'points' && !hasPoints(metric)) return (a, b) => (a.pct ?? -1) - (b.pct ?? -1) || b.gain - a.gain
   if (sort === 'points') return (a, b) => b.gain - a.gain || (b.pct ?? 0) - (a.pct ?? 0)
   return (a, b) => (b.pct ?? -1) * b.gain - (a.pct ?? -1) * a.gain || b.gain - a.gain
 }
@@ -251,6 +280,8 @@ export type RowContext = {
   extras: { echo: Set<string>; animus: Set<string> } | null
   active: Set<string> | null
   unreachable: Set<string> | null
+  /** Outfits on the other side of a quest choice the character took. */
+  otherSide: Map<string, OutfitBlock> | null
 }
 
 export function rowContext(metric: Metric, character?: Character): RowContext {
@@ -272,12 +303,13 @@ export function rowContext(metric: Metric, character?: Character): RowContext {
         : null,
     active: character && metric === 'quest' ? new Set(character.questActive ?? []) : null,
     unreachable: character && metric === 'outfit' ? new Set(character.unobtainable ?? []) : null,
+    otherSide: null,
   }
 }
 
 /** One entry's row: its rarity and, with a character, where they stand on it. */
 export function buildRow(catalog: Catalog, metric: Metric, entry: AnyEntry, ctx: RowContext): Row {
-  const { character, owned, extras, active, unreachable } = ctx
+  const { character, owned, extras, active, unreachable, otherSide } = ctx
   const has = owned.has(entry.key)
   const addons = owned.get(entry.key)
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
@@ -308,6 +340,8 @@ export function buildRow(catalog: Catalog, metric: Metric, entry: AnyEntry, ctx:
   const row: Row = { entry, pct, owned: has, complete, addons }
   if (active && !has) row.active = active.has(entry.key)
   if (unreachable && !complete) row.unobtainable = unreachable.has(entry.key)
+  const side = otherSide?.get(entry.key)
+  if (side) row.otherSide = side.taken
   if (character && metric === 'quest') {
     row.questLog = true
     const note = character.notes?.[`quest:${entry.key}`]
@@ -329,6 +363,7 @@ export function CategoryPanel({
   onNote,
   actions,
   explore = false,
+  scoreGain,
   store,
 }: {
   catalog: Catalog
@@ -346,6 +381,9 @@ export function CategoryPanel({
   onNote?: (key: string, note: string) => void
   actions?: ReactNode
   explore?: boolean
+  /** What finishing one entry here adds to the character's score, in percent points (unset when
+   * the category is left out of the score). */
+  scoreGain?: number
   /** Outfits and mounts: the store's list. `render(true)` lists every item (the Store origin);
    * `render(false)` the ones the character has, under the list when no origin is picked. */
   store?: { render: (all: boolean) => ReactNode; count: number }
@@ -355,18 +393,23 @@ export function CategoryPanel({
   // A character's page opens on what's left, best first.
   const planning = Boolean(character) && !explore
   const [ownership, setOwnership] = useState<Ownership>(planning ? 'missing' : 'all')
-  const sorts = sortsFor(metric, planning)
+  // The button sorts first, then the rest (the "More" dropdown).
+  const primary = primarySorts(metric, planning)
+  const sorts = [...primary, ...sortsFor(metric, planning).filter((s) => !primary.includes(s))]
   const [sort, setSort] = useSortPref<Sort>(
     `${planning ? 'char' : 'all'}.${metric}`,
     sorts,
-    planning ? 'value' : 'rarest',
+    planning ? primary[0]! : 'rarest',
   )
   // Bestiary with a character: the creatures, or where to hunt them (grouped by hunting area).
   const [view, setView] = useSortPref<View>('char.bestiary.view', VIEWS, 'creatures')
   const areaView = planning && metric === 'bestiary' && view === 'areas'
-  const [areaSort, setAreaSort] = useSortPref<Sort>('char.bestiary.areas', AREA_SORTS, 'value')
+  const [areaSort, setAreaSort] = useSortPref<Sort>('char.bestiary.areas', AREA_SORTS, 'quick')
   // The creatures' order (inside each area too, in the areas view).
   const listSort = areaView ? areaSort : sort
+  // The ASC / DESC button: the order upside down, until another sort is picked.
+  const [flipped, setFlipped] = useState(false)
+  const flip = (d: 'asc' | 'desc'): 'asc' | 'desc' => (flipped ? (d === 'asc' ? 'desc' : 'asc') : d)
   const [resets, setResets] = useCountResets()
   const [facet, setFacet] = useState<string | null>(null)
   const [tier, setTier] = useState<Tier | null>(null)
@@ -389,7 +432,11 @@ export function CategoryPanel({
   const onOpen = (entry: AnyEntry) => setOpened(entry)
   const lang = useLang()
 
-  const ctx = useMemo(() => rowContext(metric, character), [metric, character])
+  const ctx = useMemo(() => {
+    const c = rowContext(metric, character)
+    if (character && metric === 'outfit') c.otherSide = outfitExclusions(catalog, character).blocked
+    return c
+  }, [catalog, metric, character])
   const rows: Row[] = useMemo(
     () => (catalog[metric] as AnyEntry[]).map((entry) => buildRow(catalog, metric, entry, ctx)),
     [catalog, metric, ctx],
@@ -424,14 +471,14 @@ export function CategoryPanel({
   }, [rows, metric, lang])
 
   const ownedCount = rows.filter((r) => isMine(metric, r)).length
-  // Outfits without all their addons still count as missing.
-  const missingCount = rows.filter((r) => !r.complete).length
+  // Outfits without all their addons still count as missing; the other side of a quest choice doesn't.
+  const missingCount = rows.filter((r) => !r.complete && !r.otherSide).length
 
   const visible = useMemo(() => {
     const q = deferredQuery.trim().toLowerCase()
     const list = rows.filter((r) => {
       if (ownership === 'owned' && !isMine(metric, r)) return false
-      if (ownership === 'missing' && r.complete) return false
+      if (ownership === 'missing' && (r.complete || r.otherSide)) return false
       if (facet && facetOf(metric, r.entry) !== facet) return false
       if (tier && tierOf(r.pct) !== tier) return false
       if (stepFilter && stepKey(r) !== stepFilter) return false
@@ -478,6 +525,14 @@ export function CategoryPanel({
     else if (listSort === 'ratio') list.sort((a, b) => ratioOf(b) - ratioOf(a) || a.entry.name.localeCompare(b.entry.name))
     else if (listSort === 'rarest') list.sort(byRarity)
     else list.sort((a, b) => -byRarity(a, b))
+    if (flipped) {
+      // The plan's orders keep what's already done after the rest, whichever way they run.
+      if (listSort === 'value' || listSort === 'points' || listSort === 'quick') {
+        const todo = list.filter((r) => plan.has(r.entry.key))
+        return [...todo.reverse(), ...list.filter((r) => !plan.has(r.entry.key))]
+      }
+      list.reverse()
+    }
     return list
   }, [
     rows,
@@ -495,6 +550,7 @@ export function CategoryPanel({
     weak,
     deferredDrops,
     listSort,
+    flipped,
     metric,
     character,
     plan,
@@ -533,17 +589,18 @@ export function CategoryPanel({
   const logCount = metric === 'quest' ? rows.filter((r) => (r.entry as QuestEntry).log).length : 0
   const storeView = origin === 'store' && store != null
   // Hunting areas: the visible creatures grouped by where they live.
-  const areas = useMemo(
-    () =>
-      areaView
-        ? groupByArea(
-            visible,
-            (r) => (r.entry as BestiaryEntry).loc,
-            (r) => plan.get(r.entry.key),
-          ).sort(areaOrder(areaSort))
-        : [],
-    [areaView, areaSort, visible, plan],
-  )
+  const areas = useMemo(() => {
+    if (!areaView) return []
+    const list = groupByArea(
+      visible,
+      (r) => (r.entry as BestiaryEntry).loc,
+      (r) => plan.get(r.entry.key),
+    ).sort(areaOrder(areaSort))
+    if (!flipped) return list
+    if (areaSort === 'name') return list.reverse()
+    // Places with nothing left stay last.
+    return [...list.filter((a) => a.hours != null).reverse(), ...list.filter((a) => a.hours == null)]
+  }, [areaView, areaSort, visible, plan, flipped])
   const creatureMetric = isCreatureMetric(metric) ? metric : null
   const entryRow = (r: Row, i: number) => (
     <EntryRow
@@ -566,6 +623,8 @@ export function CategoryPanel({
       onNote={onNote ? (note) => onNote(r.entry.key, note) : undefined}
       onOpen={onOpen}
       plan={plan.get(r.entry.key)}
+      scoreGain={planning ? scoreGain : undefined}
+      level={planning ? character?.level : undefined}
       showCount
     />
   )
@@ -604,19 +663,31 @@ export function CategoryPanel({
           areaView ? (
             <SortControl
               value={areaSort}
-              onChange={setAreaSort}
+              onChange={(v) => {
+                setAreaSort(v)
+                setFlipped(false)
+              }}
+              dir={flip(naturalDir(areaSort, true))}
+              onFlip={() => setFlipped((f) => !f)}
+              primary={AREA_SORTS.length}
               options={AREA_SORTS.map((s) => ({
                 value: s,
-                label: sortLabel(s, metric),
+                label: sortLabel(s),
               }))}
             />
           ) : (
             <SortControl
               value={sort}
-              onChange={setSort}
+              onChange={(v) => {
+                setSort(v)
+                setFlipped(false)
+              }}
+              dir={flip(naturalDir(sort, planning))}
+              onFlip={() => setFlipped((f) => !f)}
+              primary={primary.length}
               options={sorts.map((s) => ({
                 value: s,
-                label: sortLabel(s, metric),
+                label: sortLabel(s, planning),
               }))}
             />
           )
@@ -935,7 +1006,7 @@ export function CategoryPanel({
       <p className="muted small" style={{ marginTop: 10 }}>
         {areaView
           ? `${t('planner.byAreaHelp')} `
-          : sort === 'value' || sort === 'points' || sort === 'quick'
+          : sort === 'value' || sort === 'points' || sort === 'quick' || (planning && sort === 'common')
             ? `${isCreatureMetric(metric) ? t('planner.bestValueHelp') : (SORT_HELP[metric] ?? '')} `
             : ''}
         {editable ? t('cat.editHint') : t('cat.viewHint')}

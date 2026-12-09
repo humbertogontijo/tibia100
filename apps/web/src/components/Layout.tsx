@@ -97,11 +97,15 @@ export function Layout() {
             <NavItem to="/" end>
               {t('nav.home')}
             </NavItem>
+            <NavItem to="/today">{t('nav.today')}</NavItem>
+            <NavItem to="/collections">{t('nav.collections')}</NavItem>
             <NavItem to="/compare">{t('nav.compare')}</NavItem>
             <NavItem to="/explore">{t('nav.explore')}</NavItem>
             <NavItem to="/map">{t('nav.map')}</NavItem>
             <NavItem to="/tools">{t('nav.tools')}</NavItem>
-            <NavItem to="/about">{t('nav.about')}</NavItem>
+            <NavItem to="/about" className="nav-about">
+              {t('nav.about')}
+            </NavItem>
           </nav>
           <div className="topbar-actions">
             <LanguagePicker />
@@ -178,9 +182,9 @@ export function Layout() {
   )
 }
 
-function NavItem({ to, end, children }: { to: string; end?: boolean; children: ReactNode }) {
+function NavItem({ to, end, className, children }: { to: string; end?: boolean; className?: string; children: ReactNode }) {
   return (
-    <NavLink to={to} end={end} className={({ isActive }) => (isActive ? 'active' : undefined)}>
+    <NavLink to={to} end={end} className={({ isActive }) => [className, isActive ? 'active' : null].filter(Boolean).join(' ') || undefined}>
       {children}
     </NavLink>
   )

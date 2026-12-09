@@ -120,16 +120,15 @@ export function useCountResets(): [boolean, (on: boolean) => void] {
 
 const SORT_PREFIX = 'tibia100.sort.'
 /** Picks made this session, for when storage is unavailable. */
-const sortMemory = new Map<string, string>()
+const choiceMemory = new Map<string, string>()
 
 /**
- * A list's sort, remembered per `scope` (e.g. "char.achievement"). A remembered sort that isn't in
- * `allowed` (any more) falls back to `fallback`.
+ * One choice out of `allowed`, remembered under `key`. A remembered value that isn't in `allowed`
+ * (any more) falls back to `fallback`.
  */
-export function useSortPref<T extends string>(scope: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
+export function useStoredChoice<T extends string>(key: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
   const [, bump] = useReducer((n: number) => n + 1, 0)
-  const key = SORT_PREFIX + scope
-  let stored = sortMemory.get(key)
+  let stored = choiceMemory.get(key)
   if (stored == null) {
     try {
       stored = localStorage.getItem(key) ?? undefined
@@ -139,7 +138,7 @@ export function useSortPref<T extends string>(scope: string, allowed: readonly T
   }
   const value = stored != null && (allowed as readonly string[]).includes(stored) ? (stored as T) : fallback
   const set = (next: T) => {
-    sortMemory.set(key, next)
+    choiceMemory.set(key, next)
     try {
       if (next === fallback) localStorage.removeItem(key)
       else localStorage.setItem(key, next)
@@ -149,4 +148,9 @@ export function useSortPref<T extends string>(scope: string, allowed: readonly T
     bump()
   }
   return [value, set]
+}
+
+/** A list's sort, remembered per `scope` (e.g. "char.achievement"). */
+export function useSortPref<T extends string>(scope: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
+  return useStoredChoice(SORT_PREFIX + scope, allowed, fallback)
 }

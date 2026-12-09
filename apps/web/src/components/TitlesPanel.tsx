@@ -12,11 +12,15 @@ import { titleOrder } from '../lib/gameOrder'
 import { useSortPref } from '../data/prefs'
 
 type Filter = 'all' | 'have' | 'missing'
-type Sort = 'game' | 'rarest' | 'common' | 'name'
+/** `value` and `points` are the buttons every category has: titles give no points, so value is how
+ * common a title is and the prize how rare. */
+type Sort = 'value' | 'points' | 'game' | 'rarest' | 'common' | 'name'
 /** Titles: permanent ones, or the ones that can be lost (the game's title filters). */
 type Kept = '' | 'permanent' | 'temporary'
 
 const SORT_LABEL: Record<Sort, string> = labels({
+  value: 'sort.value',
+  points: 'sort.prize',
   game: 'filter.game',
   rarest: 'filter.rarest',
   common: 'filter.common',
@@ -43,8 +47,10 @@ export function TitlesPanel({
 }) {
   // A character's page opens on what's left.
   const [filter, setFilter] = useState<Filter>(character ? 'missing' : 'all')
-  const sorts: Sort[] = ['game', 'rarest', 'common', 'name']
-  const [sort, setSort] = useSortPref<Sort>(`${character ? 'char' : 'all'}.titles`, sorts, character ? 'game' : 'rarest')
+  // The same buttons as every category (see CategoryPanel's `primarySorts`); the rest sit under More.
+  const sorts: Sort[] = character ? ['common', 'value', 'points', 'game', 'name'] : ['rarest', 'game', 'name', 'common']
+  const [flipped, setFlipped] = useState(false)
+  const [sort, setSort] = useSortPref<Sort>(`${character ? 'char' : 'all'}.titles`, sorts, character ? 'common' : 'rarest')
   const [kept, setKept] = useState<Kept>('')
   const [tier, setTier] = useState<Tier | null>(null)
   const [query, setQuery] = useState('')
@@ -75,10 +81,13 @@ export function TitlesPanel({
       if (sort === 'game') return titleOrder(a, b)
       if (sort !== 'name') {
         const d = (a.pct ?? 0) - (b.pct ?? 0)
-        if (d) return sort === 'rarest' ? d : -d
+        if (d) return sort === 'rarest' || sort === 'points' ? d : -d
       }
       return a.name.localeCompare(b.name)
     })
+  if (flipped) visible.reverse()
+  const desc = sort === 'value' || sort === 'points' || (sort === 'common' && !character)
+  const dir = desc !== flipped ? 'desc' : 'asc'
   const have = rows.filter((r) => r.on).length
   const ranked = !character && (sort === 'rarest' || sort === 'common')
   const keptCount = (p: boolean) => rows.filter((r) => r.permanent === p).length
@@ -101,8 +110,17 @@ export function TitlesPanel({
         sort={
           <SortControl
             value={sort}
-            onChange={setSort}
-            options={sorts.map((s) => ({ value: s, label: SORT_LABEL[s] }))}
+            onChange={(v) => {
+              setSort(v)
+              setFlipped(false)
+            }}
+            primary={character ? 4 : 3}
+            dir={dir}
+            onFlip={() => setFlipped((f) => !f)}
+            options={sorts.map((s) => ({
+              value: s,
+              label: character && s === 'common' ? t('sort.difficulty') : !character && s === 'rarest' ? t('sort.rarity') : SORT_LABEL[s],
+            }))}
           />
         }
         show={

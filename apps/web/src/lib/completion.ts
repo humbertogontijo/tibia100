@@ -31,7 +31,7 @@ import {
 import { STEP_MAX, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { fmt, labels } from '../i18n'
-import { countBeyondOneSide, pointsBeyondOneSide, resetOnlyCount, resetOnlyPoints } from './questChoices'
+import { countBeyondOneSide, outfitExclusions, pointsBeyondOneSide, resetOnlyCount, resetOnlyPoints, sideOutfits } from './questChoices'
 import { bestiaryDone, bossStep, hasEcho, outfitDone } from './progress'
 import { ownedTitles } from './titles'
 
@@ -218,11 +218,14 @@ export const PROFILE_TRUST_MS = 24 * 3600_000
 
 /**
  * Outfits the player marked out of reach (`unobtainable`) that the character hasn't completed:
- * they leave the outfit count's maximum. `free`: only free-account outfits.
+ * they leave the outfit count's maximum. `free`: only free-account outfits. Outfits on one side of a
+ * quest choice are left to `outfitExclusions`, which already takes the other sides out.
  */
 export function outOfReach(catalog: Catalog, c: Character, free = false): number {
   let n = 0
+  const sides = sideOutfits(catalog)
   for (const key of new Set(c.unobtainable ?? [])) {
+    if (sides.has(key)) continue
     const o = catalog.index.outfit.get(key)
     if (o && (!free || o.free) && !outfitDone(o, c.outfit[key])) n++
   }
@@ -268,7 +271,8 @@ export function completionOf(
       ...base,
       // A character holding more than one side of a choice raises their own maximum.
       achievements: base.achievements + (resets ? 0 : countBeyondOneSide(catalog, c.achievement, free)),
-      outfits: base.outfits - outOfReach(catalog, c, free),
+      // Outfits that exclude each other (Nightmare or Brotherhood) count once, resets or not.
+      outfits: base.outfits - outOfReach(catalog, c, free) - outfitExclusions(catalog, c, free).reduce,
     }
   }
   const max = maxFor(false)

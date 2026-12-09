@@ -85,32 +85,76 @@ export function RarityFilter({ value, onChange, pcts }: { value: Tier | ''; onCh
 }
 
 /**
- * The sort dropdown. The game's own order is one of the options where the category has one (see
- * `gameOrder`).
+ * The sort. The first `primary` options are buttons, so the usual ways to order a list (easiest,
+ * biggest prize…) are one tap away; the rest sit in a "More" dropdown. With `primary` 0 it is one
+ * dropdown. The game's own order is one of the options where the category has one (see `gameOrder`).
  */
 export function SortControl<S extends string>({
   value,
   options,
   onChange,
+  primary = 0,
+  dir,
+  onFlip,
 }: {
   value: S
   options: Choice<S>[]
   onChange: (v: S) => void
+  primary?: number
+  /** The order's direction, shown on a button that reverses it (with `onFlip`). */
+  dir?: 'asc' | 'desc'
+  onFlip?: () => void
 }) {
   const t = useT()
+  if (options.length < 2) return <div className="sort-control" />
+  const quick = options.slice(0, primary)
+  const rest = options.slice(primary)
+  const inRest = rest.some((o) => o.value === value)
   return (
     <div className="sort-control">
-      {options.length > 1 && (
-        <label className="filter-select">
-          <span>{t('planner.sort')}</span>
-          <select className="select" value={value} onChange={(e) => onChange(e.target.value as S)}>
-            {options.map((o) => (
+      {quick.length > 0 && (
+        <>
+          <span className="sort-label">{t('planner.sort')}</span>
+          <div className="seg sort-seg" role="group" aria-label={t('planner.sort')}>
+            {quick.map((o) => (
+              <button key={o.value} type="button" aria-pressed={value === o.value} onClick={() => onChange(o.value)}>
+                {o.label}
+              </button>
+            ))}
+          </div>
+        </>
+      )}
+      {rest.length > 0 && (
+        <label className={`filter-select${quick.length ? ' sort-more' : ''}${quick.length && inRest ? ' on' : ''}`}>
+          <span className={quick.length ? 'sr-only' : undefined}>{quick.length ? t('sort.more') : t('planner.sort')}</span>
+          <select
+            className="select"
+            value={quick.length && !inRest ? '' : value}
+            onChange={(e) => e.target.value && onChange(e.target.value as S)}
+          >
+            {quick.length > 0 && (
+              <option value="" disabled hidden>
+                {t('sort.more')}
+              </option>
+            )}
+            {rest.map((o) => (
               <option key={o.value} value={o.value} disabled={o.disabled}>
                 {o.label}
               </option>
             ))}
           </select>
         </label>
+      )}
+      {dir && onFlip && (
+        <button
+          type="button"
+          className="btn btn-sm sort-dir"
+          onClick={onFlip}
+          title={dir === 'asc' ? t('sort.ascHint') : t('sort.descHint')}
+          aria-label={dir === 'asc' ? t('sort.ascHint') : t('sort.descHint')}
+        >
+          {dir === 'asc' ? t('sort.asc') : t('sort.desc')}
+        </button>
       )}
     </div>
   )

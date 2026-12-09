@@ -19,10 +19,10 @@ import {
   type ListMetric,
 } from "../data/characters";
 import { auctionPath } from "../data/lookup";
-import { completionOf, PART_LABEL, type PartKey } from "../lib/completion";
+import { completionOf, PART_LABEL, TABS, type PartKey } from "../lib/completion";
 import { provenTitles } from "../lib/titles";
 import { partSources } from "../lib/partSources";
-import { useCountResets, useScoreParts } from "../data/prefs";
+import { useCountResets, useScoreParts, useStoredChoice } from "../data/prefs";
 import { Avatar, characterMeta, Showcase } from "./CharacterBits";
 import { CategoryPanel } from "./CategoryPanel";
 import { CompletionCard, SourceBanner } from "./Completion";
@@ -75,12 +75,26 @@ export function CharacterView({
   const [parts, togglePart, resetParts] = useScoreParts();
   const [resets] = useCountResets();
   const lang = useLang();
-  const part = parsePart(params.get("tab"), parts.find((k): k is PartKey => k !== "echo") ?? "charm");
+  // Without `?tab=`, the page reopens on the category last looked at (first: the first one counted).
+  const [lastTab, setLastTab] = useStoredChoice<PartKey>(
+    "tibia100.tab",
+    TABS,
+    parsePart(null, parts.find((k): k is PartKey => k !== "echo") ?? "charm"),
+  );
+  const part = parsePart(params.get("tab"), lastTab);
+  // The score card: the full card, or a strip that leaves the room to the lists.
+  const [cardPref, setCardPref] = useStoredChoice<"auto" | "full" | "compact">(
+    "tibia100.card",
+    ["auto", "full", "compact"],
+    "auto",
+  );
   const tabsRef = useRef<HTMLDivElement>(null);
   const go = (next: PartKey, scroll = false) => {
     const p = new URLSearchParams(params);
     // Echo Wardens and Animus Masteries show on the bestiary tab's rows.
-    p.set("tab", next === "animus" || next === "echo" ? "charm" : next);
+    const tab = next === "animus" || next === "echo" ? "charm" : next;
+    p.set("tab", tab);
+    setLastTab(tab);
     // Older links opened Echo Wardens or Animus Masteries as their own list.
     p.delete("sub");
     // Older links carried the To do / All view, now one list.
@@ -104,6 +118,8 @@ export function CharacterView({
   const { sentinelRef, stuck } = useStickyHead();
   // Edits go to a draft that only reaches the saved character on Apply.
   const [draft, setDraft] = useState<Character | null>(null);
+  // Cancel with changes asks first: the draft can hold a whole session of ticks.
+  const [discarding, setDiscarding] = useState(false);
   const editing = draft != null;
   const character = draft ?? saved;
   const changes = useMemo(
@@ -112,6 +128,9 @@ export function CharacterView({
   );
 
   useEffect(() => setDraft(null), [saved.id]);
+  useEffect(() => {
+    if (!changes) setDiscarding(false);
+  }, [changes]);
   useEffect(() => {
     if (!changes) return;
     const warn = (e: BeforeUnloadEvent) => e.preventDefault();
@@ -136,9 +155,9 @@ export function CharacterView({
     go(k, true);
     startEditing();
   };
-  const sources = useMemo(
+  const allSources = useMemo(
     () =>
-      editable && !editing
+      editable
         ? partSources(catalog, character, completion, {
             paste: () => openImport(),
             open: openList,
@@ -146,8 +165,19 @@ export function CharacterView({
         : undefined,
     // The callbacks only read the URL params at call time.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [editable, editing, catalog, character, completion, params, lang],
+    [editable, catalog, character, completion, params, lang],
   );
+  // While editing, the lists speak for themselves.
+  const sources = editing ? undefined : allSources;
+  // Once every counted category has its data, the card opens as a strip (the player can switch).
+  const filled = allSources != null && !completion.parts.some((k) => allSources[k].status === "todo");
+  const compact = editable && (cardPref === "compact" || (cardPref === "auto" && filled));
+  // What one more finished entry in the open category adds to the score, in percent points.
+  const counted = completion.parts.filter((k) => completion.max[k] > 0);
+  const scoreGain =
+    completion.parts.includes(part) && completion.max[part] > 0
+      ? 100 / (completion.max[part] * counted.length)
+      : undefined;
   function apply() {
     if (draft && changes && onChange) {
       // The profile and details may have been refreshed from TibiaData while editing; keep the newer ones.
@@ -388,9 +418,11 @@ export function CharacterView({
           onReset={resetParts}
           sources={sources}
           selected={axisOfTab(part)}
+          compact={compact}
+          onCompact={editable ? (on) => setCardPref(on ? "compact" : "full") : undefined}
         />
 
-        {!editing && afterSummary}
+        {!editing && !compact && afterSummary}
 
         <section
           ref={tabsRef}
@@ -446,6 +478,7 @@ export function CharacterView({
                 onKills={isCreatureMetric(metric) ? (key, kills) => setKills(metric, key, kills) : undefined}
                 onNote={metric === "quest" ? setNote : undefined}
                 actions={tabActions}
+                scoreGain={scoreGain}
                 store={
                   metric === "outfit" || metric === "mount"
                     ? {
@@ -484,7 +517,30 @@ export function CharacterView({
           )}
         </section>
 
-        {editing && (
+        {/* With the card as a strip the lists come first; the collections follow them. */}
+        {!editing && compact && afterSummary}
+
+        {editing && discarding && changes > 0 && (
+          <div className="edit-bar edit-bar-confirm" role="alertdialog" aria-label={t("view.discardQ", { n: changes })}>
+            <span className="grow">
+              <b>{t("view.discardQ", { n: changes })}</b>
+            </span>
+            <button type="button" className="btn btn-ghost" onClick={() => setDiscarding(false)} autoFocus>
+              {t("view.keepEditing")}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                setDiscarding(false);
+                setDraft(null);
+              }}
+            >
+              {t("view.discard")}
+            </button>
+          </div>
+        )}
+        {editing && !(discarding && changes > 0) && (
           <div className="edit-bar" role="region" aria-label={t("view.editing")}>
             <span className="grow">
               <b>{t("view.editing")}</b>
@@ -520,12 +576,12 @@ export function CharacterView({
             <button
               type="button"
               className="btn btn-ghost"
-              onClick={() => setDraft(null)}
+              onClick={() => (changes ? setDiscarding(true) : setDraft(null))}
             >
               {t("common.cancel")}
             </button>
             <button type="button" className="btn btn-primary" onClick={apply}>
-              <IconCheck /> {t("view.apply")}
+              <IconCheck /> {changes ? t("view.applyN", { n: changes }) : t("card.done")}
             </button>
           </div>
         )}

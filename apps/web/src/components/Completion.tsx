@@ -20,7 +20,7 @@ import {
 } from '../lib/completion'
 import { completionRatio } from '@tibia100/shared/completion'
 import type { PartSource, SourceStatus } from '../lib/partSources'
-import { IconAlert, IconCheck, IconInfo, IconSliders } from './icons'
+import { IconAlert, IconCheck, IconChevronDown, IconInfo, IconSliders } from './icons'
 import { fmt, labels, t, tr, useLang } from '../i18n'
 
 const STATUS_TITLE: Record<SourceStatus, string> = labels({
@@ -281,6 +281,8 @@ export function CompletionCard({
   onReset,
   sources,
   selected,
+  compact = false,
+  onCompact,
 }: {
   completion: Completion
   name: string
@@ -291,6 +293,10 @@ export function CompletionCard({
   sources?: Record<PartKey, PartSource>
   /** The area open below the card. */
   selected?: Axis
+  /** Show the strip: the score and the four areas on one line, leaving the room to the lists. */
+  compact?: boolean
+  /** Switch between the strip and the full card (offers the buttons for it). */
+  onCompact?: (compact: boolean) => void
 }) {
   const { parts } = completion
   const custom = parts.length < COMPLETION_PARTS.length
@@ -299,6 +305,53 @@ export function CompletionCard({
   const [choosing, setChoosing] = useState(false)
   useLang()
   const toggle = choosing ? onToggle : undefined
+  if (compact)
+    return (
+      <section className="card completion completion-compact" aria-label={t('card.completionOf', { name })}>
+        <div className="compact-score">
+          <CompletionRadar completion={completion} size={56} />
+          <div>
+            <span className="eyebrow">{t('card.completed')}</span>
+            <div className="compact-pct" title={t('card.draptorRounding')}>
+              {formatCompletion(completion.ratio)}
+            </div>
+          </div>
+        </div>
+        <div className="compact-axes" role={onAxis ? 'tablist' : undefined} aria-label={onAxis ? t('tabs.areas') : undefined}>
+          {AXES.map((a) => {
+            const share = axisShare(completion, a)
+            const f = share ?? completionRatio(completion.have, completion.max, AXIS_PARTS[a])
+            const body = (
+              <>
+                <span className="row between gap-8">
+                  <span className="part-label">{AXIS_LABEL[a]}</span>
+                  <span className="part-pct">{formatShare(f)}</span>
+                </span>
+                <span className="part-bar" aria-hidden>
+                  <span style={{ width: `${Math.min(100, f * 100)}%` }} />
+                </span>
+              </>
+            )
+            const cls = `compact-axis axis-${a}${share == null ? ' part-off' : ''}${selected === a ? ' part-selected' : ''}`
+            return onAxis ? (
+              <button key={a} type="button" role="tab" aria-selected={selected === a} className={cls} onClick={() => onAxis(a)}>
+                {body}
+              </button>
+            ) : (
+              <div key={a} className={cls}>
+                {body}
+              </div>
+            )
+          })}
+        </div>
+        {onCompact && (
+          <button type="button" className="btn btn-sm btn-ghost compact-toggle" aria-expanded={false} onClick={() => onCompact(false)}>
+            {needs > 0 ? <b className="s-todo">{t('card.needsYou', { n: needs })}</b> : t('card.showDetails')}
+            <IconChevronDown />
+          </button>
+        )}
+      </section>
+    )
   return (
     <section className="card completion" aria-label={t('card.completionOf', { name })}>
       <div className="completion-main">
@@ -308,24 +361,31 @@ export function CompletionCard({
             <span className="eyebrow">
               {custom ? t('card.completedOf', { n: parts.length, total: COMPLETION_PARTS.length }) : t('card.completed')}
             </span>
-            {onToggle && (
-              <button
-                type="button"
-                className={choosing ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
-                aria-pressed={choosing}
-                aria-label={choosing ? t('card.doneChoosing') : t('card.chooseCount')}
-                title={choosing ? undefined : t('card.chooseCount')}
-                onClick={() => setChoosing((c) => !c)}
-              >
-                {choosing ? (
-                  <>
-                    <IconCheck /> {t('card.done')}
-                  </>
-                ) : (
-                  <IconSliders />
-                )}
-              </button>
-            )}
+            <span className="row gap-8">
+              {onCompact && !choosing && (
+                <button type="button" className="btn btn-sm btn-ghost" aria-expanded onClick={() => onCompact(true)}>
+                  {t('card.hideDetails')}
+                </button>
+              )}
+              {onToggle && (
+                <button
+                  type="button"
+                  className={choosing ? 'btn btn-sm btn-primary' : 'btn btn-sm'}
+                  aria-pressed={choosing}
+                  aria-label={choosing ? t('card.doneChoosing') : t('card.chooseCount')}
+                  title={choosing ? undefined : t('card.chooseCount')}
+                  onClick={() => setChoosing((c) => !c)}
+                >
+                  {choosing ? (
+                    <>
+                      <IconCheck /> {t('card.done')}
+                    </>
+                  ) : (
+                    <IconSliders />
+                  )}
+                </button>
+              )}
+            </span>
           </div>
           <div className="completion-pct" title={t('card.draptorRounding')}>
             {formatCompletion(completion.ratio)}

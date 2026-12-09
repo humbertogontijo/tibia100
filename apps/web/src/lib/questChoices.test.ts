@@ -3,8 +3,8 @@ import type { Catalog } from '../data/catalog'
 import { testCatalog } from '../data/catalog.fixtures'
 import { withAchievementUnlocks, type Character } from '../data/characters'
 import { completionOf, maxParts } from './completion'
-import { achievementPlan } from './planner'
-import { blockedAchievements, resetOnlyCount, resetOnlyPoints } from './questChoices'
+import { achievementPlan, outfitPlan } from './planner'
+import { blockedAchievements, outfitExclusions, resetOnlyCount, resetOnlyPoints } from './questChoices'
 
 const ach = (key: string, name: string, points: number) => ({ key, name, holders: 10, points, grade: 1, secret: false, category: 'quest' })
 
@@ -135,5 +135,49 @@ describe('quest side outfits', () => {
   test('no proof of either side leaves the outfits alone', () => {
     const c = { ...character(['11']), outfit: { nightmare: 3, yalaharian: 3 } }
     expect(withAchievementUnlocks(cat, c).next.outfit).toEqual({ nightmare: 3, yalaharian: 3 })
+  })
+})
+
+describe('outfits that exclude each other', () => {
+  const cat = catalog()
+  const plan = (c: Character) => outfitPlan(cat, c).map((i) => i.key)
+
+  test('the maximum counts one of Nightmare and Brotherhood, resets or not', () => {
+    const c = character([])
+    expect(completionOf(cat, c, ['outfits']).max.outfits).toBe(2)
+    expect(completionOf(cat, c, ['outfits'], true).max.outfits).toBe(2)
+  })
+
+  test('owning Brotherhood blocks Nightmare, even after a reset gives its achievements', () => {
+    const c = { ...character(['149', '150']), outfit: { brotherhood: 0 } }
+    const ex = outfitExclusions(cat, c)
+    expect([...ex.blocked.keys()]).toEqual(['nightmare'])
+    expect(ex.blocked.get('nightmare')!.taken).toEqual(['Brotherhood'])
+    expect(plan(c)).not.toContain('nightmare')
+    expect(plan(c)).toContain('brotherhood')
+  })
+
+  test('before taking a side both stay in the plan, each naming the other', () => {
+    const c = character([])
+    expect(plan(c)).toEqual(expect.arrayContaining(['nightmare', 'brotherhood']))
+    expect(outfitExclusions(cat, c).open.get('nightmare')).toEqual(['Brotherhood'])
+  })
+
+  test('the Yalaharian is on both sides of its choice: its addon rule handles it, not this', () => {
+    const ex = outfitExclusions(cat, { ...character([]), outfit: { yalaharian: 1 } })
+    expect(ex.blocked.has('yalaharian')).toBe(false)
+    expect(ex.open.has('yalaharian')).toBe(false)
+  })
+
+  test('both outfits complete (bad data) never put the score over 100%', () => {
+    const c = { ...character([]), outfit: { nightmare: 3, brotherhood: 3, yalaharian: 1 } }
+    const r = completionOf(cat, c, ['outfits'])
+    expect(r.max.outfits).toBe(3)
+    expect(r.have.outfits).toBe(3)
+  })
+
+  test('marking the other side out of reach does not take it out twice', () => {
+    const c = { ...character([]), outfit: { brotherhood: 0 }, unobtainable: ['nightmare'] }
+    expect(completionOf(cat, c, ['outfits']).max.outfits).toBe(2)
   })
 })

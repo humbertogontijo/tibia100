@@ -39,7 +39,9 @@ export function achievementUnlocks() {
       ? 2
       : /first (\[\[[^\]]*\]\] )?addon/i.test(spoiler)
         ? 1
-        : /both (of its )?addons|\bfull\b|\bcomplete \[\[|complet(e|ing) the \[\[[^\]]*Outfits?\]\]/i.test(spoiler)
+        : // Completing an outfit's page or its outfits quest ("Complete the [[Rift Warrior Outfits
+          // Quest]]") is the whole outfit: Rift Warrior's holders on the bazaar match full-outfit owners.
+          /both (of its )?addons|\bfull\b|\bcomplete \[\[|complet(e|ing) the \[\[[^\]]*Outfits?( Quest)?\]\]/i.test(spoiler)
           ? 3
           : 0
     return { ach: String(a.achievementId), addons }

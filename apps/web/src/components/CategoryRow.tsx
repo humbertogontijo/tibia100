@@ -46,6 +46,9 @@ export type Row = {
   left?: number
   /** Outfits, with a character: marked out of reach (left out of the score). */
   unobtainable?: boolean
+  /** Outfits, with a character: the other side of a quest choice they took (the outfits they have
+   * from it instead). Never theirs, quest reset or not. */
+  otherSide?: string[]
   /** Quests, with a character: shown (the note editor is offered), with the note if any. */
   questLog?: boolean
   note?: string
@@ -72,6 +75,8 @@ export function EntryRow({
   showCount,
   added,
   plan,
+  scoreGain,
+  level,
 }: {
   metric: Metric
   row: Row
@@ -94,6 +99,10 @@ export function EntryRow({
   showCount?: boolean
   /** What's still worth doing (with a character): points to gain and the effort. */
   plan?: PlanItem
+  /** What finishing this entry adds to the character's score, in percent points. */
+  scoreGain?: number
+  /** The character's level, to flag quests it can't start yet. */
+  level?: number | null
 }) {
   const { entry, pct, owned } = row
   const t = useT()
@@ -107,6 +116,10 @@ export function EntryRow({
   const toggleAddon = (bit: number) => onAddons?.(outfit?.addonRule === 'one' ? (addons & bit ? 0 : bit) : addons ^ bit)
   const achievement = metric === 'achievement' ? (entry as AchievementEntry) : null
   const quest = metric === 'quest' ? (entry as QuestEntry) : null
+  // The quest's minimum level (the wiki's field starts with it), when the character is below it.
+  const needLevel = quest && !owned && level ? Number(/^\d+/.exec(quest.level ?? '')?.[0] ?? 0) : 0
+  const aboveLevel = needLevel > (level ?? 0)
+  const worth = scoreGain && showOwned && !row.complete && !row.unobtainable && !row.otherSide ? scoreGain : null
   const meta = [
     added ? (
       <b key="added" className="added-tag">
@@ -118,6 +131,11 @@ export function EntryRow({
       <b key="gain" className="gain-inline">
         +{fmt(plan.gain)} {creature === 'bestiary' ? t('sectionUnit.charm') : t('sectionUnit.boss')}
       </b>
+    ) : null,
+    worth ? (
+      <span key="score" className="gain-score" title={t('cat.scoreGainHint')}>
+        {t('cat.scoreGain', { pct: fmt(worth, { maximumSignificantDigits: 2 }) })}
+      </span>
     ) : null,
     plan && (creature || outfit) ? plan.effort : null,
     sub,
@@ -175,7 +193,17 @@ export function EntryRow({
           )}
           {achievement?.secret && <span className="tag">{t('plan.secret')}</span>}
           {row.active && <span className="tag tag-progress">{t('cat.inProgress')}</span>}
+          {aboveLevel && (
+            <span className="tag tag-level" title={t('cat.aboveLevelHint', { need: needLevel, level: level ?? 0 })}>
+              {t('cat.aboveLevel')}
+            </span>
+          )}
           {row.unobtainable && <span className="tag">{t('cat.unobtainable')}</span>}
+          {row.otherSide && (
+            <span className="tag" title={t('cat.otherSideHint')}>
+              {t('cat.otherSide', { taken: row.otherSide.join(', ') })}
+            </span>
+          )}
         </>
       }
       meta={meta.length ? meta.flatMap((m, i) => (i ? [' · ', m] : [m])) : undefined}
@@ -191,7 +219,7 @@ export function EntryRow({
         </div>
       )}
       {editable && quest && row.questLog && <QuestNote note={row.note ?? ''} onNote={onNote} />}
-      {editable && row.unobtainable != null && (
+      {editable && row.unobtainable != null && !row.otherSide && (
         <div className="addon-pips">
           <button
             type="button"

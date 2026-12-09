@@ -9,6 +9,7 @@
  * @see https://www.tibiawiki.com.br/wiki/Reset_de_Quest
  */
 import { normalizeLookup, type Catalog } from '../data/catalog'
+import { outfitDone } from './progress'
 
 type ChoiceSpec = {
   /** Stable id: what a character's `resetPicks` is keyed by. */
@@ -224,4 +225,69 @@ export function wornSide(choice: OutfitChoice, outfit: Record<string, number>): 
     s.outfits.every((o) => outfit[o.key] != null && (outfit[o.key]! & o.addons) === o.addons),
   )
   return worn.length === 1 ? worn[0]!.side : undefined
+}
+
+/** An outfit the character can't have: the quest side they took gives another outfit instead. */
+export type OutfitBlock = { quest: string; taken: string[] }
+
+export type OutfitExclusions = {
+  /** Outfits on a side the character didn't take, by key: never theirs, quest reset or not. */
+  blocked: Map<string, OutfitBlock>
+  /** Before taking a side: each side's outfit, with the names of the outfits it rules out. */
+  open: Map<string, string[]>
+  /** How many outfits leave the maximum: every side's but the largest one, per choice (less any
+   * the character already completed beyond one side, so the maximum never drops below them). */
+  reduce: number
+}
+
+/**
+ * Outfits that exclude each other. A quest reset gives a choice's other side's achievements, but
+ * its outfit goes with the side: Dreamer's Challenge leaves you Nightmare or Brotherhood, never
+ * both. Only outfits that belong to one side count; an outfit on every side (the Yalaharian, whose
+ * addons differ) is the outfit's own `addonRule`. The side taken is the one whose outfit the
+ * character has (any addons). `free`: only free-account outfits count towards `reduce`.
+ */
+export function outfitExclusions(
+  catalog: Catalog,
+  c: { outfit: Record<string, number>; sex: 'male' | 'female' },
+  free = false,
+): OutfitExclusions {
+  const blocked = new Map<string, OutfitBlock>()
+  const open = new Map<string, string[]>()
+  let reduce = 0
+  const name = (k: string) => catalog.index.outfit.get(k)?.name ?? k
+  for (const ch of outfitSides(catalog, [], c.sex)) {
+    const keysOf = ch.sides.map((s) => s.outfits.map((o) => o.key))
+    const own = keysOf.map((keys, i) => keys.filter((k) => !keysOf.some((other, j) => j !== i && other.includes(k))))
+    if (own.filter((keys) => keys.length).length < 2) continue
+    const taken = own.map((keys) => keys.some((k) => c.outfit[k] != null))
+    own.forEach((keys, i) => {
+      for (const k of keys) {
+        if (taken.some(Boolean)) {
+          if (!taken[i] && c.outfit[k] == null)
+            blocked.set(k, { quest: ch.quest, taken: own.flatMap((o, j) => (taken[j] ? o.map(name) : [])) })
+        } else open.set(k, own.flatMap((o, j) => (j === i ? [] : o.map(name))))
+      }
+    })
+    const counted = own.map((keys) => keys.filter((k) => !free || catalog.index.outfit.get(k)?.free))
+    const sizes = counted.map((keys) => keys.length)
+    const done = counted.flat().filter((k) => {
+      const o = catalog.index.outfit.get(k)
+      return o != null && outfitDone(o, c.outfit[k])
+    }).length
+    reduce += Math.max(0, sizes.reduce((a, b) => a + b, 0) - Math.max(Math.max(...sizes), done))
+  }
+  return { blocked, open, reduce }
+}
+
+/** Outfits that are one side of a choice (see `outfitExclusions`): the score handles them itself. */
+export function sideOutfits(catalog: Catalog): Set<string> {
+  const out = new Set<string>()
+  for (const ch of outfitSides(catalog, [], 'male').concat(outfitSides(catalog, [], 'female'))) {
+    const keysOf = ch.sides.map((s) => s.outfits.map((o) => o.key))
+    keysOf.forEach((keys, i) => {
+      for (const k of keys) if (!keysOf.some((other, j) => j !== i && other.includes(k))) out.add(k)
+    })
+  }
+  return out
 }

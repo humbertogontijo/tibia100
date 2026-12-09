@@ -1,19 +1,19 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { SAMPLE_PARTS } from '@tibia100/shared/completion'
-import { RareTile } from '../components/CharacterBits'
+import { CharacterCard, RareTile } from '../components/CharacterBits'
 import { Radar, type RadarShares } from '../components/Completion'
-import { IconArrowRight, IconSearch } from '../components/icons'
+import { IconArrowRight, IconPlus, IconSearch } from '../components/icons'
 import { UpdateDigestList } from '../components/UpdateDigest'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ObserverPromo } from '../observer/ObserverPromo'
-import { BriefPreview } from './Brief'
+import { BriefPreview, useBriefCharacters } from './Brief'
 import { formatCompletion, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
 import type { Owned } from '../lib/insights'
 import { fmt, labels, tr, useT } from '../i18n'
 
-/** The landing page. Saved characters live in the top bar's character menu. */
+/** The landing page. A returning player's own characters come first; the rest is the same for everyone. */
 export function HomePage() {
   return <Welcome />
 }
@@ -56,6 +56,9 @@ function useBazaarAverage(catalog: Catalog | null) {
   }, [catalog])
 }
 
+/** How many of your characters the landing page shows before pointing at the account page. */
+const HOME_CHARACTERS = 3
+
 function Welcome() {
   const navigate = useNavigate()
   const { catalog } = useCatalogState()
@@ -63,6 +66,8 @@ function Welcome() {
   const t = useT()
   const avg = useBazaarAverage(catalog)
   const max = catalog ? (avg?.max ?? maxParts(catalog)) : null
+  // Your own characters, most recently updated first: the way back into their lists.
+  const mine = useBriefCharacters()
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -85,6 +90,31 @@ function Welcome() {
       <header className="char-head">
         <h1>{t('home.title')}</h1>
       </header>
+
+      {mine.length > 0 && (
+        <section className="home-mine" aria-labelledby="home-mine">
+          <div className="row between wrap gap-8">
+            <h2 id="home-mine" className="section-title">
+              {t('home.yours')}
+            </h2>
+            <span className="row gap-8">
+              {mine.length > HOME_CHARACTERS && (
+                <Link to="/account" className="btn btn-sm btn-ghost">
+                  {t('home.allYours', { n: mine.length })} <IconArrowRight />
+                </Link>
+              )}
+              <Link to="/add" className="btn btn-sm btn-ghost">
+                <IconPlus /> {t('acct.addCharacter')}
+              </Link>
+            </span>
+          </div>
+          <div className="char-grid">
+            {mine.slice(0, HOME_CHARACTERS).map((c) => (
+              <CharacterCard key={c.id} catalog={catalog} character={c} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {catalog && <BriefPreview catalog={catalog} />}
 
@@ -116,7 +146,8 @@ function Welcome() {
                 value={name}
                 onChange={(e) => setName(e.target.value)}
                 autoComplete="off"
-                autoFocus
+                // A returning player is here for their characters above, not the form.
+                autoFocus={mine.length === 0}
               />
               <button type="submit" className="btn btn-primary btn-lg">
                 <IconSearch /> <span className="hide-mobile">{t('home.find')}</span>

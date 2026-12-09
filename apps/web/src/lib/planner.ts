@@ -19,7 +19,7 @@ import { STEP_MAX, animusPct, holderPct, titlePct, type Catalog } from '../data/
 import type { Character } from '../data/characters'
 import { fmt, t as msg } from '../i18n'
 import { outfitPct } from './insights'
-import { blockedAchievements, openChoices } from './questChoices'
+import { blockedAchievements, openChoices, outfitExclusions } from './questChoices'
 import type { Completion } from './completion'
 import { bestiaryDone, bossStep, outfitWorth } from './progress'
 import { ownedTitles, titleName } from './titles'
@@ -230,8 +230,10 @@ export function questPlan(catalog: Catalog, c: Character): PlanItem[] {
 export function outfitPlan(catalog: Catalog, c: Character): PlanItem[] {
   const out: PlanItem[] = []
   const unreachable = new Set(c.unobtainable ?? [])
+  // The other side of a quest choice: never this character's (see `outfitExclusions`).
+  const { blocked, open } = outfitExclusions(catalog, c)
   for (const o of catalog.outfit) {
-    if (unreachable.has(o.key)) continue
+    if (unreachable.has(o.key) || blocked.has(o.key)) continue
     const addons = c.outfit[o.key] ?? (o.default ? 0 : undefined)
     const full = outfitWorth(o, 3)
     const now = outfitWorth(o, addons)
@@ -254,7 +256,7 @@ export function outfitPlan(catalog: Catalog, c: Character): PlanItem[] {
       name: o.name,
       gain: full - now,
       hours: null,
-      effort: missing,
+      effort: open.has(o.key) ? `${missing} · ${msg('plan.pickOne', { others: open.get(o.key)!.join(', ') })}` : missing,
       pct: outfitPct(catalog, o, undefined),
       from: addons ?? null,
     })
