@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Pack outfit and mount frames into one atlas per looktype for the outfit editor.
 
-Reads the rendered frames tibiajs's qtclient extracts from the game assets
-(`tools/extract/outfits.py`: `<looktype>/<phase>_<mount>_<addon>_<direction>[_template].png`, south
+Reads the rendered outfit frames extracted from the game assets
+(`<looktype>/<phase>_<mount>_<addon>_<direction>[_template].png`, south
 direction only) and writes, for every looktype the site catalog lists (outfits for both sexes, and
 mounts):
 
@@ -18,8 +18,8 @@ mounts):
                                   }
 
 Creatures (bestiary and bosstiary) get their looks first from the game client's own static data
-(`scrapers/game-ids/generated/qtclient.json`, refreshed by `bun run --cwd scrapers/game-ids
-qtclient`): the look the Cyclopedia draws for each race id, colours and addons included. A creature
+(`data/tibia-client/staticdata.json`, refreshed by `bun run --cwd scrapers/tibia-client
+staticdata`): the look the Cyclopedia draws for each race id, colours and addons included. A creature
 the client shows as an item (`lookEx`) gets no look. What the client doesn't list falls back to
 crystalserver's monster files
 (`monster.outfit = { lookType = … }`, matched to the catalog by `monster.raceId` /
@@ -33,13 +33,13 @@ several wiki rows share a display name.
 
 The extracted frames are the walk animation only, and the first walk phase is mid-stride, not
 standing. The idle group (the standing frame, or the standing animation) is read straight from the
-CIP assets next to them (`<qtclient>/data/assets`, via `<qtclient>/tools/extract/cip_sprites.py`);
+CIP assets next to them (`<root>/data/assets`, via `<root>/tools/extract/cip_sprites.py`);
 without those, looktypes get no idle frames and stand on their first walk phase.
 
 Usage (from apps/web, after `bun run site:data` so the catalog exists; crystalserver is optional):
   python3 scripts/fetch-tibiagg-looks.py
-  python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
-    [../../../tibiajs/apps/crystalserver]
+  python3 scripts/outfit-sprites.py <path-to-extracted-outfits> \
+    [<path-to-crystalserver>]
 """
 from __future__ import annotations
 
@@ -62,9 +62,9 @@ class IdleSource:
     """The idle (standing) frame group of each outfit appearance, from the CIP assets."""
 
     def __init__(self, src_root: Path):
-        qtclient = src_root.parents[2]
-        tools = qtclient / "tools/extract"
-        assets = qtclient / "data/assets"
+        extract_root = src_root.parents[2]
+        tools = extract_root / "tools/extract"
+        assets = extract_root / "data/assets"
         self.ok = (tools / "cip_sprites.py").exists() and (assets / "catalog-content.json").exists()
         if not self.ok:
             print(f"no CIP assets under {assets}: packing without idle animations")
@@ -154,7 +154,7 @@ def pack(src_root: Path, idle_src: IdleSource, look: int, kind: str) -> tuple[in
 
 LOOK_FIELDS = ("lookType", "lookHead", "lookBody", "lookLegs", "lookFeet", "lookAddons")
 TIBIAGG_LOOKS = Path(__file__).resolve().parent / "generated" / "tibiagg-looks.json"
-CLIENT_IDS = WEB.parent.parent / "data/tibia-client/qtclient.json"
+CLIENT_IDS = WEB.parent.parent / "data/tibia-client/staticdata.json"
 SPAWN_CHANCES = WEB / "public/data/spawn-chances.json"
 
 # A race id the client lists with an item look (`lookEx`): drawn as an item, so no outfit frames.

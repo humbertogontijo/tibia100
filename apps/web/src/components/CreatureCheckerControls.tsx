@@ -6,6 +6,8 @@
 import { ALARM_SOUNDS, previewAlarm, type AlarmSound } from '../lib/alarm'
 import { formatBootTime, lastServerSaveMs, parseBootTime, type ScheduledCheck } from '../lib/creatureChecks'
 import { useCreatureChecker } from '../data/creatureChecker'
+import { RAID_ALARM_MODES, type RaidAlarmMode } from '../lib/raidAlarm'
+import type { MessageKey } from '../i18n'
 import { locale, useT } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
 
@@ -210,6 +212,71 @@ export function ServerBootSettings() {
         </span>
       </label>
       <ObserverHint id="checker-bewitched">{t('tools.bewHint')}</ObserverHint>
+    </>
+  )
+}
+
+const RAID_MODE_LABEL: Record<RaidAlarmMode, MessageKey> = {
+  off: 'tools.raidOff',
+  missing: 'tools.raidMissing',
+  all: 'tools.raidAll',
+}
+
+/**
+ * The raid alarm: which raids on the world sound (Observer reports them), and the ones on now
+ * with what each may bring. Uses the creature alarm's sound settings.
+ */
+export function RaidAlarmSettings() {
+  const c = useCreatureChecker()
+  const t = useT()
+  const { world } = c
+  const name = c.raidCharacterName
+  return (
+    <>
+      <label className="field">
+        <span className="field-label">{t('tools.raidWhich')}</span>
+        <select
+          className="select"
+          value={c.prefs.raidAlarm}
+          disabled={!c.observerLinked}
+          onChange={(e) => c.setRaidAlarm(e.target.value as RaidAlarmMode)}
+        >
+          {RAID_ALARM_MODES.map((m) => (
+            <option key={m} value={m}>
+              {m === 'missing' && name ? t('tools.raidMissingName', { name }) : t(RAID_MODE_LABEL[m])}
+            </option>
+          ))}
+        </select>
+      </label>
+      <ObserverHint id="checker-raids">{t('tools.raidLink')}</ObserverHint>
+      {c.observerLinked && world && !c.raidsWatched && <p className="field-hint">{t('tools.raidUnwatched', { world })}</p>}
+      {c.observerLinked && world && (
+        <ul className="raid-alarm-list">
+          {c.raids.length === 0 && <li className="muted small">{t('tools.raidNone', { world })}</li>}
+          {c.raids.map(({ item, offers, missing }) => (
+            <li key={item.key} className={missing ? 'has' : undefined}>
+              <span className="grow min-0">
+                <b>{item.detail || item.title}</b>{' '}
+                <span className="muted small">
+                  {item.startsAt ? t('world.starts', { time: shortTimeFmt.format(Date.parse(item.startsAt)) }) : item.title}
+                </span>
+                {offers.length > 0 && (
+                  <span className="small raid-alarm-offers">
+                    {offers
+                      .filter((o) => !o.owned)
+                      .map((o) => o.name)
+                      .join(', ') || t('world.allHave', { n: offers.length })}
+                  </span>
+                )}
+              </span>
+              {missing > 0 && <span className="raid-alarm-gain num">+{missing}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+      <p className="field-hint">
+        {c.raidAlarmOn ? (c.locked ? t('tools.hintLocked') : t('tools.raidHintOn', { world })) : t('tools.raidHintOff')}
+      </p>
     </>
   )
 }

@@ -1,23 +1,22 @@
 /**
- * Game ids from the Tibia client's own data, as shipped with qtclient (tibiajs `apps/qtclient`):
- * the `staticdata-*.dat` protobuf (`StaticData` in `client/tibia/protobuf/staticdata.proto`) gives
- * creature race ids, boss race ids, achievement ids and quest log ids; `game-tables/charms.json`
- * gives charm ids. This is the source we trust first; Crystal (`crystal.ts`) only fills what the
- * client doesn't ship (title ids).
+ * Game ids from the official Tibia client's own static data: the `staticdata-*.dat` protobuf
+ * gives creature race ids, boss race ids, achievement ids and quest log ids. This is the source
+ * we trust first; Crystal (`crystal.ts`) only fills what the client doesn't ship (title and charm ids).
  *
  * Monsters and bosses also carry the look the Cyclopedia draws them with (`look`: look type, head,
  * body, legs, feet, addons; or `lookEx`: an item id), which `apps/web/scripts/outfit-sprites.py`
  * takes first. Asset files are found through `catalog-content.json`, the client's own index: an
  * update leaves stale hashed files beside the current ones.
  *
- * Usage: `bun run qtclient [path to apps/qtclient]` (default: a tibiajs checkout next to this repo).
+ * Usage: `bun run staticdata [path to Tibia client or assets dir]`
+ *        (default: auto-detected official Tibia client installation, or `TIBIA_CLIENT_DIR`).
  */
 import { readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { resolveClientAssets } from './clientPath'
 
-const ROOT = resolve(process.argv[2] ?? join(import.meta.dir, '../../../../tibiajs/apps/qtclient'))
-const ASSETS = join(ROOT, 'data', 'assets')
-const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'tibia-client', 'qtclient.json')
+const { assetsDir: ASSETS, version } = resolveClientAssets(process.argv[2])
+const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'tibia-client', 'staticdata.json')
 
 /** Field number → values (varints as numbers, length-delimited as bytes) of one protobuf message. */
 function fields(buf: Uint8Array): Map<number, (number | Uint8Array)[]> {
@@ -84,14 +83,6 @@ const index = JSON.parse(readFileSync(join(ASSETS, 'catalog-content.json'), 'utf
 const file = index.find((e) => e.type === 'staticdata')?.file
 if (!file) throw new Error(`no staticdata entry in ${ASSETS}/catalog-content.json`)
 const data = fields(new Uint8Array(readFileSync(join(ASSETS, file))))
-const agents = readFileSync(join(ROOT, 'AGENTS.md'), 'utf8')
-const version = agents.match(/\b(\d+\.\d+\.[0-9a-f]+)\b/)?.[1] ?? null
-
-const charms = JSON.parse(readFileSync(join(ASSETS, 'game-tables', 'charms.json'), 'utf8')) as {
-  id: number
-  name: string
-  kind: string
-}[]
 
 const result = {
   source: { client: version, staticdata: file },
@@ -100,7 +91,6 @@ const result = {
   achievement: rows(data, 3),
   boss: rows(data, 5, true),
   quest: rows(data, 6),
-  charm: charms.map((c) => ({ id: c.id, name: c.name, kind: c.kind })),
 }
 // One row per line: an update's diff reads as the list of what changed.
 const body = Object.entries(result)

@@ -1,17 +1,20 @@
 /**
  * Rules Tibia100 keeps on the user's Observer account without asking: one mini world change rule
- * and one raid rule per world the user's own Tibia100 characters play on, plus the event notifications.
+ * and one raid rule per world the user's own Tibia100 characters play on, the event notifications,
+ * and an offline training rule for each of those characters that is on the linked account (for
+ * the training estimate; see `training.ts`).
  *
  * The user may still edit those rules (in the Observer app or the advanced editor) as long as the
  * edit doesn't take away what Tibia100 relies on: every reconcile re-enables the rule, re-adds every
  * mini world change / raid region and lifts "Off" to "In app". Names and app-vs-push are theirs.
  */
-import { EVENT_FIELDS, RAID_FIELDS, ruleNameProblem, type RuleLimits } from './rules'
+import { EVENT_FIELDS, RAID_FIELDS, ruleNameProblem, TRAINING_FIELDS, type RuleLimits, type TrainingField } from './rules'
 import type {
   CharacterData,
   DynamicClientSettings,
   MiniWorldChangeNotificationRule,
   NotificationSettings,
+  OfflineTrainingNotificationRule,
   RaidNotificationRule,
   UserSettings,
 } from './types'
@@ -35,6 +38,9 @@ export type WatchStatus = {
   raid: string[]
   /** Worlds left out because the account has no free rule slot of that kind. */
   skipped: { mwc: string[]; raid: string[] }
+  /** Characters with a managed offline training rule, and ones left out for want of a slot. */
+  training?: string[]
+  trainingSkipped?: string[]
   syncedAt: string | null
   error: string | null
 }
@@ -91,6 +97,31 @@ export type ReconcileInput = {
   limits: RuleLimits
   clientLimits?: DynamicClientSettings | null
   newId?: () => string
+  /** The site's own characters that are on the linked account, most important first. */
+  trainingCharacters?: TrainingCharacter[]
+}
+
+/** A site character found on the linked account. */
+export type TrainingCharacter = { characterId: number; name: string }
+
+/**
+ * The training thresholds a managed rule keeps on: enough reports to estimate the pool between
+ * them (6 h and full on the way up; 6 h, 1 h and empty on the way down) without a notification
+ * every half hour.
+ */
+export const MANAGED_TRAINING_FIELDS: TrainingField[] = ['sixHoursAscending', 'poolFull', 'sixHoursDescending', 'oneHourDescending', 'poolEmpty']
+
+/** How a managed training rule is remembered in `created` (training rules have no rule id). */
+export const trainingRuleMark = (characterId: number | string | undefined) => `training:${characterId}`
+
+/** The site characters (by name, in site order) found among the account's characters. */
+export function trainingCharacters(site: SiteCharacter[], account: CharacterData[]): TrainingCharacter[] {
+  const out: TrainingCharacter[] = []
+  for (const c of site) {
+    const a = account.find((x) => x.name.trim().toLowerCase() === c.name.trim().toLowerCase())
+    if (a && !out.some((o) => o.characterId === a.characterId)) out.push({ characterId: a.characterId, name: a.name })
+  }
+  return out
 }
 
 export type ReconcileResult = {
@@ -99,6 +130,8 @@ export type ReconcileResult = {
   mwc: string[]
   raid: string[]
   skipped: { mwc: string[]; raid: string[] }
+  training: string[]
+  trainingSkipped: string[]
   changed: boolean
 }
 
@@ -195,6 +228,8 @@ export function reconcileManagedRules(input: ReconcileInput): ReconcileResult {
     (world) => ({ ruleId: newId(), ruleName: name(world), world, regionIds: [] }),
   )
 
+  const training = reconcileTraining(settings.offlineTrainingNotificationRules ?? [], input.trainingCharacters ?? [], created, limits.training)
+
   const events = { ...settings.eventNotificationRule }
   for (const [k] of EVENT_FIELDS) events[k] = floor(events[k])
 
@@ -202,19 +237,69 @@ export function reconcileManagedRules(input: ReconcileInput): ReconcileResult {
     ...settings,
     miniWorldChangeNotificationRules: mwc.rules,
     raidNotificationRules: raid.rules,
+    offlineTrainingNotificationRules: training.rules,
     eventNotificationRule: events,
   }
-  const stillThere = new Set(
-    [...mwc.rules, ...raid.rules].map((r) => r.ruleId).filter((id): id is string => !!id),
-  )
+  const stillThere = new Set([
+    ...[...mwc.rules, ...raid.rules].map((r) => r.ruleId).filter((id): id is string => !!id),
+    ...training.rules.map((r) => trainingRuleMark(r.characterId)),
+  ])
   return {
     settings: next,
-    created: [...new Set([...input.created.filter((id) => stillThere.has(id)), ...mwc.made, ...raid.made])],
+    created: [...new Set([...input.created.filter((id) => stillThere.has(id)), ...mwc.made, ...raid.made, ...training.made])],
     mwc: mwc.watching,
     raid: raid.watching,
     skipped: { mwc: mwc.skipped, raid: raid.skipped },
+    training: training.watching,
+    trainingSkipped: training.skipped,
     changed: JSON.stringify(next) !== JSON.stringify(settings),
   }
+}
+
+/**
+ * One offline training rule per character: drop the ones we created for characters no longer
+ * wanted, fold duplicates, keep the estimate's thresholds on, and add rules while there is room.
+ */
+function reconcileTraining(
+  rules: OfflineTrainingNotificationRule[],
+  chars: TrainingCharacter[],
+  created: Set<string>,
+  limit: number,
+): { rules: OfflineTrainingNotificationRule[]; watching: string[]; skipped: string[]; made: string[] } {
+  const id = (r: { characterId?: number | string }) => String(r.characterId ?? '')
+  const wanted = new Set(chars.map((c) => String(c.characterId)))
+  const list: OfflineTrainingNotificationRule[] = []
+  for (const r of rules) {
+    if (created.has(trainingRuleMark(r.characterId)) && !wanted.has(id(r))) continue
+    const at = wanted.has(id(r)) ? list.findIndex((x) => id(x) === id(r)) : -1
+    if (at < 0) list.push(r)
+    else {
+      const keep = list[at]!
+      list[at] = { ...keep, ...Object.fromEntries(MANAGED_TRAINING_FIELDS.map((k) => [k, strongest(keep[k], r[k])])) }
+    }
+  }
+  const enforce = (r: OfflineTrainingNotificationRule): OfflineTrainingNotificationRule => ({
+    ...r,
+    ...Object.fromEntries(MANAGED_TRAINING_FIELDS.map((k) => [k, floor(r[k])])),
+  })
+  const watching: string[] = []
+  const skipped: string[] = []
+  const made: string[] = []
+  for (const c of chars) {
+    const at = list.findIndex((r) => id(r) === String(c.characterId))
+    if (at >= 0) {
+      list[at] = enforce(list[at]!)
+      watching.push(c.name)
+    } else if (list.length < limit) {
+      const off = Object.fromEntries(TRAINING_FIELDS.map(([k]) => [k, 'none' as NotificationSettings]))
+      list.push(enforce({ ...off, characterId: c.characterId, characterName: c.name }))
+      made.push(trainingRuleMark(c.characterId))
+      watching.push(c.name)
+    } else {
+      skipped.push(c.name)
+    }
+  }
+  return { rules: list, watching, skipped, made }
 }
 
 /** Whether a rule for `world` is one Tibia100 keeps (its watched fields are locked in the editor). */

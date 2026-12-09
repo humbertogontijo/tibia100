@@ -1,5 +1,5 @@
 {
-"source": {"client":"15.33.0aa90c","staticdata":"staticdata-174bb6cf49114cde17fdc1a2e2a3dbdca5521dea086f670f8cbb04954ba1d3d8.dat"},
+"source": {"client":"15.40.8ceccf","staticdata":"staticdata-174bb6cf49114cde17fdc1a2e2a3dbdca5521dea086f670f8cbb04954ba1d3d8.dat"},
 "monster": [
   {"id":2,"name":"orc warlord","look":[2,0,0,0,0,0]},
   {"id":3,"name":"war wolf","look":[3,0,0,0,0,0]},
@@ -1789,32 +1789,5 @@
   {"id":191,"name":"Make Believe"},
   {"id":192,"name":"I smell a rat"},
   {"id":195,"name":"Banner's Return"}
-],
-"charm": [
-  {"id":0,"name":"Wound","kind":"major_offensive"},
-  {"id":1,"name":"Enflame","kind":"major_offensive"},
-  {"id":2,"name":"Poison","kind":"major_offensive"},
-  {"id":3,"name":"Freeze","kind":"major_offensive"},
-  {"id":4,"name":"Zap","kind":"major_offensive"},
-  {"id":5,"name":"Curse","kind":"major_offensive"},
-  {"id":6,"name":"Cripple","kind":"minor"},
-  {"id":7,"name":"Parry","kind":"major_defensive"},
-  {"id":8,"name":"Dodge","kind":"major_defensive"},
-  {"id":9,"name":"Adrenaline Burst","kind":"minor"},
-  {"id":10,"name":"Numb","kind":"minor"},
-  {"id":11,"name":"Cleanse","kind":"minor"},
-  {"id":12,"name":"Bless","kind":"minor"},
-  {"id":13,"name":"Scavenge","kind":"minor"},
-  {"id":14,"name":"Gut","kind":"minor"},
-  {"id":15,"name":"Low Blow","kind":"major_offensive"},
-  {"id":16,"name":"Divine Wrath","kind":"major_offensive"},
-  {"id":17,"name":"Vampiric Embrace","kind":"minor"},
-  {"id":18,"name":"Void's Call","kind":"minor"},
-  {"id":19,"name":"Savage Blow","kind":"major_offensive"},
-  {"id":20,"name":"Fatal Hold","kind":"minor"},
-  {"id":21,"name":"Void Inversion","kind":"minor"},
-  {"id":22,"name":"Carnage","kind":"major_offensive"},
-  {"id":23,"name":"Overpower","kind":"major_offensive"},
-  {"id":24,"name":"Overflux","kind":"major_offensive"}
 ]
 }

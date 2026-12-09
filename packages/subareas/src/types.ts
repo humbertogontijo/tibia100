@@ -20,4 +20,7 @@ export type SubareasFile = {
   source: { map: string; floors: string; wiki: string; spawns: string }
   /** By subarea id; subareas nothing places are absent. */
   subareas: Record<number, GrownSubarea>
+  /** Subarea id per spawn square (`"x,y,z"`, top-left of a `cell`-sized square), from the grown
+   * per-floor labels (majority subarea among spawns in that square; 0 omitted). */
+  squares?: Record<string, number>
 }

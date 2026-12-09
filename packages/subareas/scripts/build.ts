@@ -29,7 +29,9 @@ const WIKI_HEAD = 150
 const AREA_MARGIN = 64
 const SURFACE = 7
 const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'subareas', 'subareas.json')
-const WIKI = join(import.meta.dir, '..', '..', '..', 'data', 'tibia-wiki', 'subarea-pins.json')
+const DATA_WIKI = join(import.meta.dir, '..', '..', '..', 'data', 'tibia-wiki', 'subarea-pins.json')
+const LOCAL_WIKI = join(import.meta.dir, '..', '.cache', 'wiki-pins.json')
+const WIKI = existsSync(DATA_WIKI) ? DATA_WIKI : LOCAL_WIKI
 
 type Sub = { id: number; name: string; area: number; label: [number, number, number] | null; origin: [number, number, number] | null; runs: [number, number, number][] }
 const subs = mapdata.subarea as Sub[]

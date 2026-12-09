@@ -4,9 +4,9 @@
  * every world), the character's daily status on Observer, what's on its world now, and its raids (always
  * shown, so players know where they'd appear).
  */
-import { useMemo, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
-import { worldActivity, type CharacterData, type WorldActivity } from '@tibia100/tibia-observer'
+import { reportFor, trainingEstimate, worldActivity, type CharacterData, type OfflineTrainingData, type WorldActivity } from '@tibia100/tibia-observer'
 import { Avatar } from '../components/CharacterBits'
 import { CharacterHeader } from '../components/CharacterHeader'
 import { EntryDetailsProvider } from '../components/EntryDetails'
@@ -78,16 +78,27 @@ export type BriefSummary = {
   now: WorldActivity[]
   watched: boolean
   onObserver: CharacterData | undefined
+  /** The newest offline training report for this character (see `training.ts`), if one is its. */
+  training: OfflineTrainingData | null
+  /** Observer keeps a training rule for this character, but its vocation is shared with another one. */
+  trainingShared: boolean
 }
 
 /** What the brief says about a character, for the page and the landing page's preview. */
 export function useBriefSummary(character: Character): BriefSummary {
   const live = useObserverLive()
-  const onObserver = useObserverCharacters(live.linked).find((o) => sameName(o.name, character.name))
+  const observerChars = useObserverCharacters(live.linked)
+  const onObserver = observerChars.find((o) => sameName(o.name, character.name))
   const world = character.world.trim()
   const now = useMemo(() => worldActivity(live.all, world), [live.all, world])
   const watched = live.state?.watch.worlds.some((w) => sameName(w.world, world)) ?? false
-  return { linked: live.linked, world, now, watched, onObserver }
+  // Reports name a vocation only: they're this character's when no other tracked one shares it.
+  const trackedNames = live.state?.watch.training ?? []
+  const tracked = observerChars.filter((o) => trackedNames.some((n) => sameName(n, o.name))).map((o) => String(o.vocation))
+  const isTracked = !!onObserver && trackedNames.some((n) => sameName(n, onObserver.name))
+  const training = isTracked ? reportFor(live.state?.training ?? [], String(onObserver.vocation), tracked) : null
+  const trainingShared = isTracked && tracked.filter((v) => v.toLowerCase() === String(onObserver.vocation).toLowerCase()).length > 1
+  return { linked: live.linked, world, now, watched, onObserver, training, trainingShared }
 }
 
 /** The landing page's look at today: the summary for your character, and a way in. */
@@ -137,7 +148,7 @@ function Preview({ catalog, character }: { catalog: Catalog; character: Characte
 
 function Brief({ catalog, character }: { catalog: Catalog; character: Character }) {
   const t = useT()
-  const { linked, world, now, watched, onObserver } = useBriefSummary(character)
+  const { linked, world, now, watched, onObserver, training, trainingShared } = useBriefSummary(character)
   const today = fmtDate(new Date().toISOString(), { weekday: 'long', month: 'long', day: 'numeric' })
   const others = now.some((a) => a.kind !== 'raid')
 
@@ -155,7 +166,7 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
       />
 
       <div className="brief">
-        {onObserver && <StatusStrip c={onObserver} />}
+        {onObserver && <StatusStrip c={onObserver} training={training} trainingShared={trainingShared} />}
 
       <BriefSection
         title={t('boosted.today')}
@@ -251,9 +262,56 @@ function BriefSection({ title, aside, children }: { title: string; aside?: React
   )
 }
 
-function StatusStrip({ c }: { c: { isOnline: boolean; isDailyRewardCollected: boolean; isStaminaFull: boolean; isOnlineTrainingActive: boolean } }) {
+/** Re-render every minute (for estimates that move with the clock). */
+function useMinute(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 60_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return now
+}
+
+const hm = (seconds: number) => {
+  const m = Math.round(seconds / 60)
+  return `${Math.floor(m / 60)}h ${String(m % 60).padStart(2, '0')}m`
+}
+
+function StatusStrip({
+  c,
+  training,
+  trainingShared,
+}: {
+  c: { isOnline: boolean; isDailyRewardCollected: boolean; isStaminaFull: boolean; isOnlineTrainingActive: boolean }
+  training: OfflineTrainingData | null
+  trainingShared: boolean
+}) {
   const t = useT()
-  const tiles: { on: boolean; good: boolean; label: string; value: string }[] = [
+  const nowMs = useMinute()
+  const clock = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+  const est = training ? trainingEstimate(training, nowMs) : null
+  const trainingTile = est
+    ? {
+        on: est.filling,
+        good: true,
+        label: t('obs.training'),
+        value: t('brief.trainingStored', { time: hm(est.stored) }),
+        note: est.doneAt
+          ? t(est.filling ? 'brief.trainingFullAt' : 'brief.trainingEmptyAt', { time: clock(est.doneAt) })
+          : t(est.filling ? 'brief.trainingFull' : 'brief.trainingEmpty'),
+        title: t('brief.trainingAbout', {
+          time: new Date(est.reportedAt).toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
+        }),
+      }
+    : {
+        on: c.isOnlineTrainingActive,
+        good: true,
+        label: t('obs.training'),
+        value: c.isOnlineTrainingActive ? t('brief.active') : t('brief.off'),
+        note: trainingShared ? t('brief.trainingShared') : undefined,
+        title: undefined,
+      }
+  const tiles: { on: boolean; good: boolean; label: string; value: string; note?: string; title?: string }[] = [
     { on: c.isOnline, good: true, label: t('brief.status'), value: c.isOnline ? t('obs.online') : t('brief.offline') },
     {
       on: c.isDailyRewardCollected,
@@ -262,18 +320,19 @@ function StatusStrip({ c }: { c: { isOnline: boolean; isDailyRewardCollected: bo
       value: c.isDailyRewardCollected ? t('brief.collected') : t('brief.waiting'),
     },
     { on: c.isStaminaFull, good: c.isStaminaFull, label: t('brief.stamina'), value: c.isStaminaFull ? t('brief.full') : t('brief.regen') },
-    { on: c.isOnlineTrainingActive, good: true, label: t('obs.training'), value: c.isOnlineTrainingActive ? t('brief.active') : t('brief.off') },
+    trainingTile,
   ]
   return (
     <section className="brief-status" aria-label={t('brief.statusTitle')}>
       {tiles.map((x) => (
-        <div key={x.label} className={`brief-stat${x.on ? ' on' : ''}${x.good ? '' : ' todo'}`}>
+        <div key={x.label} className={`brief-stat${x.on ? ' on' : ''}${x.good ? '' : ' todo'}`} title={x.title}>
           <span className="brief-stat-label">{x.label}</span>
           <b>
             {x.on && x.good && <IconCheck />}
             {!x.good && <IconAlert />}
             {x.value}
           </b>
+          {x.note && <span className="brief-stat-note">{x.note}</span>}
         </div>
       ))}
     </section>

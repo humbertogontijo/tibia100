@@ -12,6 +12,7 @@ import type {
   ExploredAreaData,
   HouseData,
   MiniWorldChange,
+  OfflineTrainingData,
   Skill,
   UserSettings,
   WorldData,
@@ -41,6 +42,8 @@ export type ObserverState = {
   watch: WatchStatus
   /** Show the full rule editor, alert filters and accounts. */
   advanced: boolean
+  /** The newest offline training report per vocation (see `training.ts`). */
+  training: OfflineTrainingData[]
 }
 
 /** Read-only Observer data a page may ask for. */

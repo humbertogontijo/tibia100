@@ -2,7 +2,7 @@
  * How NPCs look, from Crystal Server's NPC scripts (`data-global/npc/*.lua` and `data-crystal/npc/*.lua`,
  * github.com/zimbadev/crystalserver): each sets `npcConfig.outfit = { lookType, lookHead, lookBody,
  * lookLegs, lookFeet, lookAddons }`. Written as `{ NPC name: [look type, head, body, legs, feet, addons] }`,
- * the creature look shape of `qtclient.json`; the map draws its NPC markers with them. NPCs dressed as
+ * the creature look shape of `staticdata.json`; the map draws its NPC markers with them. NPCs dressed as
  * an item (`lookTypeEx`) are left out.
  *
  * Also where the travelling traders stand, from the scripts that place them: Rashid by weekday

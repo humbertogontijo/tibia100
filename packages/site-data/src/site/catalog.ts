@@ -25,7 +25,7 @@ import {
   QUEST_PROOFS,
 } from './fixes.ts'
 import { achievementUnlocks } from './unlocks.ts'
-import { howText, outfitHow, titleCaseQuest, titleLookupKey, wikiPlaces, wikiText } from './wikiText.ts'
+import { howText, outfitHow, raidPlaces, titleCaseQuest, titleLookupKey, wikiPlaces, wikiText } from './wikiText.ts'
 
 /** The entries counted per metric, in `METRICS` order. */
 export type Tracked = Pick<SiteCatalog, Metric>
@@ -55,6 +55,11 @@ export function versions(): Versions {
 const placesOf = (raw: string | null | undefined) => {
   const loc = wikiPlaces(raw)
   return loc ? { loc } : {}
+}
+/** A creature's places, and where it shows up in raids. */
+const creaturePlacesOf = (raw: string | null | undefined) => {
+  const raid = raidPlaces(raw)
+  return { ...placesOf(raw), ...(raid ? { raid } : {}) }
 }
 
 /** Every wiki entry the catalog lists, in wiki order, with nobody counted yet. */
@@ -106,7 +111,7 @@ export function wikiEntries({ tag }: Versions): CatalogEntries {
     ...(canBeEchoWarden(b.occurrence) ? {} : { noEcho: true as const }),
     ...(b.hp != null ? { hp: b.hp } : {}),
     ...(b.exp != null ? { exp: b.exp } : {}),
-    ...placesOf(b.location),
+    ...creaturePlacesOf(b.location),
     steps: new Array(STEP_MAX.bestiary + 1).fill(0),
   }), bestiaryVersion.get(b), b.implemented))
   const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => tag(creatureEntry(b.name, {
@@ -115,7 +120,7 @@ export function wikiEntries({ tag }: Versions): CatalogEntries {
     holders: 0,
     ...(b.raceId ? { race: b.raceId } : {}),
     class: b.bosstiaryClass ?? null,
-    ...placesOf(b.location),
+    ...creaturePlacesOf(b.location),
     steps: new Array(STEP_MAX.bosstiary + 1).fill(0),
   }), bosstiaryVersion.get(b), b.implemented))
   // Store (purchasable) outfits and mounts aren't tracked: anyone can buy them, so their rarity

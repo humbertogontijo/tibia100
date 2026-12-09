@@ -17,7 +17,11 @@ import { hasComplete, type Character } from '../data/characters'
 
 export type RelatedEntry = { metric: Metric; key: string; name: string }
 /** What an activity offers, and whether the character already has it (always false without one). */
-export type Offer = RelatedEntry & { owned: boolean }
+export type Offer = RelatedEntry & {
+  owned: boolean
+  /** Half there: an outfit the character has without all its addons. */
+  partial?: 'addons'
+}
 
 /** Names shorter than this are too common to count as a mention ("Rat", "Orc"). */
 const MIN_NAME = 4
@@ -77,7 +81,11 @@ export function miniWorldChange(catalog: Catalog, item: Pick<WorldActivity, 'tex
 }
 
 /** Everything `item` is a chance at, missing first (then most interesting first), with ownership. */
-export function activityOffers(catalog: Catalog, item: Pick<WorldActivity, 'text' | 'topic' | 'kind'>, character?: Character): Offer[] {
+export function activityOffers(
+  catalog: Catalog,
+  item: Pick<WorldActivity, 'text' | 'topic' | 'kind'> & Partial<Pick<WorldActivity, 'area' | 'subarea'>>,
+  character?: Character,
+): Offer[] {
   const out = new Map<string, Offer>()
   const add = (metric: Metric, key: string, name: string) => {
     const id = `${metric}:${key}`
@@ -91,10 +99,38 @@ export function activityOffers(catalog: Catalog, item: Pick<WorldActivity, 'text
         const e = (catalog.index[metric] as Map<string, AnyEntry>).get(key)
         if (e) add(metric, key, e.name)
       }
-  } else for (const x of matches(catalog, item)) add(x.metric, x.key, x.name)
+  } else {
+    // A raid's text is only its area, so a name it mentions ("Vampire Crypts") is a guess: used
+    // only when nothing is known to raid there.
+    const raid = item.kind === 'raid' ? raidCandidates(catalog, item) : []
+    for (const x of raid.length ? raid : matches(catalog, item)) add(x.metric, x.key, x.name)
+  }
   return [...out.values()].sort(
     (a, b) => Number(a.owned) - Number(b.owned) || ORDER.indexOf(a.metric) - ORDER.indexOf(b.metric) || a.name.localeCompare(b.name),
   )
+}
+
+type Placed = { key: string; name: string; class?: string | null; loc?: string[]; raid?: string[] }
+
+/**
+ * Creatures a raid in this area may bring: the ones TibiaWiki says show up in raids there, and the
+ * Nemesis bosses (rare raid and random spawns) that live there. The subarea, once Observer reveals
+ * it, decides; until then (or when nothing lives in the subarea) the area does.
+ */
+export function raidCandidates(catalog: Catalog, raid: { area?: string; subarea?: string }): RelatedEntry[] {
+  const at = (place: string | undefined) => {
+    const p = place ? norm(place).trim() : ''
+    if (!p) return []
+    const out: RelatedEntry[] = []
+    for (const metric of ['bosstiary', 'bestiary'] as const)
+      for (const e of catalog[metric] as Placed[]) {
+        const places = [...(e.raid ?? []), ...(metric === 'bosstiary' && e.class === 'Nemesis' ? (e.loc ?? []) : [])]
+        if (places.some((x) => norm(x).trim() === p)) out.push({ metric, key: e.key, name: e.name })
+      }
+    return out
+  }
+  const sub = at(raid.subarea)
+  return sub.length ? sub : at(raid.area)
 }
 
 function matches(catalog: Catalog, item: Pick<WorldActivity, 'text' | 'topic'>): Indexed[] {

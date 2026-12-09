@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "qtclient": "bun run scripts/qtclient.ts",
+    "staticdata": "bun run scripts/staticdata.ts",
     "mapdata": "bun run scripts/mapdata.ts",
     "typecheck": "tsc --noEmit"
   },

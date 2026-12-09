@@ -8,7 +8,7 @@
     "./crystal-server/links": "./crystal-server/links.json",
     "./crystal-server/npcs": "./crystal-server/npcs.json",
     "./crystal-server/spawns": "./crystal-server/spawns.json",
-    "./tibia-client/qtclient": "./tibia-client/qtclient.json",
+    "./tibia-client/staticdata": "./tibia-client/staticdata.json",
     "./tibia-client/mapdata": "./tibia-client/mapdata.json",
     "./tibia-draptor/draptor": "./tibia-draptor/draptor.json",
     "./kill-stats/bosses": "./kill-stats/bosses.json",

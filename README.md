@@ -80,18 +80,16 @@ turns this off; CI builds the data explicitly.
 `apps/web/public/outfits` (committed) holds the sprite atlases every outfit, mount and creature
 picture is drawn from: one PNG per looktype, with each frame and its colour template, plus
 `creatures.json` (bestiary / bosstiary key and race id → monster looktype and colours). They are
-packed from the frames tibiajs's qtclient extracts from the game assets, and creature looks come
-from crystalserver's monster files (matched by `raceId` / `bossRaceId`) with tibia.gg Look Types
-filling the gaps; rerun after outfits, mounts or creatures are added to the catalog:
-
-Creature looks come first from the client's own static data (`scrapers/game-ids/generated/qtclient.json`,
-`bun run --cwd scrapers/game-ids qtclient`); crystalserver and tibia.gg only fill what it doesn't list.
+packed from rendered outfit frames extracted from the game assets, and creature looks come
+from the official client's static data (`data/tibia-client/staticdata.json`,
+`bun run --cwd scrapers/tibia-client staticdata`); crystalserver's monster files (matched by
+`raceId` / `bossRaceId`) and tibia.gg Look Types only fill what it doesn't list. Rerun after
+outfits, mounts or creatures are added to the catalog:
 
 ```bash
 cd apps/web
 python3 scripts/fetch-tibiagg-looks.py
-python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfits \
-  ../../../tibiajs/apps/crystalserver
+python3 scripts/outfit-sprites.py <path-to-extracted-outfits> [<path-to-crystalserver>]
 ```
 
 `apps/web/public` (committed) holds the interface graphics we use from the client's
@@ -102,8 +100,8 @@ missing files against `scripts/generated/cip-rcc.json`.
 
 ```bash
 cd apps/web
-python3 scripts/cip-rcc.py ../../../tibiajs/apps/cipsoft-data/assets          # copy the kept files
-python3 scripts/cip-rcc.py ../../../tibiajs/apps/cipsoft-data/assets --list   # every path in the RCC
+python3 scripts/cip-rcc.py <path-to-tibia-client>          # copy the kept files
+python3 scripts/cip-rcc.py <path-to-tibia-client> --list   # every path in the RCC
 ```
 
 ## Data jobs

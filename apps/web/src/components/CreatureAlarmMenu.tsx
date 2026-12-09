@@ -24,7 +24,7 @@ export function CreatureAlarmMenu() {
   const label = c.alarmOn ? t('alarms.buttonOn', { n: c.alarmCount }) : t('alarms.button')
   const classes = ['btn', 'btn-ghost', 'btn-sm', 'alarm-trigger']
   if (!next) classes.push('btn-icon')
-  if (c.alarmOn) classes.push('alarm-trigger-on')
+  if (c.alarmOn || c.raidAlarmOn) classes.push('alarm-trigger-on')
   if (c.locked) classes.push('alarm-trigger-locked')
 
   return (
@@ -40,7 +40,7 @@ export function CreatureAlarmMenu() {
         onClick={() => setOpen((o) => !o)}
       >
         {next && <span className="alarm-next num">{countdown(next.nextMs - c.now)}</span>}
-        {c.alarmOn ? <IconBell /> : <IconBellOff />}
+        {c.alarmOn || c.raidAlarmOn ? <IconBell /> : <IconBellOff />}
         {c.alarmCount > 1 && <span className="alarm-count num">{c.alarmCount}</span>}
       </button>
       {open && (
@@ -74,6 +74,12 @@ export function CreatureAlarmMenu() {
           ) : (
             <p className="muted small m-0">
               {t('alarms.empty')}
+            </p>
+          )}
+          {c.raidAlarmOn && (
+            <p className="small m-0 row gap-8">
+              <span className="live-dot" aria-hidden />
+              {t('alarms.raidOn', { world: c.world })}
             </p>
           )}
           {c.locked && (

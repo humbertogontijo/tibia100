@@ -39,3 +39,27 @@ test('adds extra ties (Draptor) without duplicates', () => {
   expect(bew!.achievement).toEqual(['1', '9'])
   expect(bew!.bestiary).toEqual(['banebringer'])
 })
+
+test('outfits and mounts by link, by their achievement, and by linking one that belongs; quests by name', () => {
+  const winter = { slug: 'winterlight_solstice', name: 'Winterlight Solstice', time: '', windows: [], rewardDays: null }
+  const [w] = eventCatalog([winter], {
+    achievement: [{ key: '480', text: ['[[Winterlight Solstice]]'] }],
+    outfit: [
+      { key: 'percht_raider', name: 'Percht Raider', text: ['[[Premium Account]], see [[Winterlight Solstice]]'] },
+      { key: 'citizen', name: 'Citizen', text: ['Free.'] },
+    ],
+    mount: [
+      { key: '1164', name: 'Bright Percht Sleigh', text: ['Deliver a [[Percht Skull]] to [[Frosty]].'], ach: '480' },
+      { key: '1230', name: 'Bright Percht Sleigh Variant', text: ['Ask [[Frosty]] to upgrade a [[Bright Percht Sleigh]].'] },
+      { key: '1233', name: 'Finished Bright Percht Sleigh', text: ['Ask [[Frosty]] to upgrade a [[Bright Percht Sleigh Variant]].'] },
+      { key: '9', name: 'Other', text: ['Ask [[Frosty]].'] },
+    ],
+    quest: [
+      { key: 'winterlight', name: 'Winterlight Solstice Event', text: [] },
+      { key: 'other', name: 'Other Quest', text: [] },
+    ],
+  })
+  expect(w!.outfit).toEqual(['percht_raider'])
+  expect(w!.mount).toEqual(['1164', '1230', '1233'])
+  expect(w!.quest).toEqual(['winterlight'])
+})

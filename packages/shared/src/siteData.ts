@@ -96,6 +96,8 @@ export type BestiaryEntry = EntryBase & {
   exp?: number
   /** Places it lives (wiki links). */
   loc?: string[]
+  /** Places it shows up in raids (wiki links; see `raidPlaces`). */
+  raid?: string[]
   steps: number[]
   /** Wiki page title when `name` drops a parenthetical the game does not show. */
   wiki?: string
@@ -106,6 +108,8 @@ export type BosstiaryEntry = EntryBase & {
   race?: number
   class: string | null
   loc?: string[]
+  /** Places it shows up in raids (wiki links; see `raidPlaces`). */
+  raid?: string[]
   steps: number[]
   /** Wiki page title when `name` drops a parenthetical the game does not show. */
   wiki?: string
@@ -197,6 +201,9 @@ export type EventEntry = {
   achievement?: string[]
   bestiary?: string[]
   bosstiary?: string[]
+  outfit?: string[]
+  mount?: string[]
+  quest?: string[]
 }
 /** A mini world change (TibiaWiki) and the catalog entries it offers: creatures and bosses that
  * spawn during it, and the achievements, mounts, outfits and quests it rewards. */

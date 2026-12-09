@@ -15,8 +15,8 @@ To use another file, add its path (or a glob) to the keep list and rerun. After 
 rerun: it reports which kept files changed and which the new RCC no longer has, and removes files
 the keep list no longer matches.
 
-Usage (from apps/web): python3 scripts/cip-rcc.py <graphics_resources.rcc, or a folder holding it>
-  e.g. ../../../tibiajs/apps/cipsoft-data/assets  or  ../../../tibiajs/apps/qtclient/data/assets
+Usage (from apps/web): python3 scripts/cip-rcc.py [<graphics_resources.rcc, or a Tibia client folder>]
+  If omitted, searches the default official Tibia client location for your OS.
   --list prints every path in the RCC (with sizes) instead, to pick from.
 """
 from __future__ import annotations
@@ -84,19 +84,21 @@ def find_rcc(arg: Path) -> Path:
 
 
 def client_version(rcc: Path) -> str | None:
-    """The client version the RCC came from, when the dump says (cipsoft-data's MANIFEST.json,
-    or the version qtclient's AGENTS.md pins)."""
+    """The client version the RCC came from, from the official client's package.json (or MANIFEST.json)."""
     for parent in rcc.parents:
+        pkg = parent / "package.json"
+        if pkg.exists():
+            try:
+                ver = json.loads(pkg.read_text()).get("version")
+                if isinstance(ver, str) and ver:
+                    return ver
+            except Exception:
+                pass
         manifest = parent / "MANIFEST.json"
         if manifest.exists():
             pin = json.loads(manifest.read_text()).get("pin") or {}
             if pin.get("cip_version"):
                 return str(pin["cip_version"])
-        agents = parent / "AGENTS.md"
-        if agents.exists():
-            m = re.search(r"\b(\d+\.\d+\.[0-9a-f]+)\b", agents.read_text())
-            if m:
-                return m.group(1)
     return None
 
 

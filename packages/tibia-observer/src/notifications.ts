@@ -173,6 +173,12 @@ export type WorldActivity = {
   text: string
   /** Raids: when it starts (ISO), if it hasn't yet. */
   startsAt: string | null
+  /** Raids: the Cyclopedia area and subarea (empty until revealed). */
+  area?: string
+  subarea?: string
+  /** Raids: Observer's id (the same while the area, then the subarea, is revealed) and start (ISO). */
+  raidId?: string
+  start?: string
 }
 
 const sameWorld = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.trim().toLowerCase()
@@ -208,6 +214,10 @@ export function worldActivity(all: Partial<AllNotifications> | null | undefined,
       topic: null,
       text: where,
       startsAt: start > now ? new Date(start).toISOString() : null,
+      area: r.areaName ?? '',
+      subarea: r.subareaName ?? '',
+      raidId: String(r.raidId),
+      start: r.startDate,
     })
   }
   for (const e of arr(all.events)) {

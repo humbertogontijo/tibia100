@@ -2777,6 +2777,30 @@ a > svg,
     grid-template-columns: 1fr 1.3fr;
   }
 }
+.raid-alarm-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.raid-alarm-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+.raid-alarm-offers {
+  display: block;
+  color: var(--muted);
+}
+.raid-alarm-list li.has .raid-alarm-offers {
+  color: inherit;
+}
+.raid-alarm-gain {
+  flex: none;
+  color: var(--accent-strong);
+  font-weight: var(--fw-semibold);
+}
 .checker-alarm-grid {
   display: grid;
   gap: var(--space-3);
@@ -4471,6 +4495,9 @@ button.showcase-badge {
 .world-now-thumb svg {
   width: 18px;
   height: 18px;
+}
+.world-now-partial {
+  color: var(--accent-strong);
 }
 .world-now-gain-text {
   display: flex;
@@ -7027,6 +7054,10 @@ button.showcase-badge {
 .brief-stat.on b {
   color: var(--ok);
 }
+.brief-stat-note {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
 .brief-stat.todo {
   border-color: var(--accent-border);
   background: var(--accent-soft);
@@ -7665,4 +7696,66 @@ button.compact-axis {
 }
 .list-bar .coll-filter {
   margin-bottom: 0;
+}
+
+/* ---- tools: events ------------------------------------------------------------------ */
+.event-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: var(--space-2);
+}
+.event-item.on {
+  border-color: var(--accent);
+}
+.event-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  padding: var(--space-3) var(--space-4);
+  background: none;
+  border: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.event-head:disabled {
+  cursor: default;
+}
+.event-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--fw-semibold);
+}
+.event-when {
+  display: block;
+}
+.event-gain {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-strong);
+  font-weight: var(--fw-semibold);
+}
+.event-gain.all {
+  color: var(--muted);
+  font-weight: var(--fw-regular);
+  font-size: var(--fs-sm);
+}
+.event-chev {
+  flex: none;
+  display: inline-flex;
+  color: var(--muted);
+  transition: transform var(--dur);
+}
+.event-head[aria-expanded='true'] .event-chev {
+  transform: rotate(180deg);
+}
+.event-offers {
+  padding: 0 var(--space-4) var(--space-3);
 }

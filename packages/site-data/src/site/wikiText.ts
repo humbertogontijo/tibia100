@@ -29,6 +29,26 @@ export function wikiPlaces(raw: string | null | undefined, max = 4): string[] | 
 }
 
 /**
+ * Where a creature shows up in raids, from its wiki `location`: the places linked in the sentences
+ * that mention a raid ("Also [[Ankrahmun Raids|raids]] desert north of [[Ankrahmun]]." →
+ * ["Ankrahmun"]), or every place it links when those sentences link none ("First floor of
+ * [[Vampire Crypts]], only as a raid boss."). A "<Town> Raids" page counts as the town.
+ * Undefined when the location never mentions a raid.
+ */
+export function raidPlaces(raw: string | null | undefined): string[] | undefined {
+  if (!raw || !RAID.test(raw)) return undefined
+  const sentences = raw.split(/\n+|(?<=[.!?])\s+/).filter((s) => RAID.test(s))
+  const places = (text: string) =>
+    (wikiPlaces(text, 12) ?? [])
+      .map((p) => p.replace(/\s+Raids?$/i, '').trim())
+      .filter((p) => p && !/^raids?$/i.test(p))
+  const found = [...new Set(sentences.flatMap(places))]
+  const out = found.length ? found : [...new Set(places(raw))]
+  return out.length ? out : undefined
+}
+const RAID = /\braid(?:s|ed|ing)?\b/i
+
+/**
  * A wiki "how to get" field as one line: plain text, without the account type it leads with
  * ("[[Premium Account]], see [[Afflicted Outfits Quest]]." → "See Afflicted Outfits Quest.").
  * Undefined when that's all it says.

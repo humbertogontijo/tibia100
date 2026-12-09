@@ -11,6 +11,7 @@ import {
   DESKTOP_CATEGORIES,
   ObserverHttpError,
   desktopItems,
+  latestTrainingReports,
   loginStatusMessage,
   loginWithAppToken,
   normalizeAppToken,
@@ -22,6 +23,7 @@ import {
   pickNew,
   reconcileManagedRules,
   ruleLimits,
+  trainingCharacters,
   watchedWorlds,
   worldActivity,
   type AccountData,
@@ -33,6 +35,7 @@ import {
   type DesktopPrefs,
   type DynamicClientSettings,
   type LoginResult,
+  type OfflineTrainingData,
   type ObserverEndpointKey,
   type ObserverLiveData,
   type ObserverResource,
@@ -75,6 +78,8 @@ type Stored = {
   live?: ObserverLiveData
   /** Raids and mini world changes seen on watched worlds, kept a few days (Observer has no history). */
   activityLog?: ActivityLogEntry[]
+  /** The newest offline training report per vocation (Observer drops them after a while). */
+  training?: OfflineTrainingData[]
 }
 
 /** A raid or mini world change on a watched world, as polls saw it come and go. */
@@ -197,6 +202,7 @@ function state(): ObserverState {
     lastPoll: s.lastPoll ?? null,
     watch: s.watch ?? EMPTY_WATCH,
     advanced: !!s.advanced,
+    training: s.training ?? [],
   }
 }
 
@@ -285,6 +291,7 @@ function syncManaged(base?: UserSettings): Promise<void> {
           areaIds,
           limits: ruleLimits(limits),
           clientLimits: limits,
+          trainingCharacters: trainingCharacters(s.siteCharacters ?? [], account ?? []),
         })
         let settings = plan.settings
         if (plan.changed || base) {
@@ -294,7 +301,16 @@ function syncManaged(base?: UserSettings): Promise<void> {
         store.set({
           cache: { accounts: [], limits: null, ...latest.cache, settings },
           managedRuleIds: plan.created,
-          watch: { worlds, mwc: plan.mwc, raid: plan.raid, skipped: plan.skipped, syncedAt: new Date().toISOString(), error: null },
+          watch: {
+            worlds,
+            mwc: plan.mwc,
+            raid: plan.raid,
+            skipped: plan.skipped,
+            training: plan.training,
+            trainingSkipped: plan.trainingSkipped,
+            syncedAt: new Date().toISOString(),
+            error: null,
+          },
         })
         // New or widened rules can match things right away; don't wait for the next poll.
         if (plan.changed) void poll()
@@ -353,7 +369,9 @@ function poll(): Promise<void> {
       const live = JSON.stringify(all) === JSON.stringify(s.live?.all) ? {} : { live: { all, at } }
       const worlds = (s.watch?.worlds ?? []).map((w) => w.world)
       const activityLog = logActivity(s.activityLog ?? [], all, worlds, at)
-      store.set({ seen, lastPoll: { at, error: null }, activityLog, ...live })
+      const reports = all.miscNotifications?.offlineTrainingData ?? []
+      const training = reports.length ? { training: latestTrainingReports(s.training ?? [], reports) } : {}
+      store.set({ seen, lastPoll: { at, error: null }, activityLog, ...live, ...training })
       if (!prefs.enabled) return
       for (const item of show.slice(0, BURST)) notify(item)
       if (show.length > BURST) {

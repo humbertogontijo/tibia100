@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'bun:test'
-import { isManagedWorld, reconcileManagedRules, watchedWorlds, type ReconcileInput } from './managed'
+import { isManagedWorld, reconcileManagedRules, trainingCharacters, watchedWorlds, type ReconcileInput } from './managed'
 import { emptyUserSettings, type RuleLimits } from './rules'
 import type { CharacterData, MiniWorldChangeNotificationRule, UserSettings } from './types'
 
@@ -132,5 +132,50 @@ describe('isManagedWorld', () => {
     const watch = { worlds: [], mwc: ['Antica'], raid: [], skipped: { mwc: [], raid: [] }, syncedAt: null, error: null }
     expect(isManagedWorld(watch, 'mwc', 'antica')).toBe(true)
     expect(isManagedWorld(watch, 'raid', 'Antica')).toBe(false)
+  })
+})
+
+describe('managed training rules', () => {
+  const chars = [
+    { characterId: 11, name: 'Main' },
+    { characterId: 22, name: 'Alt' },
+  ]
+
+  it('finds the site characters on the account by name', () => {
+    expect(
+      trainingCharacters(
+        [
+          { name: 'alt', world: 'Bona' },
+          { name: 'Elsewhere', world: 'Bona' },
+        ],
+        [{ ...char('Alt', 'Bona', 100), characterId: 22 }],
+      ),
+    ).toEqual([{ characterId: 22, name: 'Alt' }])
+  })
+
+  it('adds one rule per character with the estimate\'s thresholds on, the rest off', () => {
+    const r = run(emptyUserSettings(), [], { trainingCharacters: chars })
+    expect(r.training).toEqual(['Main', 'Alt'])
+    const rule = r.settings.offlineTrainingNotificationRules[0]!
+    expect(rule).toMatchObject({ characterId: 11, characterName: 'Main', poolFull: 'appNotifications', thirtyMinutesAscending: 'none' })
+    expect(r.created).toEqual(['training:11', 'training:22'])
+    expect(run(r.settings, [], { trainingCharacters: chars, created: r.created }).changed).toBe(false)
+  })
+
+  it('keeps the user\'s own rule and choices, lifting only what the estimate needs', () => {
+    const s = { ...emptyUserSettings(), offlineTrainingNotificationRules: [{ characterId: 11, characterName: 'Main', poolFull: 'appAndPushNotifications' as const }] }
+    const r = run(s, [], { trainingCharacters: chars.slice(0, 1) })
+    expect(r.settings.offlineTrainingNotificationRules).toHaveLength(1)
+    expect(r.settings.offlineTrainingNotificationRules[0]).toMatchObject({ poolFull: 'appAndPushNotifications', poolEmpty: 'appNotifications' })
+    expect(r.created).toEqual([])
+  })
+
+  it('removes its own rules for characters gone, and skips when slots run out', () => {
+    const first = run(emptyUserSettings(), [], { trainingCharacters: chars })
+    const r = run(first.settings, [], { trainingCharacters: chars.slice(1), created: first.created })
+    expect(r.settings.offlineTrainingNotificationRules.map((x) => x.characterId)).toEqual([22])
+    const full = run(emptyUserSettings(), [], { trainingCharacters: chars, limits: { ...limits, training: 1 } })
+    expect(full.training).toEqual(['Main'])
+    expect(full.trainingSkipped).toEqual(['Alt'])
   })
 })

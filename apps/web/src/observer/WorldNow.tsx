@@ -145,9 +145,8 @@ function Tile({ row: { item, offers, missing }, open, onToggle }: { row: Row; op
   )
 }
 
-function Panel({ catalog, row: { item, offers, missing }, name }: { catalog: Catalog; row: Row; name: string }) {
+function Panel({ catalog, row: { item, offers }, name }: { catalog: Catalog; row: Row; name: string }) {
   const t = useT()
-  const openEntry = useOpenEntry()
   const about = [item.kind === 'raid' ? item.title : item.detail, item.startsAt && t('world.starts', { time: time(item.startsAt) })]
     .filter(Boolean)
     .join(' · ')
@@ -165,39 +164,52 @@ function Panel({ catalog, row: { item, offers, missing }, name }: { catalog: Cat
         </p>
       )}
       {offers.length ? (
-        <>
-          <div className="world-now-panel-label">
-            {t('world.offers', { n: offers.length })}
-            <span className="world-now-legend">
-              <span className="missing">{t('world.missingN', { n: missing, name })}</span>
-              <span className="owned">{t('world.ownedN', { n: offers.length - missing })}</span>
-            </span>
-          </div>
-          <ul className="world-now-gains">
-            {offers.map((r) => (
-              <li key={`${r.metric}:${r.key}`} className={r.owned ? 'owned' : 'missing'}>
-                <button type="button" onClick={() => openEntry?.({ metric: r.metric, key: r.key })} title={r.owned ? t('cat.youHave') : undefined}>
-                  <span className="world-now-thumb">
-                    <Thumb catalog={catalog} entry={r} />
-                    {r.owned && (
-                      <span className="world-now-owned" aria-label={t('cat.youHave')}>
-                        <IconCheck />
-                      </span>
-                    )}
-                  </span>
-                  <span className="world-now-gain-text">
-                    <span className="world-now-gain-name">{r.name}</span>
-                    <span className="world-now-gain-metric">{METRIC_SINGULAR[r.metric]}</span>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </>
+        <OfferGrid catalog={catalog} offers={offers} name={name} />
       ) : (
         <p className="world-now-about muted">{t('world.nothingListedLong')}</p>
       )}
     </div>
+  )
+}
+
+/** What something offers as thumbnails: the missing ones first, the ones `name` has marked done. */
+export function OfferGrid({ catalog, offers, name }: { catalog: Catalog; offers: Offer[]; name: string }) {
+  const t = useT()
+  const openEntry = useOpenEntry()
+  const missing = offers.filter((o) => !o.owned).length
+  return (
+    <>
+      <div className="world-now-panel-label">
+        {t('world.offers', { n: offers.length })}
+        <span className="world-now-legend">
+          <span className="missing">{t('world.missingN', { n: missing, name })}</span>
+          <span className="owned">{t('world.ownedN', { n: offers.length - missing })}</span>
+        </span>
+      </div>
+      <ul className="world-now-gains">
+        {offers.map((r) => (
+          <li key={`${r.metric}:${r.key}`} className={r.owned ? 'owned' : 'missing'}>
+            <button type="button" onClick={() => openEntry?.({ metric: r.metric, key: r.key })} title={r.owned ? t('cat.youHave') : undefined}>
+              <span className="world-now-thumb">
+                <Thumb catalog={catalog} entry={r} />
+                {r.owned && (
+                  <span className="world-now-owned" aria-label={t('cat.youHave')}>
+                    <IconCheck />
+                  </span>
+                )}
+              </span>
+              <span className="world-now-gain-text">
+                <span className="world-now-gain-name">{r.name}</span>
+                <span className="world-now-gain-metric">
+                  {METRIC_SINGULAR[r.metric]}
+                  {r.partial === 'addons' && <span className="world-now-partial"> · {t('world.addonsMissing')}</span>}
+                </span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
   )
 }
 

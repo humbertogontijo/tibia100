@@ -1,8 +1,8 @@
 /**
  * What the Tibia client doesn't ship, from Crystal Server (github.com/zimbadev/crystalserver):
- * title ids (`game.cpp`). The client's own data (`qtclient.ts`) is trusted first; Crystal's mount
- * ids, quest ids (`quests.lua`) and charm codes are kept here for reference only (we id mounts by
- * look type, and quests and charms by the client's ids).
+ * title ids (`game.cpp`) and charm ids. The client's own data (`staticdata.ts`) is trusted first; Crystal's mount
+ * ids and quest ids (`quests.lua`) are kept here for reference only (we id mounts by
+ * look type, and quests by the client's ids).
  *
  * Crystal is an emulator: its title list lags behind the game, so titles it doesn't know get no
  * id. Usage: `bun run crystal [commit]` (default: the pinned commit below).

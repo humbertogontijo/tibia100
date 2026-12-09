@@ -1,8 +1,7 @@
 /**
- * The Cyclopedia map's static data, as shipped with qtclient (tibiajs `apps/qtclient`): `map-*.dat`
- * (`Map` in `client/upstream/proto/map.proto`) gives the areas, their subareas and the NPCs; each
- * subarea's `subarea-*.bmp.lzma` gives the fields it covers on its floor. No satellite or minimap
- * images: the site draws TibiaMaps' floors under this.
+ * The Cyclopedia map's static data, from the official Tibia client: `map-*.dat` gives the areas,
+ * their subareas and the NPCs; each subarea's `subarea-*.bmp.lzma` gives the fields it covers on
+ * its floor. No satellite or minimap images: the site draws TibiaMaps' floors under this.
  *
  * Masks are written as runs, `[row, column, length]` from the subarea's top-left field, so the site
  * can outline, fill and hit-test a subarea without the images.
@@ -11,14 +10,15 @@
  * unset) holding a 32-bit Windows BMP; a field is in the subarea where the pixel is opaque. Decoding
  * needs the `xz` command.
  *
- * Usage: `bun run mapdata [path to apps/qtclient]` (default: a tibiajs checkout next to this repo).
+ * Usage: `bun run mapdata [path to Tibia client or assets dir]`
+ *        (default: auto-detected official Tibia client installation, or `TIBIA_CLIENT_DIR`).
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { join, resolve } from 'node:path'
+import { join } from 'node:path'
+import { resolveClientAssets } from './clientPath'
 
-const ROOT = resolve(process.argv[2] ?? join(import.meta.dir, '../../../../tibiajs/apps/qtclient'))
-const ASSETS = join(ROOT, 'data', 'assets')
+const { assetsDir: ASSETS } = resolveClientAssets(process.argv[2])
 const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'tibia-client', 'mapdata.json')
 
 type Fields = Map<number, (number | Uint8Array)[]>

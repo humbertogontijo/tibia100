@@ -1,22 +1,22 @@
 /**
  * Ids for catalog entries, so characters can be stored and exchanged by id instead of name.
  *
- * - `gid`: the game's own id, as the Tibia client sees it. The client's data (qtclient,
- *   `scrapers/game-ids/generated/qtclient.json`) is the source we trust first:
+ * - `gid`: the game's own id, as the Tibia client sees it. The client's static data
+ *   (`data/tibia-client/staticdata.json`) is the source we trust first:
  *   - achievement: its id (TibiaWiki's, which agrees with every id the client ships);
  *   - bestiary / bosstiary: the creature race id (TibiaWiki's, else the client's by name);
  *   - outfit: the male look type; mount: its look type, the id the client's outfit dialog uses;
- *   - quest (line): the client's quest log id; charm: the client's charm id;
- *   - title: Crystal Server's id (`crystal.json`), since the client only gets titles from the
- *     server. Crystal lags the game, so new titles have none.
- * - `did`: Tibia Draptor's id (none on quest lines: Draptor's quests are the ones inside them) (`scrapers/game-ids/generated/draptor.json`), for reading and writing
+ *   - quest (line): the client's quest log id;
+ *   - title and charm: Crystal Server's id (`crystal.json`), since the client doesn't ship them in
+ *     staticdata. Crystal lags the game, so new entries may have none.
+ * - `did`: Tibia Draptor's id (none on quest lines: Draptor's quests are the ones inside them) (`data/tibia-draptor/draptor.json`), for reading and writing
  *   its character files. Draptor numbers its lists itself, so this is a name join done once here.
  *
- * Also builds the charm list (Draptor's names, types and stage costs; the client's ids).
+ * Also builds the charm list (Draptor's names, types and stage costs; Crystal's ids).
  */
 import crystal from '@tibia100/data/crystal-server/crystal'
 import draptor from '@tibia100/data/tibia-draptor/draptor'
-import qtclient from '@tibia100/data/tibia-client/qtclient'
+import staticdata from '@tibia100/data/tibia-client/staticdata'
 import type { CharmEntry, QuestLineEntry, SubquestEntry } from '@tibia100/shared/siteData'
 import { questKey } from '@tibia100/tibia-bazaar/canon'
 
@@ -95,18 +95,21 @@ function byName(entries: readonly Entry[]): Map<string, Entry> {
 }
 
 
-/** Every charm, by Draptor's list, with the client's id. */
+/** Every charm, by Draptor's list, with Crystal Server's id. */
 export function charmCatalog(): CharmEntry[] {
+  const charmIds = new Map(
+    crystal.charm.map((x) => [x.code === 'VAMPIRIC' ? 'vampiricembrace' : norm(x.code), x.id]),
+  )
   return (draptor.charms as (Row & { type: string; costs: number[] })[])
     .map((r) => {
       const n = norm(r.name)
-      const c = qtclient.charm.find((x) => norm(x.name) === n)
+      const gid = charmIds.get(n)
       return {
         key: n,
         name: r.name,
         type: r.type === 'Minor' ? ('Minor' as const) : ('Major' as const),
         costs: r.costs,
-        ...(c ? { gid: c.id } : {}),
+        ...(gid != null ? { gid } : {}),
         did: r.id,
       }
     })
@@ -126,8 +129,8 @@ type Lists = { [S in IdSection]: Entry[] } & {
 export function assignGameIds(cat: Lists): Partial<Record<IdSection, string[]>> {
   for (const e of cat.achievement) e.gid = Number(e.key)
   for (const [entries, rows] of [
-    [cat.bestiary, qtclient.monster],
-    [cat.bosstiary, qtclient.boss],
+    [cat.bestiary, staticdata.monster],
+    [cat.bosstiary, staticdata.boss],
   ] as const) {
     // The client can list a name under more than one race (a boss's variants): keep the wiki's
     // race when it is one of them, and take the client's only when it is unambiguous.
@@ -150,7 +153,7 @@ export function assignGameIds(cat: Lists): Partial<Record<IdSection, string[]>> 
   }
 
   // A quest line is the client's quest log entry; the quest log lists exactly the lines it has an id for.
-  const lineIds = new Map(qtclient.quest.map((r) => [lineNorm(r.name), r.id]))
+  const lineIds = new Map(staticdata.quest.map((r) => [lineNorm(r.name), r.id]))
   for (const e of cat.quest) {
     const id = lineIds.get(lineNorm(e.name))
     if (id != null) {
@@ -194,7 +197,7 @@ export function questCatalog(tracked: readonly { key: string; name: string; gid?
 } {
   const lines = new Map<string, QuestLineEntry>()
   for (const q of tracked) lines.set(lineNorm(q.name), { key: q.key, name: q.name, ...(q.gid != null ? { gid: q.gid } : {}), tracked: true, quests: [] })
-  for (const r of qtclient.quest) {
+  for (const r of staticdata.quest) {
     const n = lineNorm(r.name)
     if (lines.has(n)) continue
     lines.set(n, { key: questKey(r.name), name: r.name, gid: r.id, quests: [] })
