@@ -3,7 +3,7 @@
   //  - /api/v1.0/*      proxy so the site (GitHub Pages) can call observer.tibia.com, which sends no CORS headers
   //  - /server-save/*   server-save boot times, recorded by the cron below
   //  - /spawns/kills/*  each world's last kill days of world-spawning creatures, recorded by the cron below (kill statistics)
-  "name": "Tibia100-observer",
+  "name": "tibia100-observer",
   "main": "src/worker.ts",
   "compatibility_date": "2025-11-01",
   "workers_dev": true,

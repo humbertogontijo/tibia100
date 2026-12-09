@@ -13,8 +13,6 @@ import type { ServerSaveEnv } from './serverSave'
 
 const RAW = 'https://raw.githubusercontent.com/tibiamaps/tibia-kill-stats/main/data'
 export const KILLS_KEY = 'spawns:kills'
-/** The key before the rename: read until the first write under the new one. */
-export const LEGACY_KILLS_KEY = 'bosses:kills'
 /** Worlds read per cron tick. */
 export const BATCH = 25
 const DAY = 86_400_000
@@ -34,11 +32,7 @@ const EMPTY: SpawnKills = { date: null, from: null, pending: null, worlds: {} }
 const tracked = new Set(bossNames as string[])
 
 export async function readKills(env: ServerSaveEnv): Promise<SpawnKills> {
-  return (
-    (await env.SERVER_SAVE.get<SpawnKills>(KILLS_KEY, 'json')) ??
-    (await env.SERVER_SAVE.get<SpawnKills>(LEGACY_KILLS_KEY, 'json')) ??
-    EMPTY
-  )
+  return (await env.SERVER_SAVE.get<SpawnKills>(KILLS_KEY, 'json')) ?? EMPTY
 }
 
 export type Fetcher = (url: string) => Promise<Response>

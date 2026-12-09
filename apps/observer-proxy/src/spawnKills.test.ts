@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BATCH, KILLS_KEY, LEGACY_KILLS_KEY, readKills, recordSpawnKills, worldKills, type Fetcher } from './spawnKills'
+import { BATCH, KILLS_KEY, readKills, recordSpawnKills, worldKills, type Fetcher } from './spawnKills'
 import type { ServerSaveEnv } from './serverSave'
 
 function memoryEnv() {
@@ -71,13 +71,4 @@ describe('recordSpawnKills', () => {
     await recordSpawnKills(env, now, src.get)
     expect(await readKills(env)).toMatchObject({ date: '2026-12-08', from: '2026-12-08' })
   })
-})
-
-test('readKills falls back to the key from before the rename', async () => {
-  const { env, data } = memoryEnv()
-  const old = { date: '2026-12-07', from: '2026-12-01', pending: null, worlds: { Antica: { Dharalion: '2026-12-05' } } }
-  data.set(LEGACY_KILLS_KEY, JSON.stringify(old))
-  expect(await readKills(env)).toEqual(old)
-  data.set(KILLS_KEY, JSON.stringify({ ...old, date: '2026-12-08' }))
-  expect((await readKills(env)).date).toBe('2026-12-08')
 })
