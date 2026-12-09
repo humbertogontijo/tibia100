@@ -157,8 +157,6 @@ export type Completion = {
   ratio: number
   /** 0..1: the score unrounded, for ordering. */
   exact: number
-  /** The same over what a free account can get (titles left out: nothing says which are free). */
-  free: { have: CompletionParts; max: CompletionParts; ratio: number; exact: number }
   /** 0..1: GuildStats' "Tibia Completed" formula, for reference (whatever `parts` is). */
   guildstats: number
   /** The game's points beside the counts: bestiary entries' and Echo Wardens' charm points, boss
@@ -274,7 +272,6 @@ export function completionOf(
     }
   }
   const max = maxFor(false)
-  const freeMax = maxFor(true)
 
   // The game's points, shown next to the counts.
   let entryPoints = 0
@@ -314,7 +311,6 @@ export function completionOf(
   const titles = Math.min(catalog.title.length, Math.max(titlesOwned.size, profileTitles ?? 0))
 
   const have = haveParts(catalog, c, titles, false)
-  const freeHave = haveParts(catalog, c, titles, true)
   const maxPoints = pointMaxima(catalog)
   const achievementPointsMax = maxPoints.achievements - (resets ? 0 : resetOnlyPoints(catalog)) + (resets ? 0 : pointsBeyondOneSide(catalog, c.achievement))
   return {
@@ -325,12 +321,6 @@ export function completionOf(
     resets,
     ratio: shown(have, max, counted),
     exact: completionRatio(have, max, counted),
-    free: {
-      have: freeHave,
-      max: freeMax,
-      ratio: shown(freeHave, freeMax, counted),
-      exact: completionRatio(freeHave, freeMax, counted),
-    },
     // GuildStats counts every charm point, Echo Wardens included, whatever the player counts.
     guildstats: guildstatsRatio(
       { charm: entryPoints + echoPoints, boss: bossPoints, achievements: achievementPoints, titles },

@@ -2,7 +2,7 @@
  * Per-browser preferences. Only conveniences live here: losing them (private window, cleared site
  * data) just falls back to the defaults.
  */
-import { useReducer, useSyncExternalStore } from 'react'
+import { useCallback, useReducer, useSyncExternalStore } from 'react'
 import { SCORE_PARTS, type ScorePart } from '@tibia100/shared/completion'
 
 const PARTS_KEY = 'tibia100.score'
@@ -137,16 +137,20 @@ export function useStoredChoice<T extends string>(key: string, allowed: readonly
     }
   }
   const value = stored != null && (allowed as readonly string[]).includes(stored) ? (stored as T) : fallback
-  const set = (next: T) => {
-    choiceMemory.set(key, next)
-    try {
-      if (next === fallback) localStorage.removeItem(key)
-      else localStorage.setItem(key, next)
-    } catch {
-      // Not saved; it still applies until the page reloads.
-    }
-    bump()
-  }
+  const set = useCallback(
+    (next: T) => {
+      if (choiceMemory.get(key) === next) return
+      choiceMemory.set(key, next)
+      try {
+        if (next === fallback) localStorage.removeItem(key)
+        else localStorage.setItem(key, next)
+      } catch {
+        // Not saved; it still applies until the page reloads.
+      }
+      bump()
+    },
+    [key, fallback],
+  )
   return [value, set]
 }
 

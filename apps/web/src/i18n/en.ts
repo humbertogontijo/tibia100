@@ -397,8 +397,6 @@ export const en = {
   'card.done': 'Done',
   'card.averageOf': { one: 'One category', other: 'Average of {n} categories' },
   'card.draptorRounding': 'Each category rounded to a whole percent, then averaged and rounded again, the same way Tibia Draptor does it.',
-  'card.freeScore': 'Free account: {pct}',
-  'card.freeHint': "The same score counting only what a free account can get. Titles are left out: there's no free list for them.",
   'card.aheadOf': 'ahead of {pct} of characters sold on the Char Bazaar',
   'card.counts': 'Counts towards your score',
   'card.leftOut': 'Left out of your score',
@@ -1075,8 +1073,7 @@ export const en = {
 
   // ---- explore
   'explore.title': 'Explore rarity',
-  'explore.sub':
-    'How many characters have each thing in the eight categories of the score (creatures, bosses, achievements, titles, quest lines, outfits, mounts and Animus Masteries), based on every character sold on the Char Bazaar from {from} to {to}.',
+  'explore.sub': 'How rare each entry is across Char Bazaar characters sold from {from} to {to}.',
   'explore.highlight': 'Highlight a character',
   'explore.nobody': 'Nobody',
   'explore.sold': '{n} characters sold',

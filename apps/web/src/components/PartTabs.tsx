@@ -62,12 +62,14 @@ export function PartTabs({
   selected,
   onSelect,
   completion,
+  tabs = TABS,
 }: {
   catalog: Catalog
   selected: PartKey
   onSelect: (k: PartKey) => void
   /** With a character's completion, each tab says what's left; without one, the category's size. */
   completion?: Completion
+  tabs?: PartKey[]
 }) {
   const t = useT()
   const ref = useRef<HTMLDivElement>(null)
@@ -83,7 +85,7 @@ export function PartTabs({
 
   return (
     <div ref={ref} className="plan-tabs part-tabs" role="tablist" aria-label={t('tabs.categories')}>
-      {TABS.map((k) => (
+      {tabs.map((k) => (
         <PartTab key={k} k={k} catalog={catalog} completion={completion} selected={selected === k} onSelect={onSelect} />
       ))}
     </div>

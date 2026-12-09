@@ -396,8 +396,6 @@ export const es: Messages = {
   'card.done': 'Listo',
   'card.averageOf': { one: 'Una categoría', other: 'Promedio de {n} categorías' },
   'card.draptorRounding': 'Cada categoría se redondea a un porcentaje entero, luego se promedia y se redondea de nuevo, igual que Tibia Draptor.',
-  'card.freeScore': 'Cuenta gratuita: {pct}',
-  'card.freeHint': 'La misma puntuación contando solo lo que puede conseguir una cuenta gratuita. Los títulos quedan fuera: no hay lista gratuita para ellos.',
   'card.aheadOf': 'por delante del {pct} de los personajes vendidos en el Char Bazaar',
   'card.counts': 'Cuenta para tu puntuación',
   'card.leftOut': 'Fuera de tu puntuación',
@@ -1074,8 +1072,7 @@ export const es: Messages = {
 
   // ---- explore
   'explore.title': 'Explorar rareza',
-  'explore.sub':
-    'Cuántos personajes tienen cada cosa de las ocho categorías de la puntuación (criaturas, bosses, logros, títulos, misiones, outfits, monturas y Animus Masteries), según todos los personajes vendidos en el Char Bazaar del {from} al {to}.',
+  'explore.sub': 'Qué tan raro es cada elemento entre los personajes del Char Bazaar vendidos del {from} al {to}.',
   'explore.highlight': 'Destacar un personaje',
   'explore.nobody': 'Nadie',
   'explore.sold': '{n} personajes vendidos',

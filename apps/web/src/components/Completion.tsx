@@ -402,9 +402,6 @@ export function CompletionCard({
           <div className="completion-bar" aria-hidden>
             <span style={{ width: `${completion.exact * 100}%` }} />
           </div>
-          <div className="completion-free" title={t('card.freeHint')}>
-            {tr('card.freeScore', { pct: <b>{formatCompletion(completion.free.ratio)}</b> })}
-          </div>
         </div>
       </div>
       <div className="completion-parts" role={onAxis ? 'tablist' : undefined} aria-label={onAxis ? t('tabs.areas') : undefined}>

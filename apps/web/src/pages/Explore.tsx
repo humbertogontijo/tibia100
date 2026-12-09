@@ -1,9 +1,10 @@
 import { useSearchParams } from "react-router-dom";
 import { EntryDetailsProvider } from "../components/EntryDetails";
 import { CategoryPanel } from "../components/CategoryPanel";
+import { CharacterSelect } from "../components/CharacterSelect";
+import { CreatureExtraPanel } from "../components/CreatureExtraPanel";
 import {
   PART_METRIC,
-  parsePart,
   partSize,
   PartTabs,
 } from "../components/PartTabs";
@@ -11,7 +12,8 @@ import { TitlesPanel } from "../components/TitlesPanel";
 import { TierKey } from "../components/ui";
 import { useCatalogState } from "../data/CatalogProvider";
 import { useCharacters } from "../data/characters";
-import { PARTS } from "../lib/completion";
+import { useStoredChoice } from "../data/prefs";
+import { PARTS, type PartKey } from "../lib/completion";
 import { TIER_MAX_PCT } from "../lib/rarity";
 import { PageSkeleton } from "./Character";
 import { fmt, fmtDate, tr, useT } from '../i18n'
@@ -20,7 +22,9 @@ export function ExplorePage() {
   const { catalog } = useCatalogState();
   const characters = useCharacters();
   const [params, setParams] = useSearchParams();
-  const part = parsePart(params.get("cat"), "achievements");
+  const [lastTab, setLastTab] = useStoredChoice<PartKey>("tibia100.explore.tab", PARTS, "achievements");
+  const rawCat = params.get("cat");
+  const part: PartKey = rawCat && (PARTS as string[]).includes(rawCat) ? (rawCat as PartKey) : lastTab;
   const metric = PART_METRIC[part];
   const charId = params.get("char") ?? "";
   const character = characters.find((c) => c.id === charId);
@@ -60,18 +64,11 @@ export function ExplorePage() {
           {characters.length > 0 && (
             <label className="field" style={{ minWidth: 220 }}>
               <span className="field-label">{t("explore.highlight")}</span>
-              <select
-                className="select"
+              <CharacterSelect
+                characters={characters}
                 value={charId}
-                onChange={(e) => set("char", e.target.value)}
-              >
-                <option value="">{t("explore.nobody")}</option>
-                {characters.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(id) => set("char", id)}
+              />
             </label>
           )}
         </div>
@@ -99,8 +96,12 @@ export function ExplorePage() {
 
         <PartTabs
           catalog={catalog}
+          tabs={PARTS}
           selected={part}
-          onSelect={(k) => set("cat", k)}
+          onSelect={(k) => {
+            setLastTab(k);
+            set("cat", k);
+          }}
         />
 
         <div style={{ marginTop: 16 }}>
@@ -111,6 +112,13 @@ export function ExplorePage() {
               metric={metric}
               character={character}
               explore
+            />
+          ) : part === "echo" || part === "animus" ? (
+            <CreatureExtraPanel
+              key={`${part}:${charId}`}
+              catalog={catalog}
+              kind={part}
+              character={character}
             />
           ) : (
             <TitlesPanel

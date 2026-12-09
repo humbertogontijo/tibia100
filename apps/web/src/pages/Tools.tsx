@@ -21,6 +21,7 @@ import { useCatalogState } from '../data/CatalogProvider'
 import { useCreatureChecker } from '../data/creatureChecker'
 import type { Catalog } from '../data/catalog'
 import { saveCharacter, useCharacters, type Character } from '../data/characters'
+import { useStoredChoice } from '../data/prefs'
 import type { CreatureCheck } from '../lib/creatureChecks'
 import { useT } from '../i18n'
 import { CharacterSelect } from '../components/CharacterSelect'
@@ -34,10 +35,18 @@ const TOOLS = [
   { id: 'boosted', label: 'tools.boosted' },
 ] as const
 
+type ToolId = (typeof TOOLS)[number]['id']
+const TOOL_IDS: readonly ToolId[] = TOOLS.map((x) => x.id)
+
 export function ToolsPage() {
   const { tool } = useParams()
   const t = useT()
   const [params, setParams] = useSearchParams()
+  const [lastTool, setLastTool] = useStoredChoice<ToolId>('tibia100.tools.tab', TOOL_IDS, TOOLS[0].id)
+  const validTool = TOOLS.find((x) => x.id === tool)?.id
+  useEffect(() => {
+    if (validTool && validTool !== lastTool) setLastTool(validTool)
+  }, [validTool, lastTool, setLastTool])
   const characters = useCharacters()
   // The character: the link's, else the last pick (none included), else the first of your own.
   const wanted = params.get('ch') ?? rememberedCharacterChoice()
@@ -50,7 +59,7 @@ export function ToolsPage() {
     else next.delete('ch')
     setParams(next, { replace: true })
   }
-  if (!TOOLS.some((x) => x.id === tool)) return <Navigate to={`/tools/${TOOLS[0].id}${character ? `?ch=${character.id}` : ''}`} replace />
+  if (!validTool) return <Navigate to={`/tools/${lastTool}${character ? `?ch=${character.id}` : ''}`} replace />
   return (
     <div>
       <div className="page-head tools-head">

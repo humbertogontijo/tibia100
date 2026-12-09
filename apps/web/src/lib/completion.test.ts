@@ -163,19 +163,6 @@ describe('completion', () => {
     expect(echoOnly.percentile).toBeNull()
   })
 
-  test('the free-account score counts only free entries, titles left out', () => {
-    const free = catalog()
-    const mark = <T extends { key: string }>(list: T[], keys: string[]) =>
-      list.map((e) => (keys.includes(e.key) ? Object.assign(e, { free: true as const }) : e))
-    mark(free.quest, ['q1'])
-    mark(free.bestiary, ['rat'])
-    const r = completionOf(free, character({ quest: ['q1', 'q2'], bestiary: ['rat'], steps: { bestiary: { rat: 4 } } }), ['quests', 'charm', 'titles'])
-    expect(r.free.max).toMatchObject({ quests: 1, charm: 1, titles: 0 })
-    expect(r.free.have).toMatchObject({ quests: 1, charm: 1, titles: 0 })
-    // Titles have no maximum, so they drop out: 100% of the rest.
-    expect(r.free.ratio).toBe(1)
-  })
-
   test('outfit plan lists what each outfit still needs', () => {
     const plan = outfitPlan(cat, character({ outfit: { golden: 1 } }))
     expect(plan.map((i) => [i.key, i.effort, i.gain])).toEqual([
