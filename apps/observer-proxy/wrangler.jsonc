@@ -2,7 +2,7 @@
   // Tibia100's Worker:
   //  - /api/v1.0/*      proxy so the site (GitHub Pages) can call observer.tibia.com, which sends no CORS headers
   //  - /server-save/*   server-save boot times, recorded by the cron below
-  //  - /bosses/kills/*  each world's last boss kill days, recorded by the cron below (kill statistics)
+  //  - /spawns/kills/*  each world's last kill days of world-spawning creatures, recorded by the cron below (kill statistics)
   "name": "Tibia100-observer",
   "main": "src/worker.ts",
   "compatibility_date": "2025-11-01",
@@ -16,7 +16,7 @@
   "triggers": {
     // Every minute 07:00–10:59 UTC: covers server save (08:00Z in summer, 09:00Z in winter) from
     // a few minutes before to the watch deadline. The handler skips minutes outside the window.
-    // The same ticks record the day's boss kills (published ~03:00Z) in batches of worlds.
+    // The same ticks record the day's spawn kills (published ~03:00Z) in batches of worlds.
     "crons": ["* 7-10 * * *"]
   }
 }

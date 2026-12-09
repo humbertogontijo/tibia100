@@ -6,8 +6,8 @@ Reads the rendered frames tibiajs's qtclient extracts from the game assets
 direction only) and writes, for every looktype the site catalog lists (outfits for both sexes, and
 mounts):
 
-  public/outfits/<looktype>.png   columns: walk phases, then idle phases (outfits that animate
-                                  while standing, e.g. Battle Mage); rows (outfits): for mount state
+  public/outfits/<looktype>.png   columns: walk phases, then idle phases (the standing frame, or
+                                  the standing animation, e.g. Battle Mage); rows (outfits): for mount state
                                   1, 2 and addon layer 1, 2, 3, the frame then its colour template
                                   (12 rows); rows (mounts): the frame, then its template (2 rows)
                                   rows (creatures): addon layer 1, 2, 3, frame then template (6 rows)
@@ -27,12 +27,14 @@ crystalserver's monster files
 creatures shown as an item (`lookTypeEx`) have no outfit frames. Gaps crystalserver doesn't
 cover are filled from `scripts/generated/tibiagg-looks.json` (tibia.gg Look Types list; refresh
 with `python3 scripts/fetch-tibiagg-looks.py`), plus a few `EXTRA_LOOKS` for non-catalog
-creatures the UI still draws (e.g. Mystic Jaguar). The `race` map lets the UI resolve looks when
+creatures the UI still draws (e.g. Mystic Jaguar), and Boss chances' world spawns that neither
+cyclopedia lists (from `public/data/spawn-chances.json`, by name). The `race` map lets the UI resolve looks when
 several wiki rows share a display name.
 
-The extracted frames are the walk animation only. The idle animation is read straight from the CIP
-assets next to them (`<qtclient>/data/assets`, via `<qtclient>/tools/extract/cip_sprites.py`);
-without those, looktypes get no idle frames.
+The extracted frames are the walk animation only, and the first walk phase is mid-stride, not
+standing. The idle group (the standing frame, or the standing animation) is read straight from the
+CIP assets next to them (`<qtclient>/data/assets`, via `<qtclient>/tools/extract/cip_sprites.py`);
+without those, looktypes get no idle frames and stand on their first walk phase.
 
 Usage (from apps/web, after `bun run site:data` so the catalog exists; crystalserver is optional):
   python3 scripts/fetch-tibiagg-looks.py
@@ -57,7 +59,7 @@ SOUTH = 2  # pattern_x index (N, E, S, W)
 
 
 class IdleSource:
-    """The idle frame group of each outfit appearance, from the CIP assets."""
+    """The idle (standing) frame group of each outfit appearance, from the CIP assets."""
 
     def __init__(self, src_root: Path):
         qtclient = src_root.parents[2]
@@ -75,7 +77,7 @@ class IdleSource:
         self.groups = {
             look: app.groups[cip.FRAME_GROUP_IDLE]
             for look, app in apps.items()
-            if cip.FRAME_GROUP_IDLE in app.groups and app.groups[cip.FRAME_GROUP_IDLE].phases > 1
+            if cip.FRAME_GROUP_IDLE in app.groups and cip.FRAME_GROUP_MOVING in app.groups
         }
 
     def frames(self, look: int, layers: list[tuple[int, int]]):
@@ -152,10 +154,49 @@ def pack(src_root: Path, idle_src: IdleSource, look: int, kind: str) -> tuple[in
 
 LOOK_FIELDS = ("lookType", "lookHead", "lookBody", "lookLegs", "lookFeet", "lookAddons")
 TIBIAGG_LOOKS = Path(__file__).resolve().parent / "generated" / "tibiagg-looks.json"
-CLIENT_IDS = WEB.parent.parent / "scrapers/game-ids/generated/qtclient.json"
+CLIENT_IDS = WEB.parent.parent / "data/tibia-client/qtclient.json"
+SPAWN_CHANCES = WEB / "public/data/spawn-chances.json"
 
 # A race id the client lists with an item look (`lookEx`): drawn as an item, so no outfit frames.
 ITEM_LOOK: list[int] = []
+
+
+def client_names() -> dict[str, list[int]]:
+    """Normalized monster / boss name → look, from the client's static data (outfit looks only)."""
+    if not CLIENT_IDS.exists():
+        return {}
+    raw = json.loads(CLIENT_IDS.read_text())
+    out: dict[str, list[int]] = {}
+    for table in ("boss", "monster"):
+        for r in raw.get(table) or []:
+            if r.get("look"):
+                out.setdefault(norm(r["name"]), [int(v) for v in r["look"]])
+    return out
+
+
+def boss_chance_looks(
+    catalog_keys: set[str],
+    by_name: dict[str, list[int]],
+    tibiagg: dict[str, list[int]],
+) -> dict[str, list[int]]:
+    """Looks for Boss chances' world spawns that neither cyclopedia lists (Fahim the Wise, Necropharus,
+    "Cracklers"…), by name: the client's own look first, then crystalserver, then tibia.gg. Groups
+    named in the plural fall back to one of them ("Tremor Worms" → Tremor Worm)."""
+    if not SPAWN_CHANCES.exists():
+        return {}
+    names: dict[str, str] = json.loads(SPAWN_CHANCES.read_text()).get("names") or {}
+    client = client_names()
+    out: dict[str, list[int]] = {}
+    for key, name in names.items():
+        if key in catalog_keys:
+            continue
+        n = norm(name)
+        for label in (n, n[:-1]) if n.endswith("s") else (n,):
+            look = client.get(label) or by_name.get(label) or tibiagg.get(label)
+            if look:
+                out[key] = look
+                break
+    return out
 
 
 def client_looks() -> dict[str, dict[int, list[int]]]:
@@ -283,6 +324,9 @@ def main() -> None:
         for key, look in EXTRA_LOOKS.items():
             if key not in catalog_keys:
                 extra.setdefault(key, look)
+        spawns = boss_chance_looks(catalog_keys, by_name, tibiagg)
+        creatures.setdefault("bosstiary", {}).update(spawns)
+        print(f"boss chances: {len(spawns)} non-cyclopedia world spawns given a look")
         print(f"race: {len(race_looks)} race ids with an outfit look")
         if tibiagg:
             print(f"tibia.gg: {len(tibiagg)} name→look overrides loaded")

@@ -1,54 +1,45 @@
 /**
- * The character file: how characters are stored (localStorage), backed up and exported. It is
- * Tibia Draptor's character export (`{ version, exported_at, sections }`, entries `{ id, name, … }`)
- * with our own fields written straight onto it: character details at the top, and per entry our
- * `key` plus what Draptor doesn't track (`step`, `added`, …). A Draptor file is the same thing
- * without our fields, so one reader handles both.
+ * The character file: how characters are stored (localStorage), backed up and exported. It is a
+ * JSON object `{ version, exported_at, ids, sections }` whose entries are `{ id, name, … }`, with
+ * our own fields written straight onto it: character details at the top, and per entry our `key`
+ * plus what the file doesn't otherwise track (`step`, `added`, …).
  *
- * `ids` says whose numbering `id` uses:
- * - `game`: the game's ids (achievement id, race id, male look type, mount look type, title id,
- *   quest log id; see the data pipeline's `gameIds.ts`). Ours. `null` where the game id isn't
- *   known (quests have none: only their quest line does, written as `line`).
- * - `draptor` (or absent, as in Draptor's own files): Tibia Draptor's ids.
+ * `ids: 'game'` says the entries' `id` is the game's id (achievement id, race id, male look type,
+ * mount look type, title id, quest log id; see the data pipeline's `gameIds.ts`). `null` where the
+ * game id isn't known (quests have none: only their quest line does, written as `line`).
  *
- * Reading prefers `key`, then `id`, then the name, so our files read without the catalog. Store
- * outfits and mounts share Draptor's `outfits` / `mounts` sections with the tracked ones (they go to
- * `storeOutfit` / `storeMount`). Quests live inside quest lines: `quest_lines` (ours) holds the
- * tracked lines (finished in `quest`, in progress in `questActive`), `quests` (Draptor's) the
- * quests inside them with their stage (`subquest`). A quest that is the only one of a tracked
- * line stands for the line: reading it sets the line, and Draptor's files write the line as it.
- * Charms carry their stage (`charms`). What we can't place (not in the
+ * Reading prefers `key`, then `id`, then the name, so files read without the catalog. Store outfits
+ * and mounts share the `outfits` / `mounts` sections with the tracked ones (they go to
+ * `storeOutfit` / `storeMount`). Quests live inside quest lines: `quest_lines` holds the tracked
+ * lines (finished in `quest`, in progress in `questActive`), `quests` the quests inside them with
+ * their stage (`subquest`). A quest that is the only one of a tracked line stands for the line:
+ * reading it sets the line. Charms carry their stage (`charms`). What we can't place (not in the
  * catalog, quests not started) is kept in `Character.foreign` and written back as it came; so are
- * the fields of placed entries that we don't use (`Character.extra`).
- *
- * Draptor's import goes by `id` alone (the name is ignored), and when replacing it skips a row that
- * lacks any field its own export writes, refusing the whole import unless told to ignore them. So a
- * `draptor` file always carries them all (see `fillForDraptor`).
+ * the fields of placed entries that we don't use (`Character.extra`). Sections we don't know are
+ * kept whole and written back, so a newer file's data isn't lost.
  */
 import { BESTIARY_KILLS, BOSS_KILLS, VERY_RARE_KILLS, asBossClass, asDifficulty } from '@tibia100/shared/completion'
 import { STEP_MAX, normalizeLookup, type Catalog, type CreatureMetric, type ExtraList, type Metric } from './catalog'
 import type { Character, ForeignEntry } from './characters'
 
-export type IdScheme = 'game' | 'draptor'
-
 export type FileEntry = ForeignEntry & {
   id: number | null
   name: string
   key?: string
-  /** Bestiary / bosstiary: our step (see `STEP_MAX`). Draptor writes `kills` and `progress`. */
+  /** Bestiary / bosstiary: our step (see `STEP_MAX`). Kill counts and progress are written too. */
   step?: number
   kills?: number
   progress?: number
   /** Quests: 0 not started, 1 in progress, 2 completed. Animus: above 0 once unlocked. */
   stage?: number
-  /** Outfits: Draptor's completeness (0 base, 1 some addons, 2 complete). */
+  /** Outfits: completeness (0 base, 1 some addons, 2 complete). */
   status?: number
   note?: string | null
   /** When it was added (epoch ms). */
   added?: number
-  /** Ours: a store outfit / mount (an extra, see `Character.storeOutfit`). */
+  /** A store outfit / mount (an extra, see `Character.storeOutfit`). */
   store?: boolean
-  /** Ours, quests: their quest line's game id (quest log id). */
+  /** Quests: their quest line's game id (quest log id). */
   line?: number
 }
 
@@ -71,7 +62,7 @@ export type Section = (typeof SECTIONS)[number]
 export type CharacterFile = {
   version: 1
   exported_at: string
-  ids?: IdScheme
+  ids?: 'game'
   sections: Partial<Record<Section, FileEntry[]>>
 } & Partial<Omit<Character, FileField>>
 
@@ -123,26 +114,12 @@ function extraFields(field: Field, e: FileEntry): ForeignEntry | null {
   return out
 }
 
-/**
- * The fields Draptor's replace import insists on, where we have nothing to say: the fewest kills
- * having the creature implies, Draptor's unused boss `stage`, no Soul Cores.
- */
-function fillForDraptor(field: Field, row: FileEntry): void {
-  if (field === 'bestiary' || field === 'bosstiary') {
-    row.kills ??= 1
-    row.progress ??= 0
-    if (field === 'bosstiary') row.stage ??= 0
-  } else if (field === 'animus') {
-    row.soul_cores ??= 0
-  }
-}
-
 // ---- catalog lookups ---------------------------------------------------------------------------
 
-type Named = { key: string; name: string; gid?: number; did?: number }
+type Named = { key: string; name: string; gid?: number }
 type Lookup = {
   entry: (list: CatList, key: string) => Named | undefined
-  byId: (scheme: IdScheme, list: CatList, id: number) => string | undefined
+  byId: (list: CatList, id: number) => string | undefined
   byName: (list: CatList, name: string) => string | undefined
 }
 
@@ -154,7 +131,7 @@ function lookupFor(catalog: Catalog): Lookup {
   const isExtra = (list: CatList): list is ExtraList =>
     list === 'storeOutfit' || list === 'storeMount' || list === 'charm' || list === 'gemMod' || list === 'questLine' || list === 'subquest'
   const lists = (list: CatList): Named[] => (list === 'title' ? catalog.title : (catalog[list] as Named[]))
-  const idMaps = new Map<string, Map<number, string>>()
+  const idMaps = new Map<CatList, Map<number, string>>()
   /** Names for the lists `catalog.byName` doesn't cover. */
   const names = new Map<CatList, Map<string, string>>()
   const namesOf = (list: CatList) => {
@@ -177,16 +154,12 @@ function lookupFor(catalog: Catalog): Lookup {
         : isExtra(list)
           ? (catalog.extraIndex[list].get(key) as Named | undefined)
           : (catalog.index[list].get(key) as Named | undefined),
-    byId: (scheme, list, id) => {
-      const k = `${scheme}:${list}`
-      let m = idMaps.get(k)
+    byId: (list, id) => {
+      let m = idMaps.get(list)
       if (!m) {
         m = new Map()
-        for (const e of lists(list)) {
-          const v = scheme === 'game' ? e.gid : e.did
-          if (v != null && !m.has(v)) m.set(v, e.key)
-        }
-        idMaps.set(k, m)
+        for (const e of lists(list)) if (e.gid != null && !m.has(e.gid)) m.set(e.gid, e.key)
+        idMaps.set(list, m)
       }
       return m.get(id)
     },
@@ -254,28 +227,17 @@ function killsAtStep(metric: CreatureMetric, t: readonly [number, number, number
 
 // ---- write ---------------------------------------------------------------------------------------
 
-/** Outfit completeness as Draptor writes it. */
+/** Outfit completeness: 0 base, 1 some addons, 2 complete. */
 function outfitStatus(catalog: Catalog | null, key: string, addons: number): number {
   const rule = catalog?.index.outfit.get(key)?.addonRule
   const full = rule === 'none' || (rule === 'one' ? addons !== 0 : addons === 3)
   return full ? 2 : addons ? 1 : 0
 }
 
-/**
- * The character as a file. `draptor` writes Draptor's ids and leaves out what has none (Draptor
- * can't place it); `game` keeps everything (`id: null` when the game id isn't known).
- */
-export function toCharacterFile(c: Character, catalog: Catalog | null, scheme: IdScheme = 'game'): CharacterFile {
+/** The character as a file, with the game's ids (`id: null` where the game id isn't known). */
+export function toCharacterFile(c: Character, catalog: Catalog | null): CharacterFile {
   const look = catalog ? lookupFor(catalog) : null
   const sections: CharacterFile['sections'] = {}
-  // Draptor has no quest lines: a tracked line that is a single quest goes as that quest.
-  const asQuest = new Map<string, { stage: number; note?: string }>()
-  if (scheme === 'draptor' && catalog)
-    for (const [list, stage] of [[c.quest, QUEST_DONE], [c.questActive ?? [], QUEST_ACTIVE]] as const)
-      for (const lineKey of list) {
-        const only = singleQuestOf(catalog, lineKey)
-        if (only && !c.subquest?.[only]) asQuest.set(only, { stage, note: c.notes?.[`quest:${lineKey}`] })
-      }
   /** What a section holds: each key with the field it comes from. */
   const itemsOf = (field: Field): string[] => {
     switch (field) {
@@ -288,7 +250,7 @@ export function toCharacterFile(c: Character, catalog: Catalog | null, scheme: I
       case 'gemMods':
         return Object.keys(c.gemMods ?? {})
       case 'subquest':
-        return [...Object.keys(c.subquest ?? {}), ...asQuest.keys()]
+        return Object.keys(c.subquest ?? {})
       default:
         return c[field] ?? []
     }
@@ -302,11 +264,8 @@ export function toCharacterFile(c: Character, catalog: Catalog | null, scheme: I
       ...(field === 'quest' ? (c.questActive ?? []).map((key) => ({ field: 'questActive' as Field, list, key })) : []),
     ])
     for (const { field, list, key } of all) {
-      // Draptor refuses an Echo Warden on a creature that can't be one (and the whole import with it).
-      if (scheme === 'draptor' && field === 'echo' && catalog?.index.bestiary.get(key)?.noEcho) continue
       const e = look?.entry(list, key)
-      const id = (scheme === 'game' ? e?.gid : e?.did) ?? null
-      if (scheme === 'draptor' && id == null) continue
+      const id = e?.gid ?? null
       const name = e?.name ?? seenNames.get(`${list}:${key}`) ?? key
       names.add(normalizeLookup(name))
       const row: FileEntry = { id, name, key }
@@ -328,9 +287,9 @@ export function toCharacterFile(c: Character, catalog: Catalog | null, scheme: I
         row.stage = field === 'quest' ? QUEST_DONE : QUEST_ACTIVE
         row.note = c.notes?.[`quest:${key}`] ?? null
       } else if (field === 'subquest') {
-        row.stage = c.subquest?.[key] ?? asQuest.get(key)?.stage ?? QUEST_DONE
-        row.note = c.notes?.[`subquest:${key}`] ?? asQuest.get(key)?.note ?? null
-        const lineId = scheme === 'game' && catalog ? catalog.extraIndex.questLine.get(catalog.extraIndex.subquest.get(key)?.line ?? '')?.gid : undefined
+        row.stage = c.subquest?.[key] ?? QUEST_DONE
+        row.note = c.notes?.[`subquest:${key}`] ?? null
+        const lineId = catalog ? catalog.extraIndex.questLine.get(catalog.extraIndex.subquest.get(key)?.line ?? '')?.gid : undefined
         if (lineId != null) row.line = lineId
       } else if (field === 'animus') {
         row.stage = ANIMUS_UNLOCKED
@@ -341,7 +300,6 @@ export function toCharacterFile(c: Character, catalog: Catalog | null, scheme: I
       }
       if (added != null) row.added = added
       Object.assign(row, c.extra?.[section]?.[key])
-      if (scheme === 'draptor') fillForDraptor(field, row)
       out.push(row)
     }
     // What we couldn't place, as it came (unless it's now tracked under the same name).
@@ -349,14 +307,7 @@ export function toCharacterFile(c: Character, catalog: Catalog | null, scheme: I
     sections[section] = out
   }
   const ordered: CharacterFile['sections'] = {}
-  for (const s of SECTIONS) {
-    // Draptor's gem mod ids aren't known, and it refuses a file naming the section when its
-    // Fragment Workshop is off for the account: leave it out of Draptor's files.
-    if (scheme === 'draptor' && s === 'gem_mods' && !sections[s]?.length) continue
-    // Quest lines are ours (Draptor's files have quests only).
-    if (scheme === 'draptor' && s === 'quest_lines') continue
-    ordered[s] = sections[s] ?? []
-  }
+  for (const s of SECTIONS) ordered[s] = sections[s] ?? []
   for (const [section, rows] of Object.entries(c.foreign ?? {}))
     if (!(SECTIONS as readonly string[]).includes(section) && rows.length) (ordered as Record<string, FileEntry[]>)[section] = rows as FileEntry[]
 
@@ -365,7 +316,7 @@ export function toCharacterFile(c: Character, catalog: Catalog | null, scheme: I
     echo: _e, animus: _n, storeOutfit: _so, storeMount: _sm, charms: _c, gemMods: _gm, subquest: _sq, steps: _s, added: _d, kills: _k,
     notes: _no, foreign: _f, extra: _ex, ...details
   } = c
-  return { version: 1, exported_at: new Date().toISOString(), ids: scheme, ...details, sections: ordered }
+  return { version: 1, exported_at: new Date().toISOString(), ids: 'game', ...details, sections: ordered }
 }
 
 // ---- read ----------------------------------------------------------------------------------------
@@ -388,7 +339,7 @@ export type FileData = Pick<Character, 'achievement' | 'bestiary' | 'bosstiary' 
 
 export type FileRead = {
   data: FileData
-  /** The character details written on the file (our files only). */
+  /** The character details written on the file. */
   details: Partial<Character>
   /** Entries we couldn't match to the catalog (kept in `foreign`). */
   unmatched: { section: Section; name: string }[]
@@ -398,9 +349,8 @@ export type FileRead = {
 
 const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : undefined)
 
-/** Reads our files and Draptor's. Without the catalog only entries carrying `key` are placed. */
+/** Reads a character file. Without the catalog only entries carrying `key` are placed. */
 export function fromCharacterFile(file: CharacterFile, catalog: Catalog | null): FileRead {
-  const scheme: IdScheme = file.ids === 'game' ? 'game' : 'draptor'
   const look = catalog ? lookupFor(catalog) : null
   const data: FileData = {
     achievement: [], bestiary: [], bosstiary: [], quest: [], questActive: [], mount: [], outfit: {},
@@ -428,7 +378,7 @@ export function fromCharacterFile(file: CharacterFile, catalog: Catalog | null):
           let key: string | undefined
           if (how === 'key' && typeof e.key === 'string' && e.key && (look ? look.entry(list, e.key) : list === order[0]!.list))
             key = e.key
-          if (how === 'id' && look && typeof e.id === 'number') key = look.byId(scheme, list, e.id)
+          if (how === 'id' && look && typeof e.id === 'number') key = look.byId(list, e.id)
           if (how === 'name' && look && name) key = look.byName(list, name)
           if (key) {
             hit = { field, list, key }
@@ -479,7 +429,7 @@ export function fromCharacterFile(file: CharacterFile, catalog: Catalog | null):
       matched++
     }
   }
-  // A quest that is the only one of a tracked line is the line (Draptor's files say no more).
+  // A quest that is the only one of a tracked line is the line.
   if (catalog)
     for (const [key, stage] of Object.entries(data.subquest)) {
       const lineKey = catalog.extraIndex.subquest.get(key)?.line
@@ -493,7 +443,7 @@ export function fromCharacterFile(file: CharacterFile, catalog: Catalog | null):
     }
   data.questActive = data.questActive.filter((k) => !data.quest.includes(k))
 
-  // Sections we don't know (something Draptor added since): kept whole, written back as they came.
+  // Sections we don't know (something added since): kept whole, written back as they came.
   const known = new Set<string>(SECTIONS)
   for (const [section, rows] of Object.entries(file.sections ?? {}))
     if (!known.has(section) && Array.isArray(rows) && rows.length) data.foreign[section] = rows as ForeignEntry[]
@@ -502,68 +452,7 @@ export function fromCharacterFile(file: CharacterFile, catalog: Catalog | null):
   return { data, details: details as Partial<Character>, unmatched, matched }
 }
 
-function mergeExtra(a: Character['extra'], b: NonNullable<Character['extra']>): NonNullable<Character['extra']> {
-  const out: NonNullable<Character['extra']> = { ...a }
-  for (const [section, byKey] of Object.entries(b)) out[section] = { ...out[section], ...byKey }
-  return out
-}
-
-/** Add what a file proves to `c`. Only adds: lists are unioned, steps, kills and addons only go up. */
-export function mergeFileData(c: Character, d: FileData): Character {
-  const union = (a: string[] | undefined, b: string[]) => [...new Set([...(a ?? []), ...b])]
-  const outfit = { ...c.outfit }
-  for (const [k, a] of Object.entries(d.outfit)) outfit[k] = (outfit[k] ?? 0) | a
-  const storeOutfit = { ...c.storeOutfit }
-  for (const [k, a] of Object.entries(d.storeOutfit)) storeOutfit[k] = (storeOutfit[k] ?? 0) | a
-  const charms = { ...c.charms }
-  for (const [k, n] of Object.entries(d.charms)) charms[k] = Math.max(charms[k] ?? 0, n)
-  const gemMods = { ...c.gemMods }
-  for (const [k, n] of Object.entries(d.gemMods)) gemMods[k] = Math.max(gemMods[k] ?? 0, n)
-  const subquest = { ...c.subquest }
-  for (const [k, n] of Object.entries(d.subquest)) subquest[k] = Math.max(subquest[k] ?? 0, n)
-  const quest = union(c.quest, d.quest)
-  const steps: NonNullable<Character['steps']> = { ...c.steps }
-  const kills: NonNullable<Character['kills']> = { ...c.kills }
-  for (const m of ['bestiary', 'bosstiary'] as const) {
-    steps[m] = { ...steps[m] }
-    for (const [k, s] of Object.entries(d.steps[m] ?? {})) steps[m]![k] = Math.max(steps[m]![k] ?? 0, s)
-    kills[m] = { ...kills[m] }
-    for (const [k, n] of Object.entries(d.kills[m] ?? {})) kills[m]![k] = Math.max(kills[m]![k] ?? 0, n)
-  }
-  return {
-    ...c,
-    achievement: union(c.achievement, d.achievement),
-    bestiary: union(c.bestiary, d.bestiary),
-    bosstiary: union(c.bosstiary, d.bosstiary),
-    quest,
-    questActive: union(c.questActive, d.questActive).filter((k) => !quest.includes(k)),
-    mount: union(c.mount, d.mount),
-    outfit,
-    storeOutfit,
-    storeMount: union(c.storeMount, d.storeMount),
-    charms,
-    gemMods,
-    subquest,
-    title: union(c.title, d.title),
-    echo: union(c.echo, d.echo),
-    animus: union(c.animus, d.animus),
-    steps,
-    kills,
-    notes: { ...c.notes, ...d.notes },
-    // The file's view of what we can't track replaces the old one, section by section.
-    foreign: { ...c.foreign, ...d.foreign },
-    extra: mergeExtra(c.extra, d.extra),
-  }
-}
-
-/** `Zero_Curse_2026-12-07_204852598_CharacterData.json` → `Zero Curse`; null when the name isn't there. */
-export function nameFromCharacterFileName(fileName: string): string | null {
-  const m = fileName.match(/^(.+?)_\d{4}-\d{2}-\d{2}_\d+_CharacterData(?:\s*\(\d+\))?\.json$/i)
-  const name = m?.[1]?.replace(/_/g, ' ').trim()
-  return name || null
-}
-
-/** Draptor's file name for a character exported now (local time, like Draptor). */
+/** The file name for a character exported now (local time): `Name_YYYY-MM-DD_HHMMSSmmm_CharacterData.json`. */
 export function characterFileName(name: string, at = new Date()): string {
   const p = (n: number, w = 2) => String(n).padStart(w, '0')
   const day = `${at.getFullYear()}-${p(at.getMonth() + 1)}-${p(at.getDate())}`

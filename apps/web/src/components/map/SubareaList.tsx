@@ -26,7 +26,8 @@ export type SubareaRow = {
 }
 
 const PAGE = 40
-const LOOKS = 6
+/** Looks shown on a row before "+n": one line of 64px looks in the side panel. */
+const LOOKS = 3
 
 export function SubareaList({
   rows,
@@ -96,22 +97,23 @@ function Row({ row: r, open, onPick, renderOpen }: { row: SubareaRow; open: bool
           <b>{r.name}</b>
           {r.area && <span className="muted small"> · {r.area}</span>}
           {r.meta && <span className="muted small sub-item-meta">{r.meta}</span>}
-          {!open && r.preview}
-          {!open && !r.preview && r.looks && r.looks.length > 0 && catalog && (
-            <LookStrip
-              total={r.looks.length}
-              looks={r.looks.slice(0, LOOKS).flatMap((k) => {
-                const c = creatureOf(catalog, k)
-                return c ? [{ key: k, name: c.entry.name, art: <CreatureArt metric={c.metric} entry={c.entry} still /> }] : []
-              })}
-            />
-          )}
         </span>
         {(r.value != null || r.note != null) && (
           <span className="num sub-item-value">
             {r.value}
             {r.note != null && <span className="muted small">{r.note}</span>}
           </span>
+        )}
+        {/* Under the name and the value, the row's full width: room for a line of 64px looks. */}
+        {!open && r.preview}
+        {!open && !r.preview && r.looks && r.looks.length > 0 && catalog && (
+          <LookStrip
+            total={r.looks.length}
+            looks={r.looks.slice(0, LOOKS).flatMap((k) => {
+              const c = creatureOf(catalog, k)
+              return c ? [{ key: k, name: c.entry.name, art: <CreatureArt metric={c.metric} entry={c.entry} still /> }] : []
+            })}
+          />
         )}
       </button>
       {open && <div className="sub-item-body">{renderOpen(r.id)}</div>}

@@ -1,7 +1,6 @@
 import { useSearchParams } from "react-router-dom";
 import { EntryDetailsProvider } from "../components/EntryDetails";
 import { CategoryPanel } from "../components/CategoryPanel";
-import { useAdoptCharacterParam } from "../components/OpenCharacter";
 import { CreatureExtraPanel } from "../components/CreatureExtraPanel";
 import {
   PART_METRIC,
@@ -20,7 +19,6 @@ import { fmt, fmtDate, tr, useT } from '../i18n'
 
 export function ExplorePage() {
   const { catalog } = useCatalogState();
-  useAdoptCharacterParam("char");
   const character = useActiveCharacter() ?? undefined;
   const [params, setParams] = useSearchParams();
   const [lastTab, setLastTab] = useStoredChoice<PartKey>("tibia100.explore.tab", PARTS, "achievements");
@@ -94,7 +92,7 @@ export function ExplorePage() {
           }}
         />
 
-        <div style={{ marginTop: 16 }}>
+        <div className="mt-16">
           {metric ? (
             <CategoryPanel
               key={`${metric}:${charId}`}

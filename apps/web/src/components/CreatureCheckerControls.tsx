@@ -107,7 +107,6 @@ export function AlarmSoundSettings() {
             max={100}
             value={prefs.volume}
             onChange={(e) => update({ volume: Number(e.target.value) })}
-            style={{ accentColor: 'var(--accent)' }}
           />
         </label>
       </div>
@@ -127,7 +126,7 @@ export function AlarmSoundSettings() {
 export function ServerBootSettings() {
   const c = useCreatureChecker()
   const t = useT()
-  const { update, world, myWorlds, allWorlds, saveData, saveLoading, boot, auto, detected, setManualBoot, now, plan } = c
+  const { update, world, worldLocked, myWorlds, allWorlds, saveData, saveLoading, boot, auto, detected, setManualBoot, now, plan } = c
   const { observerBewitched, bewitchedRun, bewitched, autoBewitched } = c
   const bootText = formatBootTime(boot)
   const bootLocal = timeFmt.format(plan.anchorMs)
@@ -144,10 +143,10 @@ export function ServerBootSettings() {
 
   return (
     <>
-      <div className="row gap-8 wrap" style={{ alignItems: 'flex-end' }}>
-        <label className="field" style={{ flex: '1 1 140px' }}>
+      <div className="row gap-8 wrap items-end">
+        <label className="field field-grow" title={worldLocked ? t('tools.worldLocked') : undefined}>
           <span className="field-label">{t('char.world')}</span>
-          <select className="select" value={world} onChange={(e) => update({ world: e.target.value, bootMode: 'auto' })}>
+          <select className="select" value={world} disabled={worldLocked} onChange={(e) => update({ world: e.target.value, bootMode: 'auto' })}>
             {!world && <option value="">{t('tools.chooseWorld')}</option>}
             {myWorlds.length > 0 && (
               <optgroup label={t('tools.yourChars')}>
@@ -170,7 +169,7 @@ export function ServerBootSettings() {
             </optgroup>
           </select>
         </label>
-        <label className="field" style={{ flex: '1 1 140px' }}>
+        <label className="field field-grow">
           <span className="field-label">{t('tools.bootTime')}</span>
           <input
             className="input num"

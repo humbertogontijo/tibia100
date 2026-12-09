@@ -1,14 +1,13 @@
 /** The sections an import dialog shows: what it adds, what that unlocks, and quest sides to pick. */
 import { useMemo, useState, type ReactNode } from 'react'
-import { holderPct, titlePct, type Catalog, type MountEntry, type OutfitEntry } from '../data/catalog'
+import { holderPct, titlePct, type Catalog, type MountEntry } from '../data/catalog'
 import { withAchievementUnlocks, type Character } from '../data/characters'
 import { titleName } from '../lib/titles'
 import { outfitFullPct } from '../lib/insights'
 import { wornSide, type OutfitChoice, type QuestChoice } from '../lib/questChoices'
 import { formatPct, tierOf } from '../lib/rarity'
-import { mountSprite, outfitSprite } from '../lib/sprites'
 import { IconCheck, IconCrown, IconMount, IconScroll, IconShirt } from './icons'
-import { Sprite } from './ui'
+import { MountArt, OutfitArt } from './LookSprite'
 import { fmt, t, useT } from '../i18n'
 
 const addonLabel = (n: number) => [t('imp.addon0'), t('imp.addon1'), t('imp.addon2'), t('imp.addon3')][n]
@@ -51,7 +50,7 @@ export function ImportSection({
   )
 }
 
-export type Chip = { key: string; name: string; pct: number | null; sprite?: string | string[] | null; detail?: string }
+export type Chip = { key: string; name: string; pct: number | null; sprite?: ReactNode; detail?: string }
 
 const CHIP_LIMIT = 24
 
@@ -64,7 +63,7 @@ export function ChipList({ items }: { items: Chip[] }) {
     <div className="chip-list">
       {shown.map((c) => (
         <span key={c.key} className={`match chip${c.sprite ? ' unlock' : ''} tier-${tierOf(c.pct)}`} title={c.pct == null ? undefined : t('card.pctOfChars', { pct: formatPct(c.pct) })}>
-          {c.sprite && <Sprite src={c.sprite} alt="" />}
+          {c.sprite}
           {c.name}
           {c.detail && <span className="muted"> · {c.detail}</span>}
         </span>
@@ -106,7 +105,7 @@ export function UnlockSections({
       key,
       name: o.name,
       pct: outfitFullPct(catalog, o),
-      sprite: outfitSprite(character.sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female), to),
+      sprite: <OutfitArt outfit={o} sex={character.sex} addons={to} />,
       detail: from == null ? addonLabel(to) : `${addonLabel(from)} → ${addonLabel(to)}`,
     }
   })
@@ -116,13 +115,13 @@ export function UnlockSections({
       key: `${key}-off`,
       name: o.name,
       pct: outfitFullPct(catalog, o),
-      sprite: outfitSprite(character.sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female), from),
+      sprite: <OutfitArt outfit={o} sex={character.sex} addons={from} />,
       detail: to == null ? t('imp.takenOff') : `${addonLabel(from)} → ${addonLabel(to)}`,
     })
   }
   const mounts: Chip[] = u.addedMounts.map((key) => {
     const m = catalog.index.mount.get(key)!
-    return { key, name: m.name, pct: holderPct(catalog, 'mount', m), sprite: mountSprite(m.ids[0] ?? m.key) }
+    return { key, name: m.name, pct: holderPct(catalog, 'mount', m), sprite: <MountArt mount={m} /> }
   })
   const quests: Chip[] = u.addedQuests.map((key) => {
     const q = catalog.index.quest.get(key)!
@@ -186,7 +185,7 @@ export function UnlockSections({
                           onClick={() => onChoose(m.key)}
                         >
                           <span className="choice-box">{on && <IconCheck />}</span>
-                          <Sprite src={mountSprite(m.ids[0] ?? m.key)} alt="" />
+                          <MountArt mount={m} />
                           {m.name}
                           {owned && <span className="muted"> · {t('imp.alreadyYours')}</span>}
                         </button>
@@ -352,7 +351,6 @@ function OutfitSideChoice({
 }) {
   const t = useT()
   const worn = wornSide(choice, character.outfit)
-  const look = (o: OutfitEntry) => (character.sex === 'female' ? (o.female ?? o.male) : (o.male ?? o.female))
   return (
     <SideCards
       quest={choice.quest}
@@ -366,7 +364,7 @@ function OutfitSideChoice({
           const o = catalog.index.outfit.get(x.key)!
           return (
             <span key={x.key} className="reset-outfit">
-              <Sprite src={outfitSprite(look(o), x.addons)} alt="" />
+              <OutfitArt outfit={o} sex={character.sex} addons={x.addons} />
               <span className="stack">
                 <b>{o.name}</b>
                 <span className="muted small">

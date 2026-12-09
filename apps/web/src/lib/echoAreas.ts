@@ -3,7 +3,7 @@
  * charm points of creatures living there whose Warden it hasn't defeated) and how big the subarea
  * is. Each subarea has one echo portal, so a small one is quicker to search.
  *
- * A subarea's creatures are `areas.json`'s list (the one the whole map uses): Crystal Server's
+ * A subarea's creatures are `areas.json`'s list (the one the whole map uses): the world map's
  * spawns inside it on any floor, then the ones only TibiaWiki's locations put there.
  *
  * Sizes are walkable tiles on every floor as `scrapers/subareas` estimates them: CipSoft draws only

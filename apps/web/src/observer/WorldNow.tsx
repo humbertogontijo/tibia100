@@ -8,12 +8,12 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { worldActivity, type WorldActivity } from '@tibia100/tibia-observer'
-import { METRIC_SINGULAR, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
+import { METRIC_SINGULAR, type AnyEntry, type Catalog, type Metric, type MountEntry, type OutfitEntry } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { activityOffers, type Offer, type RelatedEntry } from '../lib/observerLinks'
-import { entryArt, useOpenEntry } from '../components/EntryDetails'
-import { CreatureArt } from '../components/LookSprite'
-import { Sprite } from '../components/ui'
+import { completeAddons } from '../lib/insights'
+import { useOpenEntry } from '../components/EntryDetails'
+import { CreatureArt, MountArt, OutfitArt } from '../components/LookSprite'
 import { IconCheck, IconChevronDown, IconCrown, IconMount, IconScroll, IconShirt, IconSkull, IconTrophy } from '../components/icons'
 import { ObserverHint, OBSERVER_PATH } from './ObserverPromo'
 import { MapLink, PlaceMapLink } from '../components/map/MapDialog'
@@ -201,11 +201,14 @@ function Panel({ catalog, row: { item, offers, missing }, name }: { catalog: Cat
   )
 }
 
-function Thumb({ catalog, entry: { metric, key, name } }: { catalog: Catalog; entry: RelatedEntry }) {
+function Thumb({ catalog, entry: { metric, key } }: { catalog: Catalog; entry: RelatedEntry }) {
   const entry = (catalog[metric] as AnyEntry[]).find((e) => e.key === key)
   if (entry && (metric === 'bestiary' || metric === 'bosstiary')) return <CreatureArt metric={metric} entry={entry} />
-  const src = entry ? entryArt(metric, entry) : null
-  if (src) return <Sprite src={src} alt={name} />
+  if (entry && metric === 'outfit') {
+    const o = entry as OutfitEntry
+    return <OutfitArt outfit={o} addons={completeAddons(o)} />
+  }
+  if (entry && metric === 'mount') return <MountArt mount={entry as MountEntry} />
   const Icon = METRIC_ICON[metric]
   return <Icon />
 }

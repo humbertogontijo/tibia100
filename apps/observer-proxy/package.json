@@ -10,8 +10,9 @@
     "test": "bun test src"
   },
   "dependencies": {
+    "@tibia100/data": "workspace:*",
     "@tibia100/kill-stats": "workspace:*",
-    "@tibia100/server-save": "workspace:*",
+    "@tibia100/tibiadata": "workspace:*",
     "@tibia100/tibia-observer": "workspace:*"
   },
   "devDependencies": {

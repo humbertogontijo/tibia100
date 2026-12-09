@@ -10,7 +10,7 @@
  * boiling until June 25, server save"). See `@tibia100/shared/events`.
  */
 import { occurrencesInYear as runsInYear, type EventWindow } from '@tibia100/shared/events'
-import quests from '../generated/v1/quests'
+import quests from '@tibia100/data/tibia-wiki/quests'
 
 export type { EventWindow, MonthDay, Occurrence, ServerDate } from '@tibia100/shared/events'
 

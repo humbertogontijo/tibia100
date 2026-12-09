@@ -92,7 +92,7 @@ export function WorkshopPanel({
         )}
       </div>
       <input
-        className="workshop-search"
+        className="input input-sm workshop-search"
         type="search"
         value={query}
         placeholder={t('workshop.search')}
@@ -133,7 +133,7 @@ export function WorkshopPanel({
                         )}
                       </span>
                     </span>
-                    <span className="small charm-next">{grade ? `${ROMAN[grade]} ${m.grades[grade - 1] ?? ''}` : '—'}</span>
+                    {grade > 0 && <span className="small charm-next">{`${ROMAN[grade]} ${m.grades[grade - 1] ?? ''}`}</span>}
                   </li>
                 )
               })}

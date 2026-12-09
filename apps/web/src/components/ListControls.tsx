@@ -135,7 +135,7 @@ export function SortControl<S extends string>({
       {dir && onFlip && (
         <button
           type="button"
-          className="btn btn-sm sort-dir"
+          className="btn sort-dir"
           onClick={onFlip}
           title={dir === 'asc' ? t('sort.ascHint') : t('sort.descHint')}
           aria-label={dir === 'asc' ? t('sort.ascHint') : t('sort.descHint')}

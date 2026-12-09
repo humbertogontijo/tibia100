@@ -1,10 +1,9 @@
 /**
  * How every sprite-based picture is drawn: outfits, mounts and creatures all come from the same
  * looktype atlases (see `lib/outfitRender.ts`), coloured on a canvas like the game does. Where the
- * site has no frames for a look, `fallback` is shown (creatures use a monogram; outfits/mounts may
- * still try a tibia.com charactertrade GIF).
+ * site has no frames for a look, `fallback` is shown (default: a monogram).
  */
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import type { MountEntry, OutfitEntry } from '../data/catalog'
 import type { Sex } from '../data/characters'
 import { DEFAULT_COLORS, lookFor, type CharacterLook } from '../lib/outfitLook'
@@ -15,12 +14,13 @@ import {
   idleTick,
   loadCreatureLooks,
   loadLook,
+  LOOK_MIN,
   lookForCreature,
+  lookSize,
   type CreatureLooks,
   type LoadedLook,
   type LookFrame,
 } from '../lib/outfitRender'
-import { mountSprite, outfitSprite } from '../lib/sprites'
 import { Sprite } from './ui'
 
 const PHASE_MS = 140
@@ -29,10 +29,23 @@ const reducedMotion = () =>
   typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches
 
 /**
+ * Where the picture sits in its box, and the box's size when the look needs more than the usual
+ * 2×2 tiles. The size on screen is CSS's (`.look-canvas`): the look's own pixels times a whole
+ * `--look-scale`, so a look is never shrunk and a one-tile creature stays smaller than a big one.
+ */
+function lookStyle(size: number, shift: Shift): CSSProperties | undefined {
+  if (size <= LOOK_MIN && !shift) return undefined
+  return {
+    ...(size > LOOK_MIN ? { '--look-size': `${size}px` } : null),
+    ...(shift ? { transform: `translate(${shift.x}%, ${shift.y}%)` } : null),
+  } as CSSProperties
+}
+
+/**
  * A look drawn on a canvas (coloured, with its mount when riding). `animate` walks it; standing,
  * looks with an idle animation (e.g. Battle Mage) play it, as in the game. While the frames load
- * nothing is shown; when the site has none for this looktype, `fallback` is shown (pass `null` for
- * a monogram; omit it to try the tibia.com outfit GIF).
+ * nothing is shown; when the site has none for this looktype, `fallback` is shown (default: a
+ * monogram).
  */
 export function LookSprite({
   look,
@@ -50,19 +63,23 @@ export function LookSprite({
   alt: string
 }) {
   const ref = useRef<HTMLCanvasElement>(null)
-  const [loaded, setLoaded] = useState<LoadedLook | null>(null)
+  // The frames are kept with the look they were loaded for: when a reused sprite gets another look
+  // (a map marker regrouped on zoom, a sorted list), the old look's frames are never drawn as the new
+  // one, nor cached under its name (a spider drawn and kept as a bear).
+  const loadKey = `${look.outfit}|${look.mount}|${look.mounted ? 1 : 0}`
+  const [frames, setFrames] = useState<{ key: string; loaded: LoadedLook } | null>(null)
+  const loaded = frames?.key === loadKey ? frames.loaded : null
   const [frame, setFrame] = useState<LookFrame>({ idleAt: 0 })
   const ok = loaded?.outfit != null
   const idleMs = loaded && !animate && !still && !reducedMotion() ? idleTick(loaded, look.mounted) : null
 
   useEffect(() => {
     let live = true
-    setLoaded(null)
-    loadLook(look).then((l) => live && setLoaded(l))
+    loadLook(look).then((l) => live && setFrames({ key: loadKey, loaded: l }))
     return () => {
       live = false
     }
-  }, [look.outfit, look.mount, look.mounted]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (animate) {
@@ -81,29 +98,26 @@ export function LookSprite({
   // figure is centred by where its pixels are, measured once per look (colours don't move pixels)
   // so it doesn't jitter, and shared so a page of the same creature reads its pixels once.
   const shapeKey = `${look.outfit}|${look.addons}|${look.mounted ? look.mount : 0}`
-  const [shift, setShift] = useState<Shift | null>(() => shifts.get(shapeKey) ?? null)
-  const measured = useRef<LoadedLook | null>(null)
+  // Read from the shared maps on every render (never held in state, which would outlive the look);
+  // `rendered` re-renders once this sprite has measured or drawn its look.
+  const [, rendered] = useState(0)
+  const shift = shifts.get(shapeKey) ?? null
   useEffect(() => {
     const canvas = ref.current
     if (still || !canvas || !loaded || !drawLook(canvas, look, loaded, frame)) return
-    if (measured.current === loaded) return
-    measured.current = loaded
-    if (!shifts.has(shapeKey)) shifts.set(shapeKey, centreShift(canvas))
-    setShift(shifts.get(shapeKey)!)
+    if (shifts.has(shapeKey)) return
+    shifts.set(shapeKey, centreShift(canvas))
+    rendered((n) => n + 1)
   }, [look, loaded, frame]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const picKey = still ? `${shapeKey}|${colorKey(look.colors)}|${look.mounted ? colorKey(look.mountColors) : ''}` : ''
-  const [pic, setPic] = useState<Picture | null>(() => (still ? (pictures.get(picKey) ?? null) : null))
+  const pic = still ? (pictures.get(picKey) ?? null) : null
   useEffect(() => {
-    if (!still || !loaded?.outfit) return
-    let p = pictures.get(picKey)
-    if (!p) {
-      const canvas = document.createElement('canvas')
-      drawLook(canvas, look, loaded)
-      p = { src: canvas.toDataURL(), size: canvas.width, shift: centreShift(canvas) }
-      pictures.set(picKey, p)
-    }
-    setPic(p)
+    if (!still || !loaded?.outfit || pictures.has(picKey)) return
+    const canvas = document.createElement('canvas')
+    drawLook(canvas, look, loaded)
+    pictures.set(picKey, { src: canvas.toDataURL(), size: canvas.width, shift: centreShift(canvas) })
+    rendered((n) => n + 1)
   }, [picKey, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (still) {
@@ -116,10 +130,10 @@ export function LookSprite({
           alt={alt}
           className="look-canvas"
           draggable={false}
-          style={pic.shift ? { transform: `translate(${pic.shift.x}%, ${pic.shift.y}%)` } : undefined}
+          style={lookStyle(pic.size, pic.shift)}
         />
       )
-    return loaded && !ok ? <Sprite src={fallback !== undefined ? fallback : outfitSprite(look.outfit, look.addons)} alt={alt} /> : null
+    return loaded && !ok ? <Sprite src={fallback ?? null} alt={alt} /> : null
   }
 
   return (
@@ -130,14 +144,11 @@ export function LookSprite({
         aria-label={alt}
         hidden={!ok}
         className="look-canvas"
-        style={shift ? { transform: `translate(${shift.x}%, ${shift.y}%)` } : undefined}
+        width={LOOK_MIN}
+        height={LOOK_MIN}
+        style={lookStyle(loaded ? lookSize(loaded) : LOOK_MIN, shift)}
       />
-      {loaded && !ok && (
-        <Sprite
-          src={fallback !== undefined ? fallback : outfitSprite(look.outfit, look.addons)}
-          alt={alt}
-        />
-      )}
+      {loaded && !ok && <Sprite src={fallback ?? null} alt={alt} />}
     </>
   )
 }
@@ -185,7 +196,6 @@ export function OutfitArt({ outfit, sex = 'male', addons = 0 }: { outfit: Outfit
   return (
     <LookSprite
       look={{ outfit: id, addons: addons & 3, colors: DEFAULT_COLORS, mount: 0, mountColors: DEFAULT_COLORS, mounted: false }}
-      fallback={outfitSprite(id, addons)}
       alt={outfit.name}
     />
   )
@@ -199,7 +209,6 @@ export function MountArt({ mount }: { mount: MountEntry }) {
   return (
     <LookSprite
       look={{ outfit: id, addons: 0, colors: DEFAULT_COLORS, mount: 0, mountColors: DEFAULT_COLORS, mounted: false }}
-      fallback={mountSprite(mount.ids[0] ?? mount.key)}
       alt={mount.name}
     />
   )

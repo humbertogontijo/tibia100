@@ -18,7 +18,7 @@ async function main(): Promise<void> {
   try {
     const mods = await fetchGemMods()
     await writeFile(
-      join(import.meta.dir, '..', 'generated', 'v1', 'gemMods.ts'),
+      join(import.meta.dir, '..', '..', '..', 'data', 'tibia-wiki', 'v1', 'gemMods.ts'),
       moduleBody(mods),
     )
   } catch (err) {

@@ -16,7 +16,8 @@ export type SpawnGroup = {
   y0: number
   x1: number
   y1: number
-  /** The centre of its busiest square, where the marker goes. */
+  /** Where the marker goes: the centre of its spawns (each square's centre, weighted by its spawns),
+   * to the tile. So a group sits in the middle of the smaller groups it splits into when zooming in. */
   at: [number, number]
   /** Spawns in all, and per creature, most first. */
   spawns: number
@@ -87,9 +88,11 @@ export function spawnGroups(
         }
     }
     const by = new Map<string, number>()
-    let busiest = seed
+    let [sx, sy, sn] = [0, 0, 0]
     for (const m of members) {
-      if (m.n > busiest.n) busiest = m
+      sx += (m.x + cell / 2) * m.n
+      sy += (m.y + cell / 2) * m.n
+      sn += m.n
       for (const [k, n] of m.by) by.set(k, (by.get(k) ?? 0) + n)
     }
     const list = [...by].sort(([a, n], [b, m]) => m - n || a.localeCompare(b))
@@ -100,7 +103,7 @@ export function spawnGroups(
       y0,
       x1,
       y1,
-      at: [busiest.x + cell / 2, busiest.y + cell / 2],
+      at: [Math.round(sx / sn), Math.round(sy / sn)],
       spawns: list.reduce((s, [, n]) => s + n, 0),
       list,
     })

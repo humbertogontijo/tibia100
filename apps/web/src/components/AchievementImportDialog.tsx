@@ -240,7 +240,7 @@ export function AchievementImportDialog({
                 <p>
                   {tr('imp.step1Text', { am: <i>Account Management</i>, edit: <i>Edit</i>, name: character.name })}
                 </p>
-                <a className="btn btn-sm" style={{ marginTop: 8 }} href={tibiaEditUrl(character.name)} target="_blank" rel="noreferrer">
+                <a className="btn btn-sm mt-8" href={tibiaEditUrl(character.name)} target="_blank" rel="noreferrer">
                   {t('imp.openTibia')} <IconExternal />
                 </a>
               </div>
@@ -343,7 +343,7 @@ export function AchievementImportDialog({
       )}
 
       {error === 'plain' && (
-        <div className="banner banner-danger" style={{ marginTop: 16 }}>
+        <div className="banner banner-danger mt-16">
           <IconAlert />
           <span>
             {tr('imp.plainText', { keys: <><kbd>{MOD}</kbd> + <kbd>U</kbd></> })}
@@ -351,7 +351,7 @@ export function AchievementImportDialog({
         </div>
       )}
       {error === 'empty' && (
-        <div className="banner banner-danger" style={{ marginTop: 16 }}>
+        <div className="banner banner-danger mt-16">
           <IconAlert />
           <span>
             {t('imp.notEditPage')}

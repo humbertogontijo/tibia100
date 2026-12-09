@@ -24,7 +24,7 @@ describe('achievementPointsCorrections', () => {
       if (unreleased.has(a.slug)) continue
       sum += a.points ?? 0
     }
-    // In-game cap verified against GuildStats.eu in 2026-03; achievements are only ever added.
+    // In-game cap verified against in-game totals in 2026-03; achievements are only ever added.
     expect(sum).toBeGreaterThanOrEqual(1467)
   })
 })

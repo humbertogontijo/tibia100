@@ -1,12 +1,14 @@
 /**
  * Every boosted creature and boss the Worker has recorded, newest first, with a name search
- * that also says how often and when last a creature was boosted.
+ * that also says how often and when last a creature was boosted. It opens in a dialog from
+ * `BoostedHistoryLink`, so the page it's linked from stays put.
  */
 import { useMemo, useState } from 'react'
 import { normalizeLookup, type Catalog } from '../data/catalog'
 import { boostTally, useBoostedHistory, type BoostedDay } from '../data/boostedHistory'
 import { fmtDate, useT } from '../i18n'
 import { CreatureArt } from './LookSprite'
+import { Dialog } from './ui'
 
 const PAGE = 60
 
@@ -53,7 +55,7 @@ export function BoostedHistory({ catalog }: { catalog: Catalog }) {
     : []
 
   return (
-    <section className="card card-pad boost-history">
+    <div className="boost-history">
       <p className="muted small">{t('boostHist.since', { date: dateText(days[0]!.date), n: days.length })}</p>
       <input
         className="input"
@@ -103,6 +105,22 @@ export function BoostedHistory({ catalog }: { catalog: Catalog }) {
           {t('boostHist.more', { n: rows.length - shown })}
         </button>
       )}
-    </section>
+    </div>
+  )
+}
+
+/** "Boosted history": opens the history in a dialog. The data loads on the first opening. */
+export function BoostedHistoryLink({ catalog, className = 'linkish small' }: { catalog: Catalog; className?: string }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {t('boostHist.link')}
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('tools.boosted')} wide>
+        <BoostedHistory catalog={catalog} />
+      </Dialog>
+    </>
   )
 }

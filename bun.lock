@@ -12,9 +12,10 @@
       "name": "@tibia100/observer-proxy",
       "version": "0.0.0",
       "dependencies": {
+        "@tibia100/data": "workspace:*",
         "@tibia100/kill-stats": "workspace:*",
-        "@tibia100/server-save": "workspace:*",
         "@tibia100/tibia-observer": "workspace:*",
+        "@tibia100/tibiadata": "workspace:*",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "^4.20251201.0",
@@ -36,7 +37,7 @@
         "tesseract.js": "5.1.1",
       },
       "devDependencies": {
-        "@tibia100/game-ids": "workspace:*",
+        "@tibia100/data": "workspace:*",
         "@types/node": "22",
         "@types/react": "^19.2.7",
         "@types/react-dom": "^19.2.3",
@@ -45,26 +46,42 @@
         "vite": "^7.2.4",
       },
     },
-    "packages/bazaar-data": {
-      "name": "@tibia100/bazaar-data",
+    "data": {
+      "name": "@tibia100/data",
+      "version": "0.0.0",
+    },
+    "packages/shared": {
+      "name": "@tibia100/shared",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/bun": "^1.3.13",
+        "typescript": "^6.0.3",
+      },
+    },
+    "packages/site-data": {
+      "name": "@tibia100/site-data",
       "version": "0.1.0",
       "dependencies": {
-        "@tibia100/game-ids": "workspace:*",
+        "@tibia100/data": "workspace:*",
         "@tibia100/kill-stats": "workspace:*",
         "@tibia100/shared": "workspace:*",
         "@tibia100/subareas": "workspace:*",
+        "@tibia100/tibia-bazaar": "workspace:*",
         "@tibia100/tibia-wiki": "workspace:*",
-        "cheerio": "^1.1.2",
-        "domhandler": "^5.0.3",
       },
       "devDependencies": {
         "@types/bun": "latest",
         "typescript": "^6.0.3",
       },
     },
-    "packages/shared": {
-      "name": "@tibia100/shared",
+    "packages/subareas": {
+      "name": "@tibia100/subareas",
       "version": "0.0.0",
+      "dependencies": {
+        "@tibia100/crystal-server": "workspace:*",
+        "@tibia100/data": "workspace:*",
+        "fast-png": "^8.0.0",
+      },
       "devDependencies": {
         "@types/bun": "^1.3.13",
         "typescript": "^6.0.3",
@@ -78,22 +95,11 @@
         "typescript": "^6.0.3",
       },
     },
-    "scrapers/crystal-map": {
-      "name": "@tibia100/crystal-map",
+    "scrapers/crystal-server": {
+      "name": "@tibia100/crystal-server",
       "version": "0.0.0",
       "dependencies": {
-        "@tibia100/game-ids": "workspace:*",
-      },
-      "devDependencies": {
-        "@types/bun": "^1.3.13",
-        "typescript": "^6.0.3",
-      },
-    },
-    "scrapers/game-ids": {
-      "name": "@tibia100/game-ids",
-      "version": "0.0.0",
-      "dependencies": {
-        "@tibia100/tibia-wiki": "workspace:*",
+        "@tibia100/data": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "^1.3.13",
@@ -104,29 +110,41 @@
       "name": "@tibia100/kill-stats",
       "version": "0.0.0",
       "dependencies": {
-        "@tibia100/tibia-wiki": "workspace:*",
+        "@tibia100/data": "workspace:*",
       },
       "devDependencies": {
         "@types/bun": "^1.3.13",
         "typescript": "^6.0.3",
       },
     },
-    "scrapers/server-save": {
-      "name": "@tibia100/server-save",
+    "scrapers/tibia-bazaar": {
+      "name": "@tibia100/tibia-bazaar",
+      "version": "0.1.0",
+      "dependencies": {
+        "@tibia100/data": "workspace:*",
+        "@tibia100/shared": "workspace:*",
+        "@tibia100/tibia-wiki": "workspace:*",
+        "cheerio": "^1.1.2",
+        "domhandler": "^5.0.3",
+      },
+      "devDependencies": {
+        "@types/bun": "latest",
+        "typescript": "^6.0.3",
+      },
+    },
+    "scrapers/tibia-client": {
+      "name": "@tibia100/tibia-client",
       "version": "0.0.0",
       "devDependencies": {
         "@types/bun": "^1.3.13",
         "typescript": "^6.0.3",
       },
     },
-    "scrapers/subareas": {
-      "name": "@tibia100/subareas",
+    "scrapers/tibia-draptor": {
+      "name": "@tibia100/tibia-draptor",
       "version": "0.0.0",
       "dependencies": {
-        "@tibia100/crystal-map": "workspace:*",
-        "@tibia100/game-ids": "workspace:*",
         "@tibia100/tibia-wiki": "workspace:*",
-        "fast-png": "^8.0.0",
       },
       "devDependencies": {
         "@types/bun": "^1.3.13",
@@ -137,8 +155,25 @@
       "name": "@tibia100/tibia-wiki",
       "version": "0.0.0",
       "dependencies": {
+        "@tibia100/data": "workspace:*",
         "@tibia100/shared": "workspace:*",
       },
+      "devDependencies": {
+        "@types/bun": "^1.3.13",
+        "typescript": "^6.0.3",
+      },
+    },
+    "scrapers/tibiadata": {
+      "name": "@tibia100/tibiadata",
+      "version": "0.0.0",
+      "devDependencies": {
+        "@types/bun": "^1.3.13",
+        "typescript": "^6.0.3",
+      },
+    },
+    "scrapers/tibiamaps": {
+      "name": "@tibia100/tibiamaps",
+      "version": "0.0.0",
       "devDependencies": {
         "@types/bun": "^1.3.13",
         "typescript": "^6.0.3",
@@ -386,25 +421,33 @@
 
     "@speed-highlight/core": ["@speed-highlight/core@1.2.24", "", {}, "sha512-qeW2e1l78afw8VhRPfPQ1Gjj+KU5XFQ/OFV5ti6eTa9bruO7mJyZtA4vw0ofqmA3tKCkROE9xLk3VZoeRc98nw=="],
 
-    "@tibia100/bazaar-data": ["@tibia100/bazaar-data@workspace:packages/bazaar-data"],
+    "@tibia100/crystal-server": ["@tibia100/crystal-server@workspace:scrapers/crystal-server"],
 
-    "@tibia100/crystal-map": ["@tibia100/crystal-map@workspace:scrapers/crystal-map"],
-
-    "@tibia100/game-ids": ["@tibia100/game-ids@workspace:scrapers/game-ids"],
+    "@tibia100/data": ["@tibia100/data@workspace:data"],
 
     "@tibia100/kill-stats": ["@tibia100/kill-stats@workspace:scrapers/kill-stats"],
 
     "@tibia100/observer-proxy": ["@tibia100/observer-proxy@workspace:apps/observer-proxy"],
 
-    "@tibia100/server-save": ["@tibia100/server-save@workspace:scrapers/server-save"],
-
     "@tibia100/shared": ["@tibia100/shared@workspace:packages/shared"],
 
-    "@tibia100/subareas": ["@tibia100/subareas@workspace:scrapers/subareas"],
+    "@tibia100/site-data": ["@tibia100/site-data@workspace:packages/site-data"],
+
+    "@tibia100/subareas": ["@tibia100/subareas@workspace:packages/subareas"],
+
+    "@tibia100/tibia-bazaar": ["@tibia100/tibia-bazaar@workspace:scrapers/tibia-bazaar"],
+
+    "@tibia100/tibia-client": ["@tibia100/tibia-client@workspace:scrapers/tibia-client"],
+
+    "@tibia100/tibia-draptor": ["@tibia100/tibia-draptor@workspace:scrapers/tibia-draptor"],
 
     "@tibia100/tibia-observer": ["@tibia100/tibia-observer@workspace:packages/tibia-observer"],
 
     "@tibia100/tibia-wiki": ["@tibia100/tibia-wiki@workspace:scrapers/tibia-wiki"],
+
+    "@tibia100/tibiadata": ["@tibia100/tibiadata@workspace:scrapers/tibiadata"],
+
+    "@tibia100/tibiamaps": ["@tibia100/tibiamaps@workspace:scrapers/tibiamaps"],
 
     "@tibia100/web": ["@tibia100/web@workspace:apps/web"],
 
@@ -650,7 +693,7 @@
 
     "typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
-    "undici": ["undici@7.25.0", "", {}, "sha512-xXnp4kTyor2Zq+J1FfPI6Eq3ew5h6Vl0F/8d9XU5zZQf1tX9s2Su1/3PiMmUANFULpmksxkClamIZcaUqryHsQ=="],
+    "undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
 
     "undici-types": ["undici-types@6.21.0", "", {}, "sha512-iwDZqg0QAGrg9Rav5H4n0M64c3mkR59cJ6wQp+7C4nI0gsmExaedaYLNO44eT4AtBBwjbTiGPMlt2Md0T9H9JQ=="],
 
@@ -688,8 +731,6 @@
 
     "@babel/generator/@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
 
-    "@cloudflare/workers-utils/undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
-
     "@jridgewell/gen-mapping/@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 
     "@jridgewell/gen-mapping/@jridgewell/trace-mapping": ["@jridgewell/trace-mapping@0.3.31", "", { "dependencies": { "@jridgewell/resolve-uri": "^3.1.0", "@jridgewell/sourcemap-codec": "^1.4.14" } }, "sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw=="],
@@ -702,19 +743,17 @@
 
     "bun-types/undici-types": ["undici-types@7.19.2", "", {}, "sha512-qYVnV5OEm2AW8cJMCpdV20CDyaN3g0AjDlOGf1OW4iaDEx8MwdtChUp4zu4H0VP3nDRF/8RKWH+IPp9uW0YGZg=="],
 
+    "cheerio/undici": ["undici@7.25.0", "", {}, "sha512-xXnp4kTyor2Zq+J1FfPI6Eq3ew5h6Vl0F/8d9XU5zZQf1tX9s2Su1/3PiMmUANFULpmksxkClamIZcaUqryHsQ=="],
+
     "cloudflare/@types/node": ["@types/node@18.19.130", "", { "dependencies": { "undici-types": "~5.26.4" } }, "sha512-GRaXQx6jGfL8sKfaIDD6OupbIHBr9jv7Jnaml9tB7l4v068PAOXqfcujMMo5PhbIs6ggR1XODELqahT2R8v0fg=="],
 
     "htmlparser2/entities": ["entities@7.0.1", "", {}, "sha512-TWrgLOFUQTH994YUyl1yT4uyavY5nNB5muff+RtWaqNVCAK408b5ZnnbNAUEWLTCpum9w6arT70i1XdQ4UeOPA=="],
-
-    "miniflare/undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
 
     "parse5/entities": ["entities@6.0.1", "", {}, "sha512-aN97NXWF6AWBTahfVOIrB/NShkzi5H7F9r1s9mD3cDj4Ko5f2qhhVoYMibXF7GlLveb/D2ioWay8lxI97Ven3g=="],
 
     "sharp/semver": ["semver@7.8.6", "", { "bin": { "semver": "bin/semver.js" } }, "sha512-9lpSSU4Mly3mrtruwLs1eLK6+gzbzqeBFwRNjIjE+9LuDpWdYctrQlQ3ej1Ilgi7gknpsTRnPoLP8DpCHqHIJw=="],
 
     "vite/esbuild": ["esbuild@0.27.7", "", { "optionalDependencies": { "@esbuild/aix-ppc64": "0.27.7", "@esbuild/android-arm": "0.27.7", "@esbuild/android-arm64": "0.27.7", "@esbuild/android-x64": "0.27.7", "@esbuild/darwin-arm64": "0.27.7", "@esbuild/darwin-x64": "0.27.7", "@esbuild/freebsd-arm64": "0.27.7", "@esbuild/freebsd-x64": "0.27.7", "@esbuild/linux-arm": "0.27.7", "@esbuild/linux-arm64": "0.27.7", "@esbuild/linux-ia32": "0.27.7", "@esbuild/linux-loong64": "0.27.7", "@esbuild/linux-mips64el": "0.27.7", "@esbuild/linux-ppc64": "0.27.7", "@esbuild/linux-riscv64": "0.27.7", "@esbuild/linux-s390x": "0.27.7", "@esbuild/linux-x64": "0.27.7", "@esbuild/netbsd-arm64": "0.27.7", "@esbuild/netbsd-x64": "0.27.7", "@esbuild/openbsd-arm64": "0.27.7", "@esbuild/openbsd-x64": "0.27.7", "@esbuild/openharmony-arm64": "0.27.7", "@esbuild/sunos-x64": "0.27.7", "@esbuild/win32-arm64": "0.27.7", "@esbuild/win32-ia32": "0.27.7", "@esbuild/win32-x64": "0.27.7" }, "bin": { "esbuild": "bin/esbuild" } }, "sha512-IxpibTjyVnmrIQo5aqNpCgoACA/dTKLTlhMHihVHhdkxKyPO1uBBthumT0rdHmcsk9uMonIWS0m4FljWzILh3w=="],
-
-    "wrangler/undici": ["undici@7.30.2", "", {}, "sha512-mLyPQnHwUxaM/rideoK/+KL8DaAJLRl4aBCfmX444aCSLnIaomqPLtNRe2jdCYcsk5wZzXrDIQC8ZeYNRAYyIA=="],
 
     "@babel/generator/@jridgewell/trace-mapping/@jridgewell/sourcemap-codec": ["@jridgewell/sourcemap-codec@1.5.5", "", {}, "sha512-cYQ9310grqxueWbl+WuIUIaiUaDcj7WOq5fVhEljNVgRfOUhY9fy2zTvfoqWsnebh8Sl70VScFbICvJnLKB0Og=="],
 

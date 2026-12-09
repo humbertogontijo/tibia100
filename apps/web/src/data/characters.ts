@@ -1,7 +1,7 @@
 /**
  * Characters live only in this browser (localStorage). In memory, one record per character where
  * every category is a list of canonical catalog keys (see the data pipeline's `canon.ts`). Stored
- * and exported as character files (`characterFile.ts`: Tibia Draptor's layout, game ids).
+ * and exported as character files (`characterFile.ts`, with game ids).
  */
 import { useSyncExternalStore } from 'react'
 import { isCreatureMetric, METRICS, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
@@ -89,14 +89,14 @@ export type Character = {
    * from before this existed have no stamp (see `addedAt` for the fallback).
    */
   added?: Partial<Record<Metric, Record<string, number>>>
-  /** Bestiary / bosstiary key → kill count, when a file said (Tibia Draptor tracks kills). */
+  /** Bestiary / bosstiary key → kill count, when a file said. */
   kills?: Partial<Record<CreatureMetric, Record<string, number>>>
-  /** Notes from Tibia Draptor, by `metric:key` (quests only so far). */
+  /** Notes, by `metric:key` (quests only so far). */
   notes?: Record<string, string>
   /** Character-file entries we can't place (not in the catalog), by file section; written back as
    * they came. */
   foreign?: Record<string, ForeignEntry[]>
-  /** Fields of placed entries that we don't use (a boss's Draptor `stage`, an Animus Mastery's
+  /** Fields of placed entries that we don't use (a boss's `stage`, an Animus Mastery's
    * `soul_cores`…), by file section then key; written back as they came. */
   extra?: Record<string, Record<string, ForeignEntry>>
   createdAt: string

@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { CharacterCard } from '../components/CharacterBits'
+import { ReceiveBrowserDialog, SendBrowserDialog } from '../components/BrowserTransfer'
 import { ExportCharacterDialog, ImportCharacterDialog } from '../components/CharacterTransfer'
 import { IconDownload, IconExport, IconPlus } from '../components/icons'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -21,7 +22,9 @@ export function AccountPage() {
   const status = useObserverStatus()
   const mine = characters.filter((c) => c.source.kind !== 'shared')
   const t = useT()
-  const [dialog, setDialog] = useState<'import' | 'export' | null>(null)
+  const [dialog, setDialog] = useState<'import' | 'export' | 'sendBrowser' | 'receiveBrowser' | null>(null)
+  const hasObserver = status === 'linked'
+  const canSendBrowser = characters.length > 0 || hasObserver
 
   return (
     <div>
@@ -71,6 +74,39 @@ export function AccountPage() {
         </h2>
         {status !== 'linked' && status !== 'loading' && <ObserverPromo compact />}
         <ObserverApp send={observerSend} listen={onObserverChange} />
+      </section>
+
+      <section className="home-section stack gap-12" aria-labelledby="account-browser">
+        <div className="row between wrap gap-8">
+          <div>
+            <h2 id="account-browser" className="section-title">
+              {t('browserTransfer.title')}
+            </h2>
+            <p className="muted" style={{ marginTop: 4 }}>
+              {t('browserTransfer.sub')}
+            </p>
+          </div>
+          <div className="row gap-8 wrap">
+            <button
+              type="button"
+              className="btn btn-sm"
+              disabled={!canSendBrowser}
+              onClick={() => setDialog('sendBrowser')}
+            >
+              <IconExport /> {t('browserTransfer.sendBtn')}
+            </button>
+            <button type="button" className="btn btn-sm" onClick={() => setDialog('receiveBrowser')}>
+              <IconDownload /> {t('browserTransfer.receiveBtn')}
+            </button>
+          </div>
+        </div>
+        <SendBrowserDialog
+          open={dialog === 'sendBrowser'}
+          onClose={() => setDialog(null)}
+          characterCount={characters.length}
+          hasObserver={hasObserver}
+        />
+        <ReceiveBrowserDialog open={dialog === 'receiveBrowser'} onClose={() => setDialog(null)} />
       </section>
     </div>
   )

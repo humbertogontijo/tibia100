@@ -8,12 +8,6 @@ dist
 __pycache__/
 *.py[cod]
 
-# Wiki generated sources (track only v1 .ts)
-scrapers/tibia-wiki/generated/*
-!scrapers/tibia-wiki/generated/v1/
-scrapers/tibia-wiki/generated/v1/*
-!scrapers/tibia-wiki/generated/v1/*.ts
-
 # Baked into apps/web/public at Pages build / local copy
 apps/web/public/data/**
 !apps/web/public/data/.gitignore
@@ -23,7 +17,7 @@ apps/web/public/data/**
 .env
 # Kill statistics clone (scrapers/kill-stats build)
 scrapers/kill-stats/.cache/
-# TibiaMaps floor images (scrapers/subareas)
-scrapers/subareas/.cache/
-# Crystal Server sparse checkout (scrapers/crystal-map)
-scrapers/crystal-map/.cache/
+# TibiaMaps floor images cache (packages/subareas)
+packages/subareas/.cache/
+# Crystal Server sparse checkout (scrapers/crystal-server)
+scrapers/crystal-server/.cache/

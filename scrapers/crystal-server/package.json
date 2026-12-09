@@ -1,0 +1,24 @@
+{
+  "name": "@tibia100/crystal-server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/types.ts"
+  },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "crystal": "bun run scripts/crystal.ts",
+    "npcs": "bun run scripts/npcs.ts",
+    "spawns": "bun run scripts/spawns.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@tibia100/data": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "typescript": "^6.0.3"
+  }
+}

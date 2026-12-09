@@ -23,7 +23,7 @@ import {
   SITE_DATA_INPUTS,
   siteDataFingerprint,
   waitUntilUnlocked,
-} from '../../packages/bazaar-data/src/site/lock.ts'
+} from '../../packages/site-data/src/site/lock.ts'
 
 const DEBOUNCE_MS = 5_000
 const LOCK_POLL_MS = 2_000

@@ -8,7 +8,7 @@ icons, cursors, tutorial art), about a thousand files under paths like `images/i
 appearances and sprite sheets (see `outfit-sprites.py`).
 
   scripts/cip-rcc-keep.txt        what we keep: one RCC path or glob per line (`images/icon-*.png`)
-  public/cip/rcc/<rcc path>       each kept file, byte for byte, at its RCC path
+  public/<rcc path>               each kept file, byte for byte, at its RCC path
   scripts/generated/cip-rcc.json  client version, RCC hash, and a hash per kept file
 
 To use another file, add its path (or a glob) to the keep list and rerun. After a client update,
@@ -32,7 +32,7 @@ from pathlib import Path
 
 WEB = Path(__file__).resolve().parent.parent
 KEEP = WEB / "scripts/cip-rcc-keep.txt"
-DEST = WEB / "public/cip/rcc"
+DEST = WEB / "public"
 MANIFEST = WEB / "scripts/generated/cip-rcc.json"
 
 FLAG_ZLIB, FLAG_DIR, FLAG_ZSTD = 1, 2, 4

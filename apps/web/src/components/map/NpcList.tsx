@@ -14,7 +14,8 @@ import { useListView } from '../useListView'
 import { useT } from '../../i18n'
 
 type Sort = 'npcs' | 'name'
-const LOOKS = 6
+/** Looks shown on a row before "+n": one line of 64px looks in the side panel. */
+const LOOKS = 3
 
 type Option = ComboOption & ({ kind: 'npc'; npc: number; look?: number[] } | { kind: 'subarea'; sub: number })
 

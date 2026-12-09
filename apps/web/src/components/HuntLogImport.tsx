@@ -45,7 +45,7 @@ export function HuntLogImport({
       <section className="scan-step">
         <p className="muted">{t('hunt.intro')}</p>
         <textarea
-          className="textarea mono-paste"
+          className="textarea code"
           rows={6}
           value={text}
           placeholder={t('hunt.placeholder')}
@@ -55,11 +55,11 @@ export function HuntLogImport({
             setUnpicked(new Set())
           }}
         />
-        {parsed && !parsed.ok && <p className="small error-text">{parsed.error === 'noSession' ? t('hunt.noSession') : t('hunt.noKills')}</p>}
+        {parsed && !parsed.ok && <p className="small text-danger">{parsed.error === 'noSession' ? t('hunt.noSession') : t('hunt.noKills')}</p>}
         {session && (
           <p className="small muted">
             {t('hunt.session', { from: session.from, to: session.to })}
-            {seen && <b className="error-text"> · {t('hunt.seen')}</b>}
+            {seen && <b className="text-danger"> · {t('hunt.seen')}</b>}
           </p>
         )}
       </section>
@@ -87,7 +87,7 @@ export function HuntLogImport({
                     </td>
                     <td>
                       {nameOf(g)}
-                      {g.metric === 'bosstiary' && <span className="scan-badges"><span className="scan-badge">{t('scan.boss')}</span></span>}
+                      {g.metric === 'bosstiary' && <span className="scan-badges"><span className="tag tag-outline">{t('scan.boss')}</span></span>}
                     </td>
                     <td className="small num">{fmt(g.count)}</td>
                     <td className="small">

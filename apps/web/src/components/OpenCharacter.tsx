@@ -1,10 +1,10 @@
 /**
  * Ways into the selected character (see `setActiveCharacter`): links that select one and open its
- * page, and the old addresses that named a character in the URL.
+ * page.
  */
-import { useEffect, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { getCharacter, setActiveCharacter } from '../data/characters'
+import type { ReactNode } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { setActiveCharacter } from '../data/characters'
 
 /** The character page: it shows the selected character. */
 export const CHARACTER_PATH = '/character'
@@ -38,36 +38,4 @@ export function CharacterLink({
       {children}
     </Link>
   )
-}
-
-/**
- * Old addresses with the character in them (`/c/:id`, `/c/:id/today`): select it, if saved here,
- * then go to `to` with the rest of the query.
- */
-export function SelectCharacterRedirect({ to }: { to: string }) {
-  const { id } = useParams()
-  const { search } = useLocation()
-  const found = id ? getCharacter(id) : undefined
-  useEffect(() => {
-    if (found) setActiveCharacter(found.id)
-  }, [found])
-  return <Navigate to={`${to}${search}`} replace />
-}
-
-/**
- * Pages whose links used to carry the character (`?char=`, `?ch=`): a saved one named there becomes
- * the selected character, and the parameter leaves the address.
- */
-export function useAdoptCharacterParam(...names: string[]) {
-  const [params, setParams] = useSearchParams()
-  const named = names.find((n) => params.has(n))
-  useEffect(() => {
-    if (!named) return
-    const id = params.get(named) ?? ''
-    if (id && getCharacter(id)) setActiveCharacter(id)
-    const next = new URLSearchParams(params)
-    for (const n of names) next.delete(n)
-    setParams(next, { replace: true })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [named])
 }

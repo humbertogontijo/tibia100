@@ -251,7 +251,7 @@ export function AddCharacterPage() {
       </form>
 
       {lookupDone && (
-        <form className="stack gap-16" style={{ marginTop: 20 }} onSubmit={create}>
+        <form className="stack gap-16 mt-20" onSubmit={create}>
           {bazaar.state === 'found' && catalog && (
             <SnapshotCard catalog={catalog} match={bazaar.value} checked={useSnapshot} onChange={setUseSnapshot} />
           )}
@@ -259,7 +259,7 @@ export function AddCharacterPage() {
           <div className="card card-pad stack gap-16">
             <div>
               <h2 className="section-title">{t('add.details')}</h2>
-              <p className="muted small" style={{ marginTop: 4 }}>
+              <p className="muted small mt-4">
                 {tibia.state === 'found' || bazaar.state === 'found'
                   ? t('add.filled')
                   : t('add.notFilled')}
@@ -338,7 +338,7 @@ export function AddCharacterPage() {
             </div>
           )}
 
-          <div className="row gap-8" style={{ justifyContent: 'flex-end' }}>
+          <div className="row gap-8 justify-end">
             <Link to="/" className="btn btn-ghost">
               {t('common.cancel')}
             </Link>
@@ -397,10 +397,10 @@ function SnapshotCard({
     <div className="found">
       <div>
         <span className="eyebrow">{t('src.snapshot')}</span>
-        <h2 className="section-title" style={{ marginTop: 4 }}>
+        <h2 className="section-title mt-4">
           {t('add.soldOn', { name: match.name, date: formatDate(match.auctionDate) })}
         </h2>
-        <p className="muted small" style={{ marginTop: 4 }}>
+        <p className="muted small mt-4">
           {t('add.snapText', { level: match.level ?? '', vocation: match.vocation, world: match.world })}{' '}
           {match.auctionId > 0 ? <Link to={auctionPath(match.auctionId)}>{t('add.viewSnap')}</Link> : null}
         </p>

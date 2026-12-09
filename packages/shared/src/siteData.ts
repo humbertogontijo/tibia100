@@ -49,12 +49,12 @@ export type EntryBase = {
   since?: string
   pop?: number
   /** The game's id (achievement id, race id, male look type, mount id, title / quest log id) when
-   * known; `did`: Tibia Draptor's id. See the pipeline's `gameIds.ts`. */
+   * known; `did`: the id from the game-id list the pipeline joins. See the pipeline's `gameIds.ts`. */
   gid?: number
   did?: number
   /**
-   * A free account can get it: Tibia Draptor's flag for achievements, creatures, bosses and mounts,
-   * TibiaWiki's for outfits and quests. Titles have no source, so none is flagged.
+   * A free account can get it: the flag from the game-id list for achievements, creatures, bosses and
+   * mounts, TibiaWiki's for outfits and quests. Titles have no source, so none is flagged.
    */
   free?: true
   /** How to get it, in a line of plain text (mounts and outfits; the others have `spoiler`, `loc`…). */
@@ -182,7 +182,7 @@ export type QuestLineEntry = {
   /** Its quests' keys, in name order. */
   quests: string[]
 }
-/** A quest, always inside a quest line (`line`: its key). Draptor's list; `did`: Draptor's id. */
+/** A quest, always inside a quest line (`line`: its key). From the game-id list; `did`: its id. */
 export type SubquestEntry = { key: string; name: string; line: string; did: number }
 /** A yearly event (TibiaWiki) and the catalog keys the wiki ties to it. */
 export type EventEntry = {
@@ -367,17 +367,17 @@ export type CreaturesFile = Record<string, CreatureStats>
 
 /** `[x, y, z, count]`: `count` spawns in the `cell`-wide square whose top-left tile is x, y. */
 export type SpawnSquare = [number, number, number, number]
-/** `spawns.json`: where each creature spawns (Crystal Server's world map, counted per `cell`-sized
+/** `spawns.json`: where each creature spawns (world map spawns counted per `cell`-sized
  * square), by catalog key. */
 export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]> }
 
-// ---- boss-chances.json ---------------------------------------------------------------------------
+// ---- spawn-chances.json ---------------------------------------------------------------------------
 
 /**
  * How a boss that spawns in the world respawns, from the days between its kills on every world
  * over a year of kill statistics (`@tibia100/kill-stats`).
  */
-export type BossRespawn = {
+export type SpawnRespawn = {
   /** Gaps between kills observed. */
   n: number
   /** Days between kills: 5th, 50th and 95th percentile. */
@@ -388,13 +388,21 @@ export type BossRespawn = {
   tail: number
 }
 
-/** `boss-chances.json`: world-spawning bosses by bosstiary key, and when each world last killed them. */
-export type BossChancesFile = {
+/**
+ * `spawn-chances.json`: world-spawning creatures by catalog key (bosstiary, or bestiary for a rare
+ * creature the wiki doesn't list as a boss; the kill statistics' own name when the wiki has none),
+ * and when each world last killed them.
+ */
+export type SpawnChancesFile = {
   source: string
   /** The last kill-statistics day read. */
   asOf: string
-  bosses: Record<string, BossRespawn>
-  /** World → bosstiary key → days before `asOf` of its last kill there (absent: none in a year). */
+  creatures: Record<string, SpawnRespawn>
+  /** Catalog key → the name to show. */
+  names: Record<string, string>
+  /** Kill-statistics race name → catalog key (the Worker records kills by race name). */
+  races: Record<string, string>
+  /** World → catalog key → days before `asOf` of its last kill there (absent: none in a year). */
   lastKill: Record<string, Record<string, number>>
 }
 
@@ -423,13 +431,13 @@ export type MapSubarea = {
   /** Its walkable tiles on every floor, as `scrapers/subareas` estimates them; null when nothing
    * places it. */
   size: { tiles: number; basis: SubareaBasis } | null
-  /** Catalog key and spawn count (Crystal Server's spawns standing in the subarea as
-   * `scrapers/subareas` estimates it, any floor), most first; then, with count 0, the creatures
-   * only TibiaWiki's locations put there. The one list of a subarea's creatures. */
+  /** Catalog key and spawn count (world map spawns standing in the subarea, any floor), most
+   * first; then, with count 0, the creatures only TibiaWiki's locations put there. The one list
+   * of a subarea's creatures. */
   creatures: [string, number][]
 }
-/** `[name, x, y, z, subarea id, look]`; `look` is `[look type, head, body, legs, feet, addons]`
- * (Crystal Server's NPC scripts), absent for an NPC it doesn't dress. */
+/** `[name, x, y, z, subarea id, look]`; `look` is `[look type, head, body, legs, feet, addons]`,
+ * absent when an NPC's outfit isn't known. */
 export type MapNpc = [string, number, number, number, number, number[]?]
 /** `areas.json`: the Cyclopedia map's areas, subareas and NPCs (the client's `map.dat`), for the map. */
 /** Where a travelling NPC can stand: Rashid by weekday (`day`, 0 Sunday, from server save to server

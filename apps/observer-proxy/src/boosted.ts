@@ -5,7 +5,7 @@
  * KV keeps the whole history in one key (`boosted:history`, newest last). A day is a few dozen
  * bytes, so years fit well under KV's value limit and the site reads it in one request.
  */
-import { berlinDate, serverSaveAt } from '@tibia100/server-save'
+import { berlinDate, serverSaveAt } from '@tibia100/tibiadata'
 import type { ServerSaveEnv } from './serverSave'
 
 const MIN = 60_000

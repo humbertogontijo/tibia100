@@ -14,7 +14,7 @@ import {
   parseWorldsResponse,
   serverSaveAt,
   type ServerSaveCycle,
-} from '@tibia100/server-save'
+} from '@tibia100/tibiadata'
 
 const MIN = 60_000
 /** Start watching this long before SS. */

@@ -5,6 +5,6 @@ import { fetchGemMods } from '../src/gemMods'
 import { moduleBody } from '../src/generate/writeGeneratedV1'
 
 const mods = await fetchGemMods()
-const path = join(import.meta.dir, '..', 'generated', 'v1', 'gemMods.ts')
+const path = join(import.meta.dir, '..', '..', '..', 'data', 'tibia-wiki', 'v1', 'gemMods.ts')
 await writeFile(path, moduleBody(mods))
 console.log(`gemMods.ts: ${mods.length} mods`)

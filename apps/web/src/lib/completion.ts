@@ -2,8 +2,8 @@
  * The character's road to 100%: the completion score (rules in `@tibia100/shared/completion`)
  * worked out from what the character has (the planner is `planner.ts`, title proofs `titles.ts`).
  *
- * The score counts finished entries in nine categories, the way Tibia Draptor does, and averages
- * them with equal weight; the headline uses Draptor's rounding so both sites agree. The game's
+ * The score counts finished entries in nine categories and averages them with equal weight; the
+ * headline rounds each category to a whole percent first. The game's
  * points (charm, boss, achievement) are shown next to the counts. Maxima are counted over the
  * catalog, so they follow game updates. Players can leave categories out (`ScorePart`); the score
  * and the bazaar percentile then cover only the rest. A second score covers only what a free
@@ -20,7 +20,6 @@ import {
   completionRatio,
   creatureCharmPoints,
   creatureEchoPoints,
-  guildstatsRatio,
   partRatio,
   SCORE_PARTS,
   type Axis,
@@ -153,12 +152,10 @@ export type Completion = {
   scoreParts: ScorePart[]
   /** Whether achievements behind a quest reset count (see `maxParts`). */
   resets: boolean
-  /** 0..1: the score as shown, Tibia Draptor's rounding (whole percent / 100). See `completionPercent`. */
+  /** 0..1: the score as shown, rounded per category (whole percent / 100). See `completionPercent`. */
   ratio: number
   /** 0..1: the score unrounded, for ordering. */
   exact: number
-  /** 0..1: GuildStats' "Tibia Completed" formula, for reference (whatever `parts` is). */
-  guildstats: number
   /** The game's points beside the counts: bestiary entries' and Echo Wardens' charm points, boss
    * points, achievement points. */
   points: { charm: Points; echo: Points; boss: Points; achievements: Points }
@@ -250,7 +247,7 @@ function haveParts(catalog: Catalog, c: Character, titles: number, free: boolean
   }
 }
 
-/** The headline as a ratio: Draptor's whole percent, over 100. */
+/** The headline as a ratio: the whole percent, over 100. */
 const shown = (have: CompletionParts, max: CompletionParts, parts: PartKey[]) => completionPercent(have, max, parts) / 100
 
 export function completionOf(
@@ -321,11 +318,6 @@ export function completionOf(
     resets,
     ratio: shown(have, max, counted),
     exact: completionRatio(have, max, counted),
-    // GuildStats counts every charm point, Echo Wardens included, whatever the player counts.
-    guildstats: guildstatsRatio(
-      { charm: entryPoints + echoPoints, boss: bossPoints, achievements: achievementPoints, titles },
-      { charm: maxPoints.charm + maxPoints.echo, boss: maxPoints.boss, achievements: maxPoints.achievements, titles: catalog.title.length },
-    ),
     points: {
       charm: { have: entryPoints, max: maxPoints.charm },
       echo: { have: echoPoints, max: maxPoints.echo },
@@ -429,7 +421,7 @@ export function tileCounted(c: Completion, k: PartKey): boolean {
   return k === 'charm' ? AXIS_PARTS.bestiary.some((p) => c.parts.includes(p)) : c.parts.includes(k)
 }
 
-/** "47%": the score as shown (Draptor's whole percent; see `completionPercent`). */
+/** "47%": the score as shown (a whole percent; see `completionPercent`). */
 export function formatCompletion(ratio: number): string {
   return `${fmt(Math.round(ratio * 100))}%`
 }

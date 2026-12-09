@@ -2,14 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import type { Catalog } from './catalog'
 import { testCatalog } from './catalog.fixtures'
 import type { Character } from './characters'
-import {
-  characterFileName,
-  fromCharacterFile,
-  mergeFileData,
-  nameFromCharacterFileName,
-  toCharacterFile,
-  type CharacterFile,
-} from './characterFile'
+import { characterFileName, fromCharacterFile, toCharacterFile, type CharacterFile } from './characterFile'
 
 function catalog(): Catalog {
   const raw = {
@@ -48,36 +41,34 @@ function catalog(): Catalog {
   return testCatalog(raw)
 }
 
-/** Shaped like Tibia Draptor's own export: its ids, no `key`, kills instead of steps. */
-const draptorFile: CharacterFile = {
+/** A file in the game's ids, as another export of ours would write it. */
+const gameFile: CharacterFile = {
   version: 1,
   exported_at: '2026-12-07T17:50:39-06:00',
+  ids: 'game',
   sections: {
     achievements: [{ id: 2, name: 'Chorister' }, { id: 99999, name: 'Not Real' }],
     bestiary: [
-      { id: 1, name: 'Toad', progress: 100, kills: 500 },
-      { id: 8, name: 'Bog Frog', progress: 40, kills: 100 },
-      { id: 23, name: 'Crustacea Gigantica', progress: 100, kills: 5 },
+      { id: 262, name: 'Toad', progress: 100, kills: 500 },
+      { id: 1, name: 'Bog Frog', progress: 40, kills: 100 },
+      { id: 697, name: 'Crustacea Gigantica', progress: 100, kills: 5 },
     ],
-    echo_wardens: [{ id: 1, name: 'Toad' }],
+    echo_wardens: [{ id: 262, name: 'Toad' }],
     bosstiary: [
-      { id: 1, name: 'Abyssador', progress: 33.33, kills: 20, stage: 0 },
-      { id: 337, name: 'Adlerauge', progress: 100, kills: 300, stage: 0 },
+      { id: 887, name: 'Abyssador', progress: 33.33, kills: 20, stage: 0 },
+      { id: 2000, name: 'Adlerauge', progress: 100, kills: 300, stage: 0 },
     ],
     charms: [{ id: 5, name: 'Curse', stage: 1 }],
-    animus_mastery: [
-      { id: 1, name: 'Toad', stage: 2, soul_cores: 0 },
-      { id: 8, name: 'Bog Frog', stage: 0, soul_cores: 98 },
-    ],
-    mounts: [{ id: 4, name: 'Blue Rolling Barrel' }, { id: 72, name: 'Batcat' }, { id: 81, name: 'Bogwurm' }],
-    outfits: [{ id: 20, name: 'Deepling', progress: 3, status: 2 }, { id: 54, name: 'Arena Champion', progress: 1, status: 1 }],
+    animus_mastery: [{ id: 262, name: 'Toad', stage: 2, soul_cores: 0 }],
+    mounts: [{ id: 156, name: 'Blue Rolling Barrel' }, { id: 77, name: 'Batcat' }, { id: 81, name: 'Bogwurm' }],
+    outfits: [{ id: 463, name: 'Deepling', progress: 3, status: 2 }],
     quests: [
-      { id: 1, name: "A Father's Burden", stage: 1, note: 'x' },
-      { id: 228, name: '20 Years a Cook', stage: 2, note: 'done' },
+      { id: 47, name: "A Father's Burden", stage: 1, note: 'x' },
+      { id: 175, name: '20 Years a Cook', stage: 2, note: 'done' },
       { id: 8, name: "Arito's Task", stage: 1, note: null },
       { id: 3, name: 'Adorned UH Rune', stage: 0, note: null },
     ],
-    titles: [{ id: 83, name: 'Aeternal' }],
+    titles: [{ id: 82, name: 'Aeternal' }],
   },
 }
 
@@ -92,8 +83,8 @@ function character(): Character {
 describe('character files', () => {
   const cat = catalog()
 
-  test('reads a Draptor file by Draptor id', () => {
-    const { data, unmatched, matched } = fromCharacterFile(draptorFile, cat)
+  test('reads a file by its game ids', () => {
+    const { data, unmatched, matched } = fromCharacterFile(gameFile, cat)
     expect(data.achievement).toEqual(['2'])
     expect(data.bestiary).toEqual(['toad', 'bogfrog', 'crustaceagigantica'])
     // Easy 500 → completed; Trivial 100 → past the second threshold; very rare 5 → completed.
@@ -109,7 +100,6 @@ describe('character files', () => {
     expect(data.mount).toEqual(['1257'])
     expect(data.storeMount).toEqual(['728'])
     expect(data.outfit).toEqual({ deepling: 3 })
-    expect(data.storeOutfit).toEqual({ arena_champion: 1 })
     expect(data.charms).toEqual({ curse: 1 })
     expect(data.title).toEqual(['aeternal'])
     expect(data.echo).toEqual(['toad'])
@@ -119,17 +109,30 @@ describe('character files', () => {
       { section: 'mounts', name: 'Bogwurm' },
       { section: 'quests', name: 'Adorned UH Rune' },
     ])
-    expect(matched).toBe(17)
+    expect(matched).toBe(16)
     // Kept as they came: what we can't place, the animus not unlocked.
     expect(data.foreign.mounts).toEqual([{ id: 81, name: 'Bogwurm' }])
     expect(data.foreign.quests).toEqual([{ id: 3, name: 'Adorned UH Rune', stage: 0, note: null }])
-    expect(data.foreign.animus_mastery).toHaveLength(1)
-    expect(data.foreign.charms).toBeUndefined()
   })
 
   test('our file round-trips, with game ids, and reads back without the catalog', () => {
-    const c = mergeFileData(character(), fromCharacterFile(draptorFile, cat).data)
-    c.showcase = ['achievement:2']
+    const c: Character = {
+      ...character(),
+      achievement: ['2'],
+      bestiary: ['toad'],
+      steps: { bestiary: { toad: 4 } },
+      kills: { bestiary: { toad: 500 } },
+      quest: ['20_years_a_cook'],
+      questActive: ['a_fathers_burden'],
+      mount: ['1257'],
+      storeMount: ['728'],
+      outfit: { deepling: 3 },
+      storeOutfit: { arena_champion: 1 },
+      charms: { curse: 1 },
+      title: ['aeternal'],
+      notes: { 'quest:20_years_a_cook': 'done' },
+      showcase: ['achievement:2'],
+    }
     const file = toCharacterFile(c, cat)
     expect(file.ids).toBe('game')
     expect(file.name).toBe('Zero Curse')
@@ -138,15 +141,9 @@ describe('character files', () => {
     expect(file.sections.mounts).toEqual([
       { id: 156, name: 'Blue Rolling Barrel', key: '1257' },
       { id: 77, name: 'Batcat', key: '728', store: true },
-      { id: 81, name: 'Bogwurm' },
     ])
     expect(file.sections.charms).toEqual([{ id: 5, name: 'Curse', key: 'curse', stage: 1 }])
     expect(file.sections.quest_lines!.map((q) => [q.id, q.key, q.stage])).toEqual([[175, '20_years_a_cook', 2], [47, 'a_fathers_burden', 1]])
-    // Quests have no game id; their quest line's goes with them.
-    expect(file.sections.quests).toEqual([
-      { id: null, name: "Arito's Task", key: 'aritos_task', stage: 1, note: null, line: 25 },
-      { id: 3, name: 'Adorned UH Rune', stage: 0, note: null },
-    ])
 
     const back = fromCharacterFile(JSON.parse(JSON.stringify(file)), null)
     expect(back.details.showcase).toEqual(['achievement:2'])
@@ -158,60 +155,38 @@ describe('character files', () => {
     expect(back.data.storeOutfit).toEqual({ arena_champion: 1 })
     expect(back.data.charms).toEqual({ curse: 1 })
     expect(back.data.questActive).toEqual(['a_fathers_burden'])
-    expect(back.data.subquest).toEqual({ aritos_task: 1 })
-    expect(back.data.foreign).toEqual(c.foreign!)
+    expect(back.data.quest).toEqual(['20_years_a_cook'])
+    expect(back.data.notes).toEqual({ 'quest:20_years_a_cook': 'done' })
   })
 
-  test('a Draptor export uses its ids and leaves out what it has none for', () => {
+  test('our export uses the game ids, and null where a game id is not known', () => {
     const c = { ...character(), title: ['aeternal', 'adeptenhancer'], bestiary: ['toad'], steps: { bestiary: { toad: 3 } } }
-    const file = toCharacterFile(c, cat, 'draptor')
-    expect(file.sections.titles!.map((t) => t.id)).toEqual([83, 97])
+    const file = toCharacterFile(c, cat)
+    expect(file.sections.titles!.map((t) => t.id)).toEqual([82, null])
     // Step 3 of an Easy creature: at least 250 kills, half way.
-    expect(file.sections.bestiary).toEqual([{ id: 1, name: 'Toad', key: 'toad', step: 3, kills: 250, progress: 50 }])
-    expect(toCharacterFile(c, cat, 'game').sections.titles!.map((t) => t.id)).toEqual([82, null])
+    expect(file.sections.bestiary).toEqual([{ id: 262, name: 'Toad', key: 'toad', step: 3, kills: 250, progress: 50 }])
   })
 
-  test('a Draptor export writes quests only: a tracked line that is one quest goes as that quest', () => {
-    const c = {
-      ...character(),
-      quest: ['20_years_a_cook'],
-      questActive: ['a_fathers_burden'],
-      subquest: { hidden_threats: 2 },
-      notes: { 'quest:a_fathers_burden': 'x' },
-    }
-    const file = toCharacterFile(c, cat, 'draptor')
-    expect(file.sections.quest_lines).toBeUndefined()
-    expect(file.sections.quests).toEqual([
-      { id: 65, name: 'Hidden Threats', key: 'hidden_threats', stage: 2, note: null },
-      { id: 228, name: '20 Years a Cook', key: '20_years_a_cook', stage: 2, note: null },
-      { id: 1, name: "A Father's Burden", key: 'a_fathers_burden', stage: 1, note: 'x' },
-    ])
-    // And reads back the same.
-    const back = fromCharacterFile(JSON.parse(JSON.stringify(file)), cat).data
-    expect([back.quest, back.questActive, back.subquest]).toEqual([['20_years_a_cook'], ['a_fathers_burden'], { hidden_threats: 2 }])
+  test('a file names its entries by key before the catalog loads, and keeps what it cannot place', () => {
+    const c = { ...character(), bosstiary: ['abyssador'], animus: ['toad'] }
+    const file = toCharacterFile(c, cat)
+    expect(file.sections.bosstiary).toEqual([{ id: 887, name: 'Abyssador', key: 'abyssador' }])
+    expect(file.sections.animus_mastery).toEqual([{ id: 262, name: 'Toad', key: 'toad', stage: 2 }])
+    const back = fromCharacterFile(JSON.parse(JSON.stringify(file)), null).data
+    expect(back.bosstiary).toEqual(['abyssador'])
+    expect(back.animus).toEqual(['toad'])
   })
 
-  test("a Draptor export carries every field Draptor's replace import requires", () => {
-    // A boss and a creature with no step known, and an Animus Mastery: nothing to say about kills,
-    // stage or Soul Cores, but Draptor skips the row (and refuses the import) when one is missing.
-    const c = { ...character(), bestiary: ['bogfrog'], bosstiary: ['abyssador'], animus: ['toad'] }
-    const file = toCharacterFile(c, cat, 'draptor')
-    expect(file.sections.bestiary).toEqual([{ id: 8, name: 'Bog Frog', key: 'bogfrog', kills: 1, progress: 0 }])
-    expect(file.sections.bosstiary).toEqual([{ id: 1, name: 'Abyssador', key: 'abyssador', kills: 1, progress: 0, stage: 0 }])
-    expect(file.sections.animus_mastery).toEqual([{ id: 1, name: 'Toad', key: 'toad', stage: 2, soul_cores: 0 }])
-    // Our own file says only what we know.
-    expect(toCharacterFile(c, cat, 'game').sections.bosstiary).toEqual([{ id: 887, name: 'Abyssador', key: 'abyssador' }])
-  })
-
-  test("fields we don't use survive the trip back to Draptor", () => {
+  test("fields we don't use survive the trip through our file", () => {
     const theirs: CharacterFile = {
       version: 1,
       exported_at: '2026-12-07T17:50:39-06:00',
+      ids: 'game',
       sections: {
-        bosstiary: [{ id: 1, name: 'Abyssador', progress: 33.33, kills: 20, stage: 1 }],
+        bosstiary: [{ id: 887, name: 'Abyssador', progress: 33.33, kills: 20, stage: 1 }],
         animus_mastery: [
-          { id: 1, name: 'Toad', stage: 2, soul_cores: 99 },
-          { id: 8, name: 'Bog Frog', stage: 1, soul_cores: 3 },
+          { id: 262, name: 'Toad', stage: 2, soul_cores: 99 },
+          { id: 1, name: 'Bog Frog', stage: 1, soul_cores: 3 },
         ],
       },
     }
@@ -220,9 +195,9 @@ describe('character files', () => {
       bosstiary: { abyssador: { stage: 1 } },
       animus_mastery: { toad: { soul_cores: 99 }, bogfrog: { stage: 1, soul_cores: 3 } },
     })
-    const c = mergeFileData(character(), data)
+    const c: Character = { ...character(), ...data }
     const strip = (rows: unknown[] | undefined) => rows?.map((r) => { const { key: _k, step: _s, ...rest } = r as Record<string, unknown>; return rest })
-    const out = toCharacterFile(c, cat, 'draptor')
+    const out = toCharacterFile(c, cat)
     expect(strip(out.sections.bosstiary)).toEqual(theirs.sections.bosstiary!)
     expect(strip(out.sections.animus_mastery)).toEqual(theirs.sections.animus_mastery!)
     // And through our own stored file.
@@ -231,26 +206,22 @@ describe('character files', () => {
   })
 
   test('file names', () => {
-    expect(nameFromCharacterFileName('Zero_Curse_2026-12-07_204852598_CharacterData.json')).toBe('Zero Curse')
-    expect(nameFromCharacterFileName('Zero_Curse_2026-12-07_204852598_CharacterData (1).json')).toBe('Zero Curse')
-    expect(nameFromCharacterFileName('backup.json')).toBeNull()
     expect(characterFileName('Zero Curse', new Date(2026, 11, 7, 20, 48, 52, 598))).toBe('Zero_Curse_2026-12-07_204852598_CharacterData.json')
   })
 })
 
 describe('sections we do not know', () => {
-  test("are kept whole and written back (a section Draptor adds later isn't lost)", () => {
+  test('are kept whole and written back, so a newer file loses nothing', () => {
     const file: CharacterFile = {
       version: 1,
       exported_at: '2026-12-07T17:50:39-06:00',
+      ids: 'game',
       sections: { achievements: [{ id: 2, name: 'Chorister' }], weapon_proficiency: [{ id: 9, name: 'Sword', level: 3 }] } as CharacterFile['sections'],
     }
     const { data } = fromCharacterFile(file, catalog())
     expect(data.foreign.weapon_proficiency).toEqual([{ id: 9, name: 'Sword', level: 3 }])
-    const c = mergeFileData(character(), data)
-    const out = toCharacterFile(c, catalog(), 'draptor') as unknown as { sections: Record<string, unknown> }
+    const c: Character = { ...character(), ...data }
+    const out = toCharacterFile(c, catalog()) as unknown as { sections: Record<string, unknown> }
     expect(out.sections.weapon_proficiency).toEqual([{ id: 9, name: 'Sword', level: 3 }])
-    // No gem mods: the section is left out of Draptor's file.
-    expect('gem_mods' in out.sections).toBe(false)
   })
 })

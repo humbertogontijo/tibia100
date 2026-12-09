@@ -191,7 +191,7 @@ function Section({
         {hint && <p className="field-hint">{hint}</p>}
         {children}
         {onAdd && (
-          <button type="button" className="btn btn-sm" style={{ alignSelf: 'flex-start' }} onClick={onAdd} disabled={max != null && count >= max}>
+          <button type="button" className="btn btn-sm self-start" onClick={onAdd} disabled={max != null && count >= max}>
             <IconPlus /> {addLabel ?? t('obs.addRule')}
           </button>
         )}
@@ -284,11 +284,11 @@ function RuleCard({
           <b className="grow">{name}</b>
         )}
         {managed ? (
-          <span className="chip" style={{ alignSelf: 'flex-end' }} title={t('obs.managedTitle')}>
+          <span className="chip self-end" title={t('obs.managedTitle')}>
             {t('obs.managed')}
           </span>
         ) : (
-          <button type="button" className="btn btn-sm btn-ghost btn-icon" onClick={onRemove} aria-label={t('obs.removeRule')} style={{ alignSelf: 'flex-end' }}>
+          <button type="button" className="btn btn-sm btn-ghost btn-icon self-end" onClick={onRemove} aria-label={t('obs.removeRule')}>
             <IconTrash />
           </button>
         )}
@@ -336,7 +336,7 @@ function MwcRules({ draft, setDraft, refs, limits, watch }: SectionProps) {
                 required={managed}
                 onChange={(notifications) => set((l) => replaceAt(l, i, { notifications }))}
               />
-              <label className="toggle" style={{ alignSelf: 'flex-end' }}>
+              <label className="toggle self-end">
                 <input
                   type="checkbox"
                   checked={rule.isEnabled}
@@ -570,7 +570,7 @@ function TrainingRules({ draft, setDraft, refs, limits }: SectionProps) {
         </RuleCard>
       ))}
       {free.length > 0 && rules.length < max && (
-        <label className="field" style={{ maxWidth: 320 }}>
+        <label className="field field-md">
           <span className="field-label">{t('obs.addChar')}</span>
           <select
             className="select"

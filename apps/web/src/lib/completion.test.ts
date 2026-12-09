@@ -111,12 +111,10 @@ describe('completion', () => {
       boss: { have: 20, max: 150 },
       achievements: { have: 3, max: 8 },
     })
-    // Tibia Draptor: each category to a whole percent (50, 33, 0, 0, 33, 0, 0, 0, 20), then the
+    // Each category to a whole percent (50, 33, 0, 0, 33, 0, 0, 0, 20), then the
     // average of the nine (15.1) rounded again.
     expect(r.ratio).toBe(0.15)
     expect(r.exact).toBeCloseTo((1 / 2 + 1 / 3 + 1 / 3 + 1 / 5) / 9, 9)
-    // GuildStats: (charm + boss + achievement points × 10 + titles × 100) ÷ the same maxima.
-    expect(r.guildstats).toBeCloseTo((6 + 20 + 30 + 100) / (82 + 150 + 80 + 500), 6)
     // Echo Wardens left out on both sides: 12.9% beats the empty sample, 10.4% and 12.5%.
     expect(r.percentile).toBe(75)
   })
@@ -153,10 +151,9 @@ describe('completion', () => {
     const c = character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } }, echo: ['wolf'] })
     const all = completionOf(cat, c)
     expect([all.have.charm, all.max.charm, all.have.echo, all.max.echo]).toEqual([1, 3, 1, 3])
-    // Titles and GuildStats go by every charm point earned, whatever counts.
+    // Titles go by every charm point earned, whatever counts.
     const noEcho = completionOf(cat, c, ['charm'])
     expect(noEcho.charmPoints).toBe(6)
-    expect(noEcho.guildstats).toBeCloseTo(all.guildstats, 9)
     // The sample has no Echo Warden column, so counting only them leaves nothing to compare.
     const echoOnly = completionOf(cat, c, ['echo'])
     expect(echoOnly.parts).toEqual(['echo'])

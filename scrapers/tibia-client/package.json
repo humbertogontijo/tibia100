@@ -1,0 +1,15 @@
+{
+  "name": "@tibia100/tibia-client",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "qtclient": "bun run scripts/qtclient.ts",
+    "mapdata": "bun run scripts/mapdata.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "typescript": "^6.0.3"
+  }
+}

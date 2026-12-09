@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  guildstatsRatio,
   outfitItems,
   outfitMaxItems,
   bossMaxPoints,
@@ -48,8 +47,8 @@ describe('completion rules', () => {
     expect(partWeights(['charm', 'boss']).charm).toBe(1 / 2)
   })
 
-  test("the shown percent is Tibia Draptor's: rounded per category, then overall", () => {
-    // Zero Curse on tibiadraptor.com (2026-12-07): 8%.
+  test('the shown percent is rounded per category, then overall', () => {
+    // A worked example: 8%.
     const max = { achievements: 583, charm: 845, boss: 321, animus: 845, echo: 752, outfits: 67, mounts: 84, quests: 135, titles: 113 }
     const have = { achievements: 376, charm: 29, boss: 2, animus: 4, echo: 3, outfits: 1, mounts: 2, quests: 1, titles: 4 }
     expect(completionPercent(have, max)).toBe(8)
@@ -57,13 +56,6 @@ describe('completion rules', () => {
     expect(Math.round(completionRatio(have, max) * 100)).toBe(9)
     // Krathos Yubra: achievements only, 6%.
     expect(completionPercent({ ...zero, achievements: 294 }, max)).toBe(6)
-  })
-
-  test('the GuildStats formula reproduces its breakdown', () => {
-    // GuildStats' tooltip: 6,835 + 0 + 11,590 + 3,800 over 27,800 + 39,079 + 15,330 + 10,600.
-    const have = { boss: 6835, charm: 0, achievements: 1159, titles: 38 }
-    const max = { boss: 27800, charm: 39079, achievements: 1533, titles: 106 }
-    expect(guildstatsRatio(have, max)).toBeCloseTo(22225 / 92809, 6)
   })
 
   test('outfit items: the outfit and each addon count one', () => {

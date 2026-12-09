@@ -1,6 +1,7 @@
 /**
- * `generated/bosses.json` (and `boss-names.json`): how each world-spawning boss respawns, and the day each world last killed
- * it, from the last year of github.com/tibiamaps/tibia-kill-stats (see `src/stats.ts`).
+ * `generated/bosses.json` (and `boss-names.json`): how each world-spawning creature respawns, and the day each world last killed
+ * it, from the last year of github.com/tibiamaps/tibia-kill-stats (see `src/stats.ts`). Any creature the statistics count,
+ * bosstiary or not (a rare bestiary creature such as Midnight Panther is a world spawn too); the site matches them to the wiki.
  *
  * The repository adds one file per world per day (~8 GB a year unpacked), so it is kept as a bare,
  * shallow clone in `.cache/` (git-ignored, ~450 MB) and read with `git cat-file` without checking
@@ -10,14 +11,13 @@
  */
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import bosstiary from '@tibia100/tibia-wiki/generated/v1/bosstiary'
 import { bossStats, daysBetween, gapsOf, isWorldSpawn, type BossStats } from '../src/stats'
 
 const REPO = 'https://github.com/tibiamaps/tibia-kill-stats.git'
 const CACHE = process.env.KILL_STATS_REPO ?? join(import.meta.dir, '..', '.cache', 'tibia-kill-stats.git')
-const OUT = join(import.meta.dir, '..', 'generated', 'bosses.json')
+const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'kill-stats', 'bosses.json')
 /** The names alone, for the Worker that records new kills each day (`apps/observer-proxy`). */
-const NAMES_OUT = join(import.meta.dir, '..', 'generated', 'boss-names.json')
+const NAMES_OUT = join(import.meta.dir, '..', '..', '..', 'data', 'kill-stats', 'boss-names.json')
 const YEAR = 365
 
 export type BossesFile = {
@@ -55,10 +55,7 @@ const to = all.map((f) => f.slice(-15, -5)).reduce((a, b) => (a > b ? a : b))
 const files = all.filter((f) => daysBetween(f.slice(-15, -5), to) < YEAR)
 const from = files.map((f) => f.slice(-15, -5)).reduce((a, b) => (a < b ? a : b))
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-const bossNames = new Set(bosstiary.map((b) => norm(b.name)))
-
-// world → date → boss → kills (only the days and bosses with kills); world → days with a file.
+// world → date → race → kills (only the days and races with kills); world → days with a file.
 const kills = new Map<string, Map<string, Map<string, number>>>()
 const days = new Map<string, string[]>()
 
@@ -99,7 +96,7 @@ for (const f of files) {
   let byDate = kills.get(world)
   if (!byDate) kills.set(world, (byDate = new Map()))
   for (const e of stats.entries) {
-    if (e.last_day_killed > 0 && bossNames.has(norm(e.race))) {
+    if (e.last_day_killed > 0) {
       let day = byDate.get(date)
       if (!day) byDate.set(date, (day = new Map()))
       day.set(e.race, e.last_day_killed)

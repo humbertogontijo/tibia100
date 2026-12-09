@@ -150,7 +150,7 @@ export function SearchCombo<T extends ComboOption>({
                 <span className="search-combo-label">{o.label}</span>
                 {o.hint && <span className="search-combo-hint">{o.hint}</span>}
               </span>
-              {o.tag && <span className="search-combo-tag">{o.tag}</span>}
+              {o.tag && <span className="tag tag-outline">{o.tag}</span>}
             </li>
           ))}
         </ul>

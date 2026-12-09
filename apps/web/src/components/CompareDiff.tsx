@@ -66,7 +66,7 @@ function progressOf(c: Character, metric: Metric, entry: AnyEntry): Progress {
 }
 
 const COLUMN_LIMIT = 60
-const COMPARE_SLOT = 52
+const COMPARE_SLOT = 64
 /** The list a category's row opens. */
 function listOfPart(k: PartKey): ListKind {
   return k === 'titles' ? 'title' : k === 'echo' ? 'echo' : k === 'animus' ? 'animus' : PART_METRIC[k]!
@@ -102,7 +102,7 @@ export function CompareCompletion({
     groups.set(l, [...(groups.get(l) ?? []), k])
   }
   return (
-    <div className="card card-pad compare-completion" style={{ marginBottom: 24 }}>
+    <div className="card card-pad compare-completion mb-24">
       {[
         [a, ca],
         [b, cb],
@@ -281,7 +281,7 @@ export function Diff({
 
   return (
     <section>
-      <div className="row between wrap gap-12" style={{ marginBottom: 14 }}>
+      <div className="row between wrap gap-12 mb-16">
         <h2 className="section-title">{listLabel(metric)}</h2>
         <Segmented
           label={t('cmp.group')}
@@ -389,7 +389,7 @@ function Column({
                 className={`entry readonly tier-${tier}${metric === 'outfit' ? ' cmp-outfit' : ''}`}
                 {...openRowProps(openEntry && base !== 'title' ? () => openEntry({ metric: base, key: entry.key }) : null)}
               >
-                <div className="title" style={{ minWidth: 0 }}>
+                <div className="title min-0">
                   <span className="cmp-art">
                     <Slot tier={tier} size={COMPARE_SLOT}>
                       <EntryArt

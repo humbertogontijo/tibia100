@@ -1,6 +1,6 @@
 /**
  * The orders the game client lists things in, so a checklist can read like the in-game window.
- * Taken from the CipSoft client (qtclient port):
+ * Taken from the CipSoft client:
  * - Achievements (Cyclopedia → Character → Achievements): by name, case-sensitive; or by grade,
  *   highest first, then name. Titles: by name, lower-cased.
  * - Quest log: by name; "finished on top/bottom" keep completed lines together, by name within.

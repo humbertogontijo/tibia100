@@ -19,7 +19,19 @@ describe('spawnGroups', () => {
       ['0,0', 8, [['rat', 4], ['wolf', 4]]],
       ['64,0', 2, [['wolf', 2]]],
     ])
-    expect(groups[0]).toMatchObject({ x0: 0, y0: 0, x1: 32, y1: 32, at: [24, 24] })
+    // The centre of its spawns: 3 at (8, 8), 5 at (24, 24).
+    expect(groups[0]).toMatchObject({ x0: 0, y0: 0, x1: 32, y1: 32, at: [18, 18] })
+  })
+
+  test('a group sits in the middle of the groups it splits into', () => {
+    // An L of squares, busiest at one end: the marker goes to the spawns' centre, not that end.
+    const spawns = file({ rat: [[0, 0, 7, 6], [32, 0, 7, 1], [64, 0, 7, 1], [64, 32, 7, 1], [64, 64, 7, 1]] })
+    const [out] = spawnGroups(spawns, 7, () => 0, groupLevel(0.5))
+    const parts = spawnGroups(spawns, 7, () => 0, groupLevel(4))
+    expect(parts.length).toBe(5)
+    const mean = (i: 0 | 1) => Math.round(parts.reduce((s, g) => s + g.at[i] * g.spawns, 0) / out!.spawns)
+    expect(out!.at).toEqual([mean(0), mean(1)])
+    expect(out!.at).toEqual([30, 18])
   })
 
   test('keeps subareas apart', () => {

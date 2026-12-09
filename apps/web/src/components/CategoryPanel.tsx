@@ -711,13 +711,13 @@ export function CategoryPanel({
           </button>
         </div>
       )}
-      <p className="muted small" style={{ marginTop: 10 }}>
+      <p className="muted small mt-10">
         {sort === 'value' || sort === 'points' || sort === 'quick' || (planning && sort === 'common')
           ? `${isCreatureMetric(metric) ? t('planner.bestValueHelp') : (SORT_HELP[metric] ?? '')} `
           : ''}
         {editable ? t('cat.editHint') : t('cat.viewHint')}
       </p>
-      {store && origin === '' && <div style={{ marginTop: 12 }}>{store.render(false)}</div>}
+      {store && origin === '' && <div className="mt-12">{store.render(false)}</div>}
       <EntryDetailsDialog
         catalog={catalog}
         metric={metric}

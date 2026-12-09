@@ -4,6 +4,7 @@
   "packageManager": "bun@1.3.11",
   "workspaces": [
     "apps/*",
+    "data",
     "packages/*",
     "scrapers/*"
   ],
@@ -11,12 +12,12 @@
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
     "preview": "bun run --cwd apps/web preview",
-    "bazaar:sync": "bun run --cwd packages/bazaar-data sync",
-    "bazaar:refill": "bun run --cwd packages/bazaar-data src/cli.ts refill",
-    "bazaar:fetch": "bun run --cwd packages/bazaar-data src/cli.ts fetch",
-    "bazaar:rebuild-stats": "bun run --cwd packages/bazaar-data rebuild-stats",
-    "bazaar:repair": "bun run --cwd packages/bazaar-data src/cli.ts repair",
-    "site:data": "bun run --cwd packages/bazaar-data src/cli.ts build-site",
+    "bazaar:sync": "bun run --cwd scrapers/tibia-bazaar sync",
+    "bazaar:refill": "bun run --cwd scrapers/tibia-bazaar src/cli.ts refill",
+    "bazaar:fetch": "bun run --cwd scrapers/tibia-bazaar src/cli.ts fetch",
+    "bazaar:rebuild-stats": "bun run --cwd scrapers/tibia-bazaar rebuild-stats",
+    "bazaar:repair": "bun run --cwd scrapers/tibia-bazaar src/cli.ts repair",
+    "site:data": "bun run --cwd packages/site-data build",
     "wiki:build": "bun run --cwd scrapers/tibia-wiki build-catalog",
     "typecheck": "bun run --filter '*' typecheck",
     "test": "bun run --filter '*' test"

@@ -214,7 +214,7 @@ export function CollectionsPage() {
           </span>
           <h3>{charFilter && byId.get(charFilter) ? t('coll.emptyFor', { name: byId.get(charFilter)!.name }) : t('coll.emptyTitle')}</h3>
           <p className="muted">{t('coll.empty')}</p>
-          <div className="row gap-8 wrap" style={{ justifyContent: 'center' }}>
+          <div className="row gap-8 wrap justify-center">
             <button type="button" className="btn btn-primary" onClick={create}>
               <IconPlus /> {t('coll.new')}
             </button>
@@ -250,7 +250,7 @@ function CollectionCard({ catalog, collection, character }: { catalog: Catalog; 
             const entry = entryOf(catalog, i)
             const done = character ? itemDone(catalog, character, i, titles) : false
             return (
-              <Slot key={`${i.kind}:${i.key}`} tier={entry ? tierOf(itemPct(catalog, i, entry)) : undefined} size={44} className={done ? 'is-done' : undefined}>
+              <Slot key={`${i.kind}:${i.key}`} tier={entry ? tierOf(itemPct(catalog, i, entry)) : undefined} size={64} className={done ? 'is-done' : undefined}>
                 {entry ? <EntryArt metric={i.kind} entry={entry} sex={character?.sex} /> : null}
               </Slot>
             )
@@ -315,7 +315,6 @@ function OpenLinkDialog({ open, onClose }: { open: boolean; onClose: () => void 
         onKeyDown={(e) => e.key === 'Enter' && go()}
         placeholder={t('coll.linkPlaceholder')}
         aria-label={t('coll.fromLink')}
-        style={{ width: '100%' }}
       />
     </Dialog>
   )
@@ -945,7 +944,7 @@ function ItemSearch({
             return (
               <li key={id}>
                 <button type="button" className={`picker-opt${has ? ' disabled' : ''}`} disabled={has} onClick={() => onAdd({ kind: r.kind, key: r.key })}>
-                  <Slot tier={tierOf(pct)} size={32}>
+                  <Slot tier={tierOf(pct)} size={64}>
                     <EntryArt metric={r.kind} entry={r.entry} sex={character?.sex} />
                   </Slot>
                   <span className="nm grow">{r.name}</span>

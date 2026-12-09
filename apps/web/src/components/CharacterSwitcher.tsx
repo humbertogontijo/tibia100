@@ -80,7 +80,7 @@ export function CharacterSwitcher() {
         )}
       >
         <Link to="/account" role="menuitem" className="menu-link account-head">
-          <span className="grow" style={{ minWidth: 0 }}>
+          <span className="grow min-0">
             <b>{t('acct.yourAccount')}</b>
             <span className="muted small switcher-meta">{summary}</span>
           </span>
@@ -100,7 +100,7 @@ export function CharacterSwitcher() {
                 <span className="avatar avatar-sm switcher-none">
                   <IconUser />
                 </span>
-                <span className="grow" style={{ minWidth: 0 }}>
+                <span className="grow min-0">
                   <span className="switcher-name">{t('map.noCharacter')}</span>
                   <span className="muted small switcher-meta">{t('acct.noCharacterHint')}</span>
                 </span>
@@ -150,7 +150,7 @@ function SwitcherItem({ character, ratio, active }: { character: Character; rati
       onClick={() => setActiveCharacter(character.id)}
     >
       <Avatar catalog={catalog} character={character} small />
-      <span className="grow" style={{ minWidth: 0 }}>
+      <span className="grow min-0">
         <span className="switcher-name">{character.name}</span>
         <span className="muted small switcher-meta">{characterMeta(character).join(' · ') || t('acct.noDetails')}</span>
       </span>

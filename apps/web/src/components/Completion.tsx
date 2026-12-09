@@ -195,7 +195,7 @@ export function Radar({
 }
 
 /**
- * The game's points beside a category's count, where it has them (Tibia Draptor shows the same):
+ * The game's points beside a category's count, where it has them:
  * charm points for bestiary entries and Echo Wardens, boss points, achievement points.
  */
 function pointsLine(c: Completion, k: PartKey): string | null {
@@ -312,7 +312,7 @@ export function CompletionCard({
           <CompletionRadar completion={completion} size={56} />
           <div>
             <span className="eyebrow">{t('card.completed')}</span>
-            <div className="compact-pct" title={t('card.draptorRounding')}>
+            <div className="compact-pct" title={t('card.rounding')}>
               {formatCompletion(completion.ratio)}
             </div>
           </div>
@@ -387,7 +387,7 @@ export function CompletionCard({
               )}
             </span>
           </div>
-          <div className="completion-pct" title={t('card.draptorRounding')}>
+          <div className="completion-pct" title={t('card.rounding')}>
             {formatCompletion(completion.ratio)}
           </div>
           <div className="completion-sub">

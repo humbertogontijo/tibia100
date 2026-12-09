@@ -1,0 +1,25 @@
+{
+  "name": "@tibia100/subareas",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/types.ts"
+  },
+  "scripts": {
+    "build": "bun run scripts/build.ts",
+    "evaluate": "bun run scripts/evaluate.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src",
+    "evaluate:recipe": "FP_ALL=1 bun run scripts/evaluate.ts --experiment npc --islands --vote --floor-cost 40 --wiki off-mask --wiki-head 150 --fingerprint 150 --links teleport --doors"
+  },
+  "dependencies": {
+    "@tibia100/crystal-server": "workspace:*",
+    "@tibia100/data": "workspace:*",
+    "fast-png": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.3.13",
+    "typescript": "^6.0.3"
+  }
+}

@@ -1,9 +1,7 @@
 /**
- * Moving characters between people and tools: export a character as a link or a file (ours or
- * Tibia Draptor's), and import any of those back. Both dialogs share one picker: Link or File, and
- * for a file its format (Tibia100 by default, or Tibia Draptor). Used by the account page, the
- * character page, the compare page and the account menu in the top bar. The formats live in
- * `lib/transfer.ts`.
+ * Moving characters between people and tools: export a character as a link or a file, and import
+ * either back. Both dialogs share one picker: Link or File. Used by the account page, the character
+ * page, the compare page and the account menu in the top bar. The formats live in `lib/transfer.ts`.
  */
 import { useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
@@ -18,7 +16,6 @@ import {
   readTransfer,
   saveTransfer,
   shareOrSaveFile,
-  type FileFormat,
   type TransferFormat,
 } from '../lib/transfer'
 import { Avatar, characterMeta } from './CharacterBits'
@@ -35,18 +32,8 @@ const canShareFiles = () => {
   }
 }
 
-/** Link or File, and for a file its format. The same in both dialogs. */
-function TransferPicker({
-  medium,
-  onMedium,
-  format,
-  onFormat,
-}: {
-  medium: Medium
-  onMedium: (m: Medium) => void
-  format: FileFormat
-  onFormat: (f: FileFormat) => void
-}) {
+/** Link or File. The same in both dialogs. */
+function TransferPicker({ medium, onMedium }: { medium: Medium; onMedium: (m: Medium) => void }) {
   const t = useT()
   return (
     <div className="transfer-picker">
@@ -59,24 +46,14 @@ function TransferPicker({
           { value: 'file', label: t('share.medFile') },
         ]}
       />
-      {medium === 'file' && (
-        <label className="transfer-format">
-          <span className="muted small">{t('share.formatLabel')}</span>
-          <select className="select" value={format} onChange={(e) => onFormat(e.target.value as FileFormat)}>
-            <option value="file">{t('share.optTibia100')}</option>
-            <option value="draptor">{t('share.optDraptor')}</option>
-          </select>
-        </label>
-      )}
     </div>
   )
 }
 
 /**
  * Export a character. As a link, a saved character travels inside it (a snapshot); one looked up on
- * the Char Bazaar is just a link to its auction, which never goes stale. As a file, ours keeps
- * everything; Draptor's is for importing there. Given `characters` instead of `character`, the
- * dialog lets the viewer pick which one.
+ * the Char Bazaar is just a link to its auction, which never goes stale. As a file, it keeps
+ * everything. Given `characters` instead of `character`, the dialog lets the viewer pick which one.
  */
 export function ExportCharacterDialog({
   open,
@@ -97,10 +74,9 @@ export function ExportCharacterDialog({
   const t = useT()
   const { catalog } = useCatalogState()
   const [medium, setMedium] = useState<Medium>('link')
-  const [fileFormat, setFileFormat] = useState<FileFormat>('file')
   const [pickedId, setPickedId] = useState<string | null>(null)
   const character = given ?? characters?.find((c) => c.id === pickedId) ?? characters?.[0]
-  const format: TransferFormat = medium === 'link' ? 'link' : fileFormat
+  const format: TransferFormat = medium === 'link' ? 'link' : 'file'
 
   const out = useMemo(() => {
     if (!open || !character) return { text: '' }
@@ -128,9 +104,7 @@ export function ExportCharacterDialog({
       ? auctionId
         ? null
         : t('share.snapshotNote', { name: character.name })
-      : format === 'file'
-        ? t('share.fileNote', { name: character.name })
-        : t('share.draptorNote')
+      : t('share.fileNote', { name: character.name })
 
   return (
     <Dialog
@@ -161,7 +135,7 @@ export function ExportCharacterDialog({
       }
     >
       {!given && characters && characters.length > 1 && (
-        <label className="field" style={{ marginBottom: 12 }}>
+        <label className="field mb-12">
           <span className="muted small">{t('share.character')}</span>
           <select className="select" value={character.id} onChange={(e) => setPickedId(e.target.value)}>
             {characters.map((c) => (
@@ -172,17 +146,16 @@ export function ExportCharacterDialog({
           </select>
         </label>
       )}
-      <TransferPicker medium={medium} onMedium={setMedium} format={fileFormat} onFormat={setFileFormat} />
+      <TransferPicker medium={medium} onMedium={setMedium} />
       <textarea
-        className="textarea"
+        className="textarea code"
         readOnly
         rows={format === 'link' ? (auctionId ? 1 : 3) : 6}
         value={out.text}
         onFocus={(e) => e.currentTarget.select()}
-        style={{ fontFamily: 'var(--mono)', fontSize: 12 }}
       />
       {note && (
-        <p className="muted small" style={{ marginTop: 8 }}>
+        <p className="muted small mt-8">
           {note}
         </p>
       )}
@@ -213,26 +186,22 @@ export function ImportCharacterDialog({
   const t = useT()
   const fileRef = useRef<HTMLInputElement>(null)
   const [medium, setMedium] = useState<Medium>('link')
-  const [fileFormat, setFileFormat] = useState<FileFormat>('file')
   const [text, setText] = useState('')
   /** A picked or dropped file. */
   const [picked, setPicked] = useState<{ name: string; text: string } | null>(null)
   const [dragging, setDragging] = useState(false)
-  const [nameDraft, setNameDraft] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const read = useMemo(() => {
-    if (medium === 'file') return picked ? readTransfer(picked.text, catalog, picked.name, fileFormat) : null
+    if (medium === 'file') return picked ? readTransfer(picked.text, catalog) : null
     return readTransfer(text, catalog)
-  }, [medium, picked, fileFormat, text, catalog])
-  const draptorName = read?.kind === 'draptor' ? (nameDraft ?? read.name ?? '') : ''
-  const existing = read ? existingFor(read, draptorName) : undefined
+  }, [medium, picked, text, catalog])
+  const existing = read ? existingFor(read) : undefined
   const preview = read?.kind === 'link' || read?.kind === 'file' ? read.character : null
 
   function reset() {
     setText('')
     setPicked(null)
-    setNameDraft(null)
     setBusy(false)
     setDragging(false)
   }
@@ -244,15 +213,9 @@ export function ImportCharacterDialog({
     if (!file) return
     setMedium('file')
     setPicked({ name: file.name, text: await file.text() })
-    setNameDraft(null)
   }
 
-  const ready =
-    !!read &&
-    read.kind !== 'needsCatalog' &&
-    read.kind !== 'wrongFormat' &&
-    (read.kind !== 'draptor' || draptorName.trim() !== '') &&
-    !busy
+  const ready = !!read && !busy
 
   async function add() {
     if (!ready) return
@@ -264,7 +227,7 @@ export function ImportCharacterDialog({
     }
     setBusy(true)
     try {
-      const { character, updated } = await saveTransfer(read, catalog, draptorName || undefined)
+      const { character, updated } = await saveTransfer(read)
       toast(updated ? t('share.updated', { name: character.name }) : t('share.added', { name: character.name }))
       close()
       if (onAdded) onAdded(character)
@@ -311,17 +274,16 @@ export function ImportCharacterDialog({
           void pick(e.dataTransfer.files[0])
         }}
       >
-        <TransferPicker medium={medium} onMedium={setMedium} format={fileFormat} onFormat={setFileFormat} />
+        <TransferPicker medium={medium} onMedium={setMedium} />
         {medium === 'link' ? (
           <textarea
-            className="textarea"
+            className="textarea code"
             rows={3}
             autoFocus
             placeholder={t('share.importPlaceholder')}
             value={text}
             onChange={(e) => {
               setText(e.target.value)
-              setNameDraft(null)
             }}
             onKeyDown={(e) => {
               if (e.key === 'Enter' && !e.shiftKey && !text.trim().startsWith('{')) {
@@ -329,12 +291,11 @@ export function ImportCharacterDialog({
                 void add()
               }
             }}
-            style={{ fontFamily: 'var(--mono)', fontSize: 12 }}
           />
         ) : (
           <div className={`transfer-drop${dragging ? ' is-dragging' : ''}`}>
             {picked ? (
-              <code className="grow small" style={{ overflowWrap: 'anywhere' }}>
+              <code className="grow small break-anywhere">
                 {picked.name}
               </code>
             ) : (
@@ -358,16 +319,16 @@ export function ImportCharacterDialog({
       </div>
 
       {medium === 'file' && !picked && (
-        <p className="muted small" style={{ marginTop: 8 }}>
-          {fileFormat === 'file' ? t('share.importFileNote') : t('share.importDraptorNote')}
+        <p className="muted small mt-8">
+          {t('share.importFileNote')}
         </p>
       )}
       {read?.kind === 'auction' ? (
-        <p className="small" style={{ marginTop: 8 }}>
+        <p className="small mt-8">
           {t('share.auctionLink', { id: String(read.auctionId) })}
         </p>
       ) : preview ? (
-        <div className="row gap-12" style={{ marginTop: 12 }}>
+        <div className="row gap-12 mt-12">
           <Avatar catalog={catalog} character={preview} />
           <div className="grow">
             <b>{preview.name}</b>
@@ -376,48 +337,9 @@ export function ImportCharacterDialog({
             </div>
           </div>
         </div>
-      ) : read?.kind === 'draptor' ? (
-        <div style={{ marginTop: 12 }}>
-          <label className="small">
-            {t('share.draptorName')}
-            <input
-              className="input"
-              value={draptorName}
-              placeholder={t('share.draptorNameHint')}
-              onChange={(e) => setNameDraft(e.target.value)}
-            />
-          </label>
-          <p className="muted small" style={{ marginTop: 8 }}>
-            {[
-              t('share.fmtDraptor'),
-              t('share.draptorFound', { n: read.read.matched }),
-              read.read.unmatched.length ? t('layout.draptorUnmatched', { n: read.read.unmatched.length }) : '',
-              draptorName.trim()
-                ? existing
-                  ? t('share.mergeInto', { name: existing.name })
-                  : t('share.newCharacter', { name: draptorName.trim() })
-                : '',
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
-      ) : read?.kind === 'wrongFormat' ? (
-        <div className="row gap-8 wrap" style={{ marginTop: 8, alignItems: 'center' }}>
-          <span className="small" style={{ color: 'var(--danger)' }}>
-            {t('share.wrongFormat')}
-          </span>
-          <button type="button" className="btn btn-sm" onClick={() => setFileFormat(read.detected)}>
-            {t('share.readAsDraptor')}
-          </button>
-        </div>
-      ) : read?.kind === 'needsCatalog' ? (
-        <p className="small" style={{ marginTop: 8 }}>
-          {t('layout.draptorNoCatalog')}
-        </p>
       ) : (
         source.trim() && (
-          <p className="small" style={{ marginTop: 8, color: 'var(--danger)' }}>
+          <p className="small mt-8 text-danger">
             {t('share.invalid')}
           </p>
         )

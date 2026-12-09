@@ -225,7 +225,7 @@ export function AddItemsDialog({
                     onMouseDown={(e) => e.preventDefault()}
                     onClick={() => pick(x.entry.key)}
                   >
-                    <Slot pct={x.pct}>
+                    <Slot pct={x.pct} size={64}>
                       <EntryArt metric={metric} entry={x.entry} />
                     </Slot>
                     <span className="grow nm">{x.entry.name}</span>
@@ -246,7 +246,7 @@ export function AddItemsDialog({
         )}
         {picked.length > 0 && (
           <div>
-            <div className="field-label" style={{ marginBottom: 6 }}>
+            <div className="field-label mb-6">
               {t('imp.pickedN', { n: picked.length })}
             </div>
             <div className="match-list">
@@ -274,7 +274,7 @@ export function AddItemsDialog({
         )}
         {unmatched.length > 0 && (
           <div>
-            <div className="field-label" style={{ marginBottom: 6 }}>
+            <div className="field-label mb-6">
               {t('imp.unmatched', { n: unmatched.length })}
             </div>
             <div className="match-list">

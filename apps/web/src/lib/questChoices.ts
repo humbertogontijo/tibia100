@@ -6,7 +6,7 @@
  * By default the score counts one side per choice (the best one, or the one the character took);
  * players who plan to buy resets can count every side (`resets`).
  *
- * @see https://www.tibiawiki.com.br/wiki/Reset_de_Quest
+ * @see TibiaWiki's quest reset page
  */
 import { normalizeLookup, type Catalog } from '../data/catalog'
 import { outfitDone } from './progress'

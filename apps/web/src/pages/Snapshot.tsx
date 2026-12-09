@@ -45,7 +45,7 @@ export function SnapshotPage() {
       <div className="empty card">
         <h3>{t('snap.missingId')}</h3>
         <p>{t('snap.missingIdText')}</p>
-        <Link to="/" className="btn" style={{ marginTop: 14 }}>
+        <Link to="/" className="btn mt-16">
           {t('char.goHome')}
         </Link>
       </div>
@@ -63,7 +63,7 @@ export function SnapshotPage() {
             ? t('snap.noEntry', { id: String(auctionId) })
             : status.message}
         </p>
-        <Link to="/" className="btn" style={{ marginTop: 14 }}>
+        <Link to="/" className="btn mt-16">
           {t('char.goHome')}
         </Link>
       </div>
@@ -80,7 +80,7 @@ export function SnapshotPage() {
       character={character}
       editable={false}
       banner={
-        <div className="banner" style={{ marginBottom: 20 }}>
+        <div className="banner mb-20">
           <span className="grow">
             {t('snap.banner', { name: match.name, date, id: String(match.auctionId) })}
           </span>

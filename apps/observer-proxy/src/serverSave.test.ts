@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import type { WorldSnapshot } from '@tibia100/server-save'
+import type { WorldSnapshot } from '@tibia100/tibiadata'
 import { currentDate, tick, watchDate, type ServerSaveEnv } from './serverSave'
 import worker from './worker'
 

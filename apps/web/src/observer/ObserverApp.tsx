@@ -144,7 +144,7 @@ function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: bool
           <div>
             <b>{t('obs.step1')}</b>
             <p>{t('obs.step1Text')}</p>
-            <a className="btn btn-sm" style={{ marginTop: 8 }} href={OBSERVER_WEBSITE_CONNECT_URL} target="_blank" rel="noreferrer">
+            <a className="btn btn-sm mt-8" href={OBSERVER_WEBSITE_CONNECT_URL} target="_blank" rel="noreferrer">
               {t('obs.openTibia')} <IconExternal />
             </a>
           </div>
@@ -257,7 +257,7 @@ function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean;
   const skippedRaid = lower(watch.skipped.raid)
   const covered = watch.worlds.filter((w) => mwc.has(w.world.toLowerCase()) && raid.has(w.world.toLowerCase())).length
   const status = (on: boolean, left: boolean, label: string) => (
-    <span className={`obs-pill${on ? ' on' : left ? ' warn' : ''}`} title={left ? t('obs.noSlot') : undefined}>
+    <span className={`tag tag-outline${on ? ' tag-ok' : left ? ' tag-warn' : ''}`} title={left ? t('obs.noSlot') : undefined}>
       {on ? <IconCheck /> : left ? <IconAlert /> : null}
       {label}
     </span>
@@ -314,7 +314,7 @@ function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean;
                 <div className="obs-world-head">
                   <b>{w.world}</b>
                   {w.sources.includes('account') && (
-                    <span className="obs-world-tag" title={t('obs.onAccountHint')}>
+                    <span className="tag tag-outline obs-world-tag" title={t('obs.onAccountHint')}>
                       {t('obs.onAccount')}
                     </span>
                   )}
@@ -409,7 +409,7 @@ function CharacterRow({ c }: { c: CharacterData }) {
   ]
   return (
     <li className="obs-row">
-      <div className="grow" style={{ minWidth: 0 }}>
+      <div className="grow min-0">
         <div className="row gap-8">
           {c.isOnline && <span className="live-dot" aria-label={t('obs.online')} />}
           <b>{c.name}</b>
@@ -494,7 +494,7 @@ function Notifications({
             <ul className="obs-list">
               {list.map((i) => (
                 <li key={i.key} className="obs-row">
-                  <div className="grow" style={{ minWidth: 0 }}>
+                  <div className="grow min-0">
                     <b>{i.title}</b>
                     {i.message && <div className="muted small">{i.message}</div>}
                   </div>
@@ -546,7 +546,7 @@ function Alerts({ send, state, onChange }: { send: BridgeSend; state: ObserverSt
         <input type="checkbox" checked={prefs.enabled} disabled={busy} onChange={(e) => update({ enabled: e.target.checked })} />
         <span>{t('obs.showDesktop')}</span>
       </label>
-      <label className="field" style={{ maxWidth: 220 }}>
+      <label className="field field-sm">
         <span className="field-label">{t('obs.checkEvery')}</span>
         <select className="select" value={prefs.intervalMin} disabled={busy} onChange={(e) => update({ intervalMin: Number(e.target.value) })}>
           {[1, 2, 5, 10, 15].map((m) => (

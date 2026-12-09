@@ -49,7 +49,7 @@ function useBazaarAverage(catalog: Catalog | null) {
     const shares = Object.fromEntries(
       PARTS.map((k) => [k, SAMPLE_PARTS.includes(k) ? sum[k] / sample.length : null]),
     ) as RadarShares
-    // Tibia Draptor's way: each category to a whole percent, then the average of those.
+    // Each category to a whole percent, then the average of those.
     const pcts = SAMPLE_PARTS.map((k) => Math.round((shares[k] ?? 0) * 100))
     const ratio = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) / 100
     return { share: shares, shares, ratio, size: sample.length, max }

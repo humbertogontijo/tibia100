@@ -1,7 +1,7 @@
 /**
  * Quests inside quest lines (an extra: the score counts quest lines). A quest line is a quest log
  * entry; Tibia Tales, the Adventurers Guild and the like hold several quests, and lines we don't
- * track hold the quests Tibia Draptor lists. A tracked line that is a single quest isn't repeated
+ * track still list their quests. A tracked line that is a single quest isn't repeated
  * here: its own row is that quest. While editing, every line is listed and a quest steps through
  * in progress → done → not started.
  */
@@ -51,8 +51,8 @@ export function QuestsPanel({
       {shown.map((l) => {
         const quests = editable ? l.quests : l.quests.filter((k) => stage(k) > 0)
         return (
-          <div key={l.key} style={{ marginTop: 10 }}>
-            <div className="muted small" style={{ marginBottom: 6 }}>
+          <div key={l.key} className="mt-10">
+            <div className="muted small mb-6">
               {l.name}
             </div>
             <div className="chips">
@@ -63,7 +63,7 @@ export function QuestsPanel({
                 const label = (
                   <>
                     {q.name}
-                    {n === ACTIVE && <span className="tag tag-progress">{t('cat.inProgress')}</span>}
+                    {n === ACTIVE && <span className="tag tag-accent">{t('cat.inProgress')}</span>}
                   </>
                 )
                 return editable ? (

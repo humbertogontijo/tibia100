@@ -1,10 +1,10 @@
-import achievements from '../generated/v1/achievements'
-import bestiary from '../generated/v1/bestiary'
-import bosstiary from '../generated/v1/bosstiary'
-import mounts from '../generated/v1/mounts'
-import outfits from '../generated/v1/outfits'
-import quests from '../generated/v1/quests'
-import updates from '../generated/v1/updates'
+import achievements from '@tibia100/data/tibia-wiki/achievements'
+import bestiary from '@tibia100/data/tibia-wiki/bestiary'
+import bosstiary from '@tibia100/data/tibia-wiki/bosstiary'
+import mounts from '@tibia100/data/tibia-wiki/mounts'
+import outfits from '@tibia100/data/tibia-wiki/outfits'
+import quests from '@tibia100/data/tibia-wiki/quests'
+import updates from '@tibia100/data/tibia-wiki/updates'
 
 import type { AchievementCatalogEntry, BestiaryCatalogEntry, BosstiaryCatalogEntry, PublicWikiCatalog } from './types'
 

@@ -5,7 +5,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useCatalogState } from './CatalogProvider'
-import { useCharacters } from './characters'
+import { useActiveCharacter, useCharacters } from './characters'
 import { useServerSave } from './serverSave'
 import { AlarmScheduler, audioLocked, onAudioStateChange, unlockAudio, type AlarmSettings, type AlarmSound } from '../lib/alarm'
 import {
@@ -78,6 +78,8 @@ export type CreatureCheckerState = {
   now: number
   /** The world the checker follows. */
   world: string
+  /** True when the world is locked to the active character's world. */
+  worldLocked: boolean
   myWorlds: string[]
   allWorlds: string[]
   saveData: ServerSaveData | null
@@ -159,13 +161,23 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
   // ---- world and boot: detected from the server-save watcher, or set by hand ----
   const { data: saveData, loading: saveLoading } = useServerSave()
   const characters = useCharacters()
+  const activeCharacter = useActiveCharacter()
   const { catalog } = useCatalogState()
   const myWorlds = useMemo(
     () => [...new Set(characters.map((c) => c.world.trim()).filter(Boolean))].sort(),
     [characters],
   )
   const allWorlds = useMemo(() => Object.keys(saveData?.worlds ?? {}).sort(), [saveData])
-  const world = pickWorld(prefs.world, myWorlds, allWorlds)
+  const charWorld = activeCharacter?.world.trim() ?? ''
+  const worldLocked = Boolean(charWorld)
+  const world = charWorld || pickWorld(prefs.world, myWorlds, allWorlds)
+  const prevCharWorld = useRef(charWorld)
+  useEffect(() => {
+    if (charWorld && charWorld !== prevCharWorld.current && prefs.bootMode === 'manual') {
+      update({ bootMode: 'auto' })
+    }
+    prevCharWorld.current = charWorld
+  }, [charWorld, prefs.bootMode, update])
   const detected = detectedBoot(saveData, world, now)
   const auto = prefs.bootMode === 'auto'
   const boot: BootTime = auto ? (detected?.boot ?? DEFAULT_BOOT) : (parseBootTime(prefs.boot) ?? DEFAULT_BOOT)
@@ -219,6 +231,7 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
     update,
     now,
     world,
+    worldLocked,
     myWorlds,
     allWorlds,
     saveData,

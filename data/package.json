@@ -1,0 +1,28 @@
+{
+  "name": "@tibia100/data",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./crystal-server/crystal": "./crystal-server/crystal.json",
+    "./crystal-server/links": "./crystal-server/links.json",
+    "./crystal-server/npcs": "./crystal-server/npcs.json",
+    "./crystal-server/spawns": "./crystal-server/spawns.json",
+    "./tibia-client/qtclient": "./tibia-client/qtclient.json",
+    "./tibia-client/mapdata": "./tibia-client/mapdata.json",
+    "./tibia-draptor/draptor": "./tibia-draptor/draptor.json",
+    "./kill-stats/bosses": "./kill-stats/bosses.json",
+    "./kill-stats/boss-names": "./kill-stats/boss-names.json",
+    "./tibia-wiki/achievements": "./tibia-wiki/v1/achievements.ts",
+    "./tibia-wiki/bestiary": "./tibia-wiki/v1/bestiary.ts",
+    "./tibia-wiki/bosstiary": "./tibia-wiki/v1/bosstiary.ts",
+    "./tibia-wiki/outfits": "./tibia-wiki/v1/outfits.ts",
+    "./tibia-wiki/mounts": "./tibia-wiki/v1/mounts.ts",
+    "./tibia-wiki/quests": "./tibia-wiki/v1/quests.ts",
+    "./tibia-wiki/updates": "./tibia-wiki/v1/updates.ts",
+    "./tibia-wiki/titles": "./tibia-wiki/v1/titles.ts",
+    "./tibia-wiki/gemMods": "./tibia-wiki/v1/gemMods.ts",
+    "./tibia-wiki/creature-images": "./tibia-wiki/creature-images.json",
+    "./subareas": "./subareas/subareas.json"
+  }
+}

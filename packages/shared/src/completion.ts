@@ -1,17 +1,15 @@
 /**
- * Tibia completion score, counted the way Tibia Draptor counts it: nine categories (achievements,
- * bestiary, bosstiary, Animus Masteries, Echo Wardens, outfits, mounts, quest lines, titles), each
- * as finished entries ÷ everything available, averaged with equal weight. Partial progress (a boss
- * at Expertise, an outfit missing an addon) counts for nothing until it's done. Players can leave
- * categories out.
+ * Tibia completion score: nine categories (achievements, bestiary, bosstiary, Animus Masteries,
+ * Echo Wardens, outfits, mounts, quest lines, titles), each as finished entries ÷ everything
+ * available, averaged with equal weight. Partial progress (a boss at Expertise, an outfit missing
+ * an addon) counts for nothing until it's done. Players can leave categories out.
  *
  *   category = finished ÷ everything available
  *   score    = mean of the counted categories (`completionRatio`); shown rounded per category and
- *              again overall, as Draptor does (`completionPercent`)
+ *              again overall (`completionPercent`)
  *
  * The game's points (charm, boss and achievement points) are shown next to the counts but don't
- * make the score. GuildStats' "Tibia Completed" is a points formula (achievement points × 10 and
- * titles × 100); `guildstatsRatio` reproduces it for reference.
+ * make the score.
  *
  * Point values follow TibiaWiki (Cyclopedia → Bestiary difficulties, Bosstiary table, Echo Warden).
  * The maxima are not hard-coded: callers count over the current catalog, so the score keeps up
@@ -68,10 +66,6 @@ export const BOSS_KILLS: Record<BossClass, [number, number, number]> = {
   Archfoe: [5, 20, 60],
   Nemesis: [1, 3, 5],
 }
-
-/** GuildStats' weights, only for `guildstatsRatio`. */
-export const GUILDSTATS_ACHIEVEMENT_WEIGHT = 10
-export const GUILDSTATS_TITLE_WEIGHT = 100
 
 export function asDifficulty(s: string | null | undefined): BestiaryDifficulty | null {
   return BESTIARY_DIFFICULTIES.includes(s as BestiaryDifficulty) ? (s as BestiaryDifficulty) : null
@@ -151,8 +145,8 @@ export function bossMaxPoints(bossClass: string | null | undefined): number {
 }
 
 /**
- * What a character has (or the most there is) per category, counted in entries the way Tibia
- * Draptor counts them: only finished ones. `charm` is the bestiary (completed entries) and `boss`
+ * What a character has (or the most there is) per category, counted in entries the way the game
+ * counts them: only finished ones. `charm` is the bestiary (completed entries) and `boss`
  * the bosstiary (bosses at Mastery); the keys predate the switch to counts and live on in saved
  * preferences and links.
  */
@@ -176,7 +170,7 @@ export type CompletionParts = {
 
 export type PartKey = keyof CompletionParts
 
-/** The nine categories, in Tibia Draptor's order (also the column order of the bazaar score sample). */
+/** The nine categories, in score order (also the column order of the bazaar score sample). */
 export const COMPLETION_PARTS: PartKey[] = ['achievements', 'charm', 'boss', 'animus', 'echo', 'outfits', 'mounts', 'quests', 'titles']
 
 /** What a player can leave out of the score: any category. */
@@ -230,22 +224,11 @@ export function completionRatio(have: CompletionParts, max: CompletionParts, par
 }
 
 /**
- * The score as Tibia Draptor shows it: each category rounded to a whole percent, those averaged
- * and rounded again. Shown as the headline so both sites give the same number.
+ * The score shown as the headline: each category rounded to a whole percent, those averaged and
+ * rounded again.
  */
 export function completionPercent(have: CompletionParts, max: CompletionParts, parts: PartKey[] = COMPLETION_PARTS): number {
   const ks = live(max, parts)
   if (!ks.length) return 0
   return Math.round(ks.reduce((n, k) => n + Math.round(100 * partRatio(have, max, k)), 0) / ks.length)
-}
-
-/** The point totals GuildStats' formula adds up. */
-export type GuildstatsPoints = { charm: number; boss: number; achievements: number; titles: number }
-
-/** GuildStats' "Tibia Completed": (charm + boss points + achievement points × 10 + titles × 100) ÷ max. */
-export function guildstatsRatio(have: GuildstatsPoints, max: GuildstatsPoints): number {
-  const sum = (p: GuildstatsPoints) =>
-    p.charm + p.boss + p.achievements * GUILDSTATS_ACHIEVEMENT_WEIGHT + p.titles * GUILDSTATS_TITLE_WEIGHT
-  const m = sum(max)
-  return m > 0 ? Math.min(1, sum(have) / m) : 0
 }

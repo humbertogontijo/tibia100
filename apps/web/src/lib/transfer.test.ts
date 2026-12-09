@@ -79,7 +79,7 @@ describe('transfer', () => {
     expect(c.storeMount).toEqual(['728'])
     expect(c.showcase).toEqual(['mount:1257'])
     expect([c.mapAreas, c.mapAreaTotal]).toEqual([40, 120])
-    // Details without a short form, and fields Draptor writes that we don't use.
+    // Details without a short form, and fields a file carries that we don't use.
     expect(c.promoted).toBe(true)
     expect(c.unobtainable).toEqual(['deepling'])
     expect(c.extra).toEqual(rich.extra!)
@@ -96,32 +96,15 @@ describe('transfer', () => {
     expect(lists(r.character)).toEqual(lists(zero))
   })
 
-  test('a Draptor file reads back by Draptor id, named by its file name', () => {
-    const { text } = exportAs(zero, 'draptor', cat)
-    // Draptor's own files carry no name; ours for Draptor do. Strip it to look like theirs.
-    const theirs = JSON.parse(text)
-    delete theirs.name
-    expect(readTransfer(JSON.stringify(theirs), null)?.kind).toBe('needsCatalog')
-    const r = readTransfer(JSON.stringify(theirs), cat, 'Zero_Curse_2026-12-07_204852598_CharacterData.json')
-    expect(r?.kind).toBe('draptor')
-    if (r?.kind !== 'draptor') return
-    expect(r.name).toBe('Zero Curse')
-    expect(r.read.data.achievement).toEqual(['2'])
-    expect(r.read.data.mount).toEqual(['1257'])
-    expect(r.read.data.steps.bestiary).toEqual({ toad: 4 })
-    expect(r.read.unmatched).toEqual([])
-  })
-
-  test('the chosen file format decides how a file reads', () => {
-    const ours = exportAs(zero, 'file', cat).text
-    const theirs = exportAs(zero, 'draptor', cat).text
-    expect(readTransfer(ours, cat, undefined, 'file')?.kind).toBe('file')
-    // Ours read as Draptor's: merged into the character of its name, only adding.
-    const merged = readTransfer(ours, cat, undefined, 'draptor')
-    expect(merged?.kind).toBe('draptor')
-    if (merged?.kind === 'draptor') expect(merged.name).toBe('Zero Curse')
-    expect(readTransfer(theirs, cat, undefined, 'file')).toEqual({ kind: 'wrongFormat', detected: 'draptor' })
-    expect(readTransfer(theirs, cat, undefined, 'draptor')?.kind).toBe('draptor')
+  test('a file that is not ours (no game ids) is not read as a character', () => {
+    // A file in another tool's layout: its entries carry ids but no `ids: 'game'` marker.
+    const theirs = { version: 1, exported_at: '2026-12-07T17:50:39-06:00', sections: { achievements: [{ id: 2, name: 'Chorister' }] } }
+    expect(readTransfer(JSON.stringify(theirs), cat)).toBeNull()
+    expect(readTransfer(JSON.stringify({ ...theirs, ids: 'other' }), cat)).toBeNull()
+    // Ours without a name can't be placed either.
+    const nameless = JSON.parse(exportAs(zero, 'file', cat).text)
+    delete nameless.name
+    expect(readTransfer(JSON.stringify(nameless), cat)).toBeNull()
   })
 
   test('auction links and junk', () => {

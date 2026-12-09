@@ -2,7 +2,7 @@
  * Tools: the map and utilities for playing Tibia, each a tab at /tools/<id>. The character tools
  * follow the character selected in the account menu (old `?ch=<id>` links select it): the map
  * (its state in the URL too, see `components/map/mapLinks.ts`), the charm planner and the Fragment
- * Workshop (changes save straight away; shared characters are read-only). The boss chances and the
+ * Workshop (changes save straight away; shared characters are read-only). The spawn chances and the
  * creature checker follow the selected character's world (the checker's settings are site-wide, see
  * `data/creatureChecker`).
  */
@@ -13,8 +13,7 @@ import { WorkshopPanel } from '../components/WorkshopPanel'
 import { MapExplorer, type MapState } from '../components/map/MapExplorer'
 import { mapStateFrom, mapStateParams } from '../components/map/mapLinks'
 import { IconBell, IconBellOff } from '../components/icons'
-import { BoostedHistory } from '../components/BoostedHistory'
-import { BossChances } from '../components/BossChances'
+import { SpawnChances } from '../components/SpawnChances'
 import { CreatureArt } from '../components/LookSprite'
 import { AlarmSoundSettings, AlarmStatus, countdown, orderChecks, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/CreatureCheckerControls'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -24,15 +23,13 @@ import { saveCharacter, useActiveCharacter, type Character } from '../data/chara
 import { useStoredChoice } from '../data/prefs'
 import type { CreatureCheck } from '../lib/creatureChecks'
 import { useT } from '../i18n'
-import { useAdoptCharacterParam } from '../components/OpenCharacter'
 
 const TOOLS = [
   { id: 'map', label: 'nav.map' },
   { id: 'charms', label: 'charms.title' },
   { id: 'workshop', label: 'workshop.title' },
-  { id: 'bosses', label: 'tools.bosses' },
+  { id: 'spawn-chances', label: 'tools.spawnChances' },
   { id: 'creature-checker', label: 'tools.checker' },
-  { id: 'boosted', label: 'tools.boosted' },
 ] as const
 
 type ToolId = (typeof TOOLS)[number]['id']
@@ -47,9 +44,9 @@ export function ToolsPage() {
   useEffect(() => {
     if (validTool && validTool !== lastTool) setLastTool(validTool)
   }, [validTool, lastTool, setLastTool])
-  useAdoptCharacterParam('ch')
   const character = useActiveCharacter()
-  if (!validTool) return <Navigate to={`/tools/${lastTool}${search}`} replace />
+  if (!tool) return <Navigate to={`/tools/${lastTool}${search}`} replace />
+  if (!validTool) return <Navigate to="/" replace />
   return (
     <div>
       <div className="page-head tools-head">
@@ -67,9 +64,8 @@ export function ToolsPage() {
       </div>
       {tool === 'map' && <MapTool />}
       {(tool === 'charms' || tool === 'workshop') && <BuildTool tool={tool} character={character} />}
-      {tool === 'creature-checker' && <CreatureChecker character={character} />}
-      {tool === 'boosted' && <WithCatalog>{(catalog) => <BoostedHistory catalog={catalog} />}</WithCatalog>}
-      {tool === 'bosses' && <WithCatalog>{(catalog) => <BossChances catalog={catalog} character={character} />}</WithCatalog>}
+      {tool === 'creature-checker' && <CreatureChecker />}
+      {tool === 'spawn-chances' && <WithCatalog>{(catalog) => <SpawnChances catalog={catalog} character={character} />}</WithCatalog>}
     </div>
   )
 }
@@ -97,7 +93,7 @@ function BuildTool({ tool, character }: { tool: 'charms' | 'workshop'; character
   const onChange = editable ? (next: Character) => saveCharacter(next) : undefined
   return (
     <>
-      {!editable && <div className="banner" style={{ marginBottom: 16 }}>{t('char.readOnly')}</div>}
+      {!editable && <div className="banner mb-16">{t('char.readOnly')}</div>}
       {tool === 'charms' ? (
         <CharmsPanel catalog={catalog} character={character} editable={editable} onChange={onChange} />
       ) : (
@@ -117,19 +113,11 @@ function WithCatalog({ children }: { children: (catalog: Catalog) => ReactNode }
 // ---- creature checker ---------------------------------------------------------------------
 
 /**
- * `character`: the one picked above. Its world becomes the checker's world, which the top bar's
- * alarm menu follows too (the settings are site-wide, see `data/creatureChecker`).
+ * The creature checker. Its world follows the active character (see `data/creatureChecker`).
  */
-function CreatureChecker({ character }: { character: Character | null }) {
+function CreatureChecker() {
   const c = useCreatureChecker()
   const t = useT()
-  const charWorld = character?.world.trim() ?? ''
-  // Picking a character (or opening the page with one) sets the checker's world. A world chosen in
-  // the checker itself stays until the next pick.
-  useEffect(() => {
-    if (charWorld && charWorld !== c.world) c.update({ world: charWorld, bootMode: 'auto' })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [charWorld])
 
   return (
     <div className="stack gap-16">
@@ -155,7 +143,7 @@ function CreatureChecker({ character }: { character: Character | null }) {
             <li key={check.id} className={`card checker-card${soundOn ? ' alarmed' : ''}`}>
               <div className="checker-head">
                 <CheckSprite check={check} />
-                <div className="grow" style={{ minWidth: 0 }}>
+                <div className="grow min-0">
                   <div className="checker-name">{check.name}</div>
                   <div className="muted small">{t('tools.every', { n: check.intervalMinutes })}</div>
                 </div>

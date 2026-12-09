@@ -1,4 +1,4 @@
-# Files `cip-rcc.py` copies out of the client's graphics_resources.rcc into public/cip/rcc/,
+# Files `cip-rcc.py` copies out of the client's graphics_resources.rcc into public/,
 # one RCC path or glob per line. `python3 scripts/cip-rcc.py <rcc> --list` shows every path.
 
 # Animus Mastery and Echo Warden badges (CategoryPanel)

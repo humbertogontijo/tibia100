@@ -6,7 +6,6 @@ import { AXES, AXIS_LABEL, axisShare, completionOf } from '../lib/completion'
 import { useCountResets, useScoreParts } from '../data/prefs'
 import { rarestOwned, type Owned } from '../lib/insights'
 import { formatPct, tierOf } from '../lib/rarity'
-import { outfitSprite } from '../lib/sprites'
 import { defaultLook, lookForSex, type CharacterLook } from '../lib/outfitLook'
 import { LookSprite } from './LookSprite'
 import { IconEdit, IconShirt } from './icons'
@@ -32,18 +31,13 @@ export function Avatar({
   onCustomize?: () => void
 }) {
   let look: CharacterLook | null = null
-  let fallback: string | null = null
   if (catalog) {
     if (character.look) look = { ...character.look, outfit: lookForSex(catalog, character.look.outfit, character.sex) }
-    else {
-      // The automatic look: drawn like a picked one (so it animates), the static sprite until then.
-      look = defaultLook(catalog, character)
-      if (look) fallback = outfitSprite(look.outfit, look.addons)
-    }
+    else look = defaultLook(catalog, character)
   }
   const className = large ? 'avatar avatar-lg' : small ? 'avatar avatar-sm' : 'avatar'
   const art = look ? (
-    <LookSprite look={look} fallback={fallback} alt={character.name} />
+    <LookSprite look={look} alt={character.name} />
   ) : (
     <Sprite src={null} alt={character.name} />
   )
@@ -114,7 +108,7 @@ export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
   const tier = tierOf(item.pct)
   return (
     <div className={`rare-tile tier-${tier}`}>
-      <Slot tier={tier} size={40}>
+      <Slot tier={tier} size={64}>
         <EntryArt metric={item.metric} entry={item.entry} addons={item.addons} />
       </Slot>
       <div className="grow">
@@ -234,10 +228,10 @@ export function Showcase({
                       setChoice((c) => (on ? c.filter((x) => x !== id) : c.length < SHOWCASE_MAX ? [...c, id] : c))
                     }
                   />
-                  <Slot pct={o.pct}>
+                  <Slot pct={o.pct} size={64}>
                     <EntryArt metric={o.metric} entry={o.entry} addons={o.addons} />
                   </Slot>
-                  <div className="grow" style={{ minWidth: 0 }}>
+                  <div className="grow min-0">
                     <div className="plan-name">
                       <b>{o.entry.name}</b>
                     </div>
@@ -249,7 +243,7 @@ export function Showcase({
               )
             })}
           </ul>
-          <p className="muted small" style={{ marginTop: 8 }}>
+          <p className="muted small mt-8">
             {t('card.picked', { n: choice.length, max: SHOWCASE_MAX })}
             {choice.length >= SHOWCASE_MAX ? ` ${t('card.untick')}` : ''}
           </p>

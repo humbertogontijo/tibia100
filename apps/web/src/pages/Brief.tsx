@@ -10,13 +10,14 @@ import { worldActivity, type CharacterData, type WorldActivity } from '@tibia100
 import { Avatar } from '../components/CharacterBits'
 import { CharacterHeader } from '../components/CharacterHeader'
 import { EntryDetailsProvider } from '../components/EntryDetails'
+import { BoostedHistoryLink } from '../components/BoostedHistory'
 import { BoostedToday } from '../components/Planner'
 import { Traders } from '../components/map/Traders'
 import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../components/icons'
 import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useActiveCharacter, useCharacters, type Character } from '../data/characters'
-import { CHARACTER_PATH, useAdoptCharacterParam } from '../components/OpenCharacter'
+import { CHARACTER_PATH } from '../components/OpenCharacter'
 import { readActivityLog } from '../observer/engine'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { useObserverCharacters } from '../observer/useObserverCharacters'
@@ -43,7 +44,6 @@ function useBriefCharacter(): Character | null {
 }
 
 export function BriefPage() {
-  useAdoptCharacterParam('char')
   const list = useBriefCharacters()
   const character = useBriefCharacter()
   const { catalog } = useCatalogState()
@@ -120,7 +120,7 @@ function Preview({ catalog, character }: { catalog: Catalog; character: Characte
         {s.now.length > 0 && (
           <span className="brief-preview-now">
             {s.now.slice(0, 3).map((a) => (
-              <span key={a.key} className={`brief-preview-item kind-${a.kind}`}>
+              <span key={a.key} className={`tag tag-outline${a.kind === 'raid' ? ' tag-danger' : a.kind === 'miniWorldChange' ? ' tag-accent' : ''}`}>
                 {a.kind === 'raid' ? a.detail || a.title : a.title}
               </span>
             ))}
@@ -159,11 +159,7 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
 
       <BriefSection
         title={t('boosted.today')}
-        aside={
-          <Link to="/tools/boosted" className="linkish small">
-            {t('boostHist.link')}
-          </Link>
-        }
+        aside={<BoostedHistoryLink catalog={catalog} />}
       >
         <BoostedToday catalog={catalog} character={character} historyLink={false} />
       </BriefSection>

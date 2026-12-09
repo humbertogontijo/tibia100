@@ -279,7 +279,7 @@ export function ScreenshotImport({
               {t('scan.clear')}
             </button>
           </div>
-          {error && <p className="small error-text">{error}</p>}
+          {error && <p className="small text-danger">{error}</p>}
         </section>
       )}
 
@@ -353,8 +353,8 @@ function Badges({ animus, echo }: { animus?: boolean; echo?: boolean }) {
   if (!animus && !echo) return null
   return (
     <span className="scan-badges">
-      {animus && <span className="scan-badge">{t('scan.animus')}</span>}
-      {echo && <span className="scan-badge">{t('scan.echo')}</span>}
+      {animus && <span className="tag tag-outline">{t('scan.animus')}</span>}
+      {echo && <span className="tag tag-outline">{t('scan.echo')}</span>}
     </span>
   )
 }

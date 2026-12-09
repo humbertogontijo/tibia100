@@ -53,7 +53,7 @@ export function CreatureAlarmMenu() {
             <ul className="alarm-list num">
               {active.map(({ check, nextMs }) => (
                 <li key={check.id} className="alarmed">
-                  <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="grow min-0">
                     <span className="alarm-check-name">{check.name}</span>
                     <span className="muted small alarm-check-next">{t('tools.nextAt', { time: timeFmt.format(nextMs) })}</span>
                   </span>
@@ -72,12 +72,12 @@ export function CreatureAlarmMenu() {
               ))}
             </ul>
           ) : (
-            <p className="muted small" style={{ margin: 0 }}>
+            <p className="muted small m-0">
               {t('alarms.empty')}
             </p>
           )}
           {c.locked && (
-            <p className="field-hint" style={{ margin: 0 }}>
+            <p className="field-hint m-0">
               {t('tools.hintLocked')}
             </p>
           )}

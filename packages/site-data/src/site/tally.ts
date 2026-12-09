@@ -1,0 +1,337 @@
+/**
+ * One pass over every auction: who holds what (entry holder counts, creature steps, outfit addons),
+ * how many auctions each metric could count (population, per listing day), the per-auction counts
+ * behind the distributions and the score sample, holder bitsets, and each auction's snapshot.
+ * Mutates the catalog entries' counts in place.
+ */
+import mountsWiki from '@tibia100/data/tibia-wiki/mounts'
+import outfitsWiki from '@tibia100/data/tibia-wiki/outfits'
+import { SAMPLE_PARTS, outfitComplete, type CompletionParts } from '@tibia100/shared/completion'
+import {
+  METRICS,
+  normalizeName,
+  STEP_MAX,
+  type AuctionRow,
+  type BazaarSnapshot,
+  type EntryBase as Base,
+  type Metric,
+  type SiteCatalog,
+} from '@tibia100/shared/siteData'
+import { normalizeSex, normalizeVocation } from '@tibia100/tibia-bazaar/canon'
+import { canonicalizeCreatureKey } from '@tibia100/tibia-bazaar/creatureResolve'
+import type { AuctionFact } from '@tibia100/tibia-bazaar/models'
+import { auctionStartDay, ECHO_WARDEN_RELEASE } from '../releases.ts'
+import type { CatalogIndex, QuestProof, Tracked } from './catalog.ts'
+import { encodeBits, stepString } from './encode.ts'
+import { KNOWN_STORE_LOOKS, KNOWN_STORE_MOUNTS, MOUNT_ID_FIXES, OUTFIT_LOOK_FIXES } from './fixes.ts'
+import { titleLookupKey } from './wikiText.ts'
+
+/** Auctions per listing day (see `auctionStartDay`). */
+export type PerDay = Map<string, number>
+
+/** The auction table and, per metric and entry index, a bitset over its rows: "who had it". */
+export type Holders = {
+  rows: AuctionRow[]
+  bits: Record<Metric, Map<number, Uint8Array>>
+  bitBytes: number
+}
+
+export type Tally = ReturnType<typeof tallyAuctions>
+
+/**
+ * Ids auctions use that match no wiki entry (tracked or store): new items, or the wiki has the id
+ * wrong. Reported in the build output; see MOUNT_ID_FIXES / OUTFIT_LOOK_FIXES.
+ */
+function knownIds() {
+  const looks = new Set<number>(KNOWN_STORE_LOOKS)
+  for (const o of outfitsWiki) for (const id of [o.male_id, o.female_id]) if (id) looks.add(Number(id))
+  for (const f of Object.values(OUTFIT_LOOK_FIXES)) looks.add(f.male).add(f.female)
+  const mounts = new Set<string>([...KNOWN_STORE_MOUNTS, ...Object.values(MOUNT_ID_FIXES).flat()])
+  for (const m of mountsWiki) for (const id of [m.mount_id, ...(m.mount_client_ids ?? [])]) if (id) mounts.add(String(id))
+  return { looks, mounts }
+}
+
+/** `facts` oldest first (see `loadFacts`); `idx` over the sorted catalog. */
+export function tallyAuctions(
+  facts: readonly AuctionFact[],
+  c: Tracked & Pick<SiteCatalog, 'title'>,
+  idx: CatalogIndex,
+  questProof: Map<string, QuestProof>,
+) {
+  const { achievement, bestiary, bosstiary, quest, outfit, mount, title } = c
+  const known = knownIds()
+  const unmatchedLooks = new Map<number, number>()
+  const unmatchedMounts = new Map<string, number>()
+  const unmatchedTitles = new Map<string, number>()
+
+  const population = Object.fromEntries(METRICS.map((m) => [m, 0])) as Record<Metric, number>
+  // The same, per auction start day.
+  const populationByDay = Object.fromEntries(METRICS.map((m) => [m, new Map<string, number>()])) as Record<Metric, PerDay>
+  let day = ''
+  const counted = (metric: Metric) => {
+    population[metric] += 1
+    populationByDay[metric].set(day, (populationByDay[metric].get(day) ?? 0) + 1)
+  }
+  const counts = Object.fromEntries(METRICS.map((m) => [m, [] as number[]])) as Record<Metric, number[]>
+  const pointCounts: number[] = []
+  let titlePopulation = 0
+  let animusPopulation = 0
+  const titlePopulationByDay: PerDay = new Map()
+  const animusPopulationByDay: PerDay = new Map()
+  const animusCount = new Array<number>(bestiary.length).fill(0)
+  let echoPopulation = 0
+  const echoPopulationByDay: PerDay = new Map()
+  const echoCount = new Array<number>(bestiary.length).fill(0)
+  /** Earliest listing day of an auction with an Echo Warden killed: where the data starts to show. */
+  let echoFirstKill: { day: string; auction: number } | null = null
+  const countSample: number[][] = []
+  const worlds = new Set<string>()
+  let minEnd: string | null = null
+  let maxEnd: string | null = null
+  const latestByName = new Map<string, BazaarSnapshot>()
+  const byAuctionId = new Map<number, BazaarSnapshot>()
+
+  // Auction table, newest first: fact j (ascending by date) lands at row `total - 1 - j`.
+  const total = facts.length
+  const auctionRows: AuctionRow[] = new Array(total)
+  const bitBytes = Math.ceil(total / 8)
+  const holderBits = Object.fromEntries(METRICS.map((m) => [m, new Map<number, Uint8Array>()])) as Holders['bits']
+  let row = total
+  const remember = (metric: Metric, i: number) => {
+    const map = holderBits[metric]
+    let bits = map.get(i)
+    if (!bits) map.set(i, (bits = new Uint8Array(bitBytes)))
+    bits[row >> 3]! |= 1 << (row & 7)
+  }
+
+  const indicesOf = (keys: string[], map: Map<string, number>) => {
+    const out = new Set<number>()
+    for (const k of keys) {
+      const i = map.get(k)
+      if (i != null) out.add(i)
+    }
+    return out
+  }
+
+  for (const f of facts) {
+    if (f.world) worlds.add(f.world)
+    const unknown = new Set(f.unknown_metrics ?? [])
+    day = auctionStartDay(f)
+    if (!minEnd || day < minEnd) minEnd = day
+    if (!maxEnd || day > maxEnd) maxEnd = day
+    row -= 1
+    auctionRows[row] = [
+      f.auction_id,
+      f.character_name,
+      f.level,
+      normalizeVocation(f.vocation),
+      f.world,
+      day,
+    ]
+
+    if (!unknown.has('achievement') && !unknown.has('quest')) {
+      const finished = new Set(f.quest_keys)
+      for (const a of new Set(f.achievement_ids)) {
+        const c = questProof.get(a)
+        if (!c) continue
+        c.holders += 1
+        if (finished.has(c.quest)) c.finished += 1
+      }
+    }
+
+    const sets = {
+      achievement: indicesOf(f.achievement_ids, idx.achievement),
+      bestiary: indicesOf(
+        f.bestiary_slugs.map((k) => canonicalizeCreatureKey('bestiary', k)),
+        idx.bestiary,
+      ),
+      bosstiary: indicesOf(
+        f.bosstiary_slugs.map((k) => canonicalizeCreatureKey('bosstiary', k)),
+        idx.bosstiary,
+      ),
+      quest: indicesOf(f.quest_keys, idx.quest),
+      mount: indicesOf(f.mount_ids, idx.mountById),
+    }
+    const outfitAddons = new Map<number, number>()
+    for (const id of f.mount_ids) if (!known.mounts.has(id)) unmatchedMounts.set(id, (unmatchedMounts.get(id) ?? 0) + 1)
+    for (const slug of f.outfit_slugs) {
+      const [look, addons] = slug.split(':').map(Number)
+      if (!known.looks.has(look!)) unmatchedLooks.set(look!, (unmatchedLooks.get(look!) ?? 0) + 1)
+      const i = idx.outfitByLook.get(look!)
+      if (i == null) continue
+      outfitAddons.set(i, (outfitAddons.get(i) ?? 0) | (addons! & 3))
+    }
+
+    const lists: [Metric, Base[], Set<number>][] = [
+      ['achievement', achievement, sets.achievement],
+      ['quest', quest, sets.quest],
+      ['mount', mount, sets.mount],
+    ]
+    // Bestiary / bosstiary: only auctions that recorded each creature's step count, and a creature
+    // counts once complete. Index → step, or null when the auction has no steps.
+    const steps = { bestiary: null as Map<number, number> | null, bosstiary: null as Map<number, number> | null }
+    for (const [metric, list, byKey] of [
+      ['bestiary', bestiary, idx.bestiary],
+      ['bosstiary', bosstiary, idx.bosstiary],
+    ] as const) {
+      const recorded = f.details?.[metric]
+      if (unknown.has(metric) || !recorded) continue
+      const byIndex = new Map<number, number>()
+      for (const [key, [step]] of Object.entries(recorded)) {
+        const i = byKey.get(canonicalizeCreatureKey(metric, key))
+        if (i == null || !Number.isInteger(step)) continue
+        byIndex.set(i, Math.max(0, Math.min(STEP_MAX[metric], step)))
+      }
+      steps[metric] = byIndex
+      counted(metric)
+      let complete = 0
+      for (const [i, step] of byIndex) {
+        const e = list[i]!
+        e.steps[step]! += 1
+        if (step === STEP_MAX[metric]) {
+          complete++
+          e.holders! += 1
+          remember(metric, i)
+        }
+      }
+      counts[metric].push(complete)
+    }
+    // Titles and Animus Masteries: only auctions that kept the detail sections list them.
+    let titleSet: Set<number> | null = null
+    if (f.details?.titles) {
+      titleSet = new Set()
+      titlePopulation += 1
+      titlePopulationByDay.set(day, (titlePopulationByDay.get(day) ?? 0) + 1)
+      for (const name of f.details.titles) {
+        const i = idx.titleByName.get(titleLookupKey(name))
+        if (i == null) unmatchedTitles.set(name, (unmatchedTitles.get(name) ?? 0) + 1)
+        else titleSet.add(i)
+      }
+      for (const i of titleSet) title[i]!.holders! += 1
+    }
+    let animusSet: Set<number> | null = null
+    if (f.details?.bestiary && !unknown.has('bestiary')) {
+      animusSet = new Set()
+      animusPopulation += 1
+      animusPopulationByDay.set(day, (animusPopulationByDay.get(day) ?? 0) + 1)
+      for (const [key, row] of Object.entries(f.details.bestiary)) {
+        const i = idx.bestiary.get(canonicalizeCreatureKey('bestiary', key))
+        if (i != null && row[2]) animusSet.add(i)
+      }
+      for (const i of animusSet) animusCount[i]! += 1
+    }
+    // Echo Wardens: the page's fourth bestiary column, when it has one.
+    let echoSet: Set<number> | null = null
+    const bestiaryRows = f.details?.bestiary && !unknown.has('bestiary') ? Object.entries(f.details.bestiary) : []
+    if (bestiaryRows.some(([, row]) => row.length > 3)) {
+      echoSet = new Set()
+      for (const [key, row] of bestiaryRows) {
+        const i = idx.bestiary.get(canonicalizeCreatureKey('bestiary', key))
+        if (i != null && row[3]) echoSet.add(i)
+      }
+      if (echoSet.size && (!echoFirstKill || day < echoFirstKill.day)) echoFirstKill = { day, auction: f.auction_id }
+      if (day >= ECHO_WARDEN_RELEASE) {
+        echoPopulation += 1
+        echoPopulationByDay.set(day, (echoPopulationByDay.get(day) ?? 0) + 1)
+        for (const i of echoSet) echoCount[i]! += 1
+      }
+    }
+
+    if (!unknown.has('achievement')) {
+      let pts = 0
+      for (const i of sets.achievement) pts += achievement[i]!.points ?? 0
+      pointCounts.push(pts)
+      if (steps.bestiary && steps.bosstiary && titleSet && animusSet && !unknown.has('quest') && !unknown.has('outfit') && !unknown.has('mount')) {
+        // Counts, as the score counts them (see `CompletionParts`).
+        const p: CompletionParts = {
+          achievements: sets.achievement.size,
+          charm: 0,
+          boss: 0,
+          animus: animusSet.size,
+          echo: 0,
+          outfits: 0,
+          mounts: sets.mount.size,
+          quests: sets.quest.size,
+          titles: titleSet.size,
+        }
+        for (const step of steps.bestiary.values()) if (step === STEP_MAX.bestiary) p.charm++
+        for (const step of steps.bosstiary.values()) if (step === STEP_MAX.bosstiary) p.boss++
+        outfit.forEach((o, i) => {
+          if (outfitComplete(outfitAddons.get(i) ?? null, o.addonRule, o.default)) p.outfits++
+        })
+        countSample.push(SAMPLE_PARTS.map((k) => p[k]))
+      }
+    }
+    for (const [metric, list, set] of lists) {
+      if (unknown.has(metric)) continue
+      counted(metric)
+      counts[metric].push(set.size)
+      for (const i of set) {
+        list[i]!.holders! += 1
+        remember(metric, i)
+      }
+    }
+    if (!unknown.has('outfit')) {
+      counted('outfit')
+      counts.outfit.push(outfitAddons.size)
+      for (const [i, addons] of outfitAddons) {
+        const o = outfit[i]!
+        o.holders! += 1
+        remember('outfit', i)
+        if (addons & 1) o.addons[0] += 1
+        if (addons & 2) o.addons[1] += 1
+        if (addons === 3) o.addons[2] += 1
+      }
+    }
+
+    let o = ''
+    for (let i = 0; i < outfit.length; i++) {
+      const a = outfitAddons.get(i)
+      o += a == null ? '.' : String(a)
+    }
+    o = o.replace(/\.+$/, '')
+    const snap: BazaarSnapshot = {
+      i: f.auction_id,
+      n: f.character_name,
+      w: f.world,
+      v: normalizeVocation(f.vocation),
+      l: f.level,
+      s: normalizeSex(f.sex) === 'female' ? 'f' : 'm',
+      d: day,
+      a: encodeBits(sets.achievement, achievement.length),
+      b: encodeBits(sets.bestiary, bestiary.length),
+      x: encodeBits(sets.bosstiary, bosstiary.length),
+      bs: stepString(steps.bestiary, bestiary.length),
+      xs: stepString(steps.bosstiary, bosstiary.length),
+      t: titleSet ? encodeBits(titleSet, title.length) : undefined,
+      am: animusSet ? encodeBits(animusSet, bestiary.length) : undefined,
+      ew: echoSet ? encodeBits(echoSet, bestiary.length) : undefined,
+      q: encodeBits(sets.quest, quest.length),
+      m: encodeBits(sets.mount, mount.length),
+      o: o || undefined,
+      u: unknown.size ? ([...unknown].filter((m) => METRICS.includes(m as Metric)) as Metric[]) : undefined,
+    }
+    byAuctionId.set(f.auction_id, snap)
+    const nameKey = normalizeName(f.character_name)
+    const prev = latestByName.get(nameKey)
+    if (!prev || prev.d < day) latestByName.set(nameKey, snap)
+  }
+
+  return {
+    total,
+    window: { from: minEnd as string | null, to: maxEnd as string | null },
+    worlds,
+    population,
+    populationByDay,
+    counts,
+    pointCounts,
+    countSample,
+    title: { population: titlePopulation, byDay: titlePopulationByDay },
+    animus: { population: animusPopulation, byDay: animusPopulationByDay, count: animusCount },
+    echo: { population: echoPopulation, byDay: echoPopulationByDay, count: echoCount, firstKill: echoFirstKill as { day: string; auction: number } | null },
+    unmatched: { looks: unmatchedLooks, mounts: unmatchedMounts, titles: unmatchedTitles },
+    latestByName,
+    byAuctionId,
+    holders: { rows: auctionRows, bits: holderBits, bitBytes } satisfies Holders,
+  }
+}

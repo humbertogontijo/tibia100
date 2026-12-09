@@ -1,11 +1,10 @@
 /**
- * Details for one catalog entry: what it is, how rare it is, a TibiaWiki link and the most recent
- * bazaar characters that had it (each linking to its finished auction on tibia.com).
+ * Details for one catalog entry: what it is, how rare it is, and the most recent bazaar characters
+ * that had it.
  */
 import { createContext, useContext, useDeferredValue, useEffect, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
 import {
   entryPopulation,
-  entryWikiName,
   holderPct,
   isCreatureMetric,
   METRIC_SINGULAR,
@@ -19,64 +18,22 @@ import {
   type Metric,
   type MountEntry,
   type OutfitEntry,
-  type QuestEntry,
 } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
 import { howToGet } from '../lib/howToGet'
 import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
-import { mountSprite, outfitSprite } from '../lib/sprites'
-import { CreatureArt } from './LookSprite'
+import { CreatureArt, MountArt, OutfitArt } from './LookSprite'
 import { CREATURE_ELEMENTS, useCreatureStats } from '../data/creatures'
 import { creatureCharmPoints, creatureEchoPoints } from '@tibia100/shared/completion'
-import { Dialog, Sprite, StepBar, TierBadge } from './ui'
+import { Dialog, StepBar, TierBadge } from './ui'
 import { CreatureMapLink } from './map/MapDialog'
 import { fmt, fmtDate, t, useLang, useT } from '../i18n'
-
-const WIKI = 'https://tibia.fandom.com/wiki/'
-
-export function wikiUrl(metric: Metric, entry: AnyEntry): string {
-  const page = (title: string) => WIKI + encodeURIComponent(title.replace(/ /g, '_'))
-  switch (metric) {
-    case 'outfit':
-      return page(`${entry.name} Outfits`)
-    case 'quest': {
-      const q = entry as QuestEntry
-      return q.wiki
-        ? page(q.wiki)
-        : `${WIKI}Special:Search?query=${encodeURIComponent(entry.name)}`
-    }
-    case 'bestiary':
-    case 'bosstiary':
-      return page(entryWikiName(entry as BestiaryEntry))
-    default:
-      return page(entry.name)
-  }
-}
-
-export function auctionUrl(auctionId: number): string {
-  return `https://www.tibia.com/charactertrade/?subtopic=pastcharactertrades&page=details&auctionid=${auctionId}`
-}
 
 const fmtDay = (d: string) => {
   const ms = Date.parse(`${d}T00:00:00Z`)
   return Number.isNaN(ms) ? d : fmtDate(ms, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
-}
-
-export function entryArt(metric: Metric, entry: AnyEntry): string | string[] | null {
-  switch (metric) {
-    case 'outfit': {
-      const o = entry as OutfitEntry
-      return outfitSprite(o.male ?? o.female, completeAddons(o))
-    }
-    case 'mount': {
-      const m = entry as MountEntry
-      return mountSprite(m.ids[0] ?? m.key)
-    }
-    default:
-      return null
-  }
 }
 
 export function EntryDetailsDialog({
@@ -107,9 +64,9 @@ export function EntryDetailsDialog({
   const pct = outfitEntry ? outfitFullPct(catalog, outfitEntry) : holderPct(catalog, metric, entry)
   const holders = outfitEntry ? outfitCompleteHolders(outfitEntry) : entry.holders
   const tier = tierOf(pct)
-  const sprite = entryArt(metric, entry)
   const ach = metric === 'achievement' ? (entry as AchievementEntry) : null
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
+  const mount = metric === 'mount' ? (entry as MountEntry) : null
   const odds = oneIn(pct)
   const creature = isCreatureMetric(metric) ? metric : null
   const steps = creature ? (entry as BestiaryEntry).steps : undefined
@@ -121,24 +78,26 @@ export function EntryDetailsDialog({
       open
       onClose={onClose}
       title={entry.name}
-      subtitle={<span style={{ textTransform: 'capitalize' }}>{METRIC_SINGULAR[metric]}</span>}
+      subtitle={<span className="capitalize">{METRIC_SINGULAR[metric]}</span>}
     >
       <div className="details-head">
-        {(creature || sprite) && (
+        {(creature || outfit || mount) && (
           <div className="details-art">
             {creature ? (
               <CreatureArt metric={creature} entry={entry as BestiaryEntry} />
+            ) : outfit ? (
+              <OutfitArt outfit={outfit} addons={completeAddons(outfit)} />
             ) : (
-              <Sprite src={sprite} alt={entry.name} />
+              <MountArt mount={mount!} />
             )}
           </div>
         )}
-        <div className="grow" style={{ minWidth: 0 }}>
+        <div className="grow min-0">
           <div className="details-stats">
             <span className={`details-pct tier-${tier}`}>{pct == null ? t('ui.noneSeen') : formatPct(pct)}</span>
             <TierBadge tier={tier} />
           </div>
-          <p className="muted small" style={{ marginTop: 4 }}>
+          <p className="muted small mt-4">
             {holders == null
               ? creature
                 ? creature === 'bosstiary'
@@ -193,7 +152,7 @@ export function EntryDetailsDialog({
             </ul>
           )}
           {creature && owned && (
-            <div style={{ marginTop: 8 }}>
+            <div className="mt-8">
               {ownedStep != null && ownedStep >= 0 ? (
                 <StepBar metric={creature} step={ownedStep} />
               ) : (
@@ -203,9 +162,6 @@ export function EntryDetailsDialog({
           )}
           <div className="details-actions">
             {owned && !creature && <span className="details-owned-tag">✓ {t('details.hasIt')}</span>}
-            <a className="btn btn-sm" href={wikiUrl(metric, entry)} target="_blank" rel="noreferrer">
-              {t('details.wiki')}
-            </a>
           </div>
         </div>
       </div>
@@ -353,9 +309,7 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
           <ul className="holder-list">
             {rows.value.rows.map(([id, name, level, vocation, world, date]) => (
               <li key={id}>
-                <a href={auctionUrl(id)} target="_blank" rel="noreferrer" className="holder-name">
-                  {name}
-                </a>
+                <span className="holder-name">{name}</span>
                 <span className="muted small">
                   {t('details.levelVoc', { level, vocation })} · {world}
                 </span>
@@ -382,7 +336,7 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
               </span>
             )}
           </div>
-          <p className="muted small" style={{ marginTop: 6 }}>
+          <p className="muted small mt-6">
             {t('details.newestFirst')}
           </p>
         </>
@@ -542,7 +496,7 @@ function CreatureFacts({ metric, entry }: { metric: CreatureMetric; entry: AnyEn
           {CREATURE_ELEMENTS.filter((el) => s.res![el] != null).map((el) => {
             const v = s.res![el]!
             return (
-              <li key={el} className={v > 100 ? 'weak' : v < 100 ? 'strong' : undefined} title={t('creature.resTip')}>
+              <li key={el} className={`tag tag-outline${v > 100 ? ' tag-ok' : v < 100 ? ' res-strong' : ''}`} title={t('creature.resTip')}>
                 <span>{t(`element.${el}`)}</span>
                 <b>{v}%</b>
               </li>

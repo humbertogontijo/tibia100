@@ -1,0 +1,27 @@
+{
+  "name": "@tibia100/site-data",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/site/index.ts",
+    "./lock": "./src/site/lock.ts"
+  },
+  "scripts": {
+    "build": "bun run src/cli.ts build-site",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
+  },
+  "dependencies": {
+    "@tibia100/data": "workspace:*",
+    "@tibia100/kill-stats": "workspace:*",
+    "@tibia100/shared": "workspace:*",
+    "@tibia100/subareas": "workspace:*",
+    "@tibia100/tibia-bazaar": "workspace:*",
+    "@tibia100/tibia-wiki": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^6.0.3"
+  }
+}

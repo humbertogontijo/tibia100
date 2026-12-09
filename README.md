@@ -9,16 +9,14 @@ visitor's browser.
 
 ## The score
 
-Nine categories, as Tibia Draptor's Overall Progress counts them: achievements, bestiary (completed
+Nine categories: achievements, bestiary (completed
 entries), bosstiary (bosses at Mastery), Animus Masteries, Echo Wardens (creatures that can have
 one), outfits (with every addon), mounts, quests and titles. Each is a count of finished entries over
-everything there is, rounded to a whole percent; the score is their average, rounded again (Draptor's
-formula, so the two numbers match). Every category weighs the same; the radar groups them in four
-areas (bestiary, bosses, feats, collection) only to draw them. Charm points, boss points and
-achievement points are shown beside the counts. A second score counts only what a free account can
-get (the Draptor and wiki free flags; titles have none and are left out). Visitors can leave
-categories out. GuildStats' "Tibia Completed" (achievement points × 10, titles × 100) is shown
-alongside for reference. The rules live in
+everything there is, rounded to a whole percent; the score is their average, rounded again. Every
+category weighs the same; the radar groups them in four areas (bestiary, bosses, feats, collection)
+only to draw them. Charm points, boss points and achievement points are shown beside the counts. A
+second score counts only what a free account can get (the free flags in the game ids and the wiki;
+titles have none and are left out). Visitors can leave categories out. The rules live in
 [`packages/shared/src/completion.ts`](packages/shared/src/completion.ts); the maxima are counted over
 the catalog, so they follow game updates. The character's score is
 [`apps/web/src/lib/completion.ts`](apps/web/src/lib/completion.ts), the planner
@@ -32,9 +30,9 @@ Echo Wardens out, which auctions don't show.
 | [`packages/bazaar-data`](packages/bazaar-data) | Scrapes finished Char Bazaar auctions → facts → site data |
 | [`data/auctions`](data/auctions) | One JSON line per finished auction (committed, append-only) |
 | [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes, creature rarity, titles from the Cyclopedia page) |
-| [`apps/observer-proxy`](apps/observer-proxy) | Cloudflare Worker that forwards the site's Observer calls to observer.tibia.com (which sends no CORS headers). Allowlisted endpoints and origins only; stores nothing. `bun run --cwd apps/observer-proxy deploy` (needs `wrangler login`). Also records server-save boot times on a cron (KV) and serves them at `/server-save/latest`, and each world's boss kills since the kill-stats build at `/bosses/kills/<World>`. The site reads its URL from `VITE_WORKER_URL` |
+| [`apps/observer-proxy`](apps/observer-proxy) | Cloudflare Worker that forwards the site's Observer calls to observer.tibia.com (which sends no CORS headers). Allowlisted endpoints and origins only; stores nothing. `bun run --cwd apps/observer-proxy deploy` (needs `wrangler login`). Also records server-save boot times on a cron (KV) and serves them at `/server-save/latest`, and each world's kills of world-spawning creatures since the kill-stats build at `/spawns/kills/<World>`. The site reads its URL from `VITE_WORKER_URL` |
 | [`packages/shared`](packages/shared) | What the pipeline and the site both need: the site data contract (`siteData.ts`), the score rules (`completion.ts`), creature slugs and event windows |
-| [`scrapers/game-ids`](scrapers/game-ids) | Game, Draptor and Crystal Server ids and spawns (`generated/`), joined onto the catalog by `bazaar-data` |
+| [`scrapers/game-ids`](scrapers/game-ids) | Game ids, the client's and Crystal Server's ids and spawns (`generated/`), joined onto the catalog by `bazaar-data` |
 | [`scrapers/kill-stats`](scrapers/kill-stats) | How world-spawning bosses respawn and each world's last kills, from a year of [tibiamaps/tibia-kill-stats](https://github.com/tibiamaps/tibia-kill-stats) (`generated/bosses.json`; `bun run --cwd scrapers/kill-stats build`, run locally: it keeps a ~450 MB clone in `.cache/`). The Worker records the days since |
 | [`scrapers/crystal-map`](scrapers/crystal-map) | Ways around the map from Crystal Server's world (stairs and holes with the engine's destinations, ladders, teleports, scripted levers and quest teleports, NPC travel, doors), as static data (`generated/links.json`; `bun run --cwd scrapers/crystal-map build`, sparse checkout in `.cache/`). |
 | [`scrapers/subareas`](scrapers/subareas) | Every Cyclopedia subarea on every floor, grown from CipSoft's surface masks, map.dat's labels and NPCs, and TibiaWiki pins over TibiaMaps' walkable floors (plus the local client's minimap), with each subarea's tile count, spawns and how far to trust it (`generated/subareas.json`; `bun run --cwd scrapers/subareas fetch`, then `build`). `bun run evaluate` scores the method against CipSoft's own masks and NPC tags; results in its README. |
@@ -96,9 +94,9 @@ python3 scripts/outfit-sprites.py ../../../tibiajs/apps/qtclient/data/aac/outfit
   ../../../tibiajs/apps/crystalserver
 ```
 
-`apps/web/public/cip/rcc` (committed) holds the interface graphics we use from the client's
-`graphics_resources.rcc`, at the RCC's own paths (`images/indicator_soulcore.png` is the client's
-`:/images/indicator_soulcore.png`). `apps/web/scripts/cip-rcc-keep.txt` lists what we keep; add a
+`apps/web/public` (committed) holds the interface graphics we use from the client's
+`graphics_resources.rcc`, at the RCC's own paths (`images/indicator_soulcore.png` lives at
+`apps/web/public/images/indicator_soulcore.png`). `apps/web/scripts/cip-rcc-keep.txt` lists what we keep; add a
 path or glob there and rerun to take more. After a client update, rerun: it reports changed and
 missing files against `scripts/generated/cip-rcc.json`.
 
@@ -123,5 +121,12 @@ bun run site:data
 bun run typecheck   # every workspace (CI runs the same)
 bun run test        # every workspace's bun tests
 ```
+
+## Design
+
+The look is a small design system: tokens at the top of [`apps/web/src/styles.css`](apps/web/src/styles.css),
+the rules in [`docs/design-system.md`](docs/design-system.md), and every token and shared component
+drawn on the site's `/styleguide` page. `bun run test` fails when a style leaves the tokens
+([`styles.test.ts`](apps/web/src/styles.test.ts)).
 
 Architecture decisions are recorded in [`docs/adr`](docs/adr).

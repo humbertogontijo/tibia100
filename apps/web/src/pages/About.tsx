@@ -26,15 +26,14 @@ export function AboutPage() {
   return (
     <article className="prose">
       <span className="eyebrow">{t('nav.about')}</span>
-      <h1 style={{ marginTop: 8 }}>{t('layout.howScore')}</h1>
-      <p style={{ marginTop: 12 }}>{t('about.p1')}</p>
+      <h1 className="mt-8">{t('layout.howScore')}</h1>
+      <p className="mt-12">{t('about.p1')}</p>
       <p>
         <code>{t('about.formula')}</code>
       </p>
       <p>{t('about.p2')}</p>
       <p>{t('about.p3')}</p>
       <p>{t('about.p4')}</p>
-      <p>{t('about.p5')}</p>
 
       {max && (
         <div className="table-wrap">
@@ -161,7 +160,7 @@ export function AboutPage() {
         </li>
       </ul>
       <p>{t('about.fanSite')}</p>
-      <p style={{ marginTop: 24 }}>
+      <p className="mt-24">
         <Link to="/" className="btn btn-primary">
           {t('home.step1')}
         </Link>

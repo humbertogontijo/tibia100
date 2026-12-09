@@ -225,7 +225,7 @@ function CompareSlot({
       onClick={() => onPick(localRef(c.id))}
     >
       <Avatar catalog={catalog} character={c} small />
-      <span className="grow" style={{ minWidth: 0 }}>
+      <span className="grow min-0">
         <span className="switcher-name">{c.name}</span>
         <span className="muted small switcher-meta">
           {localRef(c.id) === otherId ? t('cmp.otherSide') : characterMeta(c).join(' · ') || t('acct.noDetails')}
@@ -257,7 +257,7 @@ function CompareSlot({
               {character ? (
                 <>
                   <Avatar catalog={catalog} character={character} />
-                  <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="grow min-0">
                     <span className="switcher-name">{character.name}</span>
                     <span className="muted small switcher-meta">
                       {(match
@@ -273,7 +273,7 @@ function CompareSlot({
               ) : lookedUp && lookedUp.state !== 'found' ? (
                 <>
                   <span className="avatar">{lookedUp.state === 'loading' ? <IconSearch /> : <IconAlert />}</span>
-                  <span className="grow" style={{ minWidth: 0 }}>
+                  <span className="grow min-0">
                     <span className="switcher-name">{lookedUp.name}</span>
                     <span className="muted small switcher-meta">
                       {lookedUp.state === 'loading'
@@ -460,7 +460,7 @@ function BazaarResult({
       onClick={onPick}
     >
       <Avatar catalog={catalog} character={character} small />
-      <span className="grow" style={{ minWidth: 0 }}>
+      <span className="grow min-0">
         <span className="switcher-name">{match.name}</span>
         <span className="muted small switcher-meta">
           {other

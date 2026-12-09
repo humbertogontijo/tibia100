@@ -546,3 +546,39 @@ export const observerSend: BridgeSend = async (req) => {
     throw err
   }
 }
+
+/** Portable subset of Observer storage for encrypted browser-to-browser transfer. */
+export type ObserverExportData = {
+  session: Session
+  desktop?: DesktopPrefs
+  managedRuleIds?: string[]
+  advanced?: boolean
+  activityLog?: ActivityLogEntry[]
+}
+
+/** Export the linked Observer session and preferences, or null if not linked. */
+export function exportObserverData(): ObserverExportData | null {
+  const s = store.get()
+  if (!s.session) return null
+  return {
+    session: s.session,
+    ...(s.desktop ? { desktop: s.desktop } : {}),
+    ...(s.managedRuleIds ? { managedRuleIds: s.managedRuleIds } : {}),
+    ...(s.advanced !== undefined ? { advanced: s.advanced } : {}),
+    ...(s.activityLog ? { activityLog: s.activityLog } : {}),
+  }
+}
+
+/** Restore an exported Observer session into this browser and trigger a fresh poll. */
+export function importObserverData(data: ObserverExportData): void {
+  if (!data?.session?.bearerToken) return
+  store.remove(['cache', 'live', 'seen', 'lastPoll', 'watch'])
+  store.set({
+    session: data.session,
+    ...(data.desktop ? { desktop: data.desktop } : {}),
+    ...(data.managedRuleIds ? { managedRuleIds: data.managedRuleIds } : {}),
+    ...(data.advanced !== undefined ? { advanced: data.advanced } : {}),
+    ...(data.activityLog ? { activityLog: data.activityLog } : {}),
+  })
+  void poll()
+}

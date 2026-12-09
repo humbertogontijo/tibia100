@@ -170,7 +170,7 @@ export function TitlesPanel({
         {!list.items.length && <li className="plan-row muted">{t('filter.nothingMatches')}</li>}
       </ul>
       {list.more > 0 && (
-        <button type="button" className="btn btn-sm" style={{ alignSelf: 'center' }} onClick={list.showMore}>
+        <button type="button" className="btn btn-sm self-center" onClick={list.showMore}>
           {t('planner.showMore', { n: list.more })}
         </button>
       )}

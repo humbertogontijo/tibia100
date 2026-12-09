@@ -7,26 +7,19 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./split-creatures": "./src/splitCreatures.ts",
-    "./events": "./src/events.ts",
-    "./generated/v1/achievements": "./generated/v1/achievements.ts",
-    "./generated/v1/bestiary": "./generated/v1/bestiary.ts",
-    "./generated/v1/bosstiary": "./generated/v1/bosstiary.ts",
-    "./generated/v1/outfits": "./generated/v1/outfits.ts",
-    "./generated/v1/mounts": "./generated/v1/mounts.ts",
-    "./generated/v1/quests": "./generated/v1/quests.ts",
-    "./generated/v1/updates": "./generated/v1/updates.ts",
-    "./generated/v1/titles": "./generated/v1/titles.ts",
-    "./generated/v1/gemMods": "./generated/v1/gemMods.ts"
+    "./events": "./src/events.ts"
   },
   "dependencies": {
+    "@tibia100/data": "workspace:*",
     "@tibia100/shared": "workspace:*"
   },
   "scripts": {
     "build-catalog": "bun run scripts/build-catalog.ts",
-    "typecheck": "tsc --noEmit",
-    "test": "bun test src",
     "gem-mods": "bun run scripts/gem-mods.ts",
-    "outfits-mounts": "bun run scripts/outfits-mounts.ts"
+    "outfits-mounts": "bun run scripts/outfits-mounts.ts",
+    "subarea-pins": "bun run scripts/subarea-pins.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test src"
   },
   "devDependencies": {
     "@types/bun": "^1.3.13",

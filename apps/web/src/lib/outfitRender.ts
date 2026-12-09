@@ -10,8 +10,8 @@ import type { CharacterLook } from './outfitLook'
 
 /**
  * looktype → [walk phases, frame size, "o" outfit | "m" mount, idle phases, idle phase ms]. The
- * idle pair is there only for looks that animate while standing (e.g. Battle Mage); their idle
- * frames follow the walk frames in the atlas.
+ * idle frames follow the walk frames in the atlas: one standing frame, or several for looks that
+ * animate while standing (e.g. Battle Mage). Without them, a look stands on its first walk phase.
  */
 type AtlasIndex = Record<string, [number, number, 'o' | 'm', number?, number?]>
 
@@ -146,13 +146,23 @@ export type LookFrame = { walk: number } | { idleAt: number }
 
 function column(part: LoadedPart, frame: LookFrame): number {
   if ('walk' in frame) return frame.walk % part.frames
-  return part.idle > 1 ? part.frames + (Math.floor(frame.idleAt / part.idleMs) % part.idle) : 0
+  return part.idle > 0 ? part.frames + (Math.floor(frame.idleAt / part.idleMs) % part.idle) : 0
 }
 
 /**
- * Draws one frame of the look onto `canvas`, resized to the frame size: a walk phase, or standing
+ * Draws one frame of the look onto `canvas`, resized to the look's grid (see `lookSize`): a walk phase, or standing
  * (animated for looks with an idle animation). Returns false when there is nothing to draw.
  */
+/** Game tiles are 32px; a look is drawn on a grid of at least 2×2 of them, at its own pixels. */
+export const LOOK_TILE = 32
+export const LOOK_MIN = 2 * LOOK_TILE
+
+/** The side of the square a loaded look is drawn on: whole tiles, never under `LOOK_MIN`. */
+export function lookSize(loaded: LoadedLook): number {
+  const size = Math.max(LOOK_MIN, loaded.outfit?.size ?? 0, loaded.mount?.size ?? 0)
+  return Math.ceil(size / LOOK_TILE) * LOOK_TILE
+}
+
 export function drawLook(
   canvas: HTMLCanvasElement,
   look: CharacterLook,
@@ -162,7 +172,7 @@ export function drawLook(
   const { outfit, mount } = loaded
   if (!outfit) return false
   const riding = look.mounted && mount != null
-  const size = Math.max(outfit.size, mount?.size ?? 0)
+  const size = lookSize(loaded)
   if (canvas.width !== size) canvas.width = canvas.height = size
   // Small and read back once to centre it (see LookSprite), which is slow from a GPU canvas.
   const ctx = canvas.getContext('2d', { willReadFrequently: true })!

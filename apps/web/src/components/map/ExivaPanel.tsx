@@ -108,7 +108,7 @@ export function ExivaPanel({
               read(e.clipboardData.getData('text'))
             }}
           />
-          {bad && <p className="small error-text">{t('exiva.bad')}</p>}
+          {bad && <p className="small text-danger">{t('exiva.bad')}</p>}
         </>
       )}
       {state.casts.length > 0 && (

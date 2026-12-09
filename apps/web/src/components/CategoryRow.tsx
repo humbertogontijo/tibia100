@@ -151,7 +151,7 @@ export function EntryRow({
       </b>
     ) : null,
     showOwned && rank != null && (creature ? row.complete : owned) ? (
-      <b key="have" style={{ color: 'var(--ok)' }}>
+      <b key="have" className="text-ok">
         {t('cat.youHave')}
       </b>
     ) : null,
@@ -192,9 +192,9 @@ export function EntryRow({
             </span>
           )}
           {achievement?.secret && <span className="tag">{t('plan.secret')}</span>}
-          {row.active && <span className="tag tag-progress">{t('cat.inProgress')}</span>}
+          {row.active && <span className="tag tag-accent">{t('cat.inProgress')}</span>}
           {aboveLevel && (
-            <span className="tag tag-level" title={t('cat.aboveLevelHint', { need: needLevel, level: level ?? 0 })}>
+            <span className="tag tag-danger" title={t('cat.aboveLevelHint', { need: needLevel, level: level ?? 0 })}>
               {t('cat.aboveLevel')}
             </span>
           )}
@@ -273,8 +273,8 @@ function echoMeta(catalog: Catalog, e: BestiaryEntry): string | null {
 }
 
 /** The Cyclopedia's own corner marks (20×20, from the game client). */
-const BADGE_ANIMUS = assetUrl('cip/rcc/images/indicator_soulcore.png')
-const BADGE_ECHO = assetUrl('cip/rcc/images/indicator_charmpoints.png')
+const BADGE_ANIMUS = assetUrl('images/indicator_soulcore.png')
+const BADGE_ECHO = assetUrl('images/indicator_charmpoints.png')
 
 /**
  * A bestiary row's Animus Mastery (top left) and Echo Warden (top right), pinned to the creature's
@@ -408,6 +408,7 @@ function KillsInput({ kills, left, onChange }: { kills?: number; left?: number; 
   return (
     <label className="kills-input" onClick={(e) => e.stopPropagation()}>
       <input
+        className="input input-sm"
         type="number"
         inputMode="numeric"
         min={0}
@@ -436,7 +437,7 @@ function QuestNote({ note, onNote }: { note: string; onNote?: (note: string) => 
         {note ? ' · ' + t('quest.hasNote') : ''}
       </summary>
       <textarea
-        className="quest-note"
+        className="textarea quest-note"
         rows={2}
         value={draft}
         placeholder={t('quest.notePlaceholder')}

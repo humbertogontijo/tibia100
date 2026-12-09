@@ -4,7 +4,7 @@
  * doesn't have); this fails when Draptor knows a pair we don't, so a new choice gets added here.
  */
 import { expect, test } from 'bun:test'
-import draptor from '@tibia100/game-ids/draptor'
+import draptor from '@tibia100/data/tibia-draptor/draptor'
 import { QUEST_CHOICE_SPECS } from './questChoices'
 
 /** Draptor still lists these as exclusive, but they no longer are (any character can hold all three). */
