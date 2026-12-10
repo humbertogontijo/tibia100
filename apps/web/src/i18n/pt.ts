@@ -1173,7 +1173,7 @@ export const pt: Messages = {
   'about.data3':
     'Comparações ("à frente de N% dos personagens"): {n} leilões encerrados do Char Bazaar. Só contam os leilões que listam as etapas do bestiário e do bosstiary.',
   'about.data3Sample': '({n} deles)',
-  'about.data3Rest': 'Eles são comparados nas mesmas categorias e áreas que você conta. Echo Wardens ficam de fora dos dois lados.',
+  'about.data3Rest': 'Eles são comparados nas mesmas categorias e áreas que você conta. Contando Echo Wardens, a comparação é só com leilões cuja página os mostra.',
   'about.tensOfThousands': 'dezenas de milhares de',
   'about.fanSite':
     'O Tibia100 é um fan site. Não tem vínculo com a CipSoft, e Tibia é marca registrada da CipSoft GmbH. Seus personagens ficam neste navegador: não há contas e nada é enviado.',

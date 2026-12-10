@@ -6,7 +6,8 @@
  */
 import mountsWiki from '@tibia100/data/tibia-wiki/mounts'
 import outfitsWiki from '@tibia100/data/tibia-wiki/outfits'
-import { SAMPLE_PARTS, outfitComplete, type CompletionParts } from '@tibia100/shared/completion'
+import { COMPLETION_PARTS, creatureEchoPoints, outfitComplete, type CompletionParts } from '@tibia100/shared/completion'
+import type { ScoreRow } from '@tibia100/shared/scoreTable'
 import {
   METRICS,
   normalizeName,
@@ -100,8 +101,8 @@ export function tallyAuctions(
   const echoCount = new Array<number>(bestiary.length).fill(0)
   /** Earliest listing day of an auction with an Echo Warden killed: where the data starts to show. */
   let echoFirstKill: { day: string; auction: number } | null = null
-  /** Per auction that kept every detail section, its counts in `SAMPLE_PARTS` order (see `scores.ts`). */
-  const scoreRows: number[][] = []
+  /** Per auction that kept every detail section, its counts (see `ScoreRow`, `scores.ts`). */
+  const scoreRows: ScoreRow[] = []
   const worlds = new Set<string>()
   let minEnd: string | null = null
   let maxEnd: string | null = null
@@ -283,7 +284,9 @@ export function tallyAuctions(
         outfit.forEach((o, i) => {
           if (outfitComplete(outfitAddons.get(i) ?? null, o.addonRule, o.default)) p.outfits++
         })
-        scoreRows.push(SAMPLE_PARTS.map((k) => p[k]))
+        // Echo Wardens only where the page has the column (auctions are still being refilled with it).
+        if (echoSet) for (const i of echoSet) if (creatureEchoPoints(bestiary[i]!) > 0) p.echo++
+        scoreRows.push(COMPLETION_PARTS.map((k) => (k === 'echo' && !echoSet ? null : p[k])))
       }
     }
     for (const [metric, list, set] of lists) {

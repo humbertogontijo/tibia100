@@ -177,10 +177,6 @@ export const COMPLETION_PARTS: PartKey[] = ['achievements', 'charm', 'boss', 'an
 export type ScorePart = PartKey
 export const SCORE_PARTS: ScorePart[] = COMPLETION_PARTS
 
-/** The bazaar score sample leaves Echo Wardens out: stored auctions are still being refilled with them
- * (fact schema 4), and a sample needs every auction in it to have the column. */
-export const SAMPLE_PARTS: PartKey[] = COMPLETION_PARTS.filter((k) => k !== 'echo')
-
 /**
  * Display groups (the score card's areas), clockwise from the top. They only arrange the
  * categories; every category weighs the same in the score.

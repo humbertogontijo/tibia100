@@ -1174,7 +1174,7 @@ export const en = {
   'about.data3':
     'Comparisons ("ahead of N% of characters"): {n} finished Char Bazaar auctions. Only auctions that list bestiary and bosstiary steps count.',
   'about.data3Sample': '({n} of them)',
-  'about.data3Rest': 'They are compared over the same categories and areas you count. Echo Wardens are left out on both sides.',
+  'about.data3Rest': 'They are compared over the same categories and areas you count. Counting Echo Wardens compares only with auctions whose page shows them.',
   'about.tensOfThousands': 'tens of thousands of',
   'about.fanSite':
     'Tibia100 is a fan site. It is not affiliated with CipSoft, and Tibia is a trademark of CipSoft GmbH. Your characters stay in this browser: there are no accounts and nothing is uploaded.',

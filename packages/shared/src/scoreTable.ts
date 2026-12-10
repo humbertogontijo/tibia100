@@ -5,37 +5,40 @@
  * one row for its combination and looks the score up. Same answer as ranking against every row:
  * `Math.round(100 * below / n)` where `below` is how many scored lower.
  */
-import { SAMPLE_PARTS, type CompletionParts, type PartKey } from './completion'
+import { COMPLETION_PARTS, type CompletionParts, type PartKey } from './completion'
 
 /**
- * A combination's row key: the counted sample categories as a bitmask over `SAMPLE_PARTS`, plus 256
- * with quest resets. Null when none of them counts (Echo Wardens alone: auctions don't show them).
+ * One eligible auction's counts in `COMPLETION_PARTS` order. Null where the auction's page doesn't
+ * show the category (Echo Wardens, on auctions not yet refilled with that column): the auction
+ * then stays out of every ranking that counts it.
  */
+export type ScoreRow = (number | null)[]
+
+/** A combination's row key: the counted categories as a bitmask over `COMPLETION_PARTS`, plus 512
+ * with quest resets. Null when none counts. */
 export function scoreTableKey(parts: readonly PartKey[], resets: boolean): number | null {
   let mask = 0
-  SAMPLE_PARTS.forEach((k, i) => {
+  COMPLETION_PARTS.forEach((k, i) => {
     if (parts.includes(k)) mask |= 1 << i
   })
-  return mask ? mask + (resets ? 1 << SAMPLE_PARTS.length : 0) : null
+  return mask ? mask + (resets ? 1 << COMPLETION_PARTS.length : 0) : null
 }
 
 /** Every key, with the categories and resets it stands for. */
 export function scoreTableKeys(): { key: number; parts: PartKey[]; resets: boolean }[] {
   const out: { key: number; parts: PartKey[]; resets: boolean }[] = []
   for (const resets of [false, true]) {
-    for (let mask = 1; mask < 1 << SAMPLE_PARTS.length; mask++) {
-      const parts = SAMPLE_PARTS.filter((_, i) => mask & (1 << i))
+    for (let mask = 1; mask < 1 << COMPLETION_PARTS.length; mask++) {
+      const parts = COMPLETION_PARTS.filter((_, i) => mask & (1 << i))
       out.push({ key: scoreTableKey(parts, resets)!, parts, resets })
     }
   }
   return out
 }
 
-/** A score sample row (counts in `SAMPLE_PARTS` order) as the parts a score is computed from. */
-export function sampleParts(row: readonly number[]): CompletionParts {
-  const p = { achievements: 0, charm: 0, boss: 0, animus: 0, echo: 0, outfits: 0, mounts: 0, quests: 0, titles: 0 }
-  SAMPLE_PARTS.forEach((k, i) => (p[k] = row[i] ?? 0))
-  return p
+/** A score row as the parts a score is computed from (a missing count as 0). */
+export function rowParts(row: ScoreRow): CompletionParts {
+  return Object.fromEntries(COMPLETION_PARTS.map((k, i) => [k, row[i] ?? 0])) as CompletionParts
 }
 
 /** Above every score (scores are at most 1): a percentile no score reaches. */

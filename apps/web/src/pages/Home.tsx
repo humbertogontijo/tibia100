@@ -1,6 +1,5 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { SAMPLE_PARTS } from '@tibia100/shared/completion'
 import { CharacterCard, RareTile } from '../components/CharacterBits'
 import { Radar, type RadarShares } from '../components/Completion'
 import { IconArrowRight, IconPlus, IconSearch } from '../components/icons'
@@ -39,12 +38,10 @@ function useBazaarAverage(catalog: Catalog | null) {
   return useMemo(() => {
     const avg = catalog?.scoreAverage
     if (!catalog || !avg?.n) return null
-    // The average has no Echo Warden column (auctions don't show them, see `SAMPLE_PARTS`).
-    const shares = Object.fromEntries(
-      PARTS.map((k) => [k, SAMPLE_PARTS.includes(k) ? (avg.shares[k] ?? 0) : null]),
-    ) as RadarShares
-    // Each category to a whole percent, then the average of those.
-    const pcts = SAMPLE_PARTS.map((k) => Math.round((shares[k] ?? 0) * 100))
+    // A category the data doesn't average (Echo Wardens in older catalogs) shows as "–".
+    const shares = Object.fromEntries(PARTS.map((k) => [k, avg.shares[k] ?? null])) as RadarShares
+    // Each category to a whole percent, then the average of those, as a character's score is shown.
+    const pcts = PARTS.flatMap((k) => (shares[k] == null ? [] : [Math.round(shares[k] * 100)]))
     const ratio = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) / 100
     return { share: shares, shares, ratio, size: avg.n, max: maxParts(catalog) }
   }, [catalog])

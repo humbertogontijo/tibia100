@@ -273,9 +273,9 @@ export type SiteCatalog = {
   /** Achievement points (sum over earned achievements) at percentiles 0..100. */
   pointsDistribution: number[]
   /**
-   * The average bazaar character over every auction that kept every detail section: per category
-   * (`SAMPLE_PARTS`, see `completion.ts`), the mean of each one's capped share of `maxParts`
-   * (no quest resets, see `scoreMax.ts`). `n`: how many auctions.
+   * The average bazaar character over every auction that kept every detail section: per category,
+   * the mean of each one's capped share of `maxParts` (no quest resets, see `scoreMax.ts`) over the
+   * auctions whose page shows it (Echo Wardens: not every one yet). `n`: how many auctions.
    */
   scoreAverage: { n: number; shares: Partial<Record<PartKey, number>> }
   title: TitleEntry[]

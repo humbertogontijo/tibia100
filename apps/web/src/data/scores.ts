@@ -3,7 +3,7 @@
  * `@tibia100/shared/scoreTable`): one small row read per combination of counted categories.
  */
 import { useEffect, useState } from 'react'
-import { completionRatio, SAMPLE_PARTS } from '@tibia100/shared/completion'
+import { completionRatio } from '@tibia100/shared/completion'
 import { maxParts } from '@tibia100/shared/scoreMax'
 import { percentileAt, scoreTableKey } from '@tibia100/shared/scoreTable'
 import type { Completion } from '../lib/completion'
@@ -28,8 +28,8 @@ function thresholds(catalog: Catalog, key: number): Promise<number[] | null> {
 }
 
 /**
- * Share of bazaar characters (0..100) with a lower score over the same categories, Echo Wardens
- * left out on both sides (auctions don't show them). Null without a score or data.
+ * Share of bazaar characters (0..100) with a lower score over the same categories. Counting Echo
+ * Wardens ranks only among auctions whose page shows them. Null without a score or data.
  */
 export async function scorePercentile(
   catalog: Catalog,
@@ -38,8 +38,7 @@ export async function scorePercentile(
 ): Promise<number | null> {
   const key = scoreTableKey(c.parts, c.resets)
   if (key == null) return null
-  const ks = c.parts.filter((k) => SAMPLE_PARTS.includes(k))
-  const score = completionRatio(c.have, maxParts(catalog, c.resets), ks)
+  const score = completionRatio(c.have, maxParts(catalog, c.resets), c.parts)
   if (score <= 0) return null
   const t = await load(catalog, key)
   return t ? percentileAt(t, score) : null
@@ -49,8 +48,7 @@ export async function scorePercentile(
 export function useScorePercentile(c: Completion): number | null {
   const { catalog } = useCatalogState()
   const [pct, setPct] = useState<{ id: string; value: number | null } | null>(null)
-  const ks = c.parts.filter((k) => SAMPLE_PARTS.includes(k))
-  const id = catalog ? `${catalog.version}|${c.resets}|${ks.map((k) => `${k}:${c.have[k]}`).join(',')}` : ''
+  const id = catalog ? `${catalog.version}|${c.resets}|${c.parts.map((k) => `${k}:${c.have[k]}`).join(',')}` : ''
   useEffect(() => {
     if (!catalog) return
     let live = true

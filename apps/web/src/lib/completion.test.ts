@@ -3,8 +3,8 @@ import type { Catalog } from '../data/catalog'
 import { testCatalog } from '../data/catalog.fixtures'
 import type { Character } from '../data/characters'
 import { charmBudget } from './charms'
-import { completionRatio } from '@tibia100/shared/completion'
-import { percentileThresholds, sampleParts, scoreTableKeys } from '@tibia100/shared/scoreTable'
+import { COMPLETION_PARTS, completionRatio } from '@tibia100/shared/completion'
+import { percentileThresholds, rowParts, scoreTableKeys, type ScoreRow } from '@tibia100/shared/scoreTable'
 import { scorePercentile } from '../data/scores'
 import { completionOf, maxParts, type Completion } from './completion'
 import { bestiaryPlan, bossPlan, huntingAreas, titlePlan, outfitPlan } from './planner'
@@ -51,19 +51,21 @@ function catalog(): Catalog {
   return testCatalog(raw)
 }
 
-// Bazaar characters' counts per category, in SAMPLE_PARTS order (achievements, charm, boss, animus,
-// outfits, mounts, quests, titles), and the percentile table the site data build makes of them.
-const sample = [
-  [0, 0, 0, 0, 0, 0, 0, 0],
-  [0, 1, 1, 0, 0, 0, 0, 0],
-  [0, 2, 2, 0, 0, 0, 0, 0],
-  [0, 3, 0, 0, 0, 0, 0, 0],
+// Bazaar characters' counts per category, in COMPLETION_PARTS order (achievements, charm, boss,
+// animus, echo, outfits, mounts, quests, titles; null: the page doesn't show Echo Wardens), and the
+// percentile table the site data build makes of them.
+const sample: ScoreRow[] = [
+  [0, 0, 0, 0, null, 0, 0, 0, 0],
+  [0, 1, 1, 0, 0, 0, 0, 0, 0],
+  [0, 2, 2, 0, 0, 0, 0, 0, 0],
+  [0, 3, 0, 0, null, 0, 0, 0, 0],
 ]
 function percentile(cat: Catalog, c: Completion): Promise<number | null> {
   return scorePercentile(cat, c, async (_, key) => {
     const k = scoreTableKeys().find((x) => x.key === key)!
     const max = maxParts(cat, k.resets)
-    return percentileThresholds(sample.map((r) => completionRatio(sampleParts(r), max, k.parts)).sort((a, b) => a - b))
+    const rows = sample.filter((r) => k.parts.every((p) => r[COMPLETION_PARTS.indexOf(p)] != null))
+    return percentileThresholds(rows.map((r) => completionRatio(rowParts(r), max, k.parts)).sort((a, b) => a - b))
   })
 }
 
@@ -127,8 +129,9 @@ describe('completion', () => {
     // average of the nine (15.1) rounded again.
     expect(r.ratio).toBe(0.15)
     expect(r.exact).toBeCloseTo((1 / 2 + 1 / 3 + 1 / 3 + 1 / 5) / 9, 9)
-    // Echo Wardens left out on both sides: 12.9% beats the empty sample, 10.4% and 12.5%.
-    expect(await percentile(cat, r)).toBe(75)
+    // Every category counts, so only the two auctions that show Echo Wardens rank: 15.1% beats
+    // 9.3% and not 18.5%.
+    expect(await percentile(cat, r)).toBe(50)
   })
 
   test('collection parts: quests, complete outfits, mounts, animus', () => {
@@ -166,10 +169,10 @@ describe('completion', () => {
     // Titles go by every charm point earned, whatever counts.
     const noEcho = completionOf(cat, c, ['charm'])
     expect(noEcho.charmPoints).toBe(6)
-    // The sample has no Echo Warden column, so counting only them leaves nothing to compare.
+    // Counting only Echo Wardens ranks among the auctions that show them: both have none.
     const echoOnly = completionOf(cat, c, ['echo'])
     expect(echoOnly.parts).toEqual(['echo'])
-    expect(await percentile(cat, echoOnly)).toBeNull()
+    expect(await percentile(cat, echoOnly)).toBe(100)
   })
 
   test('outfit plan lists what each outfit still needs', () => {

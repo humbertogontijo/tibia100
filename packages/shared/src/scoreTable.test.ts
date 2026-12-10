@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { SAMPLE_PARTS } from './completion'
+import { COMPLETION_PARTS } from './completion'
 import { percentileAt, percentileThresholds, scoreTableKey, scoreTableKeys } from './scoreTable'
 
 describe('score table', () => {
@@ -17,13 +17,12 @@ describe('score table', () => {
     }
   })
 
-  test('a key per combination of categories and resets; none without a sample category', () => {
+  test('a key per combination of categories and resets; none without a category', () => {
     const keys = scoreTableKeys()
-    expect(keys.length).toBe(2 * (2 ** SAMPLE_PARTS.length - 1))
+    expect(keys.length).toBe(2 * (2 ** COMPLETION_PARTS.length - 1))
     expect(new Set(keys.map((k) => k.key)).size).toBe(keys.length)
     expect(scoreTableKey(['charm', 'boss'], false)).toBe(keys.find((k) => !k.resets && k.parts.join() === 'charm,boss')!.key)
-    expect(scoreTableKey(['echo'], false)).toBeNull()
-    // Echo Wardens drop out: auctions don't show them.
-    expect(scoreTableKey(['charm', 'echo'], true)).toBe(scoreTableKey(['charm'], true))
+    expect(scoreTableKey([], false)).toBeNull()
+    expect(scoreTableKey(['charm', 'echo'], true)).not.toBe(scoreTableKey(['charm'], true))
   })
 })

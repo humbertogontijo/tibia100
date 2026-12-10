@@ -1173,7 +1173,7 @@ export const es: Messages = {
   'about.data3':
     'Comparaciones ("por delante del N% de los personajes"): {n} subastas terminadas del Char Bazaar. Solo cuentan las subastas que listan las etapas del bestiario y del bosstiary.',
   'about.data3Sample': '({n} de ellas)',
-  'about.data3Rest': 'Se comparan sobre las mismas categorías y áreas que tú cuentas. Los Echo Wardens quedan fuera en ambos lados.',
+  'about.data3Rest': 'Se comparan sobre las mismas categorías y áreas que tú cuentas. Si cuentas los Echo Wardens, solo se compara con subastas cuya página los muestra.',
   'about.tensOfThousands': 'decenas de miles de',
   'about.fanSite':
     'Tibia100 es un sitio de fans. No tiene relación con CipSoft, y Tibia es una marca registrada de CipSoft GmbH. Tus personajes se quedan en este navegador: no hay cuentas y no se sube nada.',
