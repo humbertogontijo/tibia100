@@ -1,5 +1,5 @@
 /**
- * Planning pieces the category lists share: rough trip durations and today's boosted creature and
+ * Planning pieces the category lists share: rough trip durations and today's boosted monster and
  * boss.
  */
 import { normalizeLookup, STEP_LABEL, type Catalog } from '../data/catalog'
@@ -7,13 +7,13 @@ import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
 import { bestiaryPlan, bossPlan } from '../lib/planner'
 import { BoostedHistoryLink } from './BoostedHistory'
-import { CreatureArt } from './LookSprite'
-import { CreatureMapLink } from './map/MapDialog'
+import { MonsterArt } from './LookSprite'
+import { MonsterMapLink } from './map/MapDialog'
 import { useT } from '../i18n'
 
 export { formatHours } from '../lib/planner'
 
-/** Today's boosted creature and boss, and what each is worth to this character. */
+/** Today's boosted monster and boss, and what each is worth to this character. */
 export function BoostedToday({
   catalog,
   character,
@@ -28,11 +28,11 @@ export function BoostedToday({
   const t = useT()
   const boosted = fetched
   if (!boosted || (!boosted.creature && !boosted.boss)) return null
-  const creatureKey = boosted.creature ? catalog.byName.bestiary.get(normalizeLookup(boosted.creature)) : undefined
+  const monsterKey = boosted.creature ? catalog.byName.bestiary.get(normalizeLookup(boosted.creature)) : undefined
   const bossKey = boosted.boss ? catalog.byName.bosstiary.get(normalizeLookup(boosted.boss)) : undefined
-  const creature = creatureKey ? catalog.index.bestiary.get(creatureKey) : undefined
+  const monster = monsterKey ? catalog.index.bestiary.get(monsterKey) : undefined
   const boss = bossKey ? catalog.index.bosstiary.get(bossKey) : undefined
-  const creatureItem = character && creature ? bestiaryPlan(catalog, character).find((i) => i.key === creature.key) : undefined
+  const monsterItem = character && monster ? bestiaryPlan(catalog, character).find((i) => i.key === monster.key) : undefined
   const bossItem = character && boss ? bossPlan(catalog, character).find((i) => i.key === boss.key) : undefined
 
   return (
@@ -40,28 +40,28 @@ export function BoostedToday({
       {boosted.creature && (
         <div className="card boosted-card">
           <span className="plan-sprite">
-            {creature ? <CreatureArt metric="bestiary" entry={creature} /> : null}
+            {monster ? <MonsterArt metric="bestiary" entry={monster} /> : null}
           </span>
           <div className="grow">
-            <span className="eyebrow">{t('boosted.creature')}</span>
+            <span className="eyebrow">{t('boosted.monster')}</span>
             <b>{boosted.creature}</b>
             <span className="muted small">
               {!character
-                ? t('boosted.creatureAny')
-                : creatureItem
-                  ? t('boosted.creatureWorth', { n: creatureItem.gain, effort: creatureItem.effort })
-                  : creature
-                    ? t('boosted.creatureDone')
+                ? t('boosted.monsterAny')
+                : monsterItem
+                  ? t('boosted.monsterWorth', { n: monsterItem.gain, effort: monsterItem.effort })
+                  : monster
+                    ? t('boosted.monsterDone')
                     : t('boosted.notBestiary')}
             </span>
-            {creature && <CreatureMapLink creature={creature.key} />}
+            {monster && <MonsterMapLink monster={monster.key} />}
           </div>
         </div>
       )}
       {boosted.boss && (
         <div className="card boosted-card">
           <span className="plan-sprite">
-            {boss ? <CreatureArt metric="bosstiary" entry={boss} /> : null}
+            {boss ? <MonsterArt metric="bosstiary" entry={boss} /> : null}
           </span>
           <div className="grow">
             <span className="eyebrow">{t('boosted.boss')}</span>
@@ -75,7 +75,7 @@ export function BoostedToday({
                     ? t('boosted.bossDone')
                     : t('boosted.bossAny')}
             </span>
-            {boss && <CreatureMapLink creature={boss.key} />}
+            {boss && <MonsterMapLink monster={boss.key} />}
           </div>
         </div>
       )}

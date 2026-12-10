@@ -12,10 +12,10 @@
  *     …
  *
  * Kills only add: a session's kills go on top of the saved count, and a step never goes down. When a
- * creature is started but its count is unknown, the session can only prove a lower bound, so the
+ * monster is started but its count is unknown, the session can only prove a lower bound, so the
  * step may rise but no count is saved.
  */
-import { normalizeLookup, STEP_MAX, type Catalog, type CreatureMetric } from '../data/catalog'
+import { normalizeLookup, STEP_MAX, type Catalog, type MonsterMetric } from '../data/catalog'
 import { setStep, stepOf, type Character } from '../data/characters'
 import { bestiaryStepFromKills, bossStepFromKills, killThresholds, minKillsAt } from '../data/characterFile'
 
@@ -59,9 +59,9 @@ export function parseHuntLog(text: string): HuntParse {
   return { ok: true, session: { from: from!.replace(/\s+/g, ' '), to: to!.replace(/\s+/g, ' '), kills: [...kills].map(([name, count]) => ({ name, count })) } }
 }
 
-/** One creature of a session against the character: where it is and where the session takes it. */
+/** One monster of a session against the character: where it is and where the session takes it. */
 export type HuntGain = {
-  metric: CreatureMetric
+  metric: MonsterMetric
   key: string
   count: number
   before: { step: number | null; kills: number | null }
@@ -73,13 +73,13 @@ export type HuntGain = {
 
 export type HuntPlan = { gains: HuntGain[]; unknown: { name: string; count: number }[] }
 
-/** What the session adds to the character, creature by creature (bestiary first, then bosses). */
+/** What the session adds to the character, monster by monster (bestiary first, then bosses). */
 export function planHunt(catalog: Catalog, c: Character, s: HuntSession): HuntPlan {
   const gains: HuntGain[] = []
   const unknown: HuntPlan['unknown'] = []
   for (const { name, count } of s.kills) {
     const norm = normalizeLookup(name)
-    const metric: CreatureMetric | null = catalog.byName.bestiary.has(norm) ? 'bestiary' : catalog.byName.bosstiary.has(norm) ? 'bosstiary' : null
+    const metric: MonsterMetric | null = catalog.byName.bestiary.has(norm) ? 'bestiary' : catalog.byName.bosstiary.has(norm) ? 'bosstiary' : null
     const key = metric && catalog.byName[metric].get(norm)
     if (!metric || !key) {
       unknown.push({ name, count })

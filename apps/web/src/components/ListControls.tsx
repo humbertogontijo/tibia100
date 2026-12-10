@@ -169,7 +169,7 @@ export function ListBar<T, S extends string>({
   list: ListView<T, S>
   search?: { label: string; placeholder: string }
   actions?: ReactNode
-  /** How the list is laid out (e.g. creatures or areas), beside the show choice. */
+  /** How the list is laid out (e.g. monsters or areas), beside the show choice. */
   view?: ReactNode
   /** The count (e.g. "37 titles"). */
   count?: (n: number) => ReactNode

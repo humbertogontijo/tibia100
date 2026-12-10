@@ -8,7 +8,7 @@
 import type { EventNotification } from '@tibia100/tibia-observer'
 import { occurrencesInYear, type Occurrence } from '@tibia100/shared/events'
 import type { EventEntry } from '@tibia100/shared/siteData'
-import { DEFAULT_BOOT, lastServerSaveMs, serverParts, serverWallToMs } from './creatureChecks'
+import { DEFAULT_BOOT, lastServerSaveMs, serverParts, serverWallToMs } from './monsterChecks'
 
 export type Run = { startMs: number; endMs: number }
 

@@ -3,7 +3,7 @@
  * server save (apps/observer-proxy/src/serverSave.ts) and serves the current cycle.
  */
 import { useEffect, useState } from 'react'
-import { lastServerSaveMs, nextServerSaveMs, type ServerSaveData } from '../lib/creatureChecks'
+import { lastServerSaveMs, nextServerSaveMs, type ServerSaveData } from '../lib/monsterChecks'
 import { WORKER_URL } from '../lib/worker'
 
 const LATEST_URL = `${WORKER_URL}/server-save/latest`

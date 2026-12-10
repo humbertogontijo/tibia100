@@ -1,5 +1,5 @@
 /**
- * How every sprite-based picture is drawn: outfits, mounts and creatures all come from the same
+ * How every sprite-based picture is drawn: outfits, mounts and monsters all come from the same
  * looktype atlases (see `lib/outfitRender.ts`), coloured on a canvas like the game does. Where the
  * site has no frames for a look, `fallback` is shown (default: a monogram).
  */
@@ -8,16 +8,16 @@ import type { MountEntry, OutfitEntry } from '../data/catalog'
 import type { Sex } from '../data/characters'
 import { DEFAULT_COLORS, lookFor, type CharacterLook } from '../lib/outfitLook'
 import {
-  creatureLook,
-  creatureLooksNow,
+  monsterLook,
+  monsterLooksNow,
   drawLook,
   idleTick,
-  loadCreatureLooks,
+  loadMonsterLooks,
   loadLook,
   LOOK_MIN,
-  lookForCreature,
+  lookForMonster,
   lookSize,
-  type CreatureLooks,
+  type MonsterLooks,
   type LoadedLook,
   type LookFrame,
 } from '../lib/outfitRender'
@@ -31,7 +31,7 @@ const reducedMotion = () =>
 /**
  * Where the picture sits in its box, and the box's size when the look needs more than the usual
  * 2×2 tiles. The size on screen is CSS's (`.look-canvas`): the look's own pixels times a whole
- * `--look-scale`, so a look is never shrunk and a one-tile creature stays smaller than a big one.
+ * `--look-scale`, so a look is never shrunk and a one-tile monster stays smaller than a big one.
  */
 function lookStyle(size: number, shift: Shift): CSSProperties | undefined {
   if (size <= LOOK_MIN && !shift) return undefined
@@ -96,7 +96,7 @@ export function LookSprite({
 
   // Sprites sit in the bottom-right of their box (the game draws them from that corner), so the
   // figure is centred by where its pixels are, measured once per look (colours don't move pixels)
-  // so it doesn't jitter, and shared so a page of the same creature reads its pixels once.
+  // so it doesn't jitter, and shared so a page of the same monster reads its pixels once.
   const shapeKey = `${look.outfit}|${look.addons}|${look.mounted ? look.mount : 0}`
   // Read from the shared maps on every render (never held in state, which would outlive the look);
   // `rendered` re-renders once this sprite has measured or drawn its look.
@@ -220,12 +220,12 @@ export function MountArt({ mount, still }: { mount: MountEntry; still?: boolean 
   )
 }
 
-function useCreatureLooks(): CreatureLooks | null {
-  const [looks, setLooks] = useState(creatureLooksNow)
+function useMonsterLooks(): MonsterLooks | null {
+  const [looks, setLooks] = useState(monsterLooksNow)
   useEffect(() => {
     if (looks) return
     let live = true
-    loadCreatureLooks().then((l) => live && setLooks(l))
+    loadMonsterLooks().then((l) => live && setLooks(l))
     return () => {
       live = false
     }
@@ -233,8 +233,8 @@ function useCreatureLooks(): CreatureLooks | null {
   return looks
 }
 
-/** A bestiary creature or boss from our look atlases; a monogram when we have no frames for it. */
-export function CreatureArt({
+/** A bestiary monster or boss from our look atlases; a monogram when we have no frames for it. */
+export function MonsterArt({
   metric,
   entry,
   still,
@@ -243,9 +243,9 @@ export function CreatureArt({
   entry: { key: string; name: string; wiki?: string; race?: number }
   still?: boolean
 }) {
-  const looks = useCreatureLooks()
+  const looks = useMonsterLooks()
   if (!looks) return <Sprite src={null} alt={entry.name} />
-  const v = lookForCreature(looks, metric, entry)
+  const v = lookForMonster(looks, metric, entry)
   if (!v) return <Sprite src={null} alt={entry.name} />
-  return <LookSprite look={creatureLook(v)} still={still} fallback={null} alt={entry.name} />
+  return <LookSprite look={monsterLook(v)} still={still} fallback={null} alt={entry.name} />
 }

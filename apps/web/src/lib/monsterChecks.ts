@@ -1,5 +1,5 @@
 /**
- * Creature check schedule: some rare spawns can only appear at fixed intervals after the server
+ * Monster check schedule: some rare spawns can only appear at fixed intervals after the server
  * boots (after the daily server save at 10:00 CET/CEST). Knowing the boot time gives every check.
  *
  * Times are kept in server time (Europe/Berlin wall clock) so a boot time means the same thing in
@@ -12,7 +12,7 @@ export const SERVER_TIMEZONE = 'Europe/Berlin'
 
 export type BootTime = { hour: number; minute: number; second: number }
 
-export type CreatureCheck = {
+export type MonsterCheck = {
   id: string
   name: string
   /** Minutes after server boot until the first check. */
@@ -21,11 +21,11 @@ export type CreatureCheck = {
   intervalMinutes: number
   /** Seasonal: only listed while this event (catalog event key) is on. */
   event?: string
-  /** Creatures shown for the check (cycled when several). */
+  /** Monsters shown for the check (cycled when several). */
   sprites?: readonly string[]
 }
 
-export const CREATURE_CHECKS: readonly CreatureCheck[] = [
+export const MONSTER_CHECKS: readonly MonsterCheck[] = [
   { id: 'mystic-jaguar', name: 'Mystic Jaguar', startOffsetMinutes: 10, intervalMinutes: 15 },
   {
     id: 'hive',
@@ -120,20 +120,20 @@ export function nextServerSaveMs(nowMs: number): number {
 
 // ---- schedule -------------------------------------------------------------------------------
 
-export function nextCheckMs(anchorMs: number, check: CreatureCheck, nowMs: number): number {
+export function nextCheckMs(anchorMs: number, check: MonsterCheck, nowMs: number): number {
   const first = anchorMs + check.startOffsetMinutes * 60_000
   if (nowMs <= first) return first
   const interval = check.intervalMinutes * 60_000
   return first + Math.ceil((nowMs - first) / interval) * interval
 }
 
-export function checkTimes(anchorMs: number, check: CreatureCheck, fromMs: number, untilMs: number): number[] {
+export function checkTimes(anchorMs: number, check: MonsterCheck, fromMs: number, untilMs: number): number[] {
   const out: number[] = []
   for (let t = nextCheckMs(anchorMs, check, fromMs); t <= untilMs; t += check.intervalMinutes * 60_000) out.push(t)
   return out
 }
 
-export type ScheduledCheck = { check: CreatureCheck; nextMs: number; upcoming: number[] }
+export type ScheduledCheck = { check: MonsterCheck; nextMs: number; upcoming: number[] }
 
 export function schedule(
   boot: BootTime,
@@ -142,7 +142,7 @@ export function schedule(
 ): { anchorMs: number; untilMs: number; checks: ScheduledCheck[] } {
   const anchorMs = bootAnchorMs(boot, nowMs)
   const untilMs = nextServerSaveMs(nowMs)
-  const checks = CREATURE_CHECKS.filter((c) => !c.event || options.events?.has(c.event))
+  const checks = MONSTER_CHECKS.filter((c) => !c.event || options.events?.has(c.event))
     .map((check) => {
       const upcoming = checkTimes(anchorMs, check, nowMs, untilMs)
       return { check, nextMs: upcoming[0] ?? nextCheckMs(anchorMs, check, nowMs), upcoming }
@@ -181,7 +181,7 @@ export function lastServerSaveMs(nowMs: number): number {
  * The watcher only knows the boot fell in (lastOfflineAt, bootedAt], both TibiaData scrape
  * timestamps (it re-reads tibia.com about once a minute). We count checks from bootedAt: the
  * world was already up when TibiaData saw it online, so every listed check has happened by the
- * time its countdown ends. Arriving a little after the real spawn is harmless (the creature
+ * time its countdown ends. Arriving a little after the real spawn is harmless (the monster
  * stays), while standing on the spot too early can block it. We use TibiaData's timestamp rather
  * than our own fetch time, which can be up to a minute later because TibiaData caches.
  */

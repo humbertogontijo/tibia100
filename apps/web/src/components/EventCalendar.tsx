@@ -23,25 +23,30 @@ import { locale, useT } from '../i18n'
 const EVENT_METRICS = ['outfit', 'mount', 'achievement', 'quest', 'bosstiary', 'bestiary'] as const satisfies readonly Metric[]
 const DAY_MS = 24 * 3600_000
 
+/**
+ * What a catalog entry's lists (an event's, a world change's) offer the character, missing first.
+ * An outfit counts as done with its addons; having only the outfit is half there.
+ */
+export function listedOffers(catalog: Catalog, lists: Partial<Record<(typeof EVENT_METRICS)[number], string[]>>, character: Character | null): Offer[] {
+  const out: Offer[] = []
+  for (const metric of EVENT_METRICS)
+    for (const key of lists[metric] ?? []) {
+      const e = (catalog.index[metric] as Map<string, AnyEntry>).get(key)
+      if (!e) continue
+      if (metric === 'outfit') {
+        const addons = character?.outfit[key]
+        const owned = outfitComplete(e as OutfitEntry, addons)
+        out.push({ metric, key, name: e.name, owned, ...(addons != null && !owned ? { partial: 'addons' as const } : {}) })
+      } else out.push({ metric, key, name: e.name, owned: character ? hasComplete(character, metric, key) : false })
+    }
+  return out.sort(
+    (a, b) => Number(a.owned) - Number(b.owned) || EVENT_METRICS.indexOf(a.metric as never) - EVENT_METRICS.indexOf(b.metric as never) || a.name.localeCompare(b.name),
+  )
+}
+
 /** What a row offers: the catalog event's own lists, or (one only Observer knows) what its text names. */
 function offersOf(catalog: Catalog, row: EventRow, character: Character | null): Offer[] {
-  if (row.entry) {
-    const out: Offer[] = []
-    for (const metric of EVENT_METRICS)
-      for (const key of row.entry[metric] ?? []) {
-        const e = (catalog.index[metric] as Map<string, AnyEntry>).get(key)
-        if (!e) continue
-        if (metric === 'outfit') {
-          // Done means with its addons; having only the outfit is half there.
-          const addons = character?.outfit[key]
-          const owned = outfitComplete(e as OutfitEntry, addons)
-          out.push({ metric, key, name: e.name, owned, ...(addons != null && !owned ? { partial: 'addons' as const } : {}) })
-        } else out.push({ metric, key, name: e.name, owned: character ? hasComplete(character, metric, key) : false })
-      }
-    return out.sort(
-      (a, b) => Number(a.owned) - Number(b.owned) || EVENT_METRICS.indexOf(a.metric as never) - EVENT_METRICS.indexOf(b.metric as never) || a.name.localeCompare(b.name),
-    )
-  }
+  if (row.entry) return listedOffers(catalog, row.entry, character)
   const n = row.observer!
   return activityOffers(catalog, { kind: 'event', text: [n.eventTitle, n.eventSubtitle].filter(Boolean).join(' '), topic: n.eventTitle || null }, character ?? undefined)
 }

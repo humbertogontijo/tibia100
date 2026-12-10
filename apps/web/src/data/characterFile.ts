@@ -19,7 +19,7 @@
  * kept whole and written back, so a newer file's data isn't lost.
  */
 import { BESTIARY_KILLS, BOSS_KILLS, VERY_RARE_KILLS, asBossClass, asDifficulty } from '@tibia100/shared/completion'
-import { STEP_MAX, normalizeLookup, type Catalog, type CreatureMetric, type ExtraList, type Metric } from './catalog'
+import { STEP_MAX, normalizeLookup, type Catalog, type MonsterMetric, type ExtraList, type Metric } from './catalog'
 import type { Character, ForeignEntry } from './characters'
 
 export type FileEntry = ForeignEntry & {
@@ -196,13 +196,13 @@ export function bossStepFromKills(kills: number, t: readonly [number, number, nu
   return kills >= t[2] ? 3 : kills >= t[1] ? 2 : kills >= t[0] ? 1 : 0
 }
 
-/** Kills to reach a creature's first, second and final stage (bestiary) or Prowess, Expertise and
+/** Kills to reach a monster's first, second and final stage (bestiary) or Prowess, Expertise and
  * Mastery (bosstiary); null when the catalog doesn't know its difficulty or class. */
-export function killThresholds(catalog: Catalog | null, metric: CreatureMetric, key: string): readonly [number, number, number] | null {
+export function killThresholds(catalog: Catalog | null, metric: MonsterMetric, key: string): readonly [number, number, number] | null {
   return thresholds(catalog, metric, key)
 }
 
-function thresholds(catalog: Catalog | null, metric: CreatureMetric, key: string): readonly [number, number, number] | null {
+function thresholds(catalog: Catalog | null, metric: MonsterMetric, key: string): readonly [number, number, number] | null {
   if (!catalog) return null
   if (metric === 'bestiary') {
     const e = catalog.index.bestiary.get(key)
@@ -214,14 +214,14 @@ function thresholds(catalog: Catalog | null, metric: CreatureMetric, key: string
   return c ? BOSS_KILLS[c] : null
 }
 
-/** Fewest kills a creature's step implies, or null when its thresholds aren't known. */
-export function minKillsAt(catalog: Catalog | null, metric: CreatureMetric, key: string, step: number): number | null {
+/** Fewest kills a monster's step implies, or null when its thresholds aren't known. */
+export function minKillsAt(catalog: Catalog | null, metric: MonsterMetric, key: string, step: number): number | null {
   const t = thresholds(catalog, metric, key)
   return t ? killsAtStep(metric, t, step) : null
 }
 
 /** Fewest kills a step implies. */
-function killsAtStep(metric: CreatureMetric, t: readonly [number, number, number], step: number): number {
+function killsAtStep(metric: MonsterMetric, t: readonly [number, number, number], step: number): number {
   return metric === 'bestiary' ? ([0, 1, t[0], t[1], t[2]][step] ?? 0) : ([1, t[0], t[1], t[2]][step] ?? 1)
 }
 

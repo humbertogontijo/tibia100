@@ -17,8 +17,8 @@ import {
   bossPointsAt,
   completionPercent,
   completionRatio,
-  creatureCharmPoints,
-  creatureEchoPoints,
+  monsterCharmPoints,
+  monsterEchoPoints,
   partRatio,
   SCORE_PARTS,
   type Axis,
@@ -104,7 +104,7 @@ const echoCache = new WeakMap<Catalog, number>()
 export function maxEchoPoints(catalog: Catalog): number {
   let n = echoCache.get(catalog)
   if (n == null) {
-    n = catalog.bestiary.reduce((s, b) => s + creatureEchoPoints(b), 0)
+    n = catalog.bestiary.reduce((s, b) => s + monsterEchoPoints(b), 0)
     echoCache.set(catalog, n)
   }
   return n
@@ -139,7 +139,7 @@ export type Completion = {
     bestiary: number
     bestiaryTotal: number
     echo: number
-    /** Creatures that have an Echo Warden. */
+    /** Monsters that have an Echo Warden. */
     echoTotal: number
     /** Bosses killed at least once (any step). */
     bosses: number
@@ -247,14 +247,14 @@ export function completionOf(
   let entryPoints = 0
   for (const key of new Set(c.bestiary)) {
     const e = catalog.index.bestiary.get(key)
-    if (e && bestiaryDone(c, key)) entryPoints += creatureCharmPoints(e)
+    if (e && bestiaryDone(c, key)) entryPoints += monsterCharmPoints(e)
   }
   let echoPoints = 0
   let echo = 0
   for (const key of new Set(c.echo ?? [])) {
     const e = catalog.index.bestiary.get(key)
     if (!e || !hasEcho(e)) continue
-    echoPoints += creatureEchoPoints(e)
+    echoPoints += monsterEchoPoints(e)
     echo++
   }
   let bossPoints = 0
@@ -341,7 +341,7 @@ export function pointMaxima(catalog: Catalog): { charm: number; echo: number; bo
   let p = pointCache.get(catalog)
   if (p) return p
   p = { charm: 0, echo: maxEchoPoints(catalog), boss: 0, achievements: 0 }
-  for (const b of catalog.bestiary) p.charm += creatureCharmPoints(b)
+  for (const b of catalog.bestiary) p.charm += monsterCharmPoints(b)
   for (const b of catalog.bosstiary) p.boss += bossMaxPoints(b.class)
   for (const a of catalog.achievement) p.achievements += a.points ?? 0
   pointCache.set(catalog, p)

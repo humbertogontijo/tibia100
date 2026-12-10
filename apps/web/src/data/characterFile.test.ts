@@ -163,7 +163,7 @@ describe('character files', () => {
     const c = { ...character(), title: ['aeternal', 'adeptenhancer'], bestiary: ['toad'], steps: { bestiary: { toad: 3 } } }
     const file = toCharacterFile(c, cat)
     expect(file.sections.titles!.map((t) => t.id)).toEqual([82, null])
-    // Step 3 of an Easy creature: at least 250 kills, half way.
+    // Step 3 of an Easy monster: at least 250 kills, half way.
     expect(file.sections.bestiary).toEqual([{ id: 262, name: 'Toad', key: 'toad', step: 3, kills: 250, progress: 50 }])
   })
 

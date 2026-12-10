@@ -1,4 +1,4 @@
-/** The catalog's yearly events, with the achievements, creatures, outfits, mounts and quests each one is tied to. */
+/** The catalog's yearly events, with the achievements, monsters, outfits, mounts and quests each one is tied to. */
 import achievementsWiki from '@tibia100/data/tibia-wiki/achievements'
 import bestiaryWiki from '@tibia100/data/tibia-wiki/bestiary'
 import bosstiaryWiki from '@tibia100/data/tibia-wiki/bosstiary'
@@ -27,7 +27,7 @@ function draptorEventKeys(lists: { achievement: readonly Base[]; bestiary: reado
 export function siteEvents(
   c: Pick<SiteCatalog, 'achievement' | 'bestiary' | 'bosstiary' | 'outfit' | 'mount' | 'quest'>,
 ): SiteCatalog['event'] {
-  // Only keys the catalog lists (a creature dropped as junk can't be shown as an event's).
+  // Only keys the catalog lists (a monster dropped as junk can't be shown as an event's).
   const keep = <T extends { key: string }>(entries: readonly T[]) => {
     const keys = new Set(entries.map((e) => e.key))
     return (key: string) => keys.has(key)

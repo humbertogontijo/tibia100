@@ -1,4 +1,4 @@
-/** Pause or resume one kind of notification (creature checks or raids). */
+/** Pause or resume one kind of notification (monster checks or raids). */
 import { useNotifications, type NotificationKind } from '../data/notifications'
 import { useT } from '../i18n'
 

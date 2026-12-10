@@ -1,24 +1,24 @@
 /**
- * Every boosted creature and boss the Worker has recorded, newest first, with a name search
- * that also says how often and when last a creature was boosted. It opens in a dialog from
+ * Every boosted monster and boss the Worker has recorded, newest first, with a name search
+ * that also says how often and when last a monster was boosted. It opens in a dialog from
  * `BoostedHistoryLink`, so the page it's linked from stays put.
  */
 import { useMemo, useState } from 'react'
 import { normalizeLookup, type Catalog } from '../data/catalog'
 import { boostTally, useBoostedHistory, type BoostedDay } from '../data/boostedHistory'
 import { fmtDate, useT } from '../i18n'
-import { CreatureArt } from './LookSprite'
+import { MonsterArt } from './LookSprite'
 import { Dialog } from './ui'
 
 const PAGE = 60
 
-function Creature({ catalog, metric, name }: { catalog: Catalog; metric: 'bestiary' | 'bosstiary'; name: string | null }) {
+function Monster({ catalog, metric, name }: { catalog: Catalog; metric: 'bestiary' | 'bosstiary'; name: string | null }) {
   if (!name) return <span className="muted">—</span>
   const key = catalog.byName[metric].get(normalizeLookup(name))
   const entry = key ? catalog.index[metric].get(key) : undefined
   return (
     <span className="boost-cell">
-      <span className="plan-sprite small-sprite">{entry ? <CreatureArt metric={metric} entry={entry} /> : null}</span>
+      <span className="plan-sprite small-sprite">{entry ? <MonsterArt metric={metric} entry={entry} /> : null}</span>
       {name}
     </span>
   )
@@ -81,7 +81,7 @@ export function BoostedHistory({ catalog }: { catalog: Catalog }) {
         <thead>
           <tr>
             <th>{t('boostHist.date')}</th>
-            <th>{t('boostHist.creature')}</th>
+            <th>{t('boostHist.monster')}</th>
             <th>{t('boostHist.boss')}</th>
           </tr>
         </thead>
@@ -90,10 +90,10 @@ export function BoostedHistory({ catalog }: { catalog: Catalog }) {
             <tr key={d.date}>
               <td className="muted small">{dateText(d.date)}</td>
               <td>
-                <Creature catalog={catalog} metric="bestiary" name={d.creature} />
+                <Monster catalog={catalog} metric="bestiary" name={d.creature} />
               </td>
               <td>
-                <Creature catalog={catalog} metric="bosstiary" name={d.boss} />
+                <Monster catalog={catalog} metric="bosstiary" name={d.boss} />
               </td>
             </tr>
           ))}

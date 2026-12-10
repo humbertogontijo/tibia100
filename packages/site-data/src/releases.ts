@@ -54,7 +54,7 @@ export function versionDates(updates: readonly UpdateCatalogEntry[]): (version: 
 
 /**
  * Versions for entries the wiki doesn't date, from their id neighbours. Ids grow with each update
- * (achievement ids, mount ids, outfit looks, creature race ids), so an undated entry is at least as
+ * (achievement ids, mount ids, outfit looks, monster race ids), so an undated entry is at least as
  * new as the nearest lower id that has a version: it gets that one. Entries without an id, or with
  * no dated entry below them, stay null.
  */

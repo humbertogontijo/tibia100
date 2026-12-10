@@ -4,7 +4,7 @@ import {
   animusPct,
   echoPct,
   holderPct,
-  isCreatureMetric,
+  isMonsterMetric,
   type AchievementEntry,
   type AnyEntry,
   type BestiaryEntry,
@@ -17,7 +17,7 @@ import {
 import type { Sex } from '../data/characters'
 import { completeAddons } from '../lib/insights'
 import type { PlanItem } from '../lib/planner'
-import { creatureEchoPoints } from '@tibia100/shared/completion'
+import { monsterEchoPoints } from '@tibia100/shared/completion'
 import { formatPct, tierOf } from '../lib/rarity'
 import { CheckButton, RarityCell, StepBar } from './ui'
 import { EntryArt } from './Slot'
@@ -106,7 +106,7 @@ export function EntryRow({
 }) {
   const { entry, pct, owned } = row
   const t = useT()
-  const creature = isCreatureMetric(metric) ? metric : null
+  const monster = isMonsterMetric(metric) ? metric : null
   const tier = tierOf(pct)
   const sub = subtitle(metric, entry, catalog)
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
@@ -127,9 +127,9 @@ export function EntryRow({
       </b>
     ) : null,
     // Hunting: what the next step gives and takes, and where. Outfits: what's still missing.
-    plan && creature ? (
+    plan && monster ? (
       <b key="gain" className="gain-inline">
-        +{fmt(plan.gain)} {creature === 'bestiary' ? t('sectionUnit.charm') : t('sectionUnit.boss')}
+        +{fmt(plan.gain)} {monster === 'bestiary' ? t('sectionUnit.charm') : t('sectionUnit.boss')}
       </b>
     ) : null,
     worth ? (
@@ -137,12 +137,12 @@ export function EntryRow({
         {t('cat.scoreGain', { pct: fmt(worth, { maximumSignificantDigits: 2 }) })}
       </span>
     ) : null,
-    plan && (creature || outfit) ? plan.effort : null,
+    plan && (monster || outfit) ? plan.effort : null,
     sub,
     metric === 'bestiary' && !showOwned ? animusMeta(catalog, entry as BestiaryEntry) : null,
     metric === 'bestiary' && !showOwned ? echoMeta(catalog, entry as BestiaryEntry) : null,
-    plan && creature && plan.loc?.length ? plan.loc.join(', ') : null,
-    creature && showOwned && (row.kills != null || row.left != null) && !editable ? killsText(row) : null,
+    plan && monster && plan.loc?.length ? plan.loc.join(', ') : null,
+    monster && showOwned && (row.kills != null || row.left != null) && !editable ? killsText(row) : null,
     row.note && !editable ? <i key="note">“{row.note}”</i> : null,
     outfit && hasAddons && showOwned && owned && !editable ? (
       <b key="addons" className={row.complete ? undefined : 'incomplete'}>
@@ -150,7 +150,7 @@ export function EntryRow({
         {row.complete && addons !== 3 ? ` ${t('cat.completeParen')}` : ''}
       </b>
     ) : null,
-    showOwned && rank != null && (creature ? row.complete : owned) ? (
+    showOwned && rank != null && (monster ? row.complete : owned) ? (
       <b key="have" className="text-ok">
         {t('cat.youHave')}
       </b>
@@ -174,14 +174,14 @@ export function EntryRow({
         />
       }
       tier={tier}
-      // While editing, the checkbox says it; otherwise a check on the slot. Creatures and bosses only
+      // While editing, the checkbox says it; otherwise a check on the slot. Monsters and bosses only
       // get the check at their last step (a started entry shows its steps, unchecked and not dimmed).
       badges={
         row.echo != null || row.animus != null ? (
-          <CreatureBadges entry={entry as BestiaryEntry} row={row} onExtra={editable ? onExtra : undefined} />
+          <MonsterBadges entry={entry as BestiaryEntry} row={row} onExtra={editable ? onExtra : undefined} />
         ) : undefined
       }
-      owned={showOwned ? (owned ? (editable || (creature && !row.complete) ? undefined : true) : false) : undefined}
+      owned={showOwned ? (owned ? (editable || (monster && !row.complete) ? undefined : true) : false) : undefined}
       name={entry.name}
       tags={
         <>
@@ -242,13 +242,13 @@ export function EntryRow({
           </button>
         </div>
       )}
-      {creature && showOwned && (owned || editable) && (
+      {monster && showOwned && (owned || editable) && (
         <div className="row-steps">
           {owned && row.step == null && !editable ? (
             <span className="step-unknown">{t('cat.stepUnknown')}</span>
           ) : (
             <StepBar
-              metric={creature}
+              metric={monster}
               step={owned ? row.step : undefined}
               onChange={editable && onStep ? (s) => onStep(s) : undefined}
             />
@@ -260,13 +260,13 @@ export function EntryRow({
   )
 }
 
-/** Explore: how many characters have the creature's Animus Mastery. */
+/** Explore: how many characters have the monster's Animus Mastery. */
 function animusMeta(catalog: Catalog, e: BestiaryEntry): string | null {
   const p = animusPct(catalog, e)
   return p == null ? null : t('cat.animusPct', { pct: formatPct(p) })
 }
 
-/** Explore: how many characters killed the creature's Echo Warden. */
+/** Explore: how many characters killed the monster's Echo Warden. */
 function echoMeta(catalog: Catalog, e: BestiaryEntry): string | null {
   const p = echoPct(catalog, e)
   return p == null ? null : t('cat.echoPct', { pct: formatPct(p) })
@@ -277,11 +277,11 @@ const BADGE_ANIMUS = assetUrl('images/indicator_soulcore.png')
 const BADGE_ECHO = assetUrl('images/indicator_charmpoints.png')
 
 /**
- * A bestiary row's Animus Mastery (top left) and Echo Warden (top right), pinned to the creature's
+ * A bestiary row's Animus Mastery (top left) and Echo Warden (top right), pinned to the monster's
  * slot as the Cyclopedia shows them: only once unlocked. While editing both show, faded when not
  * yet had, and tick on and off.
  */
-function CreatureBadges({
+function MonsterBadges({
   entry,
   row,
   onExtra,
@@ -291,11 +291,11 @@ function CreatureBadges({
   onExtra?: (field: 'echo' | 'animus', on: boolean) => void
 }) {
   const t = useT()
-  const points = creatureEchoPoints(entry)
+  const points = monsterEchoPoints(entry)
   return (
     <>
       {row.animus != null && (
-        <CreatureBadge
+        <MonsterBadge
           field="animus"
           on={row.animus}
           src={BADGE_ANIMUS}
@@ -305,7 +305,7 @@ function CreatureBadges({
         />
       )}
       {row.echo != null && (
-        <CreatureBadge
+        <MonsterBadge
           field="echo"
           on={row.echo}
           src={BADGE_ECHO}
@@ -317,7 +317,7 @@ function CreatureBadges({
   )
 }
 
-function CreatureBadge({
+function MonsterBadge({
   field,
   on,
   src,

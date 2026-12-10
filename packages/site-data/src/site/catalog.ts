@@ -1,6 +1,6 @@
 /**
  * The catalog's entries from TibiaWiki, before any auction is counted: every trackable achievement,
- * creature, outfit and mount (plus titles and the store items that aren't tracked), and the quest
+ * monster, outfit and mount (plus titles and the store items that aren't tracked), and the quest
  * lines the bazaar shows. Then sorted, and indexed for the tally.
  */
 import achievementsWiki from '@tibia100/data/tibia-wiki/achievements'
@@ -56,8 +56,8 @@ const placesOf = (raw: string | null | undefined) => {
   const loc = wikiPlaces(raw)
   return loc ? { loc } : {}
 }
-/** A creature's places, and where it shows up in raids. */
-const creaturePlacesOf = (raw: string | null | undefined) => {
+/** A monster's places, and where it shows up in raids. */
+const monsterPlacesOf = (raw: string | null | undefined) => {
   const raid = raidPlaces(raw)
   return { ...placesOf(raw), ...(raid ? { raid } : {}) }
 }
@@ -96,11 +96,11 @@ export function wikiEntries({ tag }: Versions): CatalogEntries {
     ...(t.description ? { description: t.description } : {}),
     ...(t.notes ? { notes: t.notes } : {}),
   }))
-  const creatureEntry = <T extends { name: string; key: string }>(wikiName: string, entry: T): T & { wiki?: string } => {
+  const monsterEntry = <T extends { name: string; key: string }>(wikiName: string, entry: T): T & { wiki?: string } => {
     const name = creatureDisplayName(wikiName)
     return name === wikiName ? entry : { ...entry, name, wiki: wikiName }
   }
-  const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => tag(creatureEntry(b.name, {
+  const bestiary: SiteCatalog['bestiary'] = bestiaryWiki.map((b) => tag(monsterEntry(b.name, {
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
@@ -111,16 +111,16 @@ export function wikiEntries({ tag }: Versions): CatalogEntries {
     ...(canBeEchoWarden(b.occurrence) ? {} : { noEcho: true as const }),
     ...(b.hp != null ? { hp: b.hp } : {}),
     ...(b.exp != null ? { exp: b.exp } : {}),
-    ...creaturePlacesOf(b.location),
+    ...monsterPlacesOf(b.location),
     steps: new Array(STEP_MAX.bestiary + 1).fill(0),
   }), bestiaryVersion.get(b), b.implemented))
-  const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => tag(creatureEntry(b.name, {
+  const bosstiary: SiteCatalog['bosstiary'] = bosstiaryWiki.map((b) => tag(monsterEntry(b.name, {
     key: creatureKey(b.name),
     name: b.name,
     holders: 0,
     ...(b.raceId ? { race: b.raceId } : {}),
     class: b.bosstiaryClass ?? null,
-    ...creaturePlacesOf(b.location),
+    ...monsterPlacesOf(b.location),
     steps: new Array(STEP_MAX.bosstiary + 1).fill(0),
   }), bosstiaryVersion.get(b), b.implemented))
   // Store (purchasable) outfits and mounts aren't tracked: anyone can buy them, so their rarity

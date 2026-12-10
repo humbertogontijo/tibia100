@@ -19,7 +19,7 @@ const ALL_BOSS_CLASS = /^Unlocked all (Bane|Archfoe|Nemesis) bosses/i
 const ALL_BOSSES = /^Unlocked all bosses/i
 const CHARM = /^Reached (\d+) charm points/i
 const LEVEL = /^Reached level (\d+)/i
-const ALL_ANIMUS = /Animus Mastery of all Bestiary creatures/i
+const ALL_ANIMUS = /Animus Mastery of all Bestiary monsters/i
 
 /**
  * Titles for defeating a particular boss (bosstiary key, and the step that proves it). Titles that
@@ -136,7 +136,7 @@ export function provenTitles(catalog: Catalog, c: Character, charm = charmPoints
 
 /**
  * The titles the character has: the ones ticked, plus the ones its data proves unless the player
- * took them off (`titleOff`: our data can be wrong, e.g. a creature the catalog lacks).
+ * took them off (`titleOff`: our data can be wrong, e.g. a monster the catalog lacks).
  */
 export function ownedTitles(catalog: Catalog, c: Character, charm = charmPointsOf(catalog, c)): Set<string> {
   const off = new Set(c.titleOff ?? [])

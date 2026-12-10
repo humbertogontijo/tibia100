@@ -1,8 +1,8 @@
 /**
  * The map's Echo Wardens tool: each Cyclopedia subarea with the Echo Warden charm points the
- * character can still get there, how many creatures that is, and how big the subarea is (one echo
+ * character can still get there, how many monsters that is, and how big the subarea is (one echo
  * portal per subarea: a small one is quicker to search). A sortable list (see `lib/echoAreas.ts`)
- * sized for the map's side panel (`SubareaList`); picking a row shows the subarea on the map and its creatures.
+ * sized for the map's side panel (`SubareaList`); picking a row shows the subarea on the map and its monsters.
  * Ticking a Warden as defeated is done on the character's bestiary.
  */
 import { useMemo } from 'react'
@@ -12,7 +12,7 @@ import type { Character } from '../../data/characters'
 import { echoAreas, echoDensity, type EchoArea } from '../../lib/echoAreas'
 import { ToolBar } from './ToolBar'
 import { useListView, type ListSort } from '../useListView'
-import { CreatureGroups } from './CreatureGroups'
+import { MonsterGroups } from './MonsterGroups'
 import { SubareaList, type SubareaRow } from './SubareaList'
 import { fmt, useT } from '../../i18n'
 
@@ -55,7 +55,7 @@ export function EchoList({
   selected,
   onPick,
   active,
-  onPickCreature,
+  onPickMonster,
 }: {
   catalog: Catalog
   areas: AreasFile
@@ -64,9 +64,9 @@ export function EchoList({
   selected: number
   /** A row was clicked: select the subarea (or clear it, when selected). */
   onPick: (id: number) => void
-  /** The creature highlighted on the map (''), and picking one. */
+  /** The monster highlighted on the map (''), and picking one. */
   active: string
-  onPickCreature: (key: string) => void
+  onPickMonster: (key: string) => void
 }) {
   const t = useT()
   const all = useMemo(() => echoAreas(catalog, areas, character), [catalog, areas, character])
@@ -81,7 +81,7 @@ export function EchoList({
     },
   })
   const rows = list.items
-  const missingTotal = useMemo(() => new Set(all.flatMap((a) => a.creatures.filter((x) => !x.have).map((x) => x.entry.key))).size, [all])
+  const missingTotal = useMemo(() => new Set(all.flatMap((a) => a.monsters.filter((x) => !x.have).map((x) => x.entry.key))).size, [all])
 
   const rowOf = (a: EchoArea): SubareaRow => ({
     id: a.sub.id,
@@ -89,7 +89,7 @@ export function EchoList({
     area: a.area,
     meta: (
       <>
-        {t('echo.ofCreatures', { n: a.missing, total: a.creatures.length })}
+        {t('echo.ofMonsters', { n: a.missing, total: a.monsters.length })}
         {' · '}
         {a.tiles == null ? (
           <span title={t('echo.undergroundHint')}>{t('echo.underground')}</span>
@@ -108,7 +108,7 @@ export function EchoList({
     ),
     value: a.missingPoints ? <b className="gain-inline">+{fmt(a.missingPoints)}</b> : <span className="muted">0</span>,
     note: a.readyPoints > 0 && a.readyPoints < a.missingPoints ? t('echo.readyPts', { n: fmt(a.readyPoints) }) : undefined,
-    looks: a.creatures.filter((x) => !x.have).map((x) => x.entry.key),
+    looks: a.monsters.filter((x) => !x.have).map((x) => x.entry.key),
   })
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const shownRows = useMemo(() => rows.map(rowOf), [rows, t])
@@ -123,7 +123,7 @@ export function EchoList({
         info={
           <>
             <p>{t('echo.intro')}</p>
-            <p>{t('echo.count', { n: rows.length, creatures: missingTotal })}</p>
+            <p>{t('echo.count', { n: rows.length, monsters: missingTotal })}</p>
             <p>{t('echo.source')}</p>
           </>
         }
@@ -138,13 +138,13 @@ export function EchoList({
         renderOpen={(id) => {
           const a = byId.get(id)
           if (!a) return null
-          const spawns = new Map(a.sub.creatures)
-          const of = new Map(a.creatures.map((x) => [x.entry.key, x]))
+          const spawns = new Map(a.sub.monsters)
+          const of = new Map(a.monsters.map((x) => [x.entry.key, x]))
           return (
-            <CreatureGroups
-              list={a.creatures.map((x) => [x.entry.key, spawns.get(x.entry.key) ?? 0])}
+            <MonsterGroups
+              list={a.monsters.map((x) => [x.entry.key, spawns.get(x.entry.key) ?? 0])}
               active={active}
-              onPick={onPickCreature}
+              onPick={onPickMonster}
               chId={character.id}
               aside={(k) => {
                 const x = of.get(k)!

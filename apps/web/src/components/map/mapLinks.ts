@@ -21,7 +21,7 @@ export function mapStateFrom(params: URLSearchParams): MapState {
     a: Number.isInteger(a) && a > 0 ? a : 0,
     n: params.get('n') ?? '',
     p: params.get('p') ?? '',
-    // Anything else (the old Creatures, Hunting spots and Hunting tabs included) is Bestiary.
+    // Anything else (the old Monsters, Hunting spots and Hunting tabs included) is Bestiary.
     tab: TABS.find((x) => x === params.get('tab')) ?? 'bestiary',
   }
 }

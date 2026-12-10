@@ -1,5 +1,5 @@
 /**
- * Kill bars cut from real Cyclopedia screenshots (Bosstiary page and a creature's detail page),
+ * Kill bars cut from real Cyclopedia screenshots (Bosstiary page and a monster's detail page),
  * with a 4px margin, as zlib-compressed RGB. `bar` is the bar inside the crop.
  */
 export const BAR_FIXTURES: { name: string; kills: number; width: number; height: number; bar: { x0: number; x1: number; y0: number; y1: number }; rgb: string }[] = [

@@ -11,7 +11,7 @@ import {
   type ReactNode,
   type RefObject,
 } from 'react'
-import { STEP_LABEL, STEP_MAX, type CreatureMetric } from '../data/catalog'
+import { STEP_LABEL, STEP_MAX, type MonsterMetric } from '../data/catalog'
 import { formatPct, tierOf, TIER_LABEL, type Tier } from '../lib/rarity'
 import { IconCheck, IconX } from './icons'
 import { fmt, useLang, useT } from '../i18n'
@@ -73,7 +73,7 @@ export function StepBar({
   onChange,
   showLabel = true,
 }: {
-  metric: CreatureMetric
+  metric: MonsterMetric
   /** undefined: not started, or unknown when `unknown`. */
   step: number | undefined
   onChange?: (step: number) => void

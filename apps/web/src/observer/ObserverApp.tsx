@@ -333,7 +333,7 @@ function Overview({ send }: { send: BridgeSend }) {
         <section className="card card-pad row gap-24 wrap">
           {boosted.data.boostedCreature && (
             <div>
-              <div className="field-label">{t('obs.boostedCreature')}</div>
+              <div className="field-label">{t('obs.boostedMonster')}</div>
               <div className="obs-big">{boosted.data.boostedCreature.name}</div>
             </div>
           )}

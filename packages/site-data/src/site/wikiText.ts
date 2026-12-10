@@ -16,7 +16,7 @@ export function wikiText(raw: string | null | undefined): string | undefined {
 }
 
 /** Places a wiki `location` links to, in order: "[[Tiquanda]] around …, [[Banuta#Deeper|Deeper Banuta]]" →
- * ["Tiquanda", "Banuta"]. Groups creatures that share a hunting area. */
+ * ["Tiquanda", "Banuta"]. Groups monsters that share a hunting area. */
 export function wikiPlaces(raw: string | null | undefined, max = 4): string[] | undefined {
   if (!raw) return undefined
   const out: string[] = []
@@ -29,7 +29,7 @@ export function wikiPlaces(raw: string | null | undefined, max = 4): string[] | 
 }
 
 /**
- * Where a creature shows up in raids, from its wiki `location`: the places linked in the sentences
+ * Where a monster shows up in raids, from its wiki `location`: the places linked in the sentences
  * that mention a raid ("Also [[Ankrahmun Raids|raids]] desert north of [[Ankrahmun]]." →
  * ["Ankrahmun"]), or every place it links when those sentences link none ("First floor of
  * [[Vampire Crypts]], only as a raid boss."). A "<Town> Raids" page counts as the town.

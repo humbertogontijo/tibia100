@@ -13,7 +13,7 @@
  *
  * Point values follow TibiaWiki (Cyclopedia → Bestiary difficulties, Bosstiary table, Echo Warden).
  * The maxima are not hard-coded: callers count over the current catalog, so the score keeps up
- * with new creatures, bosses, achievements and titles.
+ * with new monsters, bosses, achievements and titles.
  */
 
 export type BestiaryDifficulty = 'Harmless' | 'Trivial' | 'Easy' | 'Medium' | 'Hard' | 'Challenging'
@@ -22,7 +22,7 @@ export type BossClass = 'Bane' | 'Archfoe' | 'Nemesis'
 export const BESTIARY_DIFFICULTIES: BestiaryDifficulty[] = ['Harmless', 'Trivial', 'Easy', 'Medium', 'Hard', 'Challenging']
 export const BOSS_CLASSES: BossClass[] = ['Bane', 'Archfoe', 'Nemesis']
 
-/** Charm points for completing an ordinary creature's bestiary entry ("Very Rare" ones give double). */
+/** Charm points for completing an ordinary monster's bestiary entry ("Very Rare" ones give double). */
 export const CHARM_POINTS: Record<BestiaryDifficulty, number> = {
   Harmless: 1,
   Trivial: 5,
@@ -32,7 +32,7 @@ export const CHARM_POINTS: Record<BestiaryDifficulty, number> = {
   Challenging: 100,
 }
 
-/** One-time charm point bonus for the first Echo Warden of each creature. */
+/** One-time charm point bonus for the first Echo Warden of each monster. */
 export const ECHO_WARDEN_POINTS: Record<BestiaryDifficulty, number> = {
   Harmless: 1,
   Trivial: 2,
@@ -92,20 +92,20 @@ export const CHARM_POINT_CORRECTIONS: Record<string, number> = {
   berrypest: 5,
 }
 
-/** A bestiary entry as the per-creature point rules need it. `noEcho`: can't spawn as an Echo Warden. */
-export type CharmCreature = { key: string; difficulty?: string | null; rare?: boolean; noEcho?: boolean }
+/** A bestiary entry as the per-monster point rules need it. `noEcho`: can't spawn as an Echo Warden. */
+export type CharmMonster = { key: string; difficulty?: string | null; rare?: boolean; noEcho?: boolean }
 
-/** Charm points for completing this creature's bestiary entry. */
-export function creatureCharmPoints(e: CharmCreature): number {
+/** Charm points for completing this monster's bestiary entry. */
+export function monsterCharmPoints(e: CharmMonster): number {
   return CHARM_POINT_CORRECTIONS[e.key] ?? charmPointsFor(e.difficulty, e.rare)
 }
 
-/** Charm points for this creature's Echo Warden: none for creatures that can't be one (Rare and Very Rare). */
-export function creatureEchoPoints(e: CharmCreature): number {
+/** Charm points for this monster's Echo Warden: none for monsters that can't be one (Rare and Very Rare). */
+export function monsterEchoPoints(e: CharmMonster): number {
   return e.noEcho ? 0 : echoPointsFor(e.difficulty)
 }
 
-/** Only Common and Uncommon creatures spawn as Echo Wardens. */
+/** Only Common and Uncommon monsters spawn as Echo Wardens. */
 export function canBeEchoWarden(occurrence: string | null | undefined): boolean {
   return occurrence !== 'Rare' && occurrence !== 'Very Rare'
 }
@@ -158,7 +158,7 @@ export type CompletionParts = {
   boss: number
   /** Animus Masteries unlocked. */
   animus: number
-  /** Echo Wardens defeated (creatures that can spawn one). */
+  /** Echo Wardens defeated (monsters that can spawn one). */
   echo: number
   /** Outfits complete (every addon there is; see `outfitItems`). */
   outfits: number

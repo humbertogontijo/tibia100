@@ -21,9 +21,9 @@ const FROGS: [string, number, string][] = [
   ['Makara', 2262, 'Hard'],
 ]
 
-function catalog(creatures: [string, number, string][] = FROGS, cls = 'Amphibic'): Catalog {
+function catalog(monsters: [string, number, string][] = FROGS, cls = 'Amphibic'): Catalog {
   const raw = {
-    bestiary: creatures.map(([name, race, difficulty]) => ({ key: normalizeLookup(name), name, race, difficulty, class: cls, holders: 1 })),
+    bestiary: monsters.map(([name, race, difficulty]) => ({ key: normalizeLookup(name), name, race, difficulty, class: cls, holders: 1 })),
     bosstiary: [
       { key: 'abyssador', name: 'Abyssador', class: 'Archfoe', holders: 1 },
       { key: 'anmothra', name: 'Anmothra', class: 'Nemesis', holders: 1 },
@@ -168,7 +168,7 @@ describe('kill bars', () => {
     expect(bossStars(dark, findBar(dark, { x0: 4, y0: 5, x1: 130, y1: 20 })!)).toBeNull()
   })
 
-  test("a creature page's badges, placed from its kill bar", () => {
+  test("a monster page's badges, placed from its kill bar", () => {
     // At full size: bar 190 wide at x 150 (sprite 12..140), "Total Kills" letters at y 30.
     const label = { x0: 210, y0: 30, x1: 280, y1: 38 }
     const kb = { x0: 150, x1: 339, y0: 42, y1: 61 }
@@ -205,7 +205,7 @@ test('names survive small OCR slips', () => {
 })
 
 describe('bestiary class page: real screenshots', () => {
-  test('cut-short captions land on their creature by the class order', () => {
+  test('cut-short captions land on their monster by the class order', () => {
     const words: OcrWord[] = AQUATIC_WORDS.map(([text, conf, x0, y0, x1, y1]) => ({ text, conf, x0, y0, x1, y1 }))
     const page = scanPage(catalog(AQUATIC, 'Aquatic'), words, canvas(520, 390))
     const steps = Object.fromEntries(page.findings.map((f) => [f.name, f.step]))
@@ -281,7 +281,7 @@ describe('bestiary class page: real screenshots', () => {
     expect(page.skipped).toEqual([])
   })
 
-  test('a caption fits its creature, whole or cut short', () => {
+  test('a caption fits its monster, whole or cut short', () => {
     expect(captionFits('Quara Pincher Scout', 'Quara Pincher Sc..')).toBe(true)
     expect(captionFits('Quara Pincher', 'Quara Pincher Sc..')).toBe(false)
     expect(captionFits('Deepsea Blood Crab', 'Deepseca Blood C')).toBe(true)

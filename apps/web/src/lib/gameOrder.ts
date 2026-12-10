@@ -5,8 +5,8 @@
  *   highest first, then name. Titles: by name, lower-cased.
  * - Quest log: by name; "finished on top/bottom" keep completed lines together, by name within.
  * - Bosstiary: bosses with kills first, then by name.
- * - Bestiary: by class (the class grid is alphabetical), then by creature (race) id within a class,
- *   which is roughly the order creatures came into the game.
+ * - Bestiary: by class (the class grid is alphabetical), then by monster (race) id within a class,
+ *   which is roughly the order monsters came into the game.
  * - Outfits and mounts (Customise Character, Cyclopedia → Outfits/Mounts): the client keeps the
  *   server's order, which follows the look type id; the outfit's id is the character's sex's one.
  */
@@ -29,7 +29,7 @@ function mountLook(m: MountEntry): number {
   return Number.isFinite(id) ? id : Number.MAX_SAFE_INTEGER
 }
 
-/** A creature's race id; unknown ones go last (by name). */
+/** A monster's race id; unknown ones go last (by name). */
 function raceOf(b: BestiaryEntry): number {
   return b.race ?? Number.MAX_SAFE_INTEGER
 }

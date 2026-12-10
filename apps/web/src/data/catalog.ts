@@ -7,7 +7,7 @@ import {
   type AnyEntry,
   type BestiaryEntry,
   type BosstiaryEntry,
-  type CreatureMetric,
+  type MonsterMetric,
   type EntryBase,
   type EntryOf,
   type ExtraList,
@@ -19,14 +19,14 @@ import { entryWikiName, nameIndex, normalizeLookup } from '@tibia100/shared/scor
 import { labels, t } from '../i18n'
 import { assetUrl } from '../lib/paths'
 
-export { METRICS, STEP_MAX, isCreatureMetric } from '@tibia100/shared/siteData'
+export { METRICS, STEP_MAX, isMonsterMetric } from '@tibia100/shared/siteData'
 export type {
   AchievementEntry,
   AnyEntry,
   BestiaryEntry,
   BosstiaryEntry,
   CharmEntry,
-  CreatureMetric,
+  MonsterMetric,
   EntryOf,
   EventEntry,
   ExtraList,
@@ -67,7 +67,7 @@ export const METRIC_SINGULAR: Record<Metric, string> = labels({
  * Step names (tibia.com's bazaar step: bestiary 0-4, bosstiary 0-3). Bestiary stages are numbered as
  * the game's Cyclopedia shows them ("1 / 3" is Stage 1); step 0 is tracked with no kills yet.
  */
-export const STEP_LABEL: Record<CreatureMetric, string[]> = {
+export const STEP_LABEL: Record<MonsterMetric, string[]> = {
   get bestiary() {
     return [t('step.started'), t('step.stage0'), t('step.stage1'), t('step.stage2'), t('step.completed')]
   },
@@ -116,16 +116,16 @@ export function indexCatalog(raw: SiteCatalog): Catalog {
 
 let pending: Promise<Catalog> | null = null
 
-/** A creature by key: the bestiary's entry, else the bosstiary's (a key in both is the bestiary's). */
-export function creatureOf(catalog: Catalog, key: string): { metric: CreatureMetric; entry: BestiaryEntry | BosstiaryEntry } | null {
+/** A monster by key: the bestiary's entry, else the bosstiary's (a key in both is the bestiary's). */
+export function monsterOf(catalog: Catalog, key: string): { metric: MonsterMetric; entry: BestiaryEntry | BosstiaryEntry } | null {
   const b = catalog.index.bestiary.get(key)
   if (b) return { metric: 'bestiary', entry: b as BestiaryEntry }
   const boss = catalog.index.bosstiary.get(key)
   return boss ? { metric: 'bosstiary', entry: boss as BosstiaryEntry } : null
 }
 
-/** A creature's name, else its key. */
-export const creatureName = (catalog: Catalog, key: string): string => creatureOf(catalog, key)?.entry.name ?? key
+/** A monster's name, else its key. */
+export const monsterName = (catalog: Catalog, key: string): string => monsterOf(catalog, key)?.entry.name ?? key
 
 export function loadCatalog(): Promise<Catalog> {
   pending ??= (async () => {
@@ -161,13 +161,13 @@ export function titlePct(catalog: Catalog, t: TitleEntry): number | null {
   return t.holders != null && pop > 0 ? (100 * t.holders) / pop : null
 }
 
-/** Share of bazaar characters (percent) who killed the creature's Echo Warden; null when unknown. */
+/** Share of bazaar characters (percent) who killed the monster's Echo Warden; null when unknown. */
 export function echoPct(catalog: Catalog, e: BestiaryEntry): number | null {
   const pop = e.echoPop ?? catalog.echoPopulation
   return e.echo != null && pop > 0 ? (100 * e.echo) / pop : null
 }
 
-/** Share of bazaar characters (percent) with the creature's Animus Mastery; null when unknown. */
+/** Share of bazaar characters (percent) with the monster's Animus Mastery; null when unknown. */
 export function animusPct(catalog: Catalog, e: BestiaryEntry): number | null {
   const pop = e.animusPop ?? catalog.animusPopulation
   return e.animus != null && pop > 0 ? (100 * e.animus) / pop : null

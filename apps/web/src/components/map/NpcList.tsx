@@ -149,9 +149,9 @@ export function NpcList({
     const n = npcs[i]!
     return (
       <li key={i}>
-        <button type="button" className="map-creature" aria-pressed={i === picked} onClick={() => (i === picked ? onClearNpc() : onPickNpc(i))}>
+        <button type="button" className="map-monster" aria-pressed={i === picked} onClick={() => (i === picked ? onClearNpc() : onPickNpc(i))}>
           <span className="plan-sprite small-sprite">{n.look ? <NpcLook look={n.look} name={n.name} /> : <span className="map-npc static" />}</span>
-          <span className="map-creature-name">{n.name}</span>
+          <span className="map-monster-name">{n.name}</span>
           <span className="muted small">{where ?? t('map.floorShort', { z: n.z })}</span>
         </button>
       </li>
@@ -179,7 +179,7 @@ export function NpcList({
         // first one when clicked.
         open: tradersOpen,
         onPick: () => (tradersOpen ? onClearNpc() : onPickNpc(shownTraders[0]!)),
-        body: <ul className="map-creatures">{shownTraders.map((i) => npcButton(i, npcs[i]!.town))}</ul>,
+        body: <ul className="map-monsters">{shownTraders.map((i) => npcButton(i, npcs[i]!.town))}</ul>,
       }
     : null
 
@@ -222,7 +222,7 @@ export function NpcList({
         pinned={pinned}
         selectedName={subareaById(areas, selected)?.name}
         onPick={onPickSubarea}
-        renderOpen={(id) => <ul className="map-creatures">{(bySub.get(id) ?? []).map((i) => npcButton(i))}</ul>}
+        renderOpen={(id) => <ul className="map-monsters">{(bySub.get(id) ?? []).map((i) => npcButton(i))}</ul>}
         empty={t('map.npcsNone')}
         top={traders ?? undefined}
       />

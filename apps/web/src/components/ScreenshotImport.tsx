@@ -5,7 +5,7 @@
  * it in the edit draft. Only the tab's own pages are read. Everything runs in the browser.
  */
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { STEP_LABEL, type Catalog, type CreatureMetric } from '../data/catalog'
+import { STEP_LABEL, type Catalog, type MonsterMetric } from '../data/catalog'
 import { setStep, stepOf, type Character } from '../data/characters'
 import { minKillsAt } from '../data/characterFile'
 import { gameOrder } from '../lib/gameOrder'
@@ -38,7 +38,7 @@ function loadImage(file: File): Promise<{ url: string; image: HTMLImageElement }
 }
 
 /**
- * One result per creature across all screenshots: the furthest step, kills when read. Listed as the
+ * One result per monster across all screenshots: the furthest step, kills when read. Listed as the
  * game does: bestiary by class then race id, then bosstiary by name.
  */
 function mergeFindings(catalog: Catalog, all: ScanFinding[]): ScanFinding[] {
@@ -59,8 +59,8 @@ function mergeFindings(catalog: Catalog, all: ScanFinding[]): ScanFinding[] {
 }
 
 /** Cyclopedia pages that hold each tab's progress. */
-const PAGES: Record<CreatureMetric, PageKind[]> = {
-  bestiary: ['bestiaryClass', 'bestiaryOverview', 'creature'],
+const PAGES: Record<MonsterMetric, PageKind[]> = {
+  bestiary: ['bestiaryClass', 'bestiaryOverview', 'monster'],
   bosstiary: ['bosstiary'],
 }
 
@@ -73,7 +73,7 @@ export function ScreenshotImport({
   catalog: Catalog
   character: Character
   /** The tab being edited: only its Cyclopedia pages are read. */
-  metric: CreatureMetric
+  metric: MonsterMetric
   /** The character with the picked readings, and how many there were. */
   onApply: (c: Character, n: number) => void
 }) {
@@ -111,7 +111,7 @@ export function ScreenshotImport({
 
   useEffect(() => () => shots.forEach((s) => URL.revokeObjectURL(s.url)), [])
 
-  const current = (key: string, metric: CreatureMetric) => ({
+  const current = (key: string, metric: MonsterMetric) => ({
     step: character[metric].includes(key) ? stepOf(character, metric, key) : undefined,
     kills: character.kills?.[metric]?.[key],
     animus: metric === 'bestiary' && (character.animus ?? []).includes(key),
@@ -290,7 +290,7 @@ export function ScreenshotImport({
             <thead>
               <tr>
                 <th />
-                <th>{metric === 'bestiary' ? t('scan.creature') : t('scan.boss')}</th>
+                <th>{metric === 'bestiary' ? t('scan.monster') : t('scan.boss')}</th>
                 <th>{t('scan.now')}</th>
                 <th>{t('scan.read')}</th>
               </tr>
@@ -347,7 +347,7 @@ export function ScreenshotImport({
   )
 }
 
-/** The bestiary badges a creature has: Animus Mastery and Echo Warden. */
+/** The bestiary badges a monster has: Animus Mastery and Echo Warden. */
 function Badges({ animus, echo }: { animus?: boolean; echo?: boolean }) {
   const t = useT()
   if (!animus && !echo) return null

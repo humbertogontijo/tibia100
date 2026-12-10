@@ -1,7 +1,7 @@
 /** NPC bits several map pieces share: the look, and what to say about the travelling traders. */
 import { memo, useMemo } from 'react'
 import type { MapNpcSpot } from '../../data/mapNpcs'
-import { creatureLook } from '../../lib/outfitRender'
+import { monsterLook } from '../../lib/outfitRender'
 import { LookSprite } from '../LookSprite'
 import type { useT } from '../../i18n'
 
@@ -22,6 +22,6 @@ export function travelerNote(t: T, n: MapNpcSpot): string {
 
 // Memoized: the sprites keep their props while the map pans.
 export const NpcLook = memo(function NpcLook({ look, name }: { look: number[]; name: string }) {
-  const value = useMemo(() => creatureLook(look), [look])
+  const value = useMemo(() => monsterLook(look), [look])
   return <LookSprite look={value} still fallback={null} alt={name} />
 })

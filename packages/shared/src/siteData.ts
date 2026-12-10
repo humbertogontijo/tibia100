@@ -7,8 +7,8 @@
  *   auctions.parquet          every auction: its table row and snapshot (`AUCTIONS_COLUMNS`)
  *   names.parquet             character name → row of its latest snapshot (`NAMES_COLUMNS`)
  *   holders.parquet           who had an entry (`HolderFile`), over the rows of auctions.parquet
- *   creatures.json            creature combat numbers and loot (`CreaturesFile`)
- *   spawns.json               where creatures spawn (`SpawnsFile`)
+ *   monsters.json            monster combat numbers and loot (`MonstersFile`)
+ *   spawns.json               where monsters spawn (`SpawnsFile`)
  *   areas.json                the Cyclopedia map's areas, subareas and NPCs (`AreasFile`)
  *
  * Data and code ship together (the site is built with its data), so the reader takes the shapes
@@ -32,11 +32,11 @@ import type { EventWindow } from './events'
 export type Metric = 'achievement' | 'bestiary' | 'bosstiary' | 'quest' | 'outfit' | 'mount'
 export const METRICS: Metric[] = ['achievement', 'bestiary', 'bosstiary', 'quest', 'outfit', 'mount']
 
-/** Bestiary and bosstiary track a step per creature; the last one completes it. */
-export type CreatureMetric = 'bestiary' | 'bosstiary'
-export const isCreatureMetric = (m: Metric): m is CreatureMetric => m === 'bestiary' || m === 'bosstiary'
+/** Bestiary and bosstiary track a step per monster; the last one completes it. */
+export type MonsterMetric = 'bestiary' | 'bosstiary'
+export const isMonsterMetric = (m: Metric): m is MonsterMetric => m === 'bestiary' || m === 'bosstiary'
 /** tibia.com's bazaar steps: bestiary 0-4 (4 = completed), bosstiary 0-3 (killed, Prowess, Expertise, Mastery). */
-export const STEP_MAX: Record<CreatureMetric, number> = { bestiary: 4, bosstiary: 3 }
+export const STEP_MAX: Record<MonsterMetric, number> = { bestiary: 4, bosstiary: 3 }
 
 // ---- catalog.json ------------------------------------------------------------------------------
 
@@ -52,7 +52,7 @@ export type EntryBase = {
   holders: number | null
   /** Released after the bazaar sample began (see the pipeline's `releases.ts`): its release day
    * (YYYY-MM-DD) and the auctions listed since, the base of its share instead of the metric's
-   * `population` (its `addons` counts and creature `steps` too; see `entryPopulation`). */
+   * `population` (its `addons` counts and monster `steps` too; see `entryPopulation`). */
   since?: string
   pop?: number
   /** The game's id (achievement id, race id, male look type, mount id, title / quest log id) when
@@ -60,7 +60,7 @@ export type EntryBase = {
   gid?: number
   did?: number
   /**
-   * A free account can get it: the flag from the game-id list for achievements, creatures, bosses and
+   * A free account can get it: the flag from the game-id list for achievements, monsters, bosses and
    * mounts, TibiaWiki's for outfits and quests. Titles have no source, so none is flagged.
    */
   free?: true
@@ -78,16 +78,16 @@ export type AchievementEntry = EntryBase & {
 }
 
 /**
- * A bestiary creature. It counts only once complete (see `STEP_MAX`); `holders` and `population`
- * come from auctions that recorded each creature's step, and `steps[s]` is the characters at
+ * A bestiary monster. It counts only once complete (see `STEP_MAX`); `holders` and `population`
+ * come from auctions that recorded each monster's step, and `steps[s]` is the characters at
  * exactly step `s`. Pictures come from look atlases (`outfits/creatures.json`), not library GIFs.
  */
 export type BestiaryEntry = EntryBase & {
-  /** The game's creature id (TibiaWiki `race_id`); the Cyclopedia lists a class by it. */
+  /** The game's monster id (TibiaWiki `race_id`); the Cyclopedia lists a class by it. */
   race?: number
   class: string | null
   difficulty: string | null
-  /** Characters with its Animus Mastery, out of `animusPopulation` (or `animusPop` for creatures
+  /** Characters with its Animus Mastery, out of `animusPopulation` (or `animusPop` for monsters
    * released after the sample began: the auctions with details captured since). */
   animus?: number
   animusPop?: number
@@ -98,7 +98,7 @@ export type BestiaryEntry = EntryBase & {
   rare?: true
   /** Rare or Very Rare: never spawns as an Echo Warden (see `canBeEchoWarden`). */
   noEcho?: true
-  /** Hit points and experience (TibiaWiki), for sorting hunts. The rest is in `creatures.json`. */
+  /** Hit points and experience (TibiaWiki), for sorting hunts. The rest is in `monsters.json`. */
   hp?: number
   exp?: number
   /** Places it lives (wiki links). */
@@ -111,7 +111,7 @@ export type BestiaryEntry = EntryBase & {
 }
 
 export type BosstiaryEntry = EntryBase & {
-  /** The game's creature id (TibiaWiki `race_id`). */
+  /** The game's monster id (TibiaWiki `race_id`). */
   race?: number
   class: string | null
   loc?: string[]
@@ -212,7 +212,7 @@ export type EventEntry = {
   mount?: string[]
   quest?: string[]
 }
-/** A mini world change (TibiaWiki) and the catalog entries it offers: creatures and bosses that
+/** A mini world change (TibiaWiki) and the catalog entries it offers: monsters and bosses that
  * spawn during it, and the achievements, mounts, outfits and quests it rewards. */
 export type MiniWorldChangeEntry = {
   key: string
@@ -232,7 +232,24 @@ export type MiniWorldChangeEntry = {
   outfit?: string[]
   mount?: string[]
 }
-/** A raid (TibiaWiki's "<Area> Raids" pages) and the creatures it brings, by catalog key. Observer
+/** A world change (TibiaWiki's "World Changes", the big ones) and the catalog entries it offers in
+ * one of its stages. Nothing reports their state, so `keyword` is what to ask a Guide NPC. */
+export type WorldChangeEntry = {
+  key: string
+  /** The wiki's name for it, less "World Change" ("Awash"). */
+  name: string
+  /** Its wiki page ("Awash World Change"). */
+  wiki: string
+  location: string
+  keyword?: string
+  achievement?: string[]
+  bestiary?: string[]
+  bosstiary?: string[]
+  quest?: string[]
+  outfit?: string[]
+  mount?: string[]
+}
+/** A raid (TibiaWiki's "<Area> Raids" pages) and the monsters it brings, by catalog key. Observer
  * names a raid by its first broadcast, which is the first of `messages`. */
 export type RaidEntry = {
   key: string
@@ -295,6 +312,7 @@ export type SiteCatalog = {
   subquest: SubquestEntry[]
   event: EventEntry[]
   mwc: MiniWorldChangeEntry[]
+  wc: WorldChangeEntry[]
   raid: RaidEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
@@ -364,7 +382,7 @@ export type BazaarSnapshot = {
   /** One char per outfit index: `.` not owned, `0`–`3` addons. Trailing `.` trimmed. */
   o?: string
   /** Bestiary / bosstiary steps, one char per index like `o` (`.` none, else the step). Only for
-   * auctions that recorded steps; `b` / `x` still list the creatures with any progress. */
+   * auctions that recorded steps; `b` / `x` still list the monsters with any progress. */
   bs?: string
   xs?: string
   /** Titles and Animus Masteries (bitsets over `title` / `bestiary`); only auctions with details. */
@@ -389,34 +407,34 @@ export type BazaarSnapshot = {
 export type AuctionRow = [auctionId: number, name: string, level: number, vocation: string, world: string, date: string]
 export type HolderFile = { n: number; rows?: AuctionRow[]; d?: number[]; b?: string }
 
-// ---- creatures.json and spawns.json ---------------------------------------------------------------
+// ---- monsters.json and spawns.json ---------------------------------------------------------------
 
-export const CREATURE_ELEMENTS = ['physical', 'fire', 'earth', 'energy', 'ice', 'holy', 'death', 'lifedrain', 'drown'] as const
-export type CreatureElement = (typeof CREATURE_ELEMENTS)[number]
+export const MONSTER_ELEMENTS = ['physical', 'fire', 'earth', 'energy', 'ice', 'holy', 'death', 'lifedrain', 'drown'] as const
+export type MonsterElement = (typeof MONSTER_ELEMENTS)[number]
 
-/** Combat numbers from a creature's TibiaWiki infobox. Absent when the wiki leaves them blank or "?". */
-export type CreatureStats = {
+/** Combat numbers from a monster's TibiaWiki infobox. Absent when the wiki leaves them blank or "?". */
+export type MonsterStats = {
   hp?: number
   exp?: number
   armor?: number
   speed?: number
   mitigation?: number
   /** Damage taken per element, in percent (100 = neutral, 0 = immune, over 100 = weak). */
-  res?: Partial<Record<CreatureElement, number>>
+  res?: Partial<Record<MonsterElement, number>>
   /** Loot: item name, and the wiki's rarity (`common`, `uncommon`, `semi-rare`, `rare`, `very rare`). */
   loot?: [string, string | null][]
 }
 
-/** `creatures.json`: each bestiary and bosstiary creature's stats, by catalog key. Kept out of
+/** `monsters.json`: each bestiary and bosstiary monster's stats, by catalog key. Kept out of
  * `catalog.json`, which every page loads. */
-export type CreaturesFile = Record<string, CreatureStats>
+export type MonstersFile = Record<string, MonsterStats>
 
 /** `[x, y, z, count, sub?]`: `count` spawns in the `cell`-wide square whose top-left tile is x, y;
  * `sub` is its grown per-floor subarea id when known (0 / omitted: none). */
 export type SpawnSquare = [number, number, number, number, number?]
-/** `spawns.json`: where each creature spawns (world map spawns counted per `cell`-sized
+/** `spawns.json`: where each monster spawns (world map spawns counted per `cell`-sized
  * square), by catalog key. */
-export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]>; bosses: Record<string, BossPin[]> }
+export type SpawnsFile = { source: string; cell: number; monsters: Record<string, SpawnSquare[]>; bosses: Record<string, BossPin[]> }
 
 /** `[x, y, z]`: where to go to fight a boss (TibiaWiki's spot, else Crystal Server's; see the site
  * data's `bossPins`). */
@@ -440,15 +458,15 @@ export type SpawnRespawn = {
 }
 
 /**
- * `spawn-chances.json`: world-spawning creatures by catalog key (bosstiary, or bestiary for a rare
- * creature the wiki doesn't list as a boss; the kill statistics' own name when the wiki has none),
+ * `spawn-chances.json`: world-spawning monsters by catalog key (bosstiary, or bestiary for a rare
+ * monster the wiki doesn't list as a boss; the kill statistics' own name when the wiki has none),
  * and when each world last killed them.
  */
 export type SpawnChancesFile = {
   source: string
   /** The last kill-statistics day read. */
   asOf: string
-  creatures: Record<string, SpawnRespawn>
+  monsters: Record<string, SpawnRespawn>
   /** Catalog key → the name to show. */
   names: Record<string, string>
   /** Kill-statistics race name → catalog key (the Worker records kills by race name). */
@@ -483,9 +501,9 @@ export type MapSubarea = {
    * places it. */
   size: { tiles: number; basis: SubareaBasis } | null
   /** Catalog key and spawn count (world map spawns standing in the subarea, any floor), most
-   * first; then, with count 0, the creatures only TibiaWiki's locations put there. The one list
-   * of a subarea's creatures. */
-  creatures: [string, number][]
+   * first; then, with count 0, the monsters only TibiaWiki's locations put there. The one list
+   * of a subarea's monsters. */
+  monsters: [string, number][]
 }
 /** `[name, x, y, z, subarea id, look]`; `look` is `[look type, head, body, legs, feet, addons]`,
  * absent when an NPC's outfit isn't known. */

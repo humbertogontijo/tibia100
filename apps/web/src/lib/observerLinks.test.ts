@@ -1,7 +1,7 @@
 import { expect, test } from 'bun:test'
 import type { Catalog } from '../data/catalog'
 import { newCharacter } from '../data/characters'
-import { relatedEntries } from './observerLinks'
+import { raidBroadcasts, relatedEntries } from './observerLinks'
 
 const catalog = {
   achievement: [
@@ -56,7 +56,7 @@ test('a mini world change offers exactly its list, owned ones marked and listed 
   expect(activityOffers(cat, { kind: 'miniWorldChange', text: 'Hyaena', topic: 'Hyaena' }, c)).toEqual([])
 })
 
-test('a raid offers the creatures that raid there, the subarea first', async () => {
+test('a raid offers the monsters that raid there, the subarea first', async () => {
   const { testCatalog } = await import('../data/catalog.fixtures')
   const { activityOffers } = await import('./observerLinks')
   const cat = testCatalog({
@@ -116,7 +116,7 @@ test('a started raid offers exactly what its TibiaWiki raid brings, found by its
   expect(names({ ...raid, message })).toEqual(['Orshabaal', 'Demon'])
   // Before it starts: every announced raid in the subarea, then the area.
   expect(names(raid)).toEqual(['Orshabaal', 'Demon', 'Monk'])
-  // Nowhere the wiki lists a raid: the old guess from creature locations.
+  // Nowhere the wiki lists a raid: the old guess from monster locations.
   expect(names({ ...raid, subarea: 'Hero Cave', area: 'Edron City' })).toEqual([])
   expect(raidOf(cat, { ...raid, message: 'Something else entirely is happening here.' })).toBeNull()
   const { possibleRaids } = await import('./observerLinks')
@@ -129,4 +129,8 @@ test('a started raid offers exactly what its TibiaWiki raid brings, found by its
   // Before it starts, never named, even where the wiki lists one raid (it may be behind an update).
   cat.raid = cat.raid.filter((r) => r.key !== 'monks')
   expect(raidOf(cat, raid)).toBeNull()
+})
+
+test("a raid's broadcasts, without the wiki's timing lines", () => {
+  expect(raidBroadcasts(['Dark energy.', '00:05:??', 'Witches invade!', '00:??', 'Last.'])).toEqual(['Dark energy.', 'Witches invade!', 'Last.'])
 })

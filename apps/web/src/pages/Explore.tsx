@@ -1,7 +1,7 @@
 import { useSearchParams } from "react-router-dom";
 import { EntryDetailsProvider } from "../components/EntryDetails";
 import { CategoryPanel } from "../components/CategoryPanel";
-import { CreatureExtraPanel } from "../components/CreatureExtraPanel";
+import { MonsterExtraPanel } from "../components/MonsterExtraPanel";
 import {
   PART_METRIC,
   partSize,
@@ -102,7 +102,7 @@ export function ExplorePage() {
               explore
             />
           ) : part === "echo" || part === "animus" ? (
-            <CreatureExtraPanel
+            <MonsterExtraPanel
               key={`${part}:${charId}`}
               catalog={catalog}
               kind={part}

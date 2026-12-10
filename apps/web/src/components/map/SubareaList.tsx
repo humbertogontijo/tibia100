@@ -1,12 +1,12 @@
 /**
  * The list every map tool groups by: one row per subarea (its name and area, a short meta line, a
- * value on the right, a few creature looks), the selected subarea pinned first and open, and
- * "show more" paging. What an open row shows is the tool's (usually `CreatureGroups`).
+ * value on the right, a few monster looks), the selected subarea pinned first and open, and
+ * "show more" paging. What an open row shows is the tool's (usually `MonsterGroups`).
  */
 import { useState, type ReactNode } from 'react'
 import { useCatalogState } from '../../data/CatalogProvider'
-import { creatureOf } from '../../data/catalog'
-import { CreatureArt } from '../LookSprite'
+import { monsterOf } from '../../data/catalog'
+import { MonsterArt } from '../LookSprite'
 import { useT } from '../../i18n'
 
 export type SubareaRow = {
@@ -14,12 +14,12 @@ export type SubareaRow = {
   name: string
   /** The area listing it (Thais, Edron, …). */
   area: string
-  /** A muted line under the name ("4 creatures · 1,074 tiles"). */
+  /** A muted line under the name ("4 monsters · 1,074 tiles"). */
   meta?: ReactNode
   /** The figure on the right ("+1,240"), and a muted note under it. */
   value?: ReactNode
   note?: ReactNode
-  /** Creatures to preview, by catalog key (the first few show). */
+  /** Monsters to preview, by catalog key (the first few show). */
   looks?: string[]
   /** Or any other preview (NPC looks). */
   preview?: ReactNode
@@ -110,8 +110,8 @@ function Row({ row: r, open, onPick, renderOpen }: { row: SubareaRow; open: bool
           <LookStrip
             total={r.looks.length}
             looks={r.looks.slice(0, LOOKS).flatMap((k) => {
-              const c = creatureOf(catalog, k)
-              return c ? [{ key: k, name: c.entry.name, art: <CreatureArt metric={c.metric} entry={c.entry} still /> }] : []
+              const c = monsterOf(catalog, k)
+              return c ? [{ key: k, name: c.entry.name, art: <MonsterArt metric={c.metric} entry={c.entry} still /> }] : []
             })}
           />
         )}

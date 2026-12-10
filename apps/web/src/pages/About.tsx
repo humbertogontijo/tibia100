@@ -66,7 +66,7 @@ export function AboutPage() {
       )}
       <p>
         {t('about.maxima', {
-          creatures: n(catalog?.bestiary.length),
+          monsters: n(catalog?.bestiary.length),
           bosses: n(catalog?.bosstiary.length),
           achievements: n(catalog?.achievement.length),
           titles: n(catalog?.title.length),

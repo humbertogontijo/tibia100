@@ -1,8 +1,9 @@
 /**
  * Today (`/today`, the daily brief, for the character selected in the account menu): one page a player opens each day (or whenever a raid might be
- * on) to see how their character's world is going. Today's boosted creature and boss (the same on
- * every world), the character's daily status on Observer, events on now and next (the whole calendar
- * a click away), what's on its world now, and its raids (always
+ * on) to see how their character's world is going. Today's boosted monster and boss (the same on
+ * every world), the character's daily status on Observer, the Dream Scar boss and Tibiadrome
+ * rotation, events on now and next (the whole calendar a click away), the world changes with most
+ * still to get (all of them a click away), what's on its world now, and its raids (always
  * shown, so players know where they'd appear).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -14,6 +15,8 @@ import { BoostedHistoryLink } from '../components/BoostedHistory'
 import { BoostedToday } from '../components/Planner'
 import { EventCalendarLink, EventsToday } from '../components/EventCalendar'
 import { Traders } from '../components/map/Traders'
+import { Rotations } from '../components/Rotations'
+import { WorldChangesLink, WorldChangesToday } from '../components/WorldChanges'
 import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../components/icons'
 import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -172,9 +175,19 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
         <BoostedToday catalog={catalog} character={character} historyLink={false} />
       </BriefSection>
 
+      <BriefSection title={t('rot.title')}>
+        <Rotations catalog={catalog} character={character} />
+      </BriefSection>
+
       <BriefSection title={t('events.title')} aside={<EventCalendarLink catalog={catalog} character={character} />}>
         <EventsToday catalog={catalog} character={character} />
       </BriefSection>
+
+      {catalog.wc?.length > 0 && (
+        <BriefSection title={t('wc.title')} aside={<WorldChangesLink catalog={catalog} character={character} />}>
+          <WorldChangesToday catalog={catalog} character={character} />
+        </BriefSection>
+      )}
 
       <BriefSection title={t('map.tradersTitle')}>
         <Traders world={world} />

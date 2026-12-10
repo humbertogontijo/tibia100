@@ -2,10 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import type { SpawnsFile } from '../data/spawns'
 import { groupLevel, spawnGroups } from './spawnGroups'
 
-const file = (spawns: SpawnsFile['spawns']): SpawnsFile => ({ source: '', cell: 16, spawns })
+const file = (spawns: SpawnsFile['monsters']): SpawnsFile => ({ source: '', cell: 16, monsters: spawns })
 
 describe('spawnGroups', () => {
-  test('joins touching squares (diagonals too) and sums their creatures, ties by name', () => {
+  test('joins touching squares (diagonals too) and sums their monsters, ties by name', () => {
     const groups = spawnGroups(
       file({
         rat: [[0, 0, 7, 3], [16, 16, 7, 1]],

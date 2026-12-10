@@ -2,12 +2,12 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { EntryDetailsProvider } from "./EntryDetails";
 import {
-  isCreatureMetric,
+  isMonsterMetric,
   STEP_MAX,
   METRIC_LABEL,
   METRICS,
   type Catalog,
-  type CreatureMetric,
+  type MonsterMetric,
   type Metric,
 } from "../data/catalog";
 import {
@@ -218,23 +218,23 @@ export function CharacterView({
   }
 
   function toggle(metric: ListMetric, key: string, on: boolean) {
-    // Ticking a creature means it's completed; the step pips lower it.
-    if (isCreatureMetric(metric))
+    // Ticking a monster means it's completed; the step pips lower it.
+    if (isMonsterMetric(metric))
       commit(setStep(character, metric, key, on ? STEP_MAX[metric] : null));
     else
       commit({ ...character, [metric]: toggleKey(character[metric], key, on) });
   }
 
   function changeStep(
-    metric: CreatureMetric,
+    metric: MonsterMetric,
     key: string,
     step: number | null,
   ) {
     commit(setStep(character, metric, key, step));
   }
 
-  /** A kill count sets the step it implies (and the creature as started once killed). */
-  function setKills(metric: CreatureMetric, key: string, kills: number | null) {
+  /** A kill count sets the step it implies (and the monster as started once killed). */
+  function setKills(metric: MonsterMetric, key: string, kills: number | null) {
     const all = { ...character.kills, [metric]: { ...character.kills?.[metric] } };
     if (kills == null) delete all[metric]![key];
     else all[metric]![key] = kills;
@@ -298,8 +298,8 @@ export function CharacterView({
     const before = new Set(character[metric]);
     const merged = [...before, ...keys.filter((k) => !before.has(k))];
     let next: Character = { ...character, [metric]: merged };
-    // Picked creatures count as completed (unless already there at some step).
-    if (isCreatureMetric(metric))
+    // Picked monsters count as completed (unless already there at some step).
+    if (isMonsterMetric(metric))
       for (const k of keys)
         if (!before.has(k)) next = setStep(next, metric, k, STEP_MAX[metric]);
     const message = t("view.addedN", { n: merged.length - before.size, what: METRIC_LABEL[metric].toLowerCase() });
@@ -450,10 +450,10 @@ export function CharacterView({
                 }
                 onOutfit={setOutfit}
                 onStep={(key, step) =>
-                  isCreatureMetric(metric) && changeStep(metric, key, step)
+                  isMonsterMetric(metric) && changeStep(metric, key, step)
                 }
                 onExtra={(key, field, on) => toggleList(field, key, on)}
-                onKills={isCreatureMetric(metric) ? (key, kills) => setKills(metric, key, kills) : undefined}
+                onKills={isMonsterMetric(metric) ? (key, kills) => setKills(metric, key, kills) : undefined}
                 onNote={metric === "quest" ? setNote : undefined}
                 actions={tabActions}
                 scoreGain={scoreGain}
@@ -542,7 +542,7 @@ export function CharacterView({
               </button>
             )}
             {/* Bestiary and bosstiary progress can be read off Cyclopedia screenshots. */}
-            {metric && isCreatureMetric(metric) && (
+            {metric && isMonsterMetric(metric) && (
               <button
                 type="button"
                 className="btn btn-accent edit-bar-import"
@@ -552,7 +552,7 @@ export function CharacterView({
               </button>
             )}
             {/* A pasted hunting session adds its kills to both lists. */}
-            {metric && isCreatureMetric(metric) && (
+            {metric && isMonsterMetric(metric) && (
               <button
                 type="button"
                 className="btn btn-accent edit-bar-import"
@@ -622,7 +622,7 @@ export function CharacterView({
                 }}
               />
             )}
-            {metric && isCreatureMetric(metric) && (
+            {metric && isMonsterMetric(metric) && (
               <Dialog
                 open={dialog === "scan"}
                 onClose={() => setDialog(null)}
@@ -643,7 +643,7 @@ export function CharacterView({
                 )}
               </Dialog>
             )}
-            {metric && isCreatureMetric(metric) && (
+            {metric && isMonsterMetric(metric) && (
               <Dialog
                 open={dialog === "hunt"}
                 onClose={() => setDialog(null)}
@@ -691,7 +691,7 @@ function countChanges(a: Character, b: Character): number {
     const y = new Set(b[m]);
     for (const k of x) if (!y.has(k)) n++;
     for (const k of y) if (!x.has(k)) n++;
-    if (isCreatureMetric(m))
+    if (isMonsterMetric(m))
       for (const k of x)
         if (y.has(k) && stepOf(a, m, k) !== stepOf(b, m, k)) n++;
   }

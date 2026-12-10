@@ -8,7 +8,7 @@
  * first time, 10kk less per reset down to 50kk), so the other sides are reachable, just costly. By
  * default the score counts one side per choice; players who plan to buy resets count every side.
  */
-import { creatureEchoPoints, type CompletionParts } from './completion'
+import { monsterEchoPoints, type CompletionParts } from './completion'
 import type { SiteCatalog } from './siteData'
 
 /** The catalog lists the maxima are counted over. */
@@ -144,7 +144,7 @@ export function maxParts(catalog: MaxCatalog, resets = false, free = false): Com
     charm: n(catalog.bestiary),
     boss: n(catalog.bosstiary),
     animus: n(catalog.bestiary),
-    echo: n(catalog.bestiary, (e) => creatureEchoPoints(e) > 0),
+    echo: n(catalog.bestiary, (e) => monsterEchoPoints(e) > 0),
     outfits: n(catalog.outfit),
     mounts: n(catalog.mount),
     quests: n(catalog.quest),

@@ -536,7 +536,7 @@ export function StyleguidePage() {
               ))}
             </div>
           </Demo>
-          <Demo title="Slots" code="<Slot>" note="The game's container slot. 64px wherever it can hold a look (outfit, mount, creature): looks are never drawn smaller than 64px or at a fraction of their pixels. Smaller slots are for icons only.">
+          <Demo title="Slots" code="<Slot>" note="The game's container slot. 64px wherever it can hold a look (outfit, mount, monster): looks are never drawn smaller than 64px or at a fraction of their pixels. Smaller slots are for icons only.">
             <div className="row wrap gap-8">
               {TIERS.map((t) => (
                 <Slot key={t} tier={t} size={48}>

@@ -11,7 +11,7 @@
  *   |dy| > 2.42·|dx|, and so on). Squares right on a line can round either way, so a square counts
  *   for a direction when any point within it does.
  *
- * Find Fiend also names the creature's bestiary difficulty ('… difficulty level "Medium"';
+ * Find Fiend also names the monster's bestiary difficulty ('… difficulty level "Medium"';
  * "unknown" when its bestiary isn't complete).
  */
 

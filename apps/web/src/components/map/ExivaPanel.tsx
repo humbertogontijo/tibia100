@@ -1,7 +1,7 @@
 /**
  * The map's exiva section: paste a Find Person or Find Fiend result, click where you stood, and the
  * map shades where the target can be (every cast intersected, see `lib/exiva.ts`). For Find Fiend,
- * the creatures of the named difficulty that spawn there, most spawns first.
+ * the monsters of the named difficulty that spawn there, most spawns first.
  */
 import { ToolBar } from './ToolBar'
 import { useMemo, useState } from 'react'
@@ -24,7 +24,7 @@ function floorsFor(c: Cast): number[] {
   return all
 }
 
-/** Bestiary creatures of `difficulty` with spawns where every cast fits: [key, spawns there]. */
+/** Bestiary monsters of `difficulty` with spawns where every cast fits: [key, spawns there]. */
 export function fiendCandidates(spawns: SpawnsFile, entries: BestiaryEntry[], casts: Cast[], difficulty: string): [string, number][] {
   const floors = casts.map(floorsFor).reduce((a, b) => a.filter((f) => b.includes(f)))
   const out: [string, number][] = []
@@ -32,7 +32,7 @@ export function fiendCandidates(spawns: SpawnsFile, entries: BestiaryEntry[], ca
     if (difficulty !== 'unknown' && (e.difficulty ?? '').toLowerCase() !== difficulty) continue
     if (e.rare) continue
     let n = 0
-    for (const [x, y, z, count] of spawns.spawns[e.key] ?? [])
+    for (const [x, y, z, count] of spawns.monsters[e.key] ?? [])
       if (floors.includes(z) && cellMayFit(casts, x, y, z, spawns.cell)) n += count
     if (n) out.push([e.key, n])
   }
@@ -43,13 +43,13 @@ export function ExivaPanel({
   state,
   onChange,
   spawns,
-  onPickCreature,
+  onPickMonster,
   active,
 }: {
   state: ExivaState
   onChange: (next: ExivaState) => void
   spawns: SpawnsFile | null
-  onPickCreature: (key: string) => void
+  onPickMonster: (key: string) => void
   active: string
 }) {
   const t = useT()
@@ -148,7 +148,7 @@ export function ExivaPanel({
             <ul className="exiva-candidates small">
               {candidates.slice(0, 30).map(([key, n]) => (
                 <li key={key}>
-                  <button type="button" className="chip" aria-pressed={key === active} onClick={() => onPickCreature(key)}>
+                  <button type="button" className="chip" aria-pressed={key === active} onClick={() => onPickMonster(key)}>
                     {catalog?.index.bestiary.get(key)?.name ?? key} <span className="muted">· {fmt(n)}</span>
                   </button>
                 </li>

@@ -1,5 +1,5 @@
 import { creatureDisplayNameToSlug } from '@tibia100/shared/creatureSlug'
-import { CREATURE_ELEMENTS, type CreatureElement, type CreatureStats } from '@tibia100/shared/siteData'
+import { MONSTER_ELEMENTS, type MonsterElement, type MonsterStats } from '@tibia100/shared/siteData'
 import type { BestiaryCatalogEntry, BosstiaryCatalogEntry } from './types'
 
 function strField(raw: Record<string, unknown>, key: string): string | null {
@@ -22,7 +22,7 @@ function numField(raw: Record<string, unknown>, key: string): number | null {
 }
 
 /** The wiki's infobox field for each element's damage modifier. */
-const ELEMENT_FIELD: Record<CreatureElement, string> = {
+const ELEMENT_FIELD: Record<MonsterElement, string> = {
   physical: 'physicalDmgMod',
   fire: 'fireDmgMod',
   earth: 'earthDmgMod',
@@ -35,14 +35,14 @@ const ELEMENT_FIELD: Record<CreatureElement, string> = {
 }
 
 /** HP, experience, armour, speed, mitigation, element modifiers and loot, where the wiki says. */
-export function creatureStats(raw: Record<string, unknown>): CreatureStats {
-  const out: CreatureStats = {}
+export function creatureStats(raw: Record<string, unknown>): MonsterStats {
+  const out: MonsterStats = {}
   for (const [k, f] of [['hp', 'hp'], ['exp', 'exp'], ['armor', 'armor'], ['speed', 'speed'], ['mitigation', 'mitigation']] as const) {
     const n = numField(raw, f)
     if (n != null) out[k] = n
   }
-  const res: NonNullable<CreatureStats['res']> = {}
-  for (const el of CREATURE_ELEMENTS) {
+  const res: NonNullable<MonsterStats['res']> = {}
+  for (const el of MONSTER_ELEMENTS) {
     const n = numField(raw, ELEMENT_FIELD[el])
     if (n != null) res[el] = n
   }

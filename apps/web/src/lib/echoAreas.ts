@@ -1,9 +1,9 @@
 /**
  * Echo Wardens by Cyclopedia subarea: what each subarea still holds for a character (Echo Warden
- * charm points of creatures living there whose Warden it hasn't defeated) and how big the subarea
+ * charm points of monsters living there whose Warden it hasn't defeated) and how big the subarea
  * is. Each subarea has one echo portal, so a small one is quicker to search.
  *
- * A subarea's creatures are `areas.json`'s list (the one the whole map uses): the world map's
+ * A subarea's monsters are `areas.json`'s list (the one the whole map uses): the world map's
  * spawns inside it on any floor, then the ones only TibiaWiki's locations put there.
  *
  * Sizes are walkable tiles on every floor as `scrapers/subareas` estimates them: CipSoft draws only
@@ -13,10 +13,10 @@
 import type { BestiaryEntry, Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import type { AreasFile, MapSubarea, SubareaBasis } from '../data/areas'
-import { creatureEchoPoints } from '@tibia100/shared/completion'
+import { monsterEchoPoints } from '@tibia100/shared/completion'
 import { bestiaryDone } from './progress'
 
-export type EchoCreature = {
+export type EchoMonster = {
   entry: BestiaryEntry
   points: number
   /** Its Echo Warden is defeated. */
@@ -35,12 +35,12 @@ export type EchoArea = {
   tiles: number | null
   /** What the size rests on; null with `tiles`. */
   basis: SubareaBasis | null
-  /** Every creature there that can have an Echo Warden, most points first. */
-  creatures: EchoCreature[]
-  /** Echo Warden points still to get there, and how many creatures that is. */
+  /** Every monster there that can have an Echo Warden, most points first. */
+  monsters: EchoMonster[]
+  /** Echo Warden points still to get there, and how many monsters that is. */
   missingPoints: number
   missing: number
-  /** Of those, the points of creatures whose bestiary is complete. */
+  /** Of those, the points of monsters whose bestiary is complete. */
   readyPoints: number
 }
 
@@ -50,23 +50,23 @@ export function echoAreas(catalog: Catalog, areas: AreasFile, c: Character | nul
   const areaName = new Map(areas.areas.map((a) => [a.id, a.name]))
   const out: EchoArea[] = []
   for (const s of areas.subareas) {
-    const creatures: EchoCreature[] = []
-    for (const [key, spawns] of s.creatures) {
+    const monsters: EchoMonster[] = []
+    for (const [key, spawns] of s.monsters) {
       const entry = catalog.index.bestiary.get(key) as BestiaryEntry | undefined
       if (!entry) continue
-      const points = creatureEchoPoints(entry)
+      const points = monsterEchoPoints(entry)
       if (!points) continue
-      creatures.push({ entry, points, have: have.has(key), ready: !!c && bestiaryDone(c, key), wikiOnly: spawns === 0 })
+      monsters.push({ entry, points, have: have.has(key), ready: !!c && bestiaryDone(c, key), wikiOnly: spawns === 0 })
     }
-    if (!creatures.length) continue
-    creatures.sort((a, b) => Number(a.have) - Number(b.have) || b.points - a.points || a.entry.name.localeCompare(b.entry.name))
-    const missing = creatures.filter((x) => !x.have)
+    if (!monsters.length) continue
+    monsters.sort((a, b) => Number(a.have) - Number(b.have) || b.points - a.points || a.entry.name.localeCompare(b.entry.name))
+    const missing = monsters.filter((x) => !x.have)
     out.push({
       sub: s,
       area: areaName.get(s.area) ?? '',
       tiles: s.size?.tiles ?? null,
       basis: s.size?.basis ?? null,
-      creatures,
+      monsters,
       missingPoints: missing.reduce((n, x) => n + x.points, 0),
       missing: missing.length,
       readyPoints: missing.filter((x) => x.ready).reduce((n, x) => n + x.points, 0),

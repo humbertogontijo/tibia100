@@ -1,16 +1,16 @@
 /**
  * Reads the client's Cyclopedia window from a screenshot: what a Bestiary or Bosstiary page says
- * about each creature. Pure: it takes the words OCR found (positions in the crop's pixels) and the
+ * about each monster. Pure: it takes the words OCR found (positions in the crop's pixels) and the
  * crop's pixels, so tests can feed it recorded OCR output.
  *
  * What each page gives:
- * - Bestiary class page (a grid of up to 15 creatures, placed by its sprite buttons; see `spriteGrid`): each creature's stage, `n / 3` under its
+ * - Bestiary class page (a grid of up to 15 monsters, placed by its sprite buttons; see `spriteGrid`): each monster's stage, `n / 3` under its
  *   name (n stages done, so step n + 1), a green check when complete (step 4), `?` when never
  *   killed. "Unknown" cells are placed by the class's order (race id order, as the client lists).
- *   Badges on the creature's sprite button (66px, badges 20px, 1px inside its top corners): an
+ *   Badges on the monster's sprite button (66px, badges 20px, 1px inside its top corners): an
  *   orange corner with a soul core at the top left is an Animus Mastery (`isAnimusMasteryUnlocked`),
  *   one at the top right an Echo Warden killed (`isLeaderKilled`, worth charm points).
- * - Creature page (one creature's details): the kill bar under "Total Kills", and the same two
+ * - Monster page (one monster's details): the kill bar under "Total Kills", and the same two
  *   badges, placed from the bar by the client's layout. The bar is three bars side by side, one
  *   per stage, each filling from its stage's start to its end; orange in progress, green once all
  *   are done. Full segments give the step; the number on it gives kills.
@@ -23,7 +23,7 @@
  * Bar numbers are tiny; the step comes from the bar (or stars), and an OCR'd kill count is kept
  * only when it agrees with that step, preferring one that fits how far its segment is filled.
  */
-import type { Catalog, CreatureMetric } from '../data/catalog'
+import type { Catalog, MonsterMetric } from '../data/catalog'
 import { normalizeLookup } from '../data/catalog'
 import { bestiaryStepFromKills, bossStepFromKills, killThresholds } from '../data/characterFile'
 
@@ -32,7 +32,7 @@ export type Pixels = { width: number; height: number; data: Uint8ClampedArray }
 export type Rect = { x0: number; y0: number; x1: number; y1: number }
 
 export type ScanFinding = {
-  metric: CreatureMetric
+  metric: MonsterMetric
   key: string
   name: string
   step: number
@@ -45,9 +45,9 @@ export type ScanFinding = {
 /** A bar whose kill count still needs reading (by the caller's digit OCR). */
 export type PendingKills = { finding: number; rect: Bar }
 
-export type PageKind = 'bestiaryClass' | 'bestiaryOverview' | 'creature' | 'bosstiary' | 'unknown'
+export type PageKind = 'bestiaryClass' | 'bestiaryOverview' | 'monster' | 'bosstiary' | 'unknown'
 
-/** A class-page creature whose "n / 3" OCR missed: the caller reads `rect` again for it. */
+/** A class-page monster whose "n / 3" OCR missed: the caller reads `rect` again for it. */
 export type PendingStep = { finding: Omit<ScanFinding, 'step'>; rect: Rect }
 
 export type PageScan = {
@@ -83,7 +83,7 @@ function rows(words: OcrWord[], h: number): OcrWord[][] {
   return out
 }
 
-/** A line split where words are far apart: one cell per creature name. */
+/** A line split where words are far apart: one cell per monster name. */
 function cellsOf(row: OcrWord[], h: number): Cell[] {
   const out: Cell[] = []
   for (const w of row) {
@@ -131,8 +131,8 @@ export function captionFits(name: string, caption: string): boolean {
   return q.length < n.length && (cut || q.length >= n.length * 0.5) && editDistance(q, n.slice(0, q.length)) <= tol
 }
 
-/** The catalog creature a read name is, allowing a few OCR slips. */
-export function matchName(catalog: Catalog, metric: CreatureMetric, text: string): string | null {
+/** The catalog monster a read name is, allowing a few OCR slips. */
+export function matchName(catalog: Catalog, metric: MonsterMetric, text: string): string | null {
   const q = normalizeLookup(text)
   if (q.length < 3) return null
   const exact = catalog.byName[metric].get(q)
@@ -352,7 +352,7 @@ export function fullSegments(bar: Bar): number {
 }
 
 /** The step a bar shows, or null when nothing was killed. */
-export function stepFromBar(metric: CreatureMetric, bar: Bar): number | null {
+export function stepFromBar(metric: MonsterMetric, bar: Bar): number | null {
   if (bar.fill <= 0) return null
   const full = fullSegments(bar)
   return metric === 'bestiary' ? full + 1 : full
@@ -362,7 +362,7 @@ export function stepFromBar(metric: CreatureMetric, bar: Bar): number | null {
  * The kills a bar's fill allows, from how far its stage's segment is filled (each segment runs
  * from one threshold to the next). Null when the thresholds aren't known.
  */
-export function killsRangeFromBar(catalog: Catalog, metric: CreatureMetric, key: string, bar: Bar): [number, number] | null {
+export function killsRangeFromBar(catalog: Catalog, metric: MonsterMetric, key: string, bar: Bar): [number, number] | null {
   const t = killThresholds(catalog, metric, key)
   if (!t) return null
   const full = fullSegments(bar)
@@ -377,7 +377,7 @@ export function killsRangeFromBar(catalog: Catalog, metric: CreatureMetric, key:
 }
 
 /** A read kill count, kept only when it agrees with the step the bar shows. */
-export function killsFitStep(catalog: Catalog, metric: CreatureMetric, key: string, step: number, kills: number): boolean {
+export function killsFitStep(catalog: Catalog, metric: MonsterMetric, key: string, step: number, kills: number): boolean {
   if (!Number.isFinite(kills) || kills <= 0) return false
   const t = killThresholds(catalog, metric, key)
   if (!t) return true
@@ -412,7 +412,7 @@ export function bossStars(img: Pixels, bar: Bar): number | null {
 
 // ---- pages --------------------------------------------------------------------------------------
 
-/** "n / 3" under a class-page creature; OCR reads the thin slash as 7, 1, l or I at times. */
+/** "n / 3" under a class-page monster; OCR reads the thin slash as 7, 1, l or I at times. */
 const PROGRESS = /^([0-3])\s*[/71lI|]?\s*7?3$/
 
 export function scanPage(catalog: Catalog, words: OcrWord[], img: Pixels): PageScan {
@@ -423,7 +423,7 @@ export function scanPage(catalog: Catalog, words: OcrWord[], img: Pixels): PageS
 
   if (has(/^Bosstiary$/i)) return bosstiaryPage(catalog, good, img, h)
   if (has(/^Known:?$/i)) return empty('bestiaryOverview')
-  if (has(/^Location/i) && has(/^Kills$/i)) return creaturePage(catalog, good, img, h)
+  if (has(/^Location/i) && has(/^Kills$/i)) return monsterPage(catalog, good, img, h)
   if (has(/^Bestiary$/i) || good.some((w) => PROGRESS.test(w.text))) return bestiaryClassPage(catalog, good, img, h)
   return empty('unknown')
 }
@@ -546,8 +546,8 @@ function gridClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, grid: Sp
   if (bestScore <= 0) return scan
   for (const c of cells) {
     const entry = order[offset + c.slot]
-    // The grid says which creature a cell is; a garbled caption ("Juara") doesn't change that,
-    // one that reads as another creature does.
+    // The grid says which monster a cell is; a garbled caption ("Juara") doesn't change that,
+    // one that reads as another monster does.
     const other = c.text && !unknown(c.text) && !captionFits(entry?.name ?? '', c.text) ? matchName(catalog, 'bestiary', c.text) : null
     if (!entry || (other && other !== entry.key)) {
       if (c.text && !unknown(c.text)) scan.skipped.push(c.text)
@@ -578,8 +578,8 @@ function bestiaryClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: n
   const progress = words.filter((w) => PROGRESS.test(w.text) || w.text === '?')
   const bestiary = catalog.bestiary
 
-  // Caption cells: "Unknown", or text that can be some creature's (whole or cut short), on rows
-  // where some caption is a creature's whole name (rows of sprite scraps have none).
+  // Caption cells: "Unknown", or text that can be some monster's (whole or cut short), on rows
+  // where some caption is a monster's whole name (rows of sprite scraps have none).
   const cells: Cell[] = []
   for (const row of rows(names, h)) {
     const inRow = cellsOf(row, h)
@@ -615,7 +615,7 @@ function bestiaryClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: n
   const slotted: { cell: Cell; slot: number; byPlace?: true }[] = placed.map((p) => ({ cell: p.cell, slot: p.row * cols + p.col }))
 
   // The client lists a class by race id. Find which run of the class this page shows: the offset
-  // where the most captions fit their creature.
+  // where the most captions fit their monster.
   const cls = majority(cells.map((c) => {
     const key = matchName(catalog, 'bestiary', c.text)
     return key ? (catalog.index.bestiary.get(key)?.class ?? null) : null
@@ -635,7 +635,7 @@ function bestiaryClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: n
     if (score > bestScore) [offset, bestScore] = [k, score]
   }
 
-  // Slots whose caption OCR missed altogether: the creature there is the class's next in order.
+  // Slots whose caption OCR missed altogether: the monster there is the class's next in order.
   const capH = median(cells.map((c) => c.y1 - c.y0)) || h
   for (let row = 0; row < rowYs.length; row++)
     for (let col = 0; col < cols; col++) {
@@ -667,7 +667,7 @@ function bestiaryClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: n
     }
     const check = { x0: cx(cell) - colW * 0.3, x1: cx(cell) + colW * 0.3, y0: cell.y1 + rowH * 0.55, y1: cell.y1 + rowH * 0.85 }
     if (greenPixels(img, check) >= Math.max(4, h * 0.6)) scan.findings.push({ ...finding, step: 4 })
-    // Just the label's line: icons can sit under it (a gem for a creature's occurrence).
+    // Just the label's line: icons can sit under it (a gem for a monster's occurrence).
     else scan.pendingSteps!.push({ finding, rect: { ...check, x0: cx(cell) - colW * 0.2, x1: cx(cell) + colW * 0.2, y1: cell.y1 + rowH * 0.76 } })
   }
   return scan
@@ -701,12 +701,12 @@ function totalKillsLabels(words: OcrWord[], h: number): Rect[] {
     .filter((r): r is Rect => !!r)
 }
 
-function creaturePage(catalog: Catalog, words: OcrWord[], img: Pixels, h: number): PageScan {
-  const scan: PageScan = { kind: 'creature', findings: [], skipped: [], pendingKills: [] }
+function monsterPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: number): PageScan {
+  const scan: PageScan = { kind: 'monster', findings: [], skipped: [], pendingKills: [] }
   const label = totalKillsLabels(words, h)[0]
   if (!label) return scan
   const header = tabHeader(words, img)
-  // The creature's name is the line between the tab bar and "Total Kills".
+  // The monster's name is the line between the tab bar and "Total Kills".
   const nameWords = words.filter((w) => isWord(w) && !HEADER_WORDS.test(w.text) && w.y1 <= label.y0 + 1 && (!header || w.y0 > header.y1))
   const nameRow = rows(nameWords, h).at(-1)
   const name = nameRow?.map((w) => w.text).join(' ') ?? ''
@@ -729,7 +729,7 @@ function creaturePage(catalog: Catalog, words: OcrWord[], img: Pixels, h: number
 }
 
 /**
- * The Animus Mastery and Echo Warden badges on a creature's page, placed from its kill bar by the
+ * The Animus Mastery and Echo Warden badges on a monster's page, placed from its kill bar by the
  * client's layout (MonstersDialog's singleMonsterComponent, in its pixels): the bar is the middle
  * column's width (190), which starts 10 right of the 128px sprite; the sprite sits 5 inside the
  * frame and 5 under its 17px caption. The soul core badge is at the frame's top left under the

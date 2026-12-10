@@ -4,23 +4,39 @@
  * selecting a tile opens everything it offers, the ones the character already has marked as such.
  * Shows only while something is going on (or always, given what to say when nothing is) and
  * Observer is linked; until then, a hint to link it.
+ *
+ * Every tile has two rows: what it is and what it brings, then its details. A raid's details are its
+ * stage (area revealed, subarea revealed, started, likely over) and times: the alert (when the alarm
+ * sounded, or else when Observer announced it) and when it starts or started; they wrap rather than
+ * hide when the tile is narrow. Opened, a raid shows its stages with their times. A raid the alarm sounded for and
+ * nobody looked at yet says "New" until opened.
  */
-import { useMemo, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { RaidEntry } from '@tibia100/shared/siteData'
 import { Link } from 'react-router-dom'
-import { RAID_SUBAREA_LEAD_MS, worldActivity, type WorldActivity } from '@tibia100/tibia-observer'
+import { RAID_ON_MS, RAID_SUBAREA_LEAD_MS, worldActivity, type RaidStage, type WorldActivity } from '@tibia100/tibia-observer'
 import { METRIC_SINGULAR, type AnyEntry, type Catalog, type OutfitEntry } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { activityOffers, possibleRaids, raidOf, type Offer, type RelatedEntry } from '../lib/observerLinks'
+import { activityOffers, miniWorldChange, possibleRaids, raidBroadcasts, raidOf, type Offer, type RelatedEntry } from '../lib/observerLinks'
 import { completeAddons } from '../lib/insights'
 import { useOpenEntry } from '../components/EntryDetails'
 import { EntryArt } from '../components/Slot'
-import { IconCheck, IconChevronDown } from '../components/icons'
+import { IconBell, IconCheck, IconChevronDown, IconMapPin } from '../components/icons'
+import { nextServerSaveMs } from '../lib/monsterChecks'
 import { OfferCount } from '../components/OfferCount'
 import { ObserverHint, OBSERVER_PATH } from './ObserverPromo'
 import { MapLink, PlaceMapLink } from '../components/map/MapDialog'
 import { useObserverLive } from './useObserver'
+import { useNotifications } from '../data/notifications'
+import { raidKey } from '../lib/raidAlarm'
 import { locale, useT, type MessageKey } from '../i18n'
+
+const STAGE_LABEL: Record<RaidStage, MessageKey> = {
+  area: 'world.stageArea',
+  subarea: 'world.stageSubarea',
+  started: 'world.stageStarted',
+  over: 'world.stageOver',
+}
 
 const KINDS: [WorldActivity['kind'], MessageKey][] = [
   ['raid', 'world.raids'],
@@ -29,11 +45,28 @@ const KINDS: [WorldActivity['kind'], MessageKey][] = [
 ]
 const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 
+/** "in 23 min", "12 min ago", "3 hr ago" (`narrow`: "in 23m", "12m ago"). */
+export function relTime(ms: number, now: number, style: 'short' | 'narrow' = 'short'): string {
+  const min = Math.round((ms - now) / 60_000)
+  const fmt = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto', style })
+  return Math.abs(min) < 90 ? fmt.format(min, 'minute') : fmt.format(Math.round(min / 60), 'hour')
+}
+
+/** The clock, ticking every 30 s (for "in 23 min"). */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(Date.now()), 30_000)
+    return () => window.clearInterval(id)
+  }, [])
+  return now
+}
+
 /**
  * `name`: the TibiaWiki raid a started raid is. A raid without one is a guess: its offers are what
  * any of the `possible` raids (TibiaWiki's, for its subarea or area) could bring.
  */
-type Row = { item: WorldActivity; offers: Offer[]; missing: number; name?: string; guess?: boolean; possible?: RaidEntry[] }
+type Row = { item: WorldActivity; offers: Offer[]; missing: number; name?: string; guess?: boolean; possible?: RaidEntry[]; location?: string }
 
 export function WorldNow({
   catalog,
@@ -54,7 +87,12 @@ export function WorldNow({
   const { linked, all, state } = useObserverLive()
   const [shown, setShown] = useState<string | null>(null)
   const t = useT()
+  const now = useNow()
+  const { history, markRead } = useNotifications()
   const world = character.world.trim()
+  const unread = new Set(history.filter((e) => !e.read).map((e) => e.key))
+  const sounded = new Map(history.map((e) => [e.key, e.at]))
+  const keyOf = (item: WorldActivity) => (item.kind === 'raid' && item.raidId ? raidKey(world, item.raidId) : null)
   const everything = useMemo<Row[]>(
     () =>
       worldActivity(all, world)
@@ -62,6 +100,7 @@ export function WorldNow({
         .map((item) => {
           const offers = activityOffers(catalog, item, character)
           const row: Row = { item, offers, missing: offers.filter((o) => !o.owned).length }
+          if (item.kind === 'miniWorldChange') return { ...row, location: miniWorldChange(catalog, item)?.location }
           if (item.kind !== 'raid') return row
           const name = raidOf(catalog, item)?.name
           if (name) return { ...row, name }
@@ -86,7 +125,11 @@ export function WorldNow({
   const unwatched = state?.watch.skipped.mwc.some((w) => w.toLowerCase() === world.toLowerCase())
   if (!rows.length && !earlier.length && !unwatched && !empty) return null
   const groups = KINDS.filter(([kind]) => !kinds || kinds.includes(kind))
-  const toggle = (key: string) => setShown((k) => (k === key ? null : key))
+  const toggle = (row: Row) => {
+    const key = keyOf(row.item)
+    if (key && unread.has(key)) markRead([key])
+    setShown((k) => (k === row.item.key ? null : row.item.key))
+  }
   const section = (key: string, label: string | null, list: Row[], cls?: string) => {
     const open = list.find((r) => r.item.key === shown)
     return (
@@ -94,7 +137,15 @@ export function WorldNow({
         {label && <div className="world-now-kind">{label}</div>}
         <div className="world-now-tiles">
           {list.map((r) => (
-            <Tile key={r.item.key} row={r} open={r === open} onToggle={() => toggle(r.item.key)} />
+            <Tile
+              key={r.item.key}
+              row={r}
+              now={now}
+              open={r === open}
+              fresh={unread.has(keyOf(r.item) ?? '')}
+              sounded={sounded.get(keyOf(r.item) ?? '')}
+              onToggle={() => toggle(r)}
+            />
           ))}
         </div>
         {open && <Panel catalog={catalog} row={open} name={character.name} />}
@@ -115,7 +166,14 @@ export function WorldNow({
       {!rows.length && empty && <div className="world-now-empty">{empty}</div>}
       {groups.flatMap(([kind, label]) => {
         const group = rows.filter((r) => r.item.kind === kind)
-        if (kind !== 'raid') return group.length ? [section(kind, groups.length > 1 ? t(label) : null, group)] : []
+        if (kind !== 'raid') {
+          if (!group.length) return []
+          // Mini world changes all change at server save: said once, on their group.
+          const ss = nextServerSaveMs(now)
+          const until = kind === 'miniWorldChange' ? t('world.untilSs', { time: clock(ss), rel: relTime(ss, now, 'narrow') }) : ''
+          const head = [groups.length > 1 ? t(label) : '', until].filter(Boolean).join(' · ')
+          return [section(kind, head || null, group)]
+        }
         // Raids by when: coming up (soonest first), on now and earlier today (latest first).
         const byStart = (a: Row, b: Row) => (a.item.start ?? '').localeCompare(b.item.start ?? '')
         const parts: [string, MessageKey, Row[], string?][] = [
@@ -132,15 +190,53 @@ export function WorldNow({
   )
 }
 
-function Tile({ row: { item, offers, missing, name, guess }, open, onToggle }: { row: Row; open: boolean; onToggle: () => void }) {
-  const label = item.kind === 'raid' ? name || item.detail || item.title : item.title
-  // Every raid shows its start time; the group it's in says whether that's ahead or behind.
-  const at = item.kind === 'raid' ? item.start || null : null
+const clock = (ms: number) => time(new Date(ms).toISOString())
+
+/**
+ * A tile, the same for raids, mini world changes and events: what it is and what it brings, then one
+ * compact line (see `TileLine`) of what matters about it at a glance. Its description and the rest
+ * are a click away, in its panel.
+ */
+function Tile({
+  row,
+  now,
+  open,
+  fresh,
+  sounded,
+  onToggle,
+}: {
+  row: Row
+  now: number
+  open: boolean
+  fresh: boolean
+  /** When the raid alarm sounded for it (ms), if it did. */
+  sounded?: number
+  onToggle: () => void
+}) {
+  const t = useT()
+  const { item, offers, missing, name, guess } = row
+  const raid = item.kind === 'raid'
+  const label = raid ? name || item.detail || item.title : item.title
+  // A known raid's place goes after its name; before that the place is the title.
+  const where = raid && name ? item.detail : ''
   return (
-    <button type="button" className={`world-now-tile${missing ? ' has' : ''}${guess ? ' guess' : ''}`} aria-expanded={open} onClick={onToggle}>
-      <span className="world-now-tile-title">{label}</span>
-      {at && <span className="world-now-time">{time(at)}</span>}
-      <OfferCount offers={offers} guess={guess} />
+    <button
+      type="button"
+      className={`world-now-tile${missing ? ' has' : ''}${guess ? ' guess' : ''}${fresh ? ' fresh' : ''}`}
+      aria-expanded={open}
+      onClick={onToggle}
+    >
+      <span className="world-now-tile-body">
+        <span className="world-now-tile-row">
+          {fresh && <span className="world-now-new">{t('notif.new')}</span>}
+          <span className="world-now-tile-title" title={[label, where].filter(Boolean).join(' · ')}>
+            {label}
+            {where && <span className="world-now-tile-where"> · {where}</span>}
+          </span>
+          <OfferCount offers={offers} guess={guess} />
+        </span>
+        {raid ? <RaidLine item={item} now={now} sounded={sounded} /> : <OtherLine row={row} />}
+      </span>
       <span className="world-now-chev" aria-hidden>
         <IconChevronDown />
       </span>
@@ -148,20 +244,106 @@ function Tile({ row: { item, offers, missing, name, guess }, open, onToggle }: {
   )
 }
 
-function Panel({ catalog, row: { item, offers, name: raidName, guess, possible }, name }: { catalog: Catalog; row: Row; name: string }) {
+/**
+ * A tile's second line: something before (`lead`), the main fact (`main`, kept whole), and a
+ * secondary one at the end (`end`, the first to be cut when the tile is narrow).
+ */
+function TileLine({ lead, main, end, endTitle, cls }: { lead?: ReactNode; main?: ReactNode; end?: ReactNode; endTitle?: string; cls?: string }) {
+  if (!lead && !main && !end) return null
+  return (
+    <span className={`world-now-tile-meta world-now-line${cls ? ` ${cls}` : ''}`}>
+      {lead}
+      {main && (
+        <span className="world-now-line-main" title={typeof main === 'string' ? main : undefined}>
+          {main}
+        </span>
+      )}
+      {end && (
+        <span className="world-now-line-end" title={endTitle}>
+          {end}
+        </span>
+      )}
+    </span>
+  )
+}
+
+/**
+ * A mini world change: where it is (its description when the catalog doesn't say). When it ends is
+ * on its group: they all change at server save (Observer's reports drop them then). An event: what
+ * Observer says of it ("Starts today").
+ */
+function OtherLine({ row: { item, location } }: { row: Row }) {
+  return (
+    <TileLine
+      cls="world-now-line-text"
+      lead={location ? <IconMapPin /> : undefined}
+      main={(item.kind === 'miniWorldChange' && location) || item.detail || undefined}
+    />
+  )
+}
+
+const STEPS: RaidStage[] = ['area', 'subarea', 'started']
+
+/**
+ * A raid's line: its stage as three steps (area, subarea, started), when it starts or started (the
+ * group says which) and how long until or since, and its alert: a bell with when the alarm sounded
+ * (accent), or when Observer announced it (muted) when it didn't.
+ */
+function RaidLine({ item, now, sounded }: { item: WorldActivity; now: number; sounded?: number }) {
   const t = useT()
-  const started = item.kind === 'raid' && !item.startsAt && item.start ? t('world.startedAt', { time: time(item.start) }) : null
-  const about = [
-    item.kind === 'raid' ? (raidName ? item.detail : item.title) : item.detail,
-    item.startsAt ? t('world.starts', { time: time(item.startsAt) }) : started,
+  const start = item.start ? Date.parse(item.start) : NaN
+  const announced = item.announced ? Date.parse(item.announced) : NaN
+  const alertAt = sounded ?? (Number.isFinite(announced) ? announced : null)
+  const current = item.stage === 'over' ? STEPS.length : STEPS.indexOf(item.stage ?? 'area')
+  const stageTitle = item.stage ? t(STAGE_LABEL[item.stage]) : undefined
+  const alertTitle = [
+    Number.isFinite(announced) ? `${t('world.announced', { time: clock(announced) })} (${relTime(announced, now)})` : '',
+    sounded != null ? `${t('world.alerted', { time: clock(sounded) })} (${relTime(sounded, now)})` : t('world.noAlarm'),
   ]
     .filter(Boolean)
     .join(' · ')
   return (
+    <TileLine
+      cls="world-now-line-raid"
+      lead={
+        item.stage && (
+          <span className={`world-now-steps stage-${item.stage}`} role="img" aria-label={stageTitle} title={stageTitle}>
+            {STEPS.map((s, i) => (
+              <span key={s} className={i < current ? 'done' : i === current ? 'now' : undefined} />
+            ))}
+          </span>
+        )
+      }
+      main={
+        Number.isFinite(start) && (
+          <span title={t(item.startsAt ? 'world.starts' : 'world.startedAt', { time: clock(start) })}>
+            <b>{clock(start)}</b>
+            {!item.ended && <span> · {relTime(start, now, 'narrow')}</span>}
+          </span>
+        )
+      }
+      end={
+        alertAt != null && (
+          <span className={sounded != null ? 'world-now-alert rang' : 'world-now-alert'}>
+            <IconBell />
+            {clock(alertAt)}
+          </span>
+        )
+      }
+      endTitle={alertTitle}
+    />
+  )
+}
+
+function Panel({ catalog, row: { item, offers, name: raidName, guess, possible }, name }: { catalog: Catalog; row: Row; name: string }) {
+  const t = useT()
+  // A raid's place and times are in its timeline.
+  const about = item.kind === 'raid' ? '' : item.detail
+  return (
     <div className="world-now-panel">
       {about && <p className="world-now-about">{about}</p>}
-      {item.kind === 'raid' && item.message && <p className="world-now-about world-now-quote">“{item.message}”</p>}
-      {guess && <RaidUnknown item={item} />}
+      {guess && <RaidUnknown />}
+      {item.kind === 'raid' && item.stage && <RaidTimeline catalog={catalog} item={item} known={!!raidName} />}
       {item.kind === 'raid' && item.detail && (
         <p className="world-now-about">
           <PlaceMapLink place={item.detail}>{t('map.raidOnMap')}</PlaceMapLink>
@@ -183,15 +365,92 @@ function Panel({ catalog, row: { item, offers, name: raidName, guess, possible }
   )
 }
 
-/** A raid not known yet: says so, and (until it's revealed) when the subarea should be. */
-function RaidUnknown({ item }: { item: WorldActivity }) {
+type Moment = {
+  key: string
+  /** When: a time, "~" a time when it's a guess, or "then" for a broadcast Observer doesn't report. */
+  at: string
+  label?: string
+  detail?: string
+  quote?: string
+  state: 'done' | 'now' | 'next'
+}
+
+/**
+ * A raid, as it went or will go, one moment a line: its area revealed, its subarea, its start with
+ * the first broadcast (the one Observer reports, at the start), the broadcasts after it (TibiaWiki's,
+ * in order, with no time: the wiki's timing can be off by minutes), and when it's likely over.
+ * Moments still to come are muted; a guessed time has a "~".
+ */
+function RaidTimeline({ catalog, item, known }: { catalog: Catalog; item: WorldActivity; known: boolean }) {
   const t = useT()
   const start = item.start ? Date.parse(item.start) : NaN
-  const sub = !!item.startsAt && !item.subarea && Number.isFinite(start) ? time(new Date(start - RAID_SUBAREA_LEAD_MS).toISOString()) : null
+  const hasStart = Number.isFinite(start)
+  const at = (ms: number, guess = false) => `${guess ? '~' : ''}${time(new Date(ms).toISOString())}`
+  const order: RaidStage[] = ['area', 'subarea', 'started', 'over']
+  const current = order.indexOf(item.stage!)
+  const state = (stage: RaidStage): Moment['state'] => {
+    const i = order.indexOf(stage)
+    return i < current ? 'done' : i === current ? 'now' : 'next'
+  }
+  const later = known ? raidBroadcasts(raidOf(catalog, item)?.messages ?? []).slice(1) : []
+  const subAt = item.revealed?.subarea ? Date.parse(item.revealed.subarea) : hasStart ? start - RAID_SUBAREA_LEAD_MS : NaN
+  const moments: Moment[] = [
+    {
+      key: 'area',
+      at: item.revealed?.area ? time(item.revealed.area) : '',
+      label: t('world.stageArea'),
+      detail: item.area,
+      state: state('area'),
+    },
+    {
+      key: 'subarea',
+      at: Number.isFinite(subAt) ? at(subAt, !item.revealed?.subarea) : '',
+      label: t('world.stageSubarea'),
+      detail: item.subarea || undefined,
+      state: state('subarea'),
+    },
+    {
+      key: 'started',
+      at: hasStart ? at(start) : '',
+      label: t('world.stageStarted'),
+      quote: item.message,
+      state: state('started'),
+    },
+    ...later.map((quote, i): Moment => ({ key: `then-${i}`, at: t('world.broadcastLater'), quote, state: state('started') })),
+    ...(hasStart
+      ? [{ key: 'over', at: at(start + RAID_ON_MS, true), label: t('world.stageOver'), state: state('over') } satisfies Moment]
+      : []),
+  ]
+  return (
+    <div className="world-now-timeline-wrap">
+      <ol className="world-now-timeline" aria-label={t('world.stages')}>
+        {moments.map((m) => (
+          <li key={m.key} className={m.state}>
+            <span className="world-now-timeline-at">{m.at}</span>
+            <span className="world-now-timeline-dot" aria-hidden />
+            <span className="world-now-timeline-what">
+              {m.label && (
+                <span>
+                  <b>{m.label}</b>
+                  {m.detail && <span className="muted"> · {m.detail}</span>}
+                </span>
+              )}
+              {m.quote && <span className="world-now-quote">“{m.quote}”</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {later.length > 0 && <p className="world-now-broadcasts-note muted">{t('world.broadcastsNote')}</p>}
+    </div>
+  )
+}
+
+/** A raid not known yet: says so (its timeline says when the subarea and the start come). */
+function RaidUnknown() {
+  const t = useT()
   return (
     <p className="world-now-unknown">
       <b>{t('world.raidUnknown')}</b>
-      {sub && <span className="muted"> · {t('world.raidUnknownWhen', { sub })}</span>}
     </p>
   )
 }

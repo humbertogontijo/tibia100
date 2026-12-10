@@ -7,7 +7,7 @@ import type { AnyEntry, Metric, MountEntry, OutfitEntry } from '../data/catalog'
 import type { Sex } from '../data/characters'
 import { tierOf, TIER_LABEL, type Tier } from '../lib/rarity'
 import { assetUrl } from '../lib/paths'
-import { CreatureArt, MountArt, OutfitArt } from './LookSprite'
+import { MonsterArt, MountArt, OutfitArt } from './LookSprite'
 import { useLang } from '../i18n'
 
 export function Slot({
@@ -42,7 +42,7 @@ export function Slot({
 
 /**
  * What fills an entry's slot, as the game client's info banners show the same things
- * (`InfoBannerIcon.qml`): achievements, quests and titles on their own banner; creatures (Bestiary,
+ * (`InfoBannerIcon.qml`): achievements, quests and titles on their own banner; monsters (Bestiary,
  * Bosstiary, Echo Wardens), outfits and mounts drawn from their looks (see LookSprite) on the
  * "unlock" banner, as the client does for bestiary and bosstiary progress, a leader monster (Echo
  * Warden) killed and an outfit part unlocked. The client has no banner of its own for mounts; they
@@ -61,7 +61,7 @@ export function EntryArt({ metric, entry, sex, addons }: { metric: Metric | 'tit
     case 'bosstiary':
       return (
         <Banner of="unlock">
-          <CreatureArt metric={metric} entry={entry} still />
+          <MonsterArt metric={metric} entry={entry} still />
         </Banner>
       )
     case 'outfit':

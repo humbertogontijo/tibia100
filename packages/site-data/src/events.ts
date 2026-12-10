@@ -1,8 +1,8 @@
 /**
  * The catalog's yearly events (TibiaWiki, see the wiki scraper's `events.ts`), each with the
- * achievements, creatures, outfits, mounts and quests the wiki ties to it.
+ * achievements, monsters, outfits, mounts and quests the wiki ties to it.
  *
- * Ties are wiki links to the event's page: an achievement's related pages or spoiler, a creature's
+ * Ties are wiki links to the event's page: an achievement's related pages or spoiler, a monster's
  * location ("[[Green Claw Swamp]], on the [[Bewitched]] area."), an outfit's "how to get"; plus
  * Tibia Draptor's hand-kept ones (`extra`). An outfit or mount also belongs when the achievement
  * that proves it does, or when its "how to get" links one that belongs (a sleigh's variants link
@@ -44,7 +44,7 @@ const LISTS: Lists[] = ['achievement', 'bestiary', 'bosstiary', 'outfit', 'mount
 
 /**
  * `extra`: more ties by event name, already as catalog keys (Tibia Draptor's, which it keeps by
- * hand: they catch creatures whose wiki location doesn't link the event, like Bane Bringer's).
+ * hand: they catch monsters whose wiki location doesn't link the event, like Bane Bringer's).
  */
 export function eventCatalog(
   events: readonly WikiEventRow[],

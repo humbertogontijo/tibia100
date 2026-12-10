@@ -7,7 +7,7 @@
  *   and 200 for stages I–III) plus 100 for a promoted character.
  *
  * Spending more than was earned is possible here (the stages are ticked by hand, and charm points
- * from creatures not entered yet are missing), so `available` can go below zero: the planner shows
+ * from monsters not entered yet are missing), so `available` can go below zero: the planner shows
  * that as entries still to fill in.
  */
 import type { Catalog, CharmEntry } from '../data/catalog'
@@ -37,7 +37,7 @@ export function echoesFrom(stage: number): number {
 export type Pool = { earned: number; spent: number; available: number; max: number }
 
 export type CharmBudget = {
-  /** Charm points (major charms). `max`: everything the catalog's creatures and Echo Wardens give. */
+  /** Charm points (major charms). `max`: everything the catalog's monsters and Echo Wardens give. */
   points: Pool
   /** Minor Charm Echoes (minor charms). `max`: every major charm at stage III, plus promotion. */
   echoes: Pool

@@ -92,9 +92,9 @@ export function PlaceMapLink({ place, className = MAP_BUTTON, children }: { plac
   )
 }
 
-/** "Show on map" for a creature or boss, only when the map knows where it spawns. */
-export function CreatureMapLink({ creature, className, ch }: { creature: string; className?: string; ch?: string }) {
+/** "Show on map" for a monster or boss, only when the map knows where it spawns. */
+export function MonsterMapLink({ monster, className, ch }: { monster: string; className?: string; ch?: string }) {
   const { spawns } = useSpawns()
-  if (!spawns?.spawns[creature]) return null
-  return <MapLink to={{ c: creature, ...(ch ? { ch } : {}) }} className={className} />
+  if (!spawns || (!spawns.monsters[monster] && !spawns.bosses[monster])) return null
+  return <MapLink to={{ c: monster, ...(ch ? { ch } : {}) }} className={className} />
 }

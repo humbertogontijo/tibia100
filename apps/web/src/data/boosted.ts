@@ -1,5 +1,5 @@
 /**
- * Today's boosted creature and boss, from TibiaData (they change at server save). Cached in
+ * Today's boosted monster and boss, from TibiaData (they change at server save). Cached in
  * sessionStorage per day so navigating around doesn't refetch.
  */
 import { useEffect, useState } from 'react'
@@ -22,7 +22,7 @@ async function fetchBoosted(): Promise<Boosted> {
     if (!res.ok) throw new Error(`HTTP ${res.status}`)
     return (await res.json()) as Record<string, unknown>
   }
-  const [creatures, bosses] = await Promise.allSettled([
+  const [monsters, bosses] = await Promise.allSettled([
     get('https://api.tibiadata.com/v4/creatures'),
     get('https://api.tibiadata.com/v4/boostablebosses'),
   ])
@@ -31,7 +31,7 @@ async function fetchBoosted(): Promise<Boosted> {
     const boosted = (r.value[list] as { boosted?: { name?: unknown } } | undefined)?.boosted
     return typeof boosted?.name === 'string' && boosted.name ? boosted.name : null
   }
-  return { creature: nameOf(creatures, 'creatures'), boss: nameOf(bosses, 'boostable_bosses') }
+  return { creature: nameOf(monsters, 'creatures'), boss: nameOf(bosses, 'boostable_bosses') }
 }
 
 export function loadBoosted(): Promise<Boosted> {

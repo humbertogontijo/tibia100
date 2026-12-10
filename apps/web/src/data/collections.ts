@@ -1,12 +1,12 @@
 /**
- * Collections: goal lists a player makes, mixing anything the catalog has (achievements, creatures,
+ * Collections: goal lists a player makes, mixing anything the catalog has (achievements, monsters,
  * bosses, quest lines, outfits, mounts, titles) in named sections, each linked to one of their
  * characters whose progress its items show. Like characters, they live only in this browser (localStorage); a share link
  * carries one in the URL fragment for someone else to save a copy.
  */
 import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
 import { useSyncExternalStore } from 'react'
-import { STEP_MAX, isCreatureMetric, type Catalog, type Metric } from './catalog'
+import { STEP_MAX, isMonsterMetric, type Catalog, type Metric } from './catalog'
 import { hasComplete, stepOf, type Character } from './characters'
 import { ownedTitles } from '../lib/titles'
 import { appUrl } from '../lib/paths'
@@ -136,16 +136,16 @@ export function newSection(name: string): CollectionSection {
 
 // ---- progress -------------------------------------------------------------------------------------
 
-/** Whether a character has an item done: creatures at their last step, the rest held. */
+/** Whether a character has an item done: monsters at their last step, the rest held. */
 export function itemDone(catalog: Catalog, c: Character, item: CollectionItem, titles?: Set<string>): boolean {
   if (item.kind === 'title') return (titles ?? ownedTitles(catalog, c)).has(item.key)
   return hasComplete(c, item.kind, item.key)
 }
 
-/** A creature's step as a fraction of its last (partial credit in the bar), else done ? 1 : 0. */
+/** A monster's step as a fraction of its last (partial credit in the bar), else done ? 1 : 0. */
 export function itemProgress(catalog: Catalog, c: Character, item: CollectionItem, titles?: Set<string>): number {
   if (itemDone(catalog, c, item, titles)) return 1
-  if (item.kind !== 'title' && isCreatureMetric(item.kind) && c[item.kind].includes(item.key)) {
+  if (item.kind !== 'title' && isMonsterMetric(item.kind) && c[item.kind].includes(item.key)) {
     const step = stepOf(c, item.kind, item.key) ?? 0
     return step / STEP_MAX[item.kind]
   }

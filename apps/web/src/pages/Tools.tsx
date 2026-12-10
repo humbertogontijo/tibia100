@@ -3,8 +3,8 @@
  * follow the character selected in the account menu (old `?ch=<id>` links select it): the map
  * (its state in the URL too, see `components/map/mapLinks.ts`), the charm planner and the Fragment
  * Workshop (changes save straight away; shared characters are read-only). The spawn chances and the
- * creature checker follow the selected character's world (the checker's settings are site-wide, see
- * `data/creatureChecker`). Events moved to the Today page.
+ * monster checker follow the selected character's world (the checker's settings are site-wide, see
+ * `data/monsterChecker`). Events moved to the Today page.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -14,15 +14,15 @@ import { MapExplorer, type MapState } from '../components/map/MapExplorer'
 import { mapStateFrom, mapStateParams } from '../components/map/mapLinks'
 import { IconBell, IconBellOff } from '../components/icons'
 import { SpawnChances } from '../components/SpawnChances'
-import { CreatureArt } from '../components/LookSprite'
-import { countdown, orderChecks, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/CreatureCheckerControls'
+import { MonsterArt } from '../components/LookSprite'
+import { countdown, orderChecks, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/MonsterCheckerControls'
 import { KindActions, KindStatus } from '../components/KindStatus'
 import { useCatalogState } from '../data/CatalogProvider'
-import { useCreatureChecker } from '../data/creatureChecker'
+import { useMonsterChecker } from '../data/monsterChecker'
 import type { Catalog } from '../data/catalog'
 import { saveCharacter, useActiveCharacter, type Character } from '../data/characters'
 import { useStoredChoice } from '../data/prefs'
-import type { CreatureCheck } from '../lib/creatureChecks'
+import type { MonsterCheck } from '../lib/monsterChecks'
 import { useT } from '../i18n'
 
 const TOOLS = [
@@ -67,7 +67,7 @@ export function ToolsPage() {
       </div>
       {tool === 'map' && <MapTool />}
       {(tool === 'charms' || tool === 'workshop') && <BuildTool tool={tool} character={character} />}
-      {tool === 'creature-checker' && <CreatureChecker />}
+      {tool === 'creature-checker' && <MonsterChecker />}
       {tool === 'spawn-chances' && <WithCatalog>{(catalog) => <SpawnChances catalog={catalog} character={character} />}</WithCatalog>}
     </div>
   )
@@ -113,13 +113,13 @@ function WithCatalog({ children }: { children: (catalog: Catalog) => ReactNode }
   return catalog ? children(catalog) : <p className="muted">{t('common.loading')}</p>
 }
 
-// ---- creature checker ---------------------------------------------------------------------
+// ---- monster checker ---------------------------------------------------------------------
 
 /**
- * The creature checker. Its world follows the active character (see `data/creatureChecker`).
+ * The monster checker. Its world follows the active character (see `data/monsterChecker`).
  */
-function CreatureChecker() {
-  const c = useCreatureChecker()
+function MonsterChecker() {
+  const c = useMonsterChecker()
   const t = useT()
 
   return (
@@ -137,7 +137,7 @@ function CreatureChecker() {
           </div>
           <KindStatus kind="creature" count={c.alarmCount} paused={c.paused} />
           <p className="field-hint m-0">
-            {c.paused ? t('notif.creaturePaused') : !c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}
+            {c.paused ? t('notif.monsterPaused') : !c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}
           </p>
           <p className="field-hint m-0">
             {t('tools.soundMoved')} <Link to="/account#notifications">{t('alarms.settings')}</Link>
@@ -188,7 +188,7 @@ function CreatureChecker() {
     </div>
   )
 }
-function CheckSprite({ check }: { check: CreatureCheck }) {
+function CheckSprite({ check }: { check: MonsterCheck }) {
   const { catalog } = useCatalogState()
   const names = check.sprites ?? [check.name]
   const [i, setI] = useState(0)
@@ -200,11 +200,11 @@ function CheckSprite({ check }: { check: CreatureCheck }) {
   const name = names[i % names.length]!
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, '')
   const boss = catalog?.index.bosstiary.get(key)
-  const creature = catalog?.index.bestiary.get(key)
-  const entry = boss ?? creature ?? { key, name }
+  const monster = catalog?.index.bestiary.get(key)
+  const entry = boss ?? monster ?? { key, name }
   return (
     <span className="checker-sprite">
-      <CreatureArt metric={boss ? 'bosstiary' : 'bestiary'} entry={entry} />
+      <MonsterArt metric={boss ? 'bosstiary' : 'bestiary'} entry={entry} />
     </span>
   )
 }

@@ -12,7 +12,7 @@ import {
 } from './completion'
 
 describe('completion rules', () => {
-  test('charm points by difficulty, doubled for very rare creatures', () => {
+  test('charm points by difficulty, doubled for very rare monsters', () => {
     expect(charmPointsFor('Harmless')).toBe(1)
     expect(charmPointsFor('Medium')).toBe(25)
     expect(charmPointsFor('Medium', true)).toBe(50)

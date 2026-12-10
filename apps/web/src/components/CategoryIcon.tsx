@@ -6,7 +6,7 @@
  * soul core for Animus Masteries and the charm star for Echo Wardens (these four cut out by
  * `scripts/cip-rcc.py`). Its
  * tooltip (and accessible name) is the category's name, or `label` when the icon says more (a
- * creature's progress in it).
+ * monster's progress in it).
  */
 import { METRIC_LABEL, type Metric } from '../data/catalog'
 import { assetUrl } from '../lib/paths'

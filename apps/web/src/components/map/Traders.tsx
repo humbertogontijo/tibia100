@@ -8,7 +8,7 @@ import { LookSprite } from '../LookSprite'
 import { MapLink } from './MapDialog'
 import { useAreas } from '../../data/areas'
 import { orientalTrader, serverWeekday, yasirSpots } from '../../data/mapNpcs'
-import { creatureLook } from '../../lib/outfitRender'
+import { monsterLook } from '../../lib/outfitRender'
 import { useObserverLive } from '../../observer/useObserver'
 import { useT } from '../../i18n'
 
@@ -26,16 +26,20 @@ export function Traders({ world }: { world: string }) {
     <div className="card traders">
       <div className="trader">
         <Look look={rashid.look} name={rashid.name} />
-        <span className="grow">{t('map.rashidToday', { town: today.town })}</span>
-        <MapLink to={{ n: 'Rashid' }} />
+        <div className="grow trader-text">
+          <span>{t('map.rashidToday', { town: today.town })}</span>
+          <MapLink to={{ n: 'Rashid' }} />
+        </div>
       </div>
       {yasir && yasirAt ? (
         <div className="trader">
           <Look look={yasir.look} name={yasir.name} />
-          <span className="grow">
-            {yasirAt.length === 1 ? t('map.yasirToday', { town: yasirAt[0]!.town, world }) : t('map.yasirTodayMaybe', { world })}
-          </span>
-          <MapLink to={{ n: 'Yasir' }} />
+          <div className="grow trader-text">
+            <span>
+              {yasirAt.length === 1 ? t('map.yasirToday', { town: yasirAt[0]!.town, world }) : t('map.yasirTodayMaybe', { world })}
+            </span>
+            <MapLink to={{ n: 'Yasir' }} />
+          </div>
         </div>
       ) : (
         !linked && world && <p className="muted small trader-hint">{t('map.tradersYasirHint')}</p>
@@ -45,6 +49,6 @@ export function Traders({ world }: { world: string }) {
 }
 
 function Look({ look, name }: { look: number[] | null; name: string }) {
-  const value = useMemo(() => (look ? creatureLook(look) : null), [look])
+  const value = useMemo(() => (look ? monsterLook(look) : null), [look])
   return <span className="trader-look">{value && <LookSprite look={value} still fallback={null} alt={name} />}</span>
 }

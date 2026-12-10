@@ -1,5 +1,5 @@
 import { useMemo } from 'react'
-import { creatureEchoPoints } from '@tibia100/shared/completion'
+import { monsterEchoPoints } from '@tibia100/shared/completion'
 import { animusPct, echoPct, type BestiaryEntry, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { hasEcho } from '../lib/progress'
@@ -36,7 +36,7 @@ const SORT_LABEL = labels({
  * Explore view for Echo Wardens and Animus Masteries, ranked by their own Char Bazaar rarity
  * (`echoPct` / `animusPct`) rather than bestiary completion rarity.
  */
-export function CreatureExtraPanel({
+export function MonsterExtraPanel({
   catalog,
   kind,
   character,
@@ -54,7 +54,7 @@ export function CreatureExtraPanel({
     return entries.map((e) => {
       const pct = kind === 'echo' ? echoPct(catalog, e) : animusPct(catalog, e)
       const count = kind === 'echo' ? (e.echo ?? null) : (e.animus ?? null)
-      const parts = [e.class, kind === 'echo' ? `${creatureEchoPoints(e)} echo` : e.difficulty].filter(Boolean)
+      const parts = [e.class, kind === 'echo' ? `${monsterEchoPoints(e)} echo` : e.difficulty].filter(Boolean)
       return {
         key: e.key,
         entry: e,

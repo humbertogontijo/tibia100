@@ -1,4 +1,4 @@
-import { entryPopulation, holderPct, isCreatureMetric, METRICS, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
+import { entryPopulation, holderPct, isMonsterMetric, METRICS, type AnyEntry, type Catalog, type Metric, type OutfitEntry } from '../data/catalog'
 import { hasComplete, type Character } from '../data/characters'
 
 export type Owned = { metric: Metric; entry: AnyEntry; pct: number | null; addons?: number }
@@ -44,7 +44,7 @@ export function outfitPct(catalog: Catalog, o: OutfitEntry, addons: number | und
 
 /** What the character has, the way the statistics count it (bestiary / bosstiary: completed). */
 export function ownedSet(c: Character, metric: Metric): Set<string> {
-  if (isCreatureMetric(metric)) return new Set(c[metric].filter((k) => hasComplete(c, metric, k)))
+  if (isMonsterMetric(metric)) return new Set(c[metric].filter((k) => hasComplete(c, metric, k)))
   return new Set(metric === 'outfit' ? Object.keys(c.outfit) : c[metric])
 }
 

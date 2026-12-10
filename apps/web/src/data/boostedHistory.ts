@@ -1,5 +1,5 @@
 /**
- * Boosted creature and boss history, recorded by the Tibia100 Worker's cron after each server
+ * Boosted monster and boss history, recorded by the Tibia100 Worker's cron after each server
  * save (apps/observer-proxy/src/boosted.ts).
  */
 import { useEffect, useState } from 'react'

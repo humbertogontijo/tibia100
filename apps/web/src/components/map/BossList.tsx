@@ -8,8 +8,8 @@ import { useMemo, type ReactNode } from 'react'
 import type { BosstiaryEntry, Catalog } from '../../data/catalog'
 import { inBox, type TileBox } from '../../data/areas'
 import type { BossPin, SpawnsFile } from '../../data/spawns'
-import { CreatureArt } from '../LookSprite'
-import { CreatureStatus, useProgress } from './CreatureGroups'
+import { MonsterArt } from '../LookSprite'
+import { MonsterStatus, useProgress } from './MonsterGroups'
 import { ToolBar, type ToolToggle } from './ToolBar'
 import { useListView, type ListSort } from '../useListView'
 import { IconSearch } from '../icons'
@@ -97,10 +97,10 @@ export function BossList({
         </label>
         {picked && !pinsOf(picked.key).length && <p className="muted small spawn-places">{t('map.bossNoPins')}</p>}
       </div>
-      <ul className="map-creatures map-bosses">
+      <ul className="map-monsters map-bosses">
         {(picked && !list.items.includes(picked) ? [picked, ...list.shown] : list.shown).map((b) => (
           <BossRow key={b.key} entry={b} pins={pinsOf(b.key)} on={b.key === active} done={done(b)} onPick={onPick}>
-            {progress && <CreatureStatus progress={progress} metric="bosstiary" entry={b} />}
+            {progress && <MonsterStatus progress={progress} metric="bosstiary" entry={b} />}
           </BossRow>
         ))}
       </ul>
@@ -134,15 +134,15 @@ function BossRow({
     <li>
       <button
         type="button"
-        className={`map-creature${done ? ' done' : ''}`}
+        className={`map-monster${done ? ' done' : ''}`}
         aria-pressed={on}
         onClick={() => onPick(entry.key)}
         title={pins.length ? undefined : t('map.bossNoPins')}
       >
         <span className="plan-sprite small-sprite">
-          <CreatureArt metric="bosstiary" entry={entry} still />
+          <MonsterArt metric="bosstiary" entry={entry} still />
         </span>
-        <span className="map-creature-name">{entry.name}</span>
+        <span className="map-monster-name">{entry.name}</span>
         {children}
       </button>
     </li>

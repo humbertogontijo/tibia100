@@ -1,5 +1,5 @@
 /**
- * Spawn squares grouped into spots for the map's creature markers, by zoom: zoomed out, squares up
+ * Spawn squares grouped into spots for the map's monster markers, by zoom: zoomed out, squares up
  * to `reach` squares apart join while the group stays within `span` tiles; zoomed in, each 16-tile
  * square is its own spot. Groups never cross subareas. `groupLevel` picks the level for a scale.
  */
@@ -19,7 +19,7 @@ export type SpawnGroup = {
   /** Where the marker goes: the centre of its spawns (each square's centre, weighted by its spawns),
    * to the tile. So a group sits in the middle of the smaller groups it splits into when zooming in. */
   at: [number, number]
-  /** Spawns in all, and per creature, most first. */
+  /** Spawns in all, and per monster, most first. */
   spawns: number
   list: [string, number][]
 }
@@ -54,7 +54,7 @@ export function spawnGroups(
   const cell = spawns.cell
   type Sq = { x: number; y: number; sub: number; n: number; by: Map<string, number> }
   const squares = new Map<string, Sq>()
-  for (const [key, list] of Object.entries(spawns.spawns))
+  for (const [key, list] of Object.entries(spawns.monsters))
     for (const [x, y, sz, n, sub] of list) {
       if (sz !== z) continue
       const k = `${x},${y}`
@@ -113,7 +113,7 @@ export function spawnGroups(
 
 const groupsByFloor = new WeakMap<SpawnsFile, Map<string, SpawnGroup[]>>()
 /** Floor `z`'s spawn groups at a zoom level (cached per spawns file), each in the subarea its
- * squares are in; of `only` that creature's spawns when given. */
+ * squares are in; of `only` that monster's spawns when given. */
 export function floorGroups(spawns: SpawnsFile, areas: AreasFile, z: number, level: GroupLevel, only: string): SpawnGroup[] {
   let floors = groupsByFloor.get(spawns)
   if (!floors) groupsByFloor.set(spawns, (floors = new Map()))
@@ -121,7 +121,7 @@ export function floorGroups(spawns: SpawnsFile, areas: AreasFile, z: number, lev
   let groups = floors.get(k)
   if (!groups) {
     const grid = gridOf(areas)
-    const from = only ? { ...spawns, spawns: { [only]: spawns.spawns[only] ?? [] } } : spawns
+    const from = only ? { ...spawns, monsters: { [only]: spawns.monsters[only] ?? [] } } : spawns
     floors.set(k, (groups = spawnGroups(from, z, (x, y) => subareaAt(grid, x, y), level)))
   }
   return groups

@@ -57,7 +57,7 @@ export type ListFilter<T> =
       /** On *adds* entries ("Finished": also list those): off, only the ones that `match` pass. */
       includes?: boolean
     }
-  /** Free text (e.g. an item a creature drops); off when empty. */
+  /** Free text (e.g. an item a monster drops); off when empty. */
   | { kind: 'text'; label: string; match: (x: T, v: string) => boolean; placeholder?: string; hint?: string }
 
 export type ListViewConfig<T, S extends string> = {

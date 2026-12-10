@@ -63,7 +63,7 @@ export function settleHolders(
       if (pop) Object.assign(e, { since: released, pop })
     })
   }
-  // Titles the same way, by the update their wiki row names; Animus Masteries by their creature's release.
+  // Titles the same way, by the update their wiki row names; Animus Masteries by their monster's release.
   const titleSince = capturedSince(tally.title.byDay)
   title.forEach((t, i) => {
     const released = releasedOn(titlesWiki[i]!.implemented)

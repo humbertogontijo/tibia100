@@ -11,6 +11,10 @@ images/icon-character-titles.png
 images/skin/classic/icon-bestiarytracker-widget.png
 images/icon-bosstiary-nemesis.png
 
+# Boss class marks beside a boss's class (EntryDetails' MonsterSheet)
+images/icon-bosstiary-bane.png
+images/icon-bosstiary-archfoe.png
+
 # The Cyclopedia map's active-raid marker (MapExplorer)
 images/icon-raid.png
 

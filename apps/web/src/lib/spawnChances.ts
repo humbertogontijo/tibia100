@@ -40,7 +40,7 @@ export function chanceOn(r: SpawnRespawn, known: number, n: number): number {
 }
 
 /**
- * Every world-spawning creature on `world` for the server day `today` (`YYYY-MM-DD`). `keyOf` turns a
+ * Every world-spawning monster on `world` for the server day `today` (`YYYY-MM-DD`). `keyOf` turns a
  * kill-statistics race name (the Worker's) into a catalog key.
  */
 export function worldChances(
@@ -59,12 +59,12 @@ export function worldChances(
     upTo = dayNo(worker.date)
     for (const [name, date] of Object.entries(worker.kills)) {
       const key = keyOf(name)
-      if (key && file.creatures[key]) last.set(key, Math.max(last.get(key) ?? 0, dayNo(date)))
+      if (key && file.monsters[key]) last.set(key, Math.max(last.get(key) ?? 0, dayNo(date)))
     }
   }
   // Today's kills land in tomorrow's file.
   const next = dayNo(today) + 1
-  const chances = Object.entries(file.creatures).map(([key, respawn]) => chanceFor(key, respawn, last.get(key), upTo, next))
+  const chances = Object.entries(file.monsters).map(([key, respawn]) => chanceFor(key, respawn, last.get(key), upTo, next))
   return { chances, asOf: dateOf(upTo - 1) }
 }
 
@@ -90,7 +90,7 @@ function chanceFor(key: string, respawn: SpawnRespawn, at: number | undefined, u
 
 /** One boss on every world, from the build's kills alone (the Worker is asked for one world only). */
 export function acrossWorlds(file: SpawnChancesFile, key: string, today: string): { world: string; chance: SpawnChance }[] {
-  const respawn = file.creatures[key]
+  const respawn = file.monsters[key]
   if (!respawn) return []
   const upTo = dayNo(file.asOf)
   const next = dayNo(today) + 1

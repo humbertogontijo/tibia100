@@ -27,7 +27,7 @@ import { indexCatalog, questLines, sortByName, trackedLists, versions, wikiEntri
 import { quantiles } from './encode.ts'
 import { scoreAverage, scoreTable } from './scores.ts'
 import { siteEvents } from './events.ts'
-import { siteMiniWorldChanges } from './miniWorldChanges.ts'
+import { siteMiniWorldChanges, siteWorldChanges } from './miniWorldChanges.ts'
 import { siteRaids } from './raids.ts'
 import { loadAuctions } from './facts.ts'
 import { releaseDays, settleHolders, updateDigest } from './shares.ts'
@@ -87,6 +87,7 @@ export async function buildSiteData(options: { outDir?: string } = {}) {
   const { questLine, subquest } = questCatalog(quest)
   const event = siteEvents(c)
   const mwc = siteMiniWorldChanges(c)
+  const wc = siteWorldChanges(c)
   const raid = siteRaids({ ...c, event })
 
   const { total } = tally
@@ -121,6 +122,7 @@ export async function buildSiteData(options: { outDir?: string } = {}) {
     gemMod: gemModsWiki.map((m) => ({ key: m.slug, name: m.name, kind: m.kind as GemModEntry['kind'], voc: m.vocation, grades: m.grades })),
     event,
     mwc,
+    wc,
     raid,
   }
 

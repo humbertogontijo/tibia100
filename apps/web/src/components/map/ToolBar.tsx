@@ -9,7 +9,7 @@ import { InfoTip } from '../InfoTip'
 import { ActiveFilters, FilterCheck, FiltersButton, SortControl } from '../ListControls'
 import type { ListView } from '../useListView'
 
-/** A display switch of the map's own (e.g. creature looks): it sits in the Filters panel, but isn't a filter. */
+/** A display switch of the map's own (e.g. monster looks): it sits in the Filters panel, but isn't a filter. */
 export type ToolToggle = { label: string; on: boolean; onChange: (on: boolean) => void; hint?: string }
 
 export function ToolBar<T, S extends string>({

@@ -2,9 +2,12 @@
  * Notifications, for the whole site. Tibia100 notifies by sound only, while one of its tabs is open
  * (it can be in the background). Each kind of notification has its own sound settings.
  *
- * - Global: creature checks (the bells in the creature checker) sound before each check.
+ * - Global: monster checks (the bells in the monster checker) sound before each check.
  * - Per character: raids. Each character picks which raids on its world sound; one raid sounds once
  *   however many characters want it (see `lib/raidAlarm`).
+ *
+ * Every raid that comes up for the alarm goes in the notification history (see `lib/notificationLog`),
+ * so a player who only heard the bell can see what it was.
  *
  * The settings and the raid alarm live here, above the router, so they sound on every page.
  */
@@ -18,12 +21,22 @@ import {
   DEFAULT_RAID_ALARM,
   markSeen,
   qualifyingRaids,
+  raidKey,
+  raidQualifies,
   type RaidAlarmMode,
   type RaidRow,
   type RaidSeen,
   type RaidWatch,
 } from '../lib/raidAlarm'
 import { useObserverLive } from '../observer/useObserver'
+import {
+  addEntries,
+  markRead as markEntriesRead,
+  refreshEntries,
+  unreadCount,
+  type EntryDetails,
+  type NotificationEntry,
+} from '../lib/notificationLog'
 
 export type NotificationKind = 'creature' | 'raid'
 export const NOTIFICATION_KINDS: NotificationKind[] = ['creature', 'raid']
@@ -31,7 +44,7 @@ export const NOTIFICATION_KINDS: NotificationKind[] = ['creature', 'raid']
 export type NotificationPrefs = {
   /** How each kind sounds. */
   sounds: Record<NotificationKind, AlarmSettings>
-  /** Seconds before a creature check to sound. */
+  /** Seconds before a monster check to sound. */
   creatureLead: number
   /** Raid alarm per character id; one without an entry gets `DEFAULT_RAID_ALARM`. */
   raids: Record<string, RaidAlarmMode>
@@ -42,6 +55,7 @@ export type NotificationPrefs = {
 const PREFS_KEY = 'ttf.notifications.v1'
 const SEEN_KEY = 'ttf.raidAlarm.seen.v2'
 const SEEN_LOCK = 'tibia100:raid-alarm'
+const LOG_KEY = 'ttf.notifications.log.v1'
 
 const DEFAULT_PREFS: NotificationPrefs = {
   sounds: {
@@ -85,19 +99,37 @@ function loadPrefs(): NotificationPrefs {
   }
 }
 
+const loadLog = (): NotificationEntry[] => readJson<NotificationEntry[]>(LOG_KEY) ?? []
+
+/** Run `fn` under the raid alarm's Web Lock (one tab at a time), or right away without one. */
+function locked<T>(fn: () => T): Promise<T> {
+  if (typeof navigator !== 'undefined' && navigator.locks?.request) return navigator.locks.request(SEEN_LOCK, fn)
+  return Promise.resolve(fn())
+}
+
 /**
- * Mark `keys` seen and return the ones no tab had seen yet. Runs under a Web Lock and re-reads
- * storage inside it, so when every open tab hears about the same raid only one of them sounds.
+ * Mark `keys` seen, log the ones no tab had seen yet (from `entry`), and return them. Runs under a
+ * Web Lock and re-reads storage inside it, so when every open tab hears about the same raid only
+ * one of them sounds and logs it.
  */
-function claimRaids(keys: string[], now: number): Promise<string[]> {
-  const run = () => {
+function claimRaids(keys: string[], now: number, entry: (key: string) => NotificationEntry): Promise<string[]> {
+  return locked(() => {
     const before = readJson<RaidSeen>(SEEN_KEY) ?? {}
     const { seen, fresh } = markSeen(before, keys, now)
     if (seen !== before) writeJson(SEEN_KEY, seen)
+    if (fresh.length) writeJson(LOG_KEY, addEntries(loadLog(), fresh.map(entry), now))
     return fresh
-  }
-  if (typeof navigator !== 'undefined' && navigator.locks?.request) return navigator.locks.request(SEEN_LOCK, run)
-  return Promise.resolve(run())
+  })
+}
+
+/** Apply `fn` to the stored history (under the lock, so tabs don't overwrite each other). */
+function changeLog(fn: (log: NotificationEntry[]) => NotificationEntry[]): Promise<NotificationEntry[]> {
+  return locked(() => {
+    const before = loadLog()
+    const next = fn(before)
+    if (next !== before) writeJson(LOG_KEY, next)
+    return next
+  })
 }
 
 /**
@@ -133,7 +165,7 @@ export type CharacterRaids = RaidWatch & {
 export type NotificationsState = {
   prefs: NotificationPrefs
   setSound: (kind: NotificationKind, patch: Partial<AlarmSettings>) => void
-  setCreatureLead: (seconds: number) => void
+  setMonsterLead: (seconds: number) => void
   setRaidAlarm: (characterId: string, mode: RaidAlarmMode) => void
   /** Turn every character's raid alarm off. */
   clearRaidAlarms: () => void
@@ -150,6 +182,14 @@ export type NotificationsState = {
   raidAlarmOn: boolean
   /** The raid alarm is on but the browser blocks sound until the page gets a click. */
   raidLocked: boolean
+  /** What sounded lately, newest first. */
+  history: NotificationEntry[]
+  /** How many of `history` are unread. */
+  unread: number
+  /** Mark these entries (by key; every one when omitted) read. */
+  markRead: (keys?: string[]) => void
+  /** Forget the history. */
+  clearHistory: () => void
 }
 
 const NotificationsContext = createContext<NotificationsState | null>(null)
@@ -165,10 +205,12 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       return next
     })
   }, [])
+  const [history, setHistory] = useState<NotificationEntry[]>(loadLog)
   // Another tab changed them.
   useEffect(() => {
     const onStorage = (e: StorageEvent) => {
       if (e.key === PREFS_KEY || e.key === null) setPrefs(loadPrefs())
+      if (e.key === LOG_KEY || e.key === null) setHistory(loadLog())
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
@@ -178,7 +220,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       change((p) => ({ ...p, sounds: { ...p.sounds, [kind]: { ...p.sounds[kind], ...patch } } })),
     [change],
   )
-  const setCreatureLead = useCallback((creatureLead: number) => change((p) => ({ ...p, creatureLead })), [change])
+  const setMonsterLead = useCallback((creatureLead: number) => change((p) => ({ ...p, creatureLead })), [change])
   const setRaidAlarm = useCallback(
     (characterId: string, mode: RaidAlarmMode) => {
       unlockAudio() // a click: lets the browser start audio
@@ -256,6 +298,30 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   raidSound.current = prefs.sounds.raid
   const raidPausedNow = useRef(prefs.paused.raid)
   raidPausedNow.current = prefs.paused.raid
+  // What Observer says about each raid on your characters' worlds now, by `raidKey`, and who wants it.
+  const raidInfo = useMemo(() => {
+    const info = new Map<string, EntryDetails & { world: string; raidId: string; characters: string[] }>()
+    for (const w of raids)
+      for (const row of w.raids) {
+        if (!row.item.raidId) continue
+        const key = raidKey(w.world, row.item.raidId)
+        const prev = info.get(key)
+        const wants = raidQualifies(row, w.mode)
+        info.set(key, {
+          world: w.world,
+          raidId: row.item.raidId,
+          area: row.item.area || undefined,
+          subarea: row.item.subarea || undefined,
+          name: row.name,
+          start: row.item.start || undefined,
+          characters: [...(prev?.characters ?? []), ...(wants ? [w.character.id] : [])],
+        })
+      }
+    return info
+  }, [raids])
+  const raidInfoNow = useRef(raidInfo)
+  raidInfoNow.current = raidInfo
+
   // Raids are claimed even while paused, so a resumed alarm doesn't sound what came up meanwhile.
   const due = raidWatching ? qualifyingRaids(raids) : []
   const dueKey = due.join(',')
@@ -263,17 +329,41 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     // Only a tab that can play claims a raid; a blocked one leaves it to another tab, or claims
     // it once it gets a click (late beats never).
     if (!due.length || (!prefs.paused.raid && (raidLocked || audioLocked()))) return
+    const silent = prefs.paused.raid
+    const now = Date.now()
+    const entry = (key: string): NotificationEntry => {
+      const { world = '', raidId = '', characters = [], ...details } = raidInfoNow.current.get(key) ?? {}
+      return { key, kind: 'raid', at: now, world, raidId, characters, ...details, ...(silent ? { silent } : {}), read: false }
+    }
     // Not cancelled when `due` changes meanwhile: the claim already marked these seen.
-    void claimRaids(due, Date.now()).then((fresh) => {
-      if (fresh.length && !raidPausedNow.current) previewAlarm(raidSound.current)
+    void claimRaids(due, now, entry).then((fresh) => {
+      if (!fresh.length) return
+      setHistory(loadLog())
+      if (!raidPausedNow.current) previewAlarm(raidSound.current)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [dueKey, raidLocked, prefs.paused.raid])
 
+  // Keep logged raids' details current: the bell rings when the area is announced, the raid's
+  // name comes an hour later.
+  const detailsKey = [...raidInfo].map(([k, d]) => `${k}:${d.area}:${d.subarea}:${d.name}:${d.start}`).join(',')
+  useEffect(() => {
+    if (!history.some((e) => raidInfo.has(e.key))) return
+    void changeLog((log) => refreshEntries(log, raidInfo)).then(setHistory)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [detailsKey, history.length])
+
+  const markRead = useCallback((keys?: string[]) => {
+    void changeLog((log) => markEntriesRead(log, keys)).then(setHistory)
+  }, [])
+  const clearHistory = useCallback(() => {
+    void changeLog((log) => (log.length ? [] : log)).then(setHistory)
+  }, [])
+
   const value: NotificationsState = {
     prefs,
     setSound,
-    setCreatureLead,
+    setMonsterLead,
     setRaidAlarm,
     clearRaidAlarms,
     setPaused,
@@ -283,6 +373,10 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     raidPaused,
     raidAlarmOn,
     raidLocked,
+    history,
+    unread: unreadCount(history),
+    markRead,
+    clearHistory,
   }
   return <NotificationsContext.Provider value={value}>{children}</NotificationsContext.Provider>
 }

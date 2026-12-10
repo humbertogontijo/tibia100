@@ -10,7 +10,7 @@
 import { useMemo } from 'react'
 import type { AllNotifications } from '@tibia100/tibia-observer'
 import { useObserverLive } from '../observer/useObserver'
-import { lastServerSaveMs, serverParts } from '../lib/creatureChecks'
+import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
 import { useAreas, type AreasFile, type MapTraveler } from './areas'
 
 export type MapNpcSpot = {

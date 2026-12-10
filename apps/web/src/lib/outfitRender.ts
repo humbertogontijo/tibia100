@@ -189,16 +189,16 @@ export function drawLook(
   return true
 }
 
-// ---- creatures ---------------------------------------------------------------------------
+// ---- monsters ---------------------------------------------------------------------------
 
 /** Monster look vectors from `outfit-sprites.py`: keyed by catalog entry and by race id. */
-export type CreatureLooks = Partial<
+export type MonsterLooks = Partial<
   Record<'bestiary' | 'bosstiary' | 'race', Record<string, number[]>>
 >
 
-/** Resolve a creature's look: catalog key first, then its race id (shared across metrics). */
-export function lookForCreature(
-  looks: CreatureLooks,
+/** Resolve a monster's look: catalog key first, then its race id (shared across metrics). */
+export function lookForMonster(
+  looks: MonsterLooks,
   metric: 'bestiary' | 'bosstiary',
   entry: { key: string; race?: number },
 ): number[] | undefined {
@@ -209,27 +209,27 @@ export function lookForCreature(
   )
 }
 
-let creaturesPromise: Promise<CreatureLooks> | null = null
-let creaturesLoaded: CreatureLooks | null = null
+let monstersPromise: Promise<MonsterLooks> | null = null
+let monstersLoaded: MonsterLooks | null = null
 
-export function loadCreatureLooks(): Promise<CreatureLooks> {
-  creaturesPromise ??= fetch(assetUrl('outfits/creatures.json'), { cache: 'no-cache' })
-    .then((r) => (r.ok ? (r.json() as Promise<CreatureLooks>) : {}))
+export function loadMonsterLooks(): Promise<MonsterLooks> {
+  monstersPromise ??= fetch(assetUrl('outfits/creatures.json'), { cache: 'no-cache' })
+    .then((r) => (r.ok ? (r.json() as Promise<MonsterLooks>) : {}))
     .catch(() => {
-      creaturesPromise = null
+      monstersPromise = null
       return {}
     })
-    .then((c) => (creaturesLoaded = c))
-  return creaturesPromise
+    .then((c) => (monstersLoaded = c))
+  return monstersPromise
 }
 
-/** The creature looks when already loaded (so a row can draw without waiting a render). */
-export function creatureLooksNow(): CreatureLooks | null {
-  return creaturesLoaded
+/** The monster looks when already loaded (so a row can draw without waiting a render). */
+export function monsterLooksNow(): MonsterLooks | null {
+  return monstersLoaded
 }
 
-/** A creature's look as the outfit renderer takes it. */
-export function creatureLook(v: number[]): CharacterLook {
+/** A monster's look as the outfit renderer takes it. */
+export function monsterLook(v: number[]): CharacterLook {
   const [outfit = 0, head = 0, torso = 0, legs = 0, detail = 0, addons = 0] = v
   const colors = { head, torso, legs, detail }
   return { outfit, addons: addons & 3, colors, mount: 0, mountColors: colors, mounted: false }

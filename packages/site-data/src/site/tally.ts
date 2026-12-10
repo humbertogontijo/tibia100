@@ -1,12 +1,12 @@
 /**
- * One pass over every auction: who holds what (entry holder counts, creature steps, outfit addons),
+ * One pass over every auction: who holds what (entry holder counts, monster steps, outfit addons),
  * how many auctions each metric could count (population, per listing day), the per-auction counts
  * behind the distributions and the score sample, holder bitsets, and each auction's snapshot.
  * Mutates the catalog entries' counts in place.
  */
 import mountsWiki from '@tibia100/data/tibia-wiki/mounts'
 import outfitsWiki from '@tibia100/data/tibia-wiki/outfits'
-import { COMPLETION_PARTS, creatureEchoPoints, outfitComplete, type CompletionParts } from '@tibia100/shared/completion'
+import { COMPLETION_PARTS, monsterEchoPoints, outfitComplete, type CompletionParts } from '@tibia100/shared/completion'
 import type { ScoreRow } from '@tibia100/shared/scoreTable'
 import {
   METRICS,
@@ -189,7 +189,7 @@ export function tallyAuctions(
       ['quest', quest, sets.quest],
       ['mount', mount, sets.mount],
     ]
-    // Bestiary / bosstiary: only auctions that recorded each creature's step count, and a creature
+    // Bestiary / bosstiary: only auctions that recorded each monster's step count, and a monster
     // counts once complete. Index → step, or null when the auction has no steps.
     const steps = { bestiary: null as Map<number, number> | null, bosstiary: null as Map<number, number> | null }
     for (const [metric, list, byKey] of [
@@ -285,7 +285,7 @@ export function tallyAuctions(
           if (outfitComplete(outfitAddons.get(i) ?? null, o.addonRule, o.default)) p.outfits++
         })
         // Echo Wardens only where the page has the column (auctions are still being refilled with it).
-        if (echoSet) for (const i of echoSet) if (creatureEchoPoints(bestiary[i]!) > 0) p.echo++
+        if (echoSet) for (const i of echoSet) if (monsterEchoPoints(bestiary[i]!) > 0) p.echo++
         scoreRows.push(COMPLETION_PARTS.map((k) => (k === 'echo' && !echoSet ? null : p[k])))
       }
     }

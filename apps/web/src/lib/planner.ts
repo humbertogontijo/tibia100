@@ -1,6 +1,6 @@
 /**
  * The planner: what to do next, ranked by what it adds to the score for the time it takes, and
- * hunting areas that bundle creatures worth doing together.
+ * hunting areas that bundle monsters worth doing together.
  */
 import {
   BESTIARY_KILLS,
@@ -10,7 +10,7 @@ import {
   asBossClass,
   asDifficulty,
   bossPointsAt,
-  creatureCharmPoints,
+  monsterCharmPoints,
   type BestiaryDifficulty,
   type BossClass,
 } from '@tibia100/shared/completion'
@@ -24,8 +24,8 @@ import { bestiaryDone, bossStep, outfitWorth } from './progress'
 import { ownedTitles, titleName } from './titles'
 
 /**
- * Rough seconds per kill when hunting a creature of each difficulty, only used to rank the
- * planner (never shown as a promise). Very rare creatures add a flat search time instead.
+ * Rough seconds per kill when hunting a monster of each difficulty, only used to rank the
+ * planner (never shown as a promise). Very rare monsters add a flat search time instead.
  */
 const SECONDS_PER_KILL: Record<BestiaryDifficulty, number> = {
   Harmless: 3,
@@ -36,7 +36,7 @@ const SECONDS_PER_KILL: Record<BestiaryDifficulty, number> = {
   Challenging: 20,
 }
 const VERY_RARE_SEARCH_HOURS = 3
-/** Getting to a creature's spawn and back, once per creature (or once per hunting area). */
+/** Getting to a monster's spawn and back, once per monster (or once per hunting area). */
 export const TRAVEL_HOURS = 0.25
 /** Rough hours per boss kill (getting there, the fight), by class. */
 const HOURS_PER_BOSS_KILL: Record<BossClass, number> = { Bane: 0.15, Archfoe: 0.5, Nemesis: 1.5 }
@@ -60,7 +60,7 @@ export type PlanItem = {
   to?: number
   loc?: string[]
   note?: string
-  /** Bestiary: a very rare creature (no trip can be planned around it). */
+  /** Bestiary: a very rare monster (no trip can be planned around it). */
   veryRare?: boolean
   /** Animus / Echo: the bestiary entry is complete, so it can drop / spawns more often now. */
   ready?: boolean
@@ -78,7 +78,7 @@ export function bestiaryPlan(catalog: Catalog, c: Character): PlanItem[] {
     if (bestiaryDone(c, e.key)) continue
     const d = asDifficulty(e.difficulty)
     if (!d) continue
-    const gain = creatureCharmPoints(e)
+    const gain = monsterCharmPoints(e)
     const kills = e.rare ? VERY_RARE_KILLS : BESTIARY_KILLS[d]
     const step = c.bestiary.includes(e.key) ? (c.steps?.bestiary?.[e.key] ?? 0) : null
     const left = Math.max(1, kills[2] - bestiaryKillsAt(kills, step))
@@ -278,9 +278,9 @@ export function byValue(a: PlanItem, b: PlanItem): number {
 export type HuntingArea = { place: string; items: PlanItem[]; gain: number; hours: number }
 
 /**
- * "If I go to X, what can I finish there?": unfinished creatures grouped by every place TibiaWiki
- * lists for them (a creature can show up under several places), one trip per place, best points per
- * hour first. Very rare creatures are left out: you can't plan a trip around them.
+ * "If I go to X, what can I finish there?": unfinished monsters grouped by every place TibiaWiki
+ * lists for them (a monster can show up under several places), one trip per place, best points per
+ * hour first. Very rare monsters are left out: you can't plan a trip around them.
  */
 export function huntingAreas(items: PlanItem[], min = 2): HuntingArea[] {
   const by = new Map<string, PlanItem[]>()

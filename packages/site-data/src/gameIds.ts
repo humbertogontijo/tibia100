@@ -4,7 +4,7 @@
  * - `gid`: the game's own id, as the Tibia client sees it. The client's static data
  *   (`data/tibia-client/staticdata.json`) is the source we trust first:
  *   - achievement: its id (TibiaWiki's, which agrees with every id the client ships);
- *   - bestiary / bosstiary: the creature race id (TibiaWiki's, else the client's by name);
+ *   - bestiary / bosstiary: the monster race id (TibiaWiki's, else the client's by name);
  *   - outfit: the male look type; mount: its look type, the id the client's outfit dialog uses;
  *   - quest (line): the client's quest log id;
  *   - title and charm: Crystal Server's id (`crystal.json`), since the client doesn't ship them in
@@ -88,7 +88,7 @@ function byName(entries: readonly Entry[]): Map<string, Entry> {
   const map = new Map<string, Entry>()
   for (const e of entries)
     for (const n of [e.name, e.wiki, typeof e.female === 'string' ? e.female : undefined])
-      // Our mount names keep the wiki's " (Mount)" where a creature shares the name.
+      // Our mount names keep the wiki's " (Mount)" where a monster shares the name.
       for (const v of n ? [n, n.replace(/\s*\(Mount\)$/i, '')] : [])
         if (!map.has(norm(v))) map.set(norm(v), e)
   return map

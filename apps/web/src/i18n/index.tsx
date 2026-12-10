@@ -3,7 +3,7 @@
  *
  * No provider: the chosen language lives in a module-level store (saved per browser), so code
  * outside React (planner reasons, insights) can call `t` too. Components call `useT()`, which
- * re-renders them when the language changes. Game content (creature, boss, achievement and title
+ * re-renders them when the language changes. Game content (monster, boss, achievement and title
  * names) comes from TibiaWiki and stays in English, like the game itself.
  */
 import { Fragment, useSyncExternalStore, type ReactNode } from 'react'

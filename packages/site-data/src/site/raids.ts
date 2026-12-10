@@ -1,6 +1,6 @@
 /**
- * The catalog's raids: TibiaWiki's raid pages (`data/tibia-wiki/v1/raids.ts`) with each creature
- * resolved to its bosstiary or bestiary key. A creature the catalog doesn't list is dropped (and
+ * The catalog's raids: TibiaWiki's raid pages (`data/tibia-wiki/v1/raids.ts`) with each monster
+ * resolved to its bosstiary or bestiary key. A monster the catalog doesn't list is dropped (and
  * logged), and so is a raid left with none. A seasonal raid names its event (see `RaidEntry.event`).
  */
 import raidsWiki from '@tibia100/data/tibia-wiki/raids'
@@ -30,6 +30,6 @@ export function siteRaids(c: Pick<SiteCatalog, 'bestiary' | 'bosstiary' | 'event
     }
     if (entry.bosstiary || entry.bestiary) out.push(entry)
   }
-  if (missing.length) console.log(`raids: ${missing.length} creatures not in the catalog: ${missing.slice(0, 12).join('; ')}`)
+  if (missing.length) console.log(`raids: ${missing.length} monsters not in the catalog: ${missing.slice(0, 12).join('; ')}`)
   return out
 }

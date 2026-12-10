@@ -3,7 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/ui'
 import { CatalogProvider } from './data/CatalogProvider'
-import { CreatureCheckerProvider } from './data/creatureChecker'
+import { MonsterCheckerProvider } from './data/monsterChecker'
 import { NotificationsProvider } from './data/notifications'
 import { routerBasename } from './lib/paths'
 import { AboutPage } from './pages/About'
@@ -30,9 +30,9 @@ function ScrollToTop() {
 export default function App() {
   return (
     <CatalogProvider>
-      {/* Above the router: the raid and creature alarms keep sounding on every page. */}
+      {/* Above the router: the raid and monster alarms keep sounding on every page. */}
       <NotificationsProvider>
-        <CreatureCheckerProvider>
+        <MonsterCheckerProvider>
           <ToastProvider>
             <BrowserRouter basename={routerBasename()}>
               <ScrollToTop />
@@ -60,7 +60,7 @@ export default function App() {
               </Routes>
             </BrowserRouter>
           </ToastProvider>
-        </CreatureCheckerProvider>
+        </MonsterCheckerProvider>
       </NotificationsProvider>
     </CatalogProvider>
   )

@@ -1,9 +1,9 @@
 /**
- * Encrypted browser-to-browser transfer dialogs using per-browser keypair pairing.
- * Moves all browser data (saved characters + Tibia Observer session) so only the
- * target browser whose pairing key was entered can decrypt the file.
+ * The account export and import (`lib/browserTransfer.ts`): characters, Tibia Observer and every
+ * account setting, encrypted so only the browser whose pairing key was entered can open the file.
  */
 import { useEffect, useRef, useState } from 'react'
+import { exportSettings } from '../data/accountSettings'
 import { useCatalogState } from '../data/CatalogProvider'
 import {
   BrowserTransferError,
@@ -69,9 +69,11 @@ export function SendBrowserDialog({
     }
   }
 
+  const settings = open ? Object.keys(exportSettings()).length : 0
   const includes = [
     characterCount > 0 ? t('browserTransfer.countChars', { n: characterCount }) : null,
     hasObserver ? t('browserTransfer.countObserver') : null,
+    settings > 0 ? t('browserTransfer.countSettings') : null,
   ]
     .filter(Boolean)
     .join(' · ')
@@ -186,6 +188,7 @@ export function ReceiveBrowserDialog({ open, onClose }: { open: boolean; onClose
       const parts = [
         res.characterCount > 0 ? t('browserTransfer.countChars', { n: res.characterCount }) : null,
         res.hasObserver ? t('browserTransfer.countObserver') : null,
+        res.settingCount > 0 ? t('browserTransfer.countSettings') : null,
       ].filter(Boolean)
       toast(
         parts.length > 0
@@ -193,6 +196,8 @@ export function ReceiveBrowserDialog({ open, onClose }: { open: boolean; onClose
           : t('browserTransfer.restoredEmpty'),
       )
       resetAndClose()
+      // Settings are read once at start: reload so they apply (after the toast has shown).
+      if (res.settingCount > 0) window.setTimeout(() => window.location.reload(), 1200)
     } catch (err) {
       setError(errorMessage(err, t))
       setBusy(false)

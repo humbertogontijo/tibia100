@@ -29,7 +29,7 @@ function catalog(): Catalog {
       { key: 'huntsman', name: 'Huntsman', female: 'Huntress', permanent: false, description: 'Unlocked all Mammal Bestiary entries.' },
       { key: 'trolltrasher', name: 'Trolltrasher', permanent: false, description: 'Reached level 50.' },
       { key: 'bosshunter', name: 'Boss Hunter', permanent: true, description: 'Unlocked 10 or more Bane bosses.' },
-      { key: 'masterofsouls', name: 'Master of Souls', permanent: true, description: 'Unlock the Animus Mastery of all Bestiary creatures.' },
+      { key: 'masterofsouls', name: 'Master of Souls', permanent: true, description: 'Unlock the Animus Mastery of all Bestiary monsters.' },
       { key: 'bigspender', name: 'Big Spender', permanent: true, description: 'Unlocked the full Golden Outfit.' },
     ],
     quest: [
@@ -148,7 +148,7 @@ describe('completion', () => {
     expect(withBoss.parts).toEqual(['charm', 'boss'])
     // 33% and 50%: 41.5, rounded to 42.
     expect(withBoss.ratio).toBe(0.42)
-    // Only the bestiary: 1 creature beats the one sample with none.
+    // Only the bestiary: 1 monster beats the one sample with none.
     expect(await percentile(cat, completionOf(cat, c, ['charm']))).toBe(25)
     // An empty selection counts everything.
     expect(completionOf(cat, c, []).parts.length).toBe(9)
@@ -225,7 +225,7 @@ describe('completion', () => {
     expect(plan.find((i) => i.key === 'ferumbras')).toMatchObject({ gain: 10, to: 1 })
   })
 
-  test('hunting areas group creatures by place', () => {
+  test('hunting areas group monsters by place', () => {
     const areas = huntingAreas(bestiaryPlan(cat, character()))
     expect(areas.map((a) => [a.place, a.items.length, a.gain])).toEqual([['Thais', 2, 16]])
   })
@@ -344,7 +344,7 @@ describe('completion', () => {
 })
 
 describe('Echo Wardens, charm corrections and out-of-reach outfits', () => {
-  test('a creature that cannot be an Echo Warden gives no echo points and leaves the maximum', () => {
+  test('a monster that cannot be an Echo Warden gives no echo points and leaves the maximum', () => {
     const cat = catalog()
     const before = maxParts(cat).echo
     const wolf = cat.index.bestiary.get('wolf')!

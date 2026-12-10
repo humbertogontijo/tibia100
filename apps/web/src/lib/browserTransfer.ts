@@ -1,6 +1,8 @@
 /**
- * Per-browser keypair pairing for moving all browser data (saved characters + Tibia Observer
- * session) to another browser with end-to-end encryption.
+ * The account export: everything that is the visitor's on Tibia100 (saved characters, Tibia
+ * Observer and every account setting, `data/accountSettings.ts`), moved to another browser with
+ * end-to-end encryption through per-browser keypair pairing. (One character on its own moves as a
+ * character file or share link instead, `lib/transfer.ts`.)
  *
  * Each browser generates a non-extractable ECDH P-256 keypair stored in IndexedDB.
  * - Receiving browser shares its public pairing key (`T100-KEY-...`).
@@ -9,7 +11,8 @@
  */
 import type { Catalog } from '../data/catalog'
 import { toCharacterFile } from '../data/characterFile'
-import { getCharacters, importBackup } from '../data/characters'
+import { exportSettings, importSettings, type AccountSettings } from '../data/accountSettings'
+import { getCharacters, mergeCharacterFiles } from '../data/characters'
 import { exportObserverData, importObserverData, type ObserverExportData } from '../observer/engine'
 
 const KEY_PREFIX = 'T100-KEY-'
@@ -29,10 +32,12 @@ export type BrowserTransferEnvelope = {
 }
 
 export type BrowserTransferPayload = {
-  version: 1
+  /** 1: characters and Observer only; 2 adds the account settings. */
+  version: 1 | 2
   exportedAt: string
   characters: unknown[]
   observer: ObserverExportData | null
+  settings?: AccountSettings
 }
 
 export type BrowserTransferErrorCode = 'invalidKey' | 'invalidFile' | 'wrongBrowser' | 'unsupported'
@@ -239,7 +244,7 @@ export async function decryptEnvelopeWithKey(
     const aesKey = await deriveAesKey(sharedBits, salt, ['decrypt'])
     const plaintext = await subtle().decrypt({ name: 'AES-GCM', iv, additionalData: INFO }, aesKey, ct)
     const payload = JSON.parse(new TextDecoder().decode(plaintext)) as BrowserTransferPayload
-    if (!payload || payload.version !== 1 || !Array.isArray(payload.characters)) {
+    if (!payload || (payload.version !== 1 && payload.version !== 2) || !Array.isArray(payload.characters)) {
       throw new BrowserTransferError('invalidFile', 'Corrupted transfer payload')
     }
     return payload
@@ -249,7 +254,7 @@ export async function decryptEnvelopeWithKey(
   }
 }
 
-/** Export this browser's characters + Observer session, encrypted for `targetKeyText`. */
+/** Export this browser's account (characters, Observer, settings), encrypted for `targetKeyText`. */
 export async function exportBrowserTransfer(
   targetKeyText: string,
   catalog: Catalog | null,
@@ -257,35 +262,37 @@ export async function exportBrowserTransfer(
   const characters = getCharacters().map((c) => toCharacterFile(c, catalog))
   const observer = exportObserverData()
   const payload: BrowserTransferPayload = {
-    version: 1,
+    version: 2,
     exportedAt: new Date().toISOString(),
     characters,
     observer,
+    settings: exportSettings(),
   }
   const envelope = await encryptPayloadForKey(payload, targetKeyText)
   return {
     text: JSON.stringify(envelope, null, 1),
-    fileName: `Tibia100-browser-${new Date().toISOString().slice(0, 10)}.json`,
+    fileName: `Tibia100-account-${new Date().toISOString().slice(0, 10)}.json`,
     characterCount: characters.length,
     hasObserver: observer !== null,
   }
 }
 
-/** Decrypt and restore a browser transfer file created for this browser. */
+/**
+ * Decrypt and restore an account export made for this browser. Settings are written as stored, so
+ * the page has to reload for them to apply (`settingCount` > 0).
+ */
 export async function importBrowserTransfer(
   text: string,
   catalog: Catalog | null,
-): Promise<{ characterCount: number; hasObserver: boolean }> {
+): Promise<{ characterCount: number; hasObserver: boolean; settingCount: number }> {
   const pair = await getOrCreateBrowserKeyPair()
   const payload = await decryptEnvelopeWithKey(text, pair.privateKey)
-  let characterCount = 0
-  if (payload.characters.length > 0) {
-    characterCount = importBackup({ app: 'Tibia100', version: 3, characters: payload.characters }, catalog)
-  }
+  const characterCount = payload.characters.length > 0 ? mergeCharacterFiles(payload.characters, catalog) : 0
+  const settingCount = importSettings(payload.settings)
   let hasObserver = false
   if (payload.observer?.session?.bearerToken) {
     importObserverData(payload.observer)
     hasObserver = true
   }
-  return { characterCount, hasObserver }
+  return { characterCount, hasObserver, settingCount }
 }

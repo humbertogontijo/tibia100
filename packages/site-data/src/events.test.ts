@@ -15,7 +15,7 @@ test('event page names: article, "Event" suffix, underscores', () => {
   expect(eventPageKey('Lightbearer_Event')).toBe('lightbearer')
 })
 
-test('ties achievements and creatures by wiki links to the event page', () => {
+test('ties achievements and monsters by wiki links to the event page', () => {
   const [bew, light] = eventCatalog([bewitched, lightbearer], {
     achievement: [
       { key: '1', text: ['Throw one ingredient into the cauldron during the [[Bewitched]] event.', '[[Bewitched]]'] },

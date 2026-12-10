@@ -126,7 +126,7 @@
   --container: 1120px;
   --topbar-h: 60px;
   --bottom-nav-h: 64px;
-  /* Looks (outfits, mounts, creatures, NPCs): game tiles are 32px and a look is never drawn on less
+  /* Looks (outfits, mounts, monsters, NPCs): game tiles are 32px and a look is never drawn on less
      than 2×2 of them, nor at a fraction of its pixels. See .look-canvas. */
   --look: 64px;
   /* Breakpoints (media queries can't read these; keep to them): 560 · 720 · 900 · 1100. */
@@ -2632,7 +2632,7 @@ a > svg,
   font-weight: var(--fw-semibold);
 }
 
-/* ---- creature alarms (top bar): the bell and its panel ---------------------------------- */
+/* ---- monster alarms (top bar): the bell and its panel ---------------------------------- */
 .alarm-trigger {
   position: relative;
   gap: var(--space-1);
@@ -2672,6 +2672,61 @@ a > svg,
   font-weight: var(--fw-bold);
   line-height: 16px;
   text-align: center;
+}
+/* Unread notifications (what sounded and nobody looked at yet). */
+.alarm-unread {
+  position: absolute;
+  top: -3px;
+  left: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 var(--space-1);
+  border-radius: var(--radius-pill);
+  background: var(--danger);
+  color: var(--bg);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: 16px;
+  text-align: center;
+}
+.alarm-history li {
+  padding: 0;
+}
+.alarm-history button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-1-5) var(--space-2);
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.alarm-history button:hover {
+  background: var(--surface-2);
+}
+.alarm-history li.unread {
+  border-color: var(--accent-border);
+}
+.alarm-history li:not(.unread) .alarm-check-name {
+  font-weight: var(--fw-medium);
+}
+.alarm-history-at {
+  flex: none;
+  white-space: nowrap;
+}
+.alarm-history-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+.alarm-history li:not(.unread) .alarm-history-dot {
+  background: transparent;
 }
 .alarm-pop {
   position: absolute;
@@ -2776,7 +2831,7 @@ a > svg,
   }
 }
 
-/* ---- tools: creature checker -------------------------------------------------------- */
+/* ---- tools: monster checker -------------------------------------------------------- */
 .tabs a {
   text-decoration: none;
 }
@@ -4062,6 +4117,86 @@ button.slot-badge[aria-pressed='false']:hover {
   font-size: var(--fs-2xs);
 }
 
+/* Today's rotations (Rotations.tsx): the boosted cards' layout, side by side at one height. The
+   offer counter in a card's corner opens what it offers in a panel under both (What's on now's
+   `.world-now-panel`); the open card is outlined like an open tile there. */
+.rotations {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+.rotations-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: var(--space-3);
+}
+.rotation-card {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.rotation-card[data-openable] {
+  cursor: pointer;
+}
+.rotation-card[data-openable]:hover {
+  border-color: var(--border-strong);
+}
+.rotation-card.open,
+.rotation-card.open:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.rotation-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.rotation-eyebrow {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-2xs);
+}
+/* The Dream Scar's "i": opens to the right (it sits at the card's left), amber while it's a guess. */
+.rotation-tip .popover-pop {
+  left: 0;
+  right: auto;
+  max-width: min(300px, 80vw);
+}
+.rotation-tip.guess .info-tip-btn {
+  color: var(--warn);
+}
+.rotation-tip-bosses {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.rotation-status {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-strong);
+}
+.rotation-status.done {
+  color: var(--ok);
+}
+.rotation-status svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+  flex: none;
+}
+.rotation-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  align-self: flex-start;
+}
+.rotation-card[aria-expanded='true'] .event-chev {
+  transform: rotate(180deg);
+}
+
 .char-card .mini-stat {
   display: flex;
   align-items: center;
@@ -4315,7 +4450,7 @@ button.showcase-badge {
 }
 .world-now-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: var(--space-1-5);
 }
 .world-now-tile {
@@ -4356,6 +4491,122 @@ button.showcase-badge {
   font-size: var(--fs-xs);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* Two rows: what it is and what it brings; then where and when. */
+.world-now-tile-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+.world-now-tile-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.world-now-tile-meta {
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.world-now-tile-meta .world-now-time {
+  font-size: inherit;
+}
+
+/* A tile's second line (every kind): lead, main fact (kept whole), end (cut first, on the right). */
+.world-now-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.world-now-line > svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+}
+.world-now-line-main {
+  flex: none;
+}
+.world-now-line-main b {
+  color: var(--text);
+  font-weight: var(--fw-semibold);
+}
+/* Text that can run long (a description, an event's note): it gives way instead. */
+.world-now-line-text .world-now-line-main {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.world-now-line-end {
+  margin-left: auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.world-now-steps {
+  display: inline-flex;
+  flex: none;
+  gap: var(--space-0-5);
+}
+.world-now-steps > span {
+  width: 8px;
+  height: 4px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+}
+.world-now-steps > span.done {
+  background: var(--text-2);
+}
+.world-now-steps > span.now {
+  background: var(--accent);
+}
+.world-now-steps.stage-started > span.now {
+  background: var(--danger);
+}
+.world-now-alert {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.world-now-alert svg {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  opacity: 0.6;
+}
+.world-now-alert.rang svg {
+  color: var(--accent);
+  opacity: 1;
+}
+/* Raid lists are short: wider tiles, so a raid's line fits. */
+.world-now-tiles:has(.world-now-line-raid) {
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+}
+.world-now-tile-where {
+  color: var(--text-2);
+  font-weight: var(--fw-regular);
+}
+/* A raid the alarm sounded for that nobody opened yet. */
+.world-now-tile.fresh {
+  border-color: var(--accent-border);
+}
+.world-now-new {
+  flex: none;
+  padding: 0 var(--space-1-5);
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--accent-ink);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
+  line-height: 16px;
+  text-transform: uppercase;
+  letter-spacing: var(--ls-wide);
 }
 .world-now-chev {
   display: inline-flex;
@@ -4386,6 +4637,87 @@ button.showcase-badge {
 }
 .world-now-quote {
   font-style: italic;
+}
+/* A raid's timeline, opened: time, dot on a line, what happened (or will). */
+.world-now-timeline {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: auto 8px minmax(0, 1fr);
+  column-gap: var(--space-2-5);
+  font-size: var(--fs-sm);
+}
+.world-now-timeline li {
+  display: contents;
+}
+.world-now-timeline-at {
+  padding: var(--space-1) 0;
+  color: var(--text-2);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.world-now-timeline-dot {
+  position: relative;
+  align-self: stretch;
+}
+/* The line through the dots. */
+.world-now-timeline-dot::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: var(--border);
+}
+.world-now-timeline li:first-child .world-now-timeline-dot::before {
+  top: 10px;
+}
+.world-now-timeline li:last-child .world-now-timeline-dot::before {
+  bottom: calc(100% - 10px);
+}
+.world-now-timeline-dot::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 0;
+  width: 8px;
+  height: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+}
+.world-now-timeline li.done .world-now-timeline-dot::after {
+  border-color: var(--text-2);
+  background: var(--text-2);
+}
+.world-now-timeline li.now .world-now-timeline-dot::after {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.world-now-timeline-what {
+  padding: var(--space-1) 0;
+  color: var(--text);
+  display: flex;
+  flex-direction: column;
+}
+.world-now-timeline-what b {
+  font-weight: var(--fw-semibold);
+}
+.world-now-timeline li.next .world-now-timeline-what,
+.world-now-timeline li.next .world-now-timeline-at {
+  color: var(--text-2);
+  opacity: 0.75;
+}
+.world-now-timeline .world-now-quote {
+  color: var(--text-2);
+}
+.world-now-broadcasts-note {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-xs);
 }
 /* A raid not known yet: what it lists is only what it could be. */
 .world-now-tile.guess {
@@ -5236,18 +5568,215 @@ button.showcase-badge {
   width: 140px;
 }
 
-/* Creature details: element modifiers. */
-.res-list {
+/* Monster / boss details: the top laid out like the game's Cyclopedia (EntryDetails.tsx
+   MonsterSheet). Picture | kills per stage, difficulty, points, combat numbers | damage per element;
+   locations along the bottom. */
+.monster-sheet {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 210px);
+  grid-template-areas:
+    'art main sens'
+    'places places places';
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.monster-art {
+  grid-area: art;
+  background: var(--surface);
+}
+.monster-main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.kill-stages {
+  align-self: stretch;
+  display: grid;
+  gap: var(--space-1);
+}
+.kill-stages-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.kill-stages-status {
+  font-weight: var(--fw-semibold);
+  color: var(--accent);
+}
+.kill-stages.done .kill-stages-status {
+  color: var(--ok);
+}
+.kill-stages-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-0-5);
+}
+.kill-seg {
+  display: grid;
+  place-items: center;
+  height: 18px;
+  border: 1px solid color-mix(in srgb, var(--text) 22%, transparent);
+  border-radius: var(--radius-xs);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.kill-seg.on {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+.kill-seg.part {
+  background: linear-gradient(90deg, var(--accent) 0 30%, color-mix(in srgb, var(--text) 6%, transparent) 30%);
+  color: var(--text-2);
+}
+.kill-stages.done .kill-seg.on {
+  background: var(--ok);
+}
+.monster-meta,
+.monster-points {
   list-style: none;
-  margin: var(--space-1-5) 0 var(--space-2);
+  margin: 0;
   padding: 0;
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-1);
+  align-items: center;
+  gap: var(--space-1) var(--space-2-5);
+  font-size: var(--fs-xs);
 }
-
-.res-list .res-strong {
+.monster-stars {
+  display: inline-flex;
+  gap: var(--space-0-5);
+  color: color-mix(in srgb, var(--text) 22%, transparent);
+  font-size: var(--fs-sm);
+  line-height: 1;
+}
+.monster-stars .on {
+  color: var(--warn);
+}
+.monster-points li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--text-2);
+}
+.monster-stats {
+  align-self: stretch;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border);
+}
+.monster-stats dt {
+  font-size: var(--fs-2xs);
   color: var(--muted);
+}
+.monster-stats dd {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
+}
+.sens {
+  grid-area: sens;
+  list-style: none;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  border-left: 1px solid var(--border);
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+}
+.sens-row {
+  display: grid;
+  grid-template-columns: 62px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.sens-name {
+  color: var(--text-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sens-bar {
+  display: block;
+  height: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  overflow: hidden;
+}
+.sens-bar > span {
+  display: block;
+  height: 100%;
+  width: var(--meter, 0%);
+  background: var(--text-2);
+}
+.sens-val {
+  text-align: right;
+  color: var(--text-2);
+}
+.sens-row.weak .sens-bar > span {
+  background: var(--ok);
+}
+.sens-row.weak .sens-val {
+  color: var(--ok);
+}
+.sens-row.resist .sens-bar > span {
+  background: var(--warn);
+}
+.sens-row.immune .sens-bar > span {
+  background: var(--danger);
+}
+.sens-row.immune .sens-val {
+  color: var(--danger);
+}
+.sens-row.unknown .sens-val,
+.sens-row.unknown .sens-name {
+  color: var(--muted);
+}
+.monster-places {
+  grid-area: places;
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-2-5);
+  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.monster-places-h {
+  font-weight: var(--fw-semibold);
+  color: var(--text);
+}
+.details-rarity {
+  margin-top: var(--space-4);
+}
+@media (max-width: 559px) {
+  .monster-sheet {
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'art main'
+      'sens sens'
+      'places places';
+  }
+  .sens {
+    padding: var(--space-2-5) 0 0;
+    border-left: 0;
+    border-top: 1px solid var(--border);
+  }
 }
 
 /* Quest note while editing a quest. */
@@ -5591,11 +6120,11 @@ button.showcase-badge {
   grid-area: map;
   height: auto;
 }
-/* With a character: finished creatures fade, started ones show their stage. */
-.map-creature.done {
+/* With a character: finished monsters fade, started ones show their stage. */
+.map-monster.done {
   opacity: 0.55;
 }
-/* A creature row's status icons (CreatureStatus): grey, amber when started, green when done. */
+/* A monster row's status icons (MonsterStatus): grey, amber when started, green when done. */
 .map-status {
   display: inline-flex;
   flex: none;
@@ -5828,7 +6357,7 @@ button.showcase-badge {
 .tools-character {
   min-width: 200px;
 }
-/* The map tools' list: one row per subarea, the selected one open on its creatures. */
+/* The map tools' list: one row per subarea, the selected one open on its monsters. */
 .sub-rows {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
@@ -5891,7 +6420,7 @@ button.showcase-badge {
 .tool-note {
   margin: var(--space-1-5) 0 0;
 }
-/* Where the highlighted creature spawns (SpawnPlaces): a floor, then its places. */
+/* Where the highlighted monster spawns (SpawnPlaces): a floor, then its places. */
 .spawn-places {
   display: grid;
   gap: var(--space-1);
@@ -5958,7 +6487,7 @@ button.showcase-badge {
   letter-spacing: var(--ls-wide);
   color: var(--muted);
 }
-.map-creatures {
+.map-monsters {
   list-style: none;
   margin: 0;
   padding: 0;
@@ -5967,7 +6496,7 @@ button.showcase-badge {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-0-5);
 }
-.map-creature {
+.map-monster {
   display: flex;
   align-items: center;
   gap: var(--space-2);
@@ -5981,18 +6510,18 @@ button.showcase-badge {
   text-align: left;
   cursor: pointer;
 }
-.map-creature:hover {
+.map-monster:hover {
   background: var(--surface-2);
 }
-.map-creature[aria-pressed='true'] {
+.map-monster[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
-.map-creature > :last-child:not(.map-creature-name) {
+.map-monster > :last-child:not(.map-monster-name) {
   flex: none;
   white-space: nowrap;
 }
-.map-creature-name {
+.map-monster-name {
   flex: 1 1 auto;
   min-width: 0;
   overflow: hidden;
@@ -6128,7 +6657,7 @@ button.showcase-badge {
 }
 /* A spawn group's spawn count. */
 /* Centred under the group's point, so the count and the look read as one marker whatever the
-   creature's size (a one-tile creature leaves the 64px box's corners empty). */
+   monster's size (a one-tile monster leaves the 64px box's corners empty). */
 .map-look-count {
   position: absolute;
   left: 50%;
@@ -7309,6 +7838,13 @@ button.showcase-badge {
   align-items: center;
   gap: var(--space-2-5);
 }
+/* A trader's text, its "Show on map" under it (beside the look, as on the boosted and rotation cards). */
+.trader-text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
 .trader-look {
   display: flex;
   align-items: center;
@@ -7857,4 +8393,104 @@ button.compact-axis {
 }
 .event-offers {
   padding: 0 var(--space-4) var(--space-3);
+}
+
+/* Account → Preferences (AccountPreferences.tsx): one card, a label column and its control. */
+.prefs {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+.prefs-row {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2) var(--space-4);
+}
+.prefs-row + .prefs-row {
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--border);
+}
+.prefs-label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  font-weight: var(--fw-medium);
+}
+.prefs-label .small {
+  font-weight: var(--fw-regular);
+}
+.prefs-select {
+  width: auto;
+  justify-self: start;
+}
+.prefs-list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.prefs-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+@media (max-width: 559px) {
+  .prefs-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Monster details' loot (EntryDetails' MonsterFacts): the Cyclopedia's rows of item slots by
+   rarity. Items are cells of the item atlas (public/items, scripts/item-atlas.py). */
+.loot-grid {
+  display: grid;
+  gap: var(--space-1-5);
+}
+.loot-row {
+  display: grid;
+  grid-template-columns: 88px minmax(0, 1fr);
+  align-items: start;
+  gap: var(--space-2);
+}
+.loot-rarity {
+  padding-top: var(--space-2-5);
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
+  color: var(--text-2);
+}
+.loot-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+.item-sprite {
+  /* Set inline per item: the atlas and the cell's offset. */
+  --atlas: none;
+  --ix: 0;
+  --iy: 0;
+  width: 32px;
+  height: 32px;
+  background-image: var(--atlas);
+  background-position: var(--ix) var(--iy);
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+}
+.item-unknown {
+  font-weight: var(--fw-bold);
+  color: var(--muted);
+}
+@media (max-width: 559px) {
+  .loot-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
+  .loot-rarity {
+    padding-top: 0;
+  }
 }

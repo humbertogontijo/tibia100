@@ -1,9 +1,9 @@
 /**
  * How to get a catalog entry, as a few lines of plain text for its details: the wiki's text for
- * outfits and mounts (`how`), where creatures and bosses live and the kills they need, where a quest
+ * outfits and mounts (`how`), where monsters and bosses live and the kills they need, where a quest
  * is played and from what level. Achievements and titles carry their own (spoiler, description).
  */
-import { isCreatureMetric, type AnyEntry, type BestiaryEntry, type Catalog, type Metric, type QuestEntry } from '../data/catalog'
+import { isMonsterMetric, type AnyEntry, type BestiaryEntry, type Catalog, type Metric, type QuestEntry } from '../data/catalog'
 import { killThresholds } from '../data/characterFile'
 import { fmt, t } from '../i18n'
 
@@ -12,7 +12,7 @@ const places = (loc: string[] | undefined) => (loc?.length ? loc.slice(0, 6).joi
 export function howToGet(catalog: Catalog, metric: Metric, entry: AnyEntry): string[] {
   const out: string[] = []
   if (entry.how) out.push(entry.how)
-  if (isCreatureMetric(metric)) {
+  if (isMonsterMetric(metric)) {
     const where = places((entry as BestiaryEntry).loc)
     if (where) out.push(t(metric === 'bestiary' ? 'how.huntIn' : 'how.bossIn', { places: where }))
     const th = killThresholds(catalog, metric, entry.key)

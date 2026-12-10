@@ -1,15 +1,15 @@
 /**
  * Notification settings (the account page): each kind of notification with its own sound.
- * Creature checks are global; raids are set per character. Reads and writes `data/notifications`.
+ * Monster checks are global; raids are set per character. Reads and writes `data/notifications`.
  */
 import { Link } from 'react-router-dom'
 import { ALARM_SOUNDS, previewAlarm, type AlarmSound } from '../lib/alarm'
-import { useCreatureChecker } from '../data/creatureChecker'
+import { useMonsterChecker } from '../data/monsterChecker'
 import { useNotifications, type CharacterRaids, type NotificationKind } from '../data/notifications'
 import { RAID_ALARM_MODES, type RaidAlarmMode } from '../lib/raidAlarm'
 import { useT, type MessageKey } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
-import { shortTimeFmt } from './CreatureCheckerControls'
+import { shortTimeFmt } from './MonsterCheckerControls'
 import { KindActions, KindStatus } from './KindStatus'
 import { OfferCount } from './OfferCount'
 
@@ -26,7 +26,7 @@ export const RAID_MODE_LABEL: Record<RaidAlarmMode, MessageKey> = {
   all: 'tools.raidAll',
 }
 
-/** One kind's sound, repeats and volume (and, for creature checks, how early), with a preview. */
+/** One kind's sound, repeats and volume (and, for monster checks, how early), with a preview. */
 function SoundFields({ kind }: { kind: NotificationKind }) {
   const n = useNotifications()
   const t = useT()
@@ -47,7 +47,7 @@ function SoundFields({ kind }: { kind: NotificationKind }) {
       {kind === 'creature' && (
         <label className="field">
           <span className="field-label">{t('tools.when')}</span>
-          <select className="select" value={n.prefs.creatureLead} onChange={(e) => n.setCreatureLead(Number(e.target.value))}>
+          <select className="select" value={n.prefs.creatureLead} onChange={(e) => n.setMonsterLead(Number(e.target.value))}>
             {LEAD_OPTIONS.map(([v, l]) => (
               <option key={v} value={v}>
                 {t(l)}
@@ -79,15 +79,15 @@ function SoundFields({ kind }: { kind: NotificationKind }) {
   )
 }
 
-/** Creature checks: global, sounding before each check of a creature with its bell on. */
-export function CreatureNotifications() {
-  const c = useCreatureChecker()
+/** Monster checks: global, sounding before each check of a monster with its bell on. */
+export function MonsterNotifications() {
+  const c = useMonsterChecker()
   const t = useT()
   return (
     <section className="card card-pad stack gap-12">
       <div className="checker-alarm-head">
         <div className="row gap-8 items-center">
-          <h3 className="section-title">{t('notif.creatureTitle')}</h3>
+          <h3 className="section-title">{t('notif.monsterTitle')}</h3>
           <span className="tag tag-outline">{t('notif.global')}</span>
         </div>
         <KindActions kind="creature" count={c.alarmCount} onClear={c.allAlarmsOff} />
@@ -96,7 +96,7 @@ export function CreatureNotifications() {
       <SoundFields kind="creature" />
       <p className="field-hint m-0">
         {c.paused
-          ? t('notif.creaturePaused')
+          ? t('notif.monsterPaused')
           : !c.alarmOn
             ? t('tools.hintOff')
             : c.locked

@@ -160,11 +160,20 @@ export type WorldActivity = {
   /** Raids: Observer's id (the same while the area, then the subarea, is revealed) and start (ISO). */
   raidId?: string
   start?: string
+  /** Raids: when Observer first announced it (ISO; its earliest stage, usually the area an hour before the start). */
+  announced?: string
+  /** Raids: where it is now: its area revealed, then its subarea, then started, and (after {@link RAID_ON_MS}) likely over. */
+  stage?: RaidStage
+  /** Raids: when the area and the subarea were revealed (ISO), as far as Observer says. */
+  revealed?: { area?: string; subarea?: string }
   /** Raids: its first broadcast, once it started and the engine looked it up. */
   message?: string
   /** Raids: started more than {@link RAID_ON_MS} ago. Observer keeps a day's raids; this one is likely over. */
   ended?: boolean
 }
+
+export type RaidStage = 'area' | 'subarea' | 'started' | 'over'
+export const RAID_STAGES: RaidStage[] = ['area', 'subarea', 'started', 'over']
 
 /** How long after its start a raid still counts as going on. Observer never says when one ends. */
 export const RAID_ON_MS = 60 * 60_000
@@ -209,6 +218,14 @@ export function worldActivity(all: Partial<AllNotifications> | null | undefined,
     const area = pick((r) => r.areaName) ?? ''
     const subarea = pick((r) => r.subareaName) ?? ''
     const message = pick((r) => r.startMessage)
+    const announcedMs = Math.min(...stages.map((r) => Date.parse(r.announcementDate)).filter(Number.isFinite))
+    const at = (category: string) => {
+      const ms = Math.min(...stages.filter((r) => r.category === category).map((r) => Date.parse(r.announcementDate)).filter(Number.isFinite))
+      return Number.isFinite(ms) ? new Date(ms).toISOString() : undefined
+    }
+    const areaAt = at('areaRevealed') ?? (Number.isFinite(announcedMs) ? new Date(announcedMs).toISOString() : undefined)
+    const subareaAt = at('subareaRevealed')
+    const stage: RaidStage = now - start > RAID_ON_MS ? 'over' : start <= now ? 'started' : subarea ? 'subarea' : 'area'
     const where = [area, subarea].filter(Boolean).join(' · ')
     out.push({
       key: `raid:${id}`,
@@ -222,6 +239,9 @@ export function worldActivity(all: Partial<AllNotifications> | null | undefined,
       subarea,
       raidId: id,
       start: startDate,
+      ...(Number.isFinite(announcedMs) ? { announced: new Date(announcedMs).toISOString() } : {}),
+      stage,
+      revealed: { ...(areaAt ? { area: areaAt } : {}), ...(subareaAt ? { subarea: subareaAt } : {}) },
       ...(message ? { message } : {}),
       ended: now - start > RAID_ON_MS,
     })

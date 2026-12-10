@@ -1,7 +1,7 @@
-import type { CreatureStats } from '@tibia100/shared/siteData'
+import type { MonsterStats } from '@tibia100/shared/siteData'
 import type { AchievementCategory } from './catalog/achievementCategory'
 
-export type { CreatureStats }
+export type { MonsterStats }
 
 /** TibiaWiki-derived catalog row shapes (split modules in `@tibia100/tibia-wiki/generated/v1`). */
 
@@ -25,7 +25,7 @@ export type AchievementCatalogEntry = {
   implemented?: string | null
 }
 
-export type BestiaryCatalogEntry = CreatureStats & {
+export type BestiaryCatalogEntry = MonsterStats & {
   slug: string
   /** TibiaWiki creature `name` (title case). */
   name: string
@@ -41,7 +41,7 @@ export type BestiaryCatalogEntry = CreatureStats & {
   implemented?: string | null
 }
 
-export type BosstiaryCatalogEntry = CreatureStats & {
+export type BosstiaryCatalogEntry = MonsterStats & {
   slug: string
   name: string
   bosstiaryClass: string | null

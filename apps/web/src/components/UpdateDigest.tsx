@@ -1,6 +1,6 @@
 /**
  * What the latest game updates added (the catalog's `updates`): per named update, how many
- * achievements, creatures, bosses, quests, outfits, mounts and titles, each list opening on its
+ * achievements, monsters, bosses, quests, outfits, mounts and titles, each list opening on its
  * names.
  */
 import { METRIC_LABEL, type Catalog, type Metric, type UpdateDigest } from '../data/catalog'

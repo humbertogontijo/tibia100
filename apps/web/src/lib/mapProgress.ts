@@ -1,6 +1,6 @@
 /**
- * A character's bestiary on the map: how far each creature is, and the charm points each subarea
- * still holds for them (its creatures in `areas.json`, very rare ones left out: you can't plan a
+ * A character's bestiary on the map: how far each monster is, and the charm points each subarea
+ * still holds for them (its monsters in `areas.json`, very rare ones left out: you can't plan a
  * trip around them).
  */
 import { STEP_MAX, type Catalog } from '../data/catalog'
@@ -9,14 +9,14 @@ import type { AreasFile } from '../data/areas'
 import { bestiaryPlan, TRAVEL_HOURS, type PlanItem } from './planner'
 import { bestiaryDone, bossStep } from './progress'
 
-/** Where a character is with a creature: finished, started (at `step` of `max`), or not started. */
-export type CreatureState = { status: 'done' | 'started' | 'none'; step: number; max: number; kills?: number }
+/** Where a character is with a monster: finished, started (at `step` of `max`), or not started. */
+export type MonsterState = { status: 'done' | 'started' | 'none'; step: number; max: number; kills?: number }
 
 export type MapProgress = {
   character: Character
   /** Bestiary and bosstiary keys the character has; the rest are not started. */
-  of: (key: string) => CreatureState
-  /** What finishing each unfinished bestiary creature gives and takes. */
+  of: (key: string) => MonsterState
+  /** What finishing each unfinished bestiary monster gives and takes. */
   plan: Map<string, PlanItem>
 }
 
@@ -28,7 +28,7 @@ export function mapProgress(catalog: Catalog, c: Character): MapProgress {
   if (!byCatalog) cache.set(c, (byCatalog = new WeakMap()))
   let p = byCatalog.get(catalog)
   if (!p) {
-    const NONE: CreatureState = { status: 'none', step: 0, max: STEP_MAX.bestiary }
+    const NONE: MonsterState = { status: 'none', step: 0, max: STEP_MAX.bestiary }
     const started = new Set(c.bestiary)
     p = {
       character: c,
@@ -56,16 +56,16 @@ export function mapProgress(catalog: Catalog, c: Character): MapProgress {
 export type SubareaHunt = { gain: number; hours: number }
 
 /**
- * Per subarea with something left (its surface spawns): the charm points its unfinished creatures
+ * Per subarea with something left (its surface spawns): the charm points its unfinished monsters
  * give, very rare ones aside, and the hours one trip there takes to finish them (the same estimate
- * as the planner's hunting areas: one travel, then each creature's hunt).
+ * as the planner's hunting areas: one travel, then each monster's hunt).
  */
 export function subareaHunts(areas: AreasFile, p: MapProgress): Map<number, SubareaHunt> {
   const out = new Map<number, SubareaHunt>()
   for (const s of areas.subareas) {
     let gain = 0
     let hunt = 0
-    for (const [key] of s.creatures) {
+    for (const [key] of s.monsters) {
       const item = p.plan.get(key)
       if (!item || item.veryRare) continue
       gain += item.gain

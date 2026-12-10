@@ -3,7 +3,7 @@
  * outfit's items) and the game points that adds up to. The building blocks of the score
  * (`completion.ts`), the title proofs (`titles.ts`) and the planner (`planner.ts`).
  */
-import { bossPointsAt, creatureCharmPoints, creatureEchoPoints, outfitComplete, outfitItems } from '@tibia100/shared/completion'
+import { bossPointsAt, monsterCharmPoints, monsterEchoPoints, outfitComplete, outfitItems } from '@tibia100/shared/completion'
 import { STEP_MAX, type BestiaryEntry, type Catalog, type OutfitEntry } from '../data/catalog'
 import type { Character } from '../data/characters'
 
@@ -17,8 +17,8 @@ export function outfitDone(o: OutfitEntry, addons: number | null | undefined): b
   return outfitComplete(addons, o.addonRule, o.default === true)
 }
 
-/** Creatures that can spawn an Echo Warden. */
-export const hasEcho = (e: BestiaryEntry): boolean => creatureEchoPoints(e) > 0
+/** Monsters that can spawn an Echo Warden. */
+export const hasEcho = (e: BestiaryEntry): boolean => monsterEchoPoints(e) > 0
 
 export function bestiaryDone(c: Character, key: string): boolean {
   return c.steps?.bestiary?.[key] === STEP_MAX.bestiary && c.bestiary.includes(key)
@@ -35,11 +35,11 @@ export function charmPointsOf(catalog: Catalog, c: Character): number {
   let n = 0
   for (const key of new Set(c.bestiary)) {
     const e = catalog.index.bestiary.get(key)
-    if (e && bestiaryDone(c, key)) n += creatureCharmPoints(e)
+    if (e && bestiaryDone(c, key)) n += monsterCharmPoints(e)
   }
   for (const key of new Set(c.echo ?? [])) {
     const e = catalog.index.bestiary.get(key)
-    if (e) n += creatureEchoPoints(e)
+    if (e) n += monsterEchoPoints(e)
   }
   return n
 }

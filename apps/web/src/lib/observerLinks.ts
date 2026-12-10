@@ -4,11 +4,11 @@
  *
  * - the notification mentions an entry by name ("Ferumbras", "Dragon Lord", an achievement), or
  * - the thing itself (an event or mini world change title, e.g. "Bewitched") shows up in an
- *   entry's own text: an achievement's description or how-to, or the places a creature lives.
+ *   entry's own text: an achievement's description or how-to, or the places a monster lives.
  *
  * Mini world changes don't go through either: they offer exactly what their hand-written list
  * (`catalog.mwc`, from TibiaWiki) says, and nothing when it isn't one we know. Guessing from names
- * offered unrelated things (the Nightmare outfit for "Nightmare River", desert creatures for "Nomads").
+ * offered unrelated things (the Nightmare outfit for "Nightmare River", desert monsters for "Nomads").
  */
 import type { WorldActivity } from '@tibia100/tibia-observer'
 import { METRICS, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
@@ -169,9 +169,9 @@ function raidEntries(catalog: Catalog, raids: RaidEntry[]): RelatedEntry[] {
 }
 
 /**
- * Creatures a raid may bring. Once it started, exactly what that raid brings (see {@link raidOf}).
+ * Monsters a raid may bring. Once it started, exactly what that raid brings (see {@link raidOf}).
  * Before, every announced TibiaWiki raid in its subarea (or, until that's revealed, its area); and
- * where the wiki lists none there, the creatures whose wiki location says they raid there and the
+ * where the wiki lists none there, the monsters whose wiki location says they raid there and the
  * Nemesis bosses (rare raid and random spawns) that live there.
  */
 export function raidCandidates(catalog: Catalog, raid: { area?: string; subarea?: string; message?: string }): RelatedEntry[] {
@@ -216,4 +216,15 @@ export function relatedEntries(catalog: Catalog, item: Pick<WorldActivity, 'text
     .sort((a, b) => ORDER.indexOf(a.metric) - ORDER.indexOf(b.metric) || a.name.localeCompare(b.name))
     .slice(0, max)
     .map(({ metric, key, name }) => ({ metric, key, name }))
+}
+
+/** A TibiaWiki timing line between broadcasts: "00:05:??", "00:??". */
+const DELAY = /^[\d?]{1,2}(?::[\d?]{1,2}){1,2}$/
+
+/**
+ * A raid's broadcasts in order, from TibiaWiki's `messages`, without the wiki's timing lines (its
+ * timing can be off by minutes, so nothing shows it).
+ */
+export function raidBroadcasts(messages: string[]): string[] {
+  return messages.map((m) => m.trim()).filter((m) => m && !DELAY.test(m))
 }

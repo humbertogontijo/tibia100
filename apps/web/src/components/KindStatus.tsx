@@ -1,5 +1,5 @@
 /**
- * One kind of notification's status, shared by creature checks and raids so they look and act the
+ * One kind of notification's status, shared by monster checks and raids so they look and act the
  * same: `KindStatus` says how many are on (or that they're paused or off), and `KindActions` holds
  * the controls for them (pause, then clear). Put the actions on the section's title row.
  */

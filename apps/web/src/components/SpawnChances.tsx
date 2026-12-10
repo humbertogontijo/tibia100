@@ -1,5 +1,5 @@
 /**
- * Spawn chances: every boss and rare creature that spawns in the world, with the chance it is killed today on the
+ * Spawn chances: every boss and rare monster that spawns in the world, with the chance it is killed today on the
  * picked world, when it was last killed there and how often it usually comes back (see
  * `lib/spawnChances.ts`). With a character on that world, its bosstiary progress too.
  *
@@ -10,11 +10,11 @@ import type { Catalog } from '../data/catalog'
 import { hasComplete, useCharacters, type Character } from '../data/characters'
 import { LIST_SCOPE, PREFS_KEY, useSpawnChances, useWorkerKills } from '../data/spawnChances'
 import { worldChances, type SpawnChance } from '../lib/spawnChances'
-import { lastServerSaveMs, serverParts } from '../lib/creatureChecks'
+import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
 import { ListBar } from './ListControls'
 import { useListView } from './useListView'
-import { CreatureArt } from './LookSprite'
-import { SpawnChanceDialog, creatureMetric, pct, progressOf } from './SpawnChanceDialog'
+import { MonsterArt } from './LookSprite'
+import { SpawnChanceDialog, monsterMetric, pct, progressOf } from './SpawnChanceDialog'
 import { StepBar } from './ui'
 import { fmt, fmtDate, useT } from '../i18n'
 
@@ -97,9 +97,9 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
         hideDone: {
           kind: 'check' as const,
           label: t('spawnCh.hideDone'),
-          // Done: a boss at Mastery, a rare creature's bestiary entry complete.
+          // Done: a boss at Mastery, a rare monster's bestiary entry complete.
           match: (c: SpawnChance) => {
-            const metric = creatureMetric(catalog, c.key)
+            const metric = monsterMetric(catalog, c.key)
             return !metric || !hasComplete(character, metric, c.key)
           },
         },
@@ -157,7 +157,7 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
       <table className="boost-table spawn-table">
         <thead>
           <tr>
-            <th>{t('spawnCh.creature')}</th>
+            <th>{t('spawnCh.monster')}</th>
             <th className="num">{t('spawnCh.chance')}</th>
             <th>{t('spawnCh.lastKill')}</th>
             <th>{t('spawnCh.respawn')}</th>
@@ -166,7 +166,7 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
         </thead>
         <tbody>
           {rows.map((c) => {
-            // A bosstiary creature has its bosstiary sprite; a rare bestiary one its bestiary sprite.
+            // A bosstiary monster has its bosstiary sprite; a rare bestiary one its bestiary sprite.
             const boss = catalog.index.bosstiary.get(c.key)
             const entry = boss ?? catalog.index.bestiary.get(c.key)
             const [lo, mid, hi] = c.respawn.window
@@ -176,7 +176,7 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
                   <span className="boost-cell">
                     <span className="plan-sprite small-sprite">
                       {/* World spawns neither cyclopedia lists still have a look, under their own key. */}
-                      <CreatureArt metric={boss || !entry ? 'bosstiary' : 'bestiary'} entry={entry ?? { key: c.key, name: name(c) }} />
+                      <MonsterArt metric={boss || !entry ? 'bosstiary' : 'bestiary'} entry={entry ?? { key: c.key, name: name(c) }} />
                     </span>
                     <button type="button" className="spawn-name" aria-label={t('spawnCh.open', { name: name(c) })}>
                       {name(c)}
@@ -195,7 +195,7 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
                 </td>
                 {character && (
                   <td className="spawn-progress-cell">
-                    <ProgressCell catalog={catalog} character={character} creatureKey={c.key} />
+                    <ProgressCell catalog={catalog} character={character} monsterKey={c.key} />
                   </td>
                 )}
               </tr>
@@ -222,10 +222,10 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
   )
 }
 
-/** The character's step on a creature, in its row. */
-function ProgressCell({ catalog, character, creatureKey }: { catalog: Catalog; character: Character; creatureKey: string }) {
+/** The character's step on a monster, in its row. */
+function ProgressCell({ catalog, character, monsterKey }: { catalog: Catalog; character: Character; monsterKey: string }) {
   const t = useT()
-  const p = progressOf(catalog, character, creatureKey)
+  const p = progressOf(catalog, character, monsterKey)
   if (!p) return null
   if (p.listed && p.step == null) return <span className="step-unknown">{t('spawnCh.stepUnknown')}</span>
   return <StepBar metric={p.metric} step={p.step} />

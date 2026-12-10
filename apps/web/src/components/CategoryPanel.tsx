@@ -2,13 +2,13 @@
  * The one way to browse and edit a category: the full catalog as a searchable checklist, with
  * rarity on every row and each entry's picture in a slot big enough for outfits and mounts. Used by the character page
  * (editable), shared characters (read-only) and Explore (no character). Bestiary rows also carry
- * the creature's Echo Warden and Animus Mastery, as the Cyclopedia shows them on its entry.
+ * the monster's Echo Warden and Animus Mastery, as the Cyclopedia shows them on its entry.
  */
 import { MapLink } from './map/MapDialog'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
   holderPct,
-  isCreatureMetric,
+  isMonsterMetric,
   METRIC_LABEL,
   STEP_LABEL,
   STEP_MAX,
@@ -38,9 +38,9 @@ import {
   type PlanItem,
 } from '../lib/planner'
 import { blockedAchievements, outfitExclusions, type OutfitBlock } from '../lib/questChoices'
-import { BOSS_CLASSES, creatureEchoPoints, type BossClass } from '@tibia100/shared/completion'
+import { BOSS_CLASSES, monsterEchoPoints, type BossClass } from '@tibia100/shared/completion'
 import { killThresholds } from '../data/characterFile'
-import { CREATURE_ELEMENTS, creatureStatsNow, useCreatureStats, type CreatureElement } from '../data/creatures'
+import { MONSTER_ELEMENTS, monsterStatsNow, useMonsterStats, type MonsterElement } from '../data/monsters'
 import { EntryDetailsDialog } from './EntryDetails'
 import { FilterCheck, ListBar } from './ListControls'
 import { rarityFilter, useListView, type ListFilter, type ListSort } from './useListView'
@@ -53,7 +53,7 @@ import { EntryRow, type ExtraField, type Row } from './CategoryRow'
  * so "mine" and "missing" split the list. Elsewhere anything held (outfits missing addons are both).
  */
 function isMine(metric: Metric, r: Row): boolean {
-  return isCreatureMetric(metric) ? r.complete : r.owned
+  return isMonsterMetric(metric) ? r.complete : r.owned
 }
 type Sort =
   | 'value' | 'points' | 'quick' | 'game' | 'rarest' | 'common' | 'name' | 'recent' | 'grade' | 'doneFirst' | 'doneLast'
@@ -67,12 +67,12 @@ type Sort =
 function sortsFor(metric: Metric, withCharacter: boolean): Sort[] {
   const plan: Sort[] = !withCharacter
     ? []
-    : isCreatureMetric(metric)
+    : isMonsterMetric(metric)
       ? ['value', 'points', 'quick']
       : metric === 'achievement'
         ? ['value', 'points']
         : ['value', 'points']
-  const out: Sort[] = [...plan, ...(withCharacter && isCreatureMetric(metric) ? (['killsLeft'] as Sort[]) : [])]
+  const out: Sort[] = [...plan, ...(withCharacter && isMonsterMetric(metric) ? (['killsLeft'] as Sort[]) : [])]
   out.push('game', 'rarest', 'common', 'name')
   if (metric === 'bestiary') out.push('exp', 'ratio')
   if (metric === 'achievement') out.push('grade')
@@ -98,19 +98,19 @@ const SORT_LABEL: Record<Exclude<Sort, 'value'>, string> = labels({
 })
 
 /** Categories whose entries give points (charm, boss, achievement points): a prize to sort by. */
-const hasPoints = (metric: Metric) => isCreatureMetric(metric) || metric === 'achievement'
+const hasPoints = (metric: Metric) => isMonsterMetric(metric) || metric === 'achievement'
 
 /**
  * The sorts shown as buttons, the same four in every category: difficulty (the default: it tells
  * every row apart, where value or prize can be the same for all of them), value, prize and the
- * game's own order, each reversible. Difficulty is the length of the hunt for creatures and bosses
+ * game's own order, each reversible. Difficulty is the length of the hunt for monsters and bosses
  * and how common the entry is elsewhere. Quests, outfits and mounts give no points: there the
  * prize is how rare the entry is. Without a character there is nothing to plan: rarity, the game's
  * order and the name.
  */
 function primarySorts(metric: Metric, withCharacter: boolean): Sort[] {
   if (!withCharacter) return ['rarest', 'game', 'name']
-  return [isCreatureMetric(metric) ? 'quick' : 'common', 'value', 'points', 'game']
+  return [isMonsterMetric(metric) ? 'quick' : 'common', 'value', 'points', 'game']
 }
 
 function sortLabel(s: Sort, withCharacter = true): string {
@@ -148,7 +148,7 @@ function planOf(catalog: Catalog, metric: Metric, c: Character, resets: boolean)
 
 /** The planner's orders: hunting by points per hour, the rest by how common (likely easy). */
 function planCompare(sort: Sort, metric: Metric): (a: PlanItem, b: PlanItem) => number {
-  if (isCreatureMetric(metric)) {
+  if (isMonsterMetric(metric)) {
     if (sort === 'points') return (a, b) => b.gain - a.gain || byValue(a, b)
     if (sort === 'quick') return (a, b) => (a.hours ?? 1e9) - (b.hours ?? 1e9) || byValue(a, b)
     return byValue
@@ -259,7 +259,7 @@ export function rowContext(metric: Metric, character?: Character): RowContext {
   let owned = new Map<string, number>()
   if (character) {
     if (metric === 'outfit') owned = new Map(Object.entries(character.outfit))
-    else if (isCreatureMetric(metric)) {
+    else if (isMonsterMetric(metric)) {
       const steps = character.steps?.[metric] ?? {}
       owned = new Map(character[metric].map((k) => [k, steps[k] ?? -1]))
     } else owned = new Map(character[metric].map((k) => [k, 0]))
@@ -285,7 +285,7 @@ export function buildRow(catalog: Catalog, metric: Metric, entry: AnyEntry, ctx:
   const addons = owned.get(entry.key)
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
   const pct = outfit ? outfitFullPct(catalog, outfit) : holderPct(catalog, metric, entry)
-  if (isCreatureMetric(metric)) {
+  if (isMonsterMetric(metric)) {
     const step = has && addons! >= 0 ? addons : undefined
     const row: Row = {
       entry,
@@ -301,8 +301,8 @@ export function buildRow(catalog: Catalog, metric: Metric, entry: AnyEntry, ctx:
       if (th && !row.complete) row.left = Math.max(0, th[2] - (kills ?? 0))
     }
     if (extras) {
-      // Creatures without a known difficulty have no Echo Warden bonus to show.
-      if (creatureEchoPoints(entry as BestiaryEntry) > 0) row.echo = extras.echo.has(entry.key)
+      // Monsters without a known difficulty have no Echo Warden bonus to show.
+      if (monsterEchoPoints(entry as BestiaryEntry) > 0) row.echo = extras.echo.has(entry.key)
       row.animus = extras.animus.has(entry.key)
     }
     return row
@@ -344,7 +344,7 @@ export function CategoryPanel({
   onToggle?: (key: string, on: boolean) => void
   onOutfit?: (key: string, addons: number | null) => void
   onStep?: (key: string, step: number | null) => void
-  /** Bestiary: tick a creature's Echo Warden or Animus Mastery. Quests: mark one in progress. */
+  /** Bestiary: tick a monster's Echo Warden or Animus Mastery. Quests: mark one in progress. */
   onExtra?: (key: string, field: ExtraField, on: boolean) => void
   /** Bestiary / bosstiary: set the kill count (null clears it). */
   onKills?: (key: string, kills: number | null) => void
@@ -468,16 +468,16 @@ export function CategoryPanel({
   const sorts = Object.fromEntries(sortKeys.map((s) => [s, sortDef(s)])) as Record<Sort, ListSort<Row>>
 
   // ---- filters
-  const creatureMetric = isCreatureMetric(metric) ? metric : null
+  const monsterMetric = isMonsterMetric(metric) ? metric : null
   const unobtainableCount = allRows.filter((r) => r.unobtainable).length
   const showOrigin = (metric === 'outfit' || metric === 'mount') && (store != null || unobtainableCount > 0)
   const hasLog = metric === 'quest' && allRows.some((r) => (r.entry as QuestEntry).log)
   const hasFree = allRows.some((r) => r.entry.free)
-  const hasUnknownStep = creatureMetric != null && allRows.some((r) => r.owned && r.step == null)
-  // Combat numbers and loot: read once loaded (`useCreatureStats` below loads them on demand).
+  const hasUnknownStep = monsterMetric != null && allRows.some((r) => r.owned && r.step == null)
+  // Combat numbers and loot: read once loaded (`useMonsterStats` below loads them on demand).
   // Until then the weakness and loot filters let everything through.
-  const statOf = (r: Row) => creatureStatsNow()?.[r.entry.key]
-  const loaded = () => creatureStatsNow() != null
+  const statOf = (r: Row) => monsterStatsNow()?.[r.entry.key]
+  const loaded = () => monsterStatsNow() != null
   const filters: Record<string, ListFilter<Row>> = {
     ...(character && {
       show: {
@@ -539,16 +539,16 @@ export function CategoryPanel({
       },
     }),
     rarity: rarityFilter(t('filter.rarity'), (r: Row) => r.pct),
-    ...(creatureMetric &&
+    ...(monsterMetric &&
       character && {
         step: {
           kind: 'choice',
           label: t('cat.step'),
           // Lowest first, as the Cyclopedia lists them (bosstiary: No Kills … Mastery).
           options: [
-            { value: 'none', label: creatureMetric === 'bosstiary' ? t('planner.notKilled') : t('cat.notStarted') },
+            { value: 'none', label: monsterMetric === 'bosstiary' ? t('planner.notKilled') : t('cat.notStarted') },
             ...(hasUnknownStep ? [{ value: 'unknown', label: t('cat.stepUnknown') }] : []),
-            ...STEP_LABEL[creatureMetric].map((label, st) => ({ value: String(st), label })),
+            ...STEP_LABEL[monsterMetric].map((label, st) => ({ value: String(st), label })),
           ],
           match: (r: Row, v: string) => stepKey(r) === v,
         },
@@ -562,15 +562,15 @@ export function CategoryPanel({
         match: (r: Row, v: string) => extraMatches(r, v as ExtraFilter),
       },
     }),
-    ...(creatureMetric && {
+    ...(monsterMetric && {
       weak: {
         kind: 'choice',
         label: t('filter.weakTo'),
         anyLabel: t('filter.all'),
         hint: t('filter.weakToHint'),
         noCounts: true,
-        options: CREATURE_ELEMENTS.map((el) => ({ value: el, label: t(`element.${el}`) })),
-        match: (r: Row, v: string) => !loaded() || (statOf(r)?.res?.[v as CreatureElement] ?? 0) > 100,
+        options: MONSTER_ELEMENTS.map((el) => ({ value: el, label: t(`element.${el}`) })),
+        match: (r: Row, v: string) => !loaded() || (statOf(r)?.res?.[v as MonsterElement] ?? 0) > 100,
       },
       drops: {
         kind: 'text',
@@ -601,7 +601,7 @@ export function CategoryPanel({
     page: PAGE,
   })
   // Combat numbers and loot load only once a filter needs them.
-  useCreatureStats(creatureMetric != null && (list.value('weak') !== '' || String(list.value('drops')).trim() !== ''))
+  useMonsterStats(monsterMetric != null && (list.value('weak') !== '' || String(list.value('drops')).trim() !== ''))
   const sort = list.sort.value
   const visible = list.items
   const origin = list.value('origin')
@@ -634,7 +634,7 @@ export function CategoryPanel({
     />
   )
   // Bestiary / bosstiary: also what the visible ones still give, in points.
-  const gainLeft = isCreatureMetric(metric) ? visible.reduce((n, r) => n + (plan.get(r.entry.key)?.gain ?? 0), 0) : 0
+  const gainLeft = isMonsterMetric(metric) ? visible.reduce((n, r) => n + (plan.get(r.entry.key)?.gain ?? 0), 0) : 0
   const countLabel = (n: number) =>
     [
       `${fmt(n)} ${n === 1 ? METRIC_SINGULAR[metric] : METRIC_LABEL[metric].toLowerCase()}`,
@@ -713,7 +713,7 @@ export function CategoryPanel({
       )}
       <p className="muted small mt-10">
         {sort === 'value' || sort === 'points' || sort === 'quick' || (planning && sort === 'common')
-          ? `${isCreatureMetric(metric) ? t('planner.bestValueHelp') : (SORT_HELP[metric] ?? '')} `
+          ? `${isMonsterMetric(metric) ? t('planner.bestValueHelp') : (SORT_HELP[metric] ?? '')} `
           : ''}
         {editable ? t('cat.editHint') : t('cat.viewHint')}
       </p>
@@ -724,7 +724,7 @@ export function CategoryPanel({
         entry={opened}
         onClose={() => setOpened(null)}
         owned={opened && character ? ctx.owned.has(opened.key) : undefined}
-        ownedStep={opened && character && isCreatureMetric(metric) ? ctx.owned.get(opened.key) : undefined}
+        ownedStep={opened && character && isMonsterMetric(metric) ? ctx.owned.get(opened.key) : undefined}
       />
     </div>
   )
@@ -749,7 +749,7 @@ const countLabelled = (label: string, n: number) => (
 )
 
 const expOf = (r: Row) => (r.entry as BestiaryEntry).exp ?? -1
-/** Experience per hit point: how fast a creature levels you for the damage it takes. */
+/** Experience per hit point: how fast a monster levels you for the damage it takes. */
 const ratioOf = (r: Row) => {
   const e = r.entry as BestiaryEntry
   return e.exp != null && e.hp ? e.exp / e.hp : -1

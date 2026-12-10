@@ -1,12 +1,12 @@
 /**
- * One creature of the spawn chances list, opened from its row: the character's bestiary / bosstiary
+ * One monster of the spawn chances list, opened from its row: the character's bestiary / bosstiary
  * progress on it, its chance today and over the next days on the picked world, how many days
  * usually pass between its kills (every world, last year), and how it stands on the other worlds.
  */
 import { useMemo, useState } from 'react'
 import type { SpawnChancesFile } from '@tibia100/shared/siteData'
 import { acrossWorlds, forecast, gapShares, type SpawnChance } from '../lib/spawnChances'
-import type { Catalog, CreatureMetric } from '../data/catalog'
+import type { Catalog, MonsterMetric } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { killThresholds } from '../data/characterFile'
 import { fmt, fmtDate, useT } from '../i18n'
@@ -34,7 +34,7 @@ export function SpawnChanceDialog({
   today: string
   file: SpawnChancesFile
   catalog: Catalog
-  /** The selected character: its progress on the creature is shown. */
+  /** The selected character: its progress on the monster is shown. */
   character: Character | null
   onClose: () => void
 }) {
@@ -42,7 +42,7 @@ export function SpawnChanceDialog({
     <Dialog open={!!chance} onClose={onClose} title={name} subtitle={useT()('spawnCh.onWorld', { world })} wide={640}>
       {chance && (
         <>
-          {character && <Progress catalog={catalog} character={character} creatureKey={chance.key} />}
+          {character && <Progress catalog={catalog} character={character} monsterKey={chance.key} />}
           <Body c={chance} world={world} today={today} file={file} />
         </>
       )}
@@ -50,27 +50,27 @@ export function SpawnChanceDialog({
   )
 }
 
-/** Which cyclopedia list a creature is in: the bosstiary first (as the list's sprites). */
-export function creatureMetric(catalog: Catalog, key: string): CreatureMetric | null {
+/** Which cyclopedia list a monster is in: the bosstiary first (as the list's sprites). */
+export function monsterMetric(catalog: Catalog, key: string): MonsterMetric | null {
   return catalog.index.bosstiary.has(key) ? 'bosstiary' : catalog.index.bestiary.has(key) ? 'bestiary' : null
 }
 
-/** A character's progress on a creature: its list, whether it's in it, and its step there (undefined: unknown). */
+/** A character's progress on a monster: its list, whether it's in it, and its step there (undefined: unknown). */
 export function progressOf(catalog: Catalog, character: Character, key: string) {
-  const metric = creatureMetric(catalog, key)
+  const metric = monsterMetric(catalog, key)
   if (!metric) return null
   const listed = character[metric].includes(key)
   return { metric, listed, step: listed ? character.steps?.[metric]?.[key] : undefined }
 }
 
-/** The character's step on the creature, and its kills when a file said. */
-function Progress({ catalog, character, creatureKey }: { catalog: Catalog; character: Character; creatureKey: string }) {
+/** The character's step on the monster, and its kills when a file said. */
+function Progress({ catalog, character, monsterKey }: { catalog: Catalog; character: Character; monsterKey: string }) {
   const t = useT()
-  const p = progressOf(catalog, character, creatureKey)
+  const p = progressOf(catalog, character, monsterKey)
   if (!p) return null
   const { metric, listed, step } = p
-  const kills = character.kills?.[metric]?.[creatureKey]
-  const goal = killThresholds(catalog, metric, creatureKey)?.[2]
+  const kills = character.kills?.[metric]?.[monsterKey]
+  const goal = killThresholds(catalog, metric, monsterKey)?.[2]
   return (
     <section className="spawn-progress mb-16">
       <div className="spawn-progress-head">

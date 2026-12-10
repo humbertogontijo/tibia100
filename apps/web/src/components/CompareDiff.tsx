@@ -6,7 +6,7 @@ import { RarityCell, Segmented } from './ui'
 import { EntryArt, Slot } from './Slot'
 import {
   holderPct,
-  isCreatureMetric,
+  isMonsterMetric,
   STEP_MAX,
   METRIC_LABEL,
   type AnyEntry,
@@ -36,7 +36,7 @@ export type ListKind = Metric | 'title' | 'echo' | 'animus'
 
 /** Lists held or not, with nothing in between to show as in progress. */
 const isBinaryList = (l: ListKind): l is 'title' | 'echo' | 'animus' => l === 'title' || l === 'echo' || l === 'animus'
-/** The catalog list behind a list's entries (Echo Wardens and Animus Masteries are creatures). */
+/** The catalog list behind a list's entries (Echo Wardens and Animus Masteries are monsters). */
 const entryMetric = (l: ListKind): Metric | 'title' => (l === 'echo' || l === 'animus' ? 'bestiary' : l)
 /** A list's heading. */
 const listLabel = (l: ListKind): string =>
@@ -45,7 +45,7 @@ const listLabel = (l: ListKind): string =>
 type Item = { entry: AnyEntry | TitleEntry; pct: number | null; addons?: number }
 
 /** Where a character stands on an entry: finished, started (an outfit without every addon, a
- * creature short of its last step, an active quest), or nothing of it. */
+ * monster short of its last step, an active quest), or nothing of it. */
 type Progress = 'done' | 'started' | 'none'
 
 /** What the comparison lists: who has each entry, who has it in progress, or what neither has. */
@@ -57,7 +57,7 @@ function progressOf(c: Character, metric: Metric, entry: AnyEntry): Progress {
     if (addons == null) return 'none'
     return outfitComplete(entry as OutfitEntry, addons) ? 'done' : 'started'
   }
-  if (isCreatureMetric(metric)) {
+  if (isMonsterMetric(metric)) {
     if (!c[metric].includes(entry.key)) return (c.kills?.[metric]?.[entry.key] ?? 0) > 0 ? 'started' : 'none'
     return c.steps?.[metric]?.[entry.key] === STEP_MAX[metric] ? 'done' : 'started'
   }
@@ -188,7 +188,7 @@ export function Diff({
   setMobileCol: (v: 'a' | 'both' | 'b') => void
 }) {
   // What each side holds, as the score counts it: titles ticked or proven by the character's data,
-  // Echo Wardens of creatures that can have one, Animus Masteries of catalog creatures.
+  // Echo Wardens of monsters that can have one, Animus Masteries of catalog monsters.
   const owned = useMemo(() => {
     const of = (c: Character): Set<string> => {
       if (metric === 'title') return ownedTitles(catalog, c)
@@ -367,7 +367,7 @@ function Column({
   const [all, setAll] = useState(false)
   const openEntry = useOpenEntry()
   const shown = all ? items : items.slice(0, COLUMN_LIMIT)
-  // Echo Wardens and Animus Masteries are creatures: drawn and opened as bestiary entries.
+  // Echo Wardens and Animus Masteries are monsters: drawn and opened as bestiary entries.
   const base = entryMetric(metric)
   const t = useT()
   return (

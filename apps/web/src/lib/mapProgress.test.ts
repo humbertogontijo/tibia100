@@ -43,7 +43,7 @@ const c = character({ bestiary: ['rat', 'wolf'], steps: { bestiary: { rat: 4, wo
 describe('map progress', () => {
   const p = mapProgress(catalog, c)
 
-  test('says where the character is with each creature', () => {
+  test('says where the character is with each monster', () => {
     expect(p.of('rat').status).toBe('done')
     expect(p.of('wolf')).toEqual({ status: 'started', step: 2, max: 4, kills: 260 })
     expect(p.of('bear').status).toBe('none')
@@ -56,26 +56,26 @@ describe('map progress', () => {
     expect(mapProgress(catalog, c)).toBe(p)
   })
 
-  const sub = (id: number, x: number, creatures: [string, number][]): MapSubarea => ({
+  const sub = (id: number, x: number, monsters: [string, number][]): MapSubarea => ({
     id,
     name: `Place ${id}`,
     area: 1,
     label: null,
     origin: [x, 100, 7],
     runs: Array.from({ length: 32 }, (_, row) => [row, 0, 32]).flat(),
-    creatures,
+    monsters,
   })
   // Two 32×32 subareas side by side: one with a finished rat, one with a bear and a panther.
   const subs = [sub(1, 0, [['rat', 4]]), sub(2, 32, [['bear', 3], ['panther', 1]])]
   const areas = { subareas: subs } as AreasFile
 
-  test('counts the charm points a subarea still holds, very rare creatures aside', () => {
+  test('counts the charm points a subarea still holds, very rare monsters aside', () => {
     const hunts = subareaHunts(areas, p)
     expect(hunts.has(1)).toBe(false)
     expect(hunts.get(2)?.gain).toBe(25)
   })
 
-  test('one trip per subarea: the travel once, then each creature it holds', () => {
+  test('one trip per subarea: the travel once, then each monster it holds', () => {
     const bear = p.plan.get('bear')!
     const hours = hunts().get(2)!.hours
     expect(hours).toBeCloseTo(TRAVEL_HOURS + Math.max(0, (bear.hours ?? 0) - TRAVEL_HOURS))

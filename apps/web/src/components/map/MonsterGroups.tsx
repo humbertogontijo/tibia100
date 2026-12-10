@@ -1,15 +1,15 @@
 /**
- * A list of creatures as the Cyclopedia groups them (common, rare, bosses), and the pieces every
- * creature row on the map shares: two status icons after the name (bestiary progress and Echo
+ * A list of monsters as the Cyclopedia groups them (common, rare, bosses), and the pieces every
+ * monster row on the map shares: two status icons after the name (bestiary progress and Echo
  * Warden, coloured, named on hover) and the bonus on the right (charm points, or what the tool
  * passes as `aside`). Also the hook the map reads the character's progress through.
  */
 import { useCatalogState } from '../../data/CatalogProvider'
 import { useCharacters } from '../../data/characters'
-import { mapProgress, type CreatureState, type MapProgress } from '../../lib/mapProgress'
-import { creatureEchoPoints } from '@tibia100/shared/completion'
+import { mapProgress, type MonsterState, type MapProgress } from '../../lib/mapProgress'
+import { monsterEchoPoints } from '@tibia100/shared/completion'
 import type { BestiaryEntry } from '../../data/catalog'
-import { CreatureArt } from '../LookSprite'
+import { MonsterArt } from '../LookSprite'
 import { CategoryIcon } from '../CategoryIcon'
 import { IconEcho } from '../icons'
 import type { ReactNode } from 'react'
@@ -22,8 +22,8 @@ export function useProgress(chId: string): MapProgress | null {
   return catalog && character ? mapProgress(catalog, character) : null
 }
 
-/** The listed creatures as the Cyclopedia groups them: common, rare (TibiaWiki "Very Rare"), bosses. */
-export function CreatureGroups({
+/** The listed monsters as the Cyclopedia groups them: common, rare (TibiaWiki "Very Rare"), bosses. */
+export function MonsterGroups({
   list,
   active,
   onPick,
@@ -61,7 +61,7 @@ export function CreatureGroups({
         .map((g) => (
           <div key={g.title} className="map-group">
             <h3 className="map-group-title">{g.title}</h3>
-            <ul className="map-creatures">
+            <ul className="map-monsters">
               {g.items.map(([k, n]) => {
                 const entry = catalog.index[g.metric].get(k)!
                 const st = progress?.of(k)
@@ -70,16 +70,16 @@ export function CreatureGroups({
                 return (
                   <li key={k}>
                     <button
-                      className={`map-creature${(own ? own.done : st?.status === 'done') ? ' done' : ''}`}
+                      className={`map-monster${(own ? own.done : st?.status === 'done') ? ' done' : ''}`}
                       aria-pressed={k === active}
                       onClick={() => onPick(k)}
                       title={n ? t('map.spawnCount', { n: fmt(n) }) : t('map.wikiOnlyHint')}
                     >
                       <span className="plan-sprite small-sprite">
-                        <CreatureArt metric={g.metric} entry={entry} still />
+                        <MonsterArt metric={g.metric} entry={entry} still />
                       </span>
-                      <span className="map-creature-name">{entry.name}</span>
-                      {progress && <CreatureStatus progress={progress} metric={g.metric} entry={entry} />}
+                      <span className="map-monster-name">{entry.name}</span>
+                      {progress && <MonsterStatus progress={progress} metric={g.metric} entry={entry} />}
                       {own ? (
                         <span className="small num">{own.text}</span>
                       ) : gain != null && g.metric === 'bestiary' ? (
@@ -98,8 +98,8 @@ export function CreatureGroups({
   )
 }
 
-/** A creature's progress in words: "Finished", "Step 2 of 4 (312 kills)", "Not started". */
-export function stateText(t: ReturnType<typeof useT>, st: CreatureState): string {
+/** A monster's progress in words: "Finished", "Step 2 of 4 (312 kills)", "Not started". */
+export function stateText(t: ReturnType<typeof useT>, st: MonsterState): string {
   if (st.status === 'done') return t('map.stateDone')
   if (st.status === 'none') return t('map.stateNone')
   const step = t('map.stateStep', { step: st.step, max: st.max })
@@ -107,11 +107,11 @@ export function stateText(t: ReturnType<typeof useT>, st: CreatureState): string
 }
 
 /**
- * A creature's two status icons: its bestiary (or bosstiary) progress, as that category's client icon
+ * A monster's two status icons: its bestiary (or bosstiary) progress, as that category's client icon
  * (greyed out when not started, with an amber dot when started, a green one when finished), and, for
- * creatures with one, its Echo Warden (green defeated). Each says what it means on hover.
+ * monsters with one, its Echo Warden (green defeated). Each says what it means on hover.
  */
-export function CreatureStatus({
+export function MonsterStatus({
   progress,
   metric,
   entry,
@@ -122,7 +122,7 @@ export function CreatureStatus({
 }) {
   const t = useT()
   const st = progress.of(entry.key)
-  const echo = metric === 'bestiary' && creatureEchoPoints(entry as BestiaryEntry) > 0
+  const echo = metric === 'bestiary' && monsterEchoPoints(entry as BestiaryEntry) > 0
   const defeated = echo && (progress.character.echo ?? []).includes(entry.key)
   const book = t(metric === 'bestiary' ? 'map.statusBestiary' : 'map.statusBosstiary', { state: stateText(t, st) })
   const warden = t(defeated ? 'map.statusEchoDone' : 'map.statusEcho')

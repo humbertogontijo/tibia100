@@ -1,6 +1,6 @@
 /**
  * Bestiary and bosstiary kills from the game's Hunting Session Analyser: the player pastes what
- * "Copy to Clipboard" gives, reviews what each creature gains, and applying puts it in the edit
+ * "Copy to Clipboard" gives, reviews what each monster gains, and applying puts it in the edit
  * draft. Read in the browser, never uploaded (see `lib/huntLog.ts`).
  */
 import { useMemo, useState } from 'react'
@@ -71,7 +71,7 @@ export function HuntLogImport({
             <thead>
               <tr>
                 <th />
-                <th>{t('scan.creature')}</th>
+                <th>{t('scan.monster')}</th>
                 <th>{t('hunt.killed')}</th>
                 <th>{t('scan.now')}</th>
                 <th>{t('hunt.after')}</th>

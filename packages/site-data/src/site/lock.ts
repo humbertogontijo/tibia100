@@ -35,7 +35,7 @@ const STALE_RECLAIM_MS = 10_000
  * The bundle is built in two stages, each redone only when one of its own inputs changed:
  *
  * - `world`: the map's files (`world.ts`). Crystal Server, the client's map data, the subareas, the
- *   kill statistics and the wiki's creatures; seconds to build.
+ *   kill statistics and the wiki's monsters; seconds to build.
  * - `bazaar`: the catalog and the bazaar's Parquet files (`write.ts`). The wiki catalog, the game
  *   ids and the auctions; this is the long one.
  *
@@ -80,7 +80,7 @@ export const STAGE_INPUTS: Record<SiteDataStage, StageInputs> = {
     ],
     exclude: [
       r('data', 'tibia-wiki', 'boss-positions.json'),
-      r('data', 'tibia-wiki', 'creature-images.json'),
+      r('data', 'tibia-wiki', 'monster-images.json'),
       join(SITE_SRC, 'site', 'world.ts'),
       join(SITE_SRC, 'site', 'bossPins.ts'),
     ],

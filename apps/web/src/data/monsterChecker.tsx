@@ -1,5 +1,5 @@
 /**
- * The creature checker's settings and alarms, for the whole site. The top bar's alarm menu and the
+ * The monster checker's settings and alarms, for the whole site. The top bar's alarm menu and the
  * Tools page both read them. The scheduler lives here, above the router, so the alarms keep
  * sounding while you browse other pages (and in background tabs, as before). How they sound is a
  * notification setting (`data/notifications`).
@@ -22,7 +22,7 @@ import {
   type BootTime,
   type DetectedBoot,
   type ServerSaveData,
-} from '../lib/creatureChecks'
+} from '../lib/monsterChecks'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
 
 export type CheckerPrefs = {
@@ -33,7 +33,7 @@ export type CheckerPrefs = {
   /** World the checker follows ('' = your first world). */
   world: string
   bewitched: boolean
-  /** Creatures with the alarm on (off by default). */
+  /** Monsters with the alarm on (off by default). */
   alarms: string[]
 }
 
@@ -64,7 +64,7 @@ function savePrefs(p: CheckerPrefs) {
   }
 }
 
-export type CreatureCheckerState = {
+export type MonsterCheckerState = {
   prefs: CheckerPrefs
   update: (patch: Partial<CheckerPrefs>) => void
   /** Clock, ticks every second. */
@@ -92,9 +92,9 @@ export type CreatureCheckerState = {
   plan: ReturnType<typeof schedule>
   alarms: Set<string>
   alarmCount: number
-  /** Alarms are on and sounding: some bell is on and the creature checks aren't paused. */
+  /** Alarms are on and sounding: some bell is on and the monster checks aren't paused. */
   alarmOn: boolean
-  /** Some bell is on but the creature checks are paused (see `data/notifications`). */
+  /** Some bell is on but the monster checks are paused (see `data/notifications`). */
   paused: boolean
   /** Alarms are on but the browser blocks their sound until the page gets a click. */
   locked: boolean
@@ -103,7 +103,7 @@ export type CreatureCheckerState = {
   allAlarmsOff: () => void
 }
 
-const CreatureCheckerContext = createContext<CreatureCheckerState | null>(null)
+const MonsterCheckerContext = createContext<MonsterCheckerState | null>(null)
 
 /** Ticks every `stepMs`, and on return to the tab. */
 function useNow(stepMs = 1000) {
@@ -120,7 +120,7 @@ function useNow(stepMs = 1000) {
   return now
 }
 
-export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
+export function MonsterCheckerProvider({ children }: { children: ReactNode }) {
   const [prefs, setPrefs] = useState<CheckerPrefs>(loadPrefs)
   const update = useCallback((patch: Partial<CheckerPrefs>) => {
     setPrefs((p) => {
@@ -167,7 +167,7 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
   const plan = schedule(boot, now, { events })
   const alarms = useMemo(() => new Set(prefs.alarms), [prefs.alarms])
 
-  // ---- alarm: on while any listed creature has its bell on ----
+  // ---- alarm: on while any listed monster has its bell on ----
   const scheduler = useRef<AlarmScheduler | null>(null)
   scheduler.current ??= new AlarmScheduler()
   const alarmCount = plan.checks.filter((c) => alarms.has(c.check.id)).length
@@ -179,7 +179,7 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
 
   const locked = useAudioLocked(alarmOn)
 
-  // Alarm instants for the next hours, for every creature with sound on.
+  // Alarm instants for the next hours, for every monster with sound on.
   const alarmKey = `${formatBootTime(boot)}|${bewitched}|${prefs.alarms.join(',')}|${settings.sound}|${settings.volume}|${settings.repeats}|${lead}`
   useEffect(() => {
     const alarmTimes = () => {
@@ -204,7 +204,7 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
   }
   const allAlarmsOff = () => update({ alarms: [] })
 
-  const value: CreatureCheckerState = {
+  const value: MonsterCheckerState = {
     prefs,
     update,
     now,
@@ -232,12 +232,12 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
     toggleAlarm,
     allAlarmsOff,
   }
-  return <CreatureCheckerContext.Provider value={value}>{children}</CreatureCheckerContext.Provider>
+  return <MonsterCheckerContext.Provider value={value}>{children}</MonsterCheckerContext.Provider>
 }
 
-/** The creature checker's settings and alarms (see `CreatureCheckerProvider`). */
-export function useCreatureChecker(): CreatureCheckerState {
-  const v = useContext(CreatureCheckerContext)
-  if (!v) throw new Error('useCreatureChecker outside CreatureCheckerProvider')
+/** The monster checker's settings and alarms (see `MonsterCheckerProvider`). */
+export function useMonsterChecker(): MonsterCheckerState {
+  const v = useContext(MonsterCheckerContext)
+  if (!v) throw new Error('useMonsterChecker outside MonsterCheckerProvider')
   return v
 }

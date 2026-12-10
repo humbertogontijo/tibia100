@@ -4,7 +4,7 @@
  * and exported as character files (`characterFile.ts`, with game ids).
  */
 import { useSyncExternalStore } from 'react'
-import { isCreatureMetric, METRICS, STEP_MAX, type Catalog, type CreatureMetric, type Metric } from './catalog'
+import { isMonsterMetric, METRICS, STEP_MAX, type Catalog, type MonsterMetric, type Metric } from './catalog'
 import { outfitSides, questChoices, wornSide } from '../lib/questChoices'
 import { coerceLook, type CharacterLook } from '../lib/outfitLook'
 import { fromCharacterFile, isCharacterFile, toCharacterFile, type CharacterFile } from './characterFile'
@@ -83,14 +83,14 @@ export type Character = {
    * Bestiary / bosstiary key → step (see `STEP_MAX`), for keys in those lists. A key without a
    * step (older records, auctions that didn't record steps) has progress at an unknown step.
    */
-  steps?: Partial<Record<CreatureMetric, Record<string, number>>>
+  steps?: Partial<Record<MonsterMetric, Record<string, number>>>
   /**
    * When each owned key was added (epoch ms), per metric. Maintained by `saveCharacter`; keys
    * from before this existed have no stamp (see `addedAt` for the fallback).
    */
   added?: Partial<Record<Metric, Record<string, number>>>
   /** Bestiary / bosstiary key → kill count, when a file said. */
-  kills?: Partial<Record<CreatureMetric, Record<string, number>>>
+  kills?: Partial<Record<MonsterMetric, Record<string, number>>>
   /** Notes, by `metric:key` (quests only so far). */
   notes?: Record<string, string>
   /** Character-file entries we can't place (not in the catalog), by file section; written back as
@@ -352,19 +352,19 @@ export function achievementPoints(c: Character, catalog: Catalog): number {
 }
 
 /** A bestiary / bosstiary key's step, or undefined when unknown. */
-export function stepOf(c: Character, metric: CreatureMetric, key: string): number | undefined {
+export function stepOf(c: Character, metric: MonsterMetric, key: string): number | undefined {
   return c.steps?.[metric]?.[key]
 }
 
 /** Whether the character has the entry complete: outfits with their addons aside, bestiary /
  * bosstiary at the last step; anything else just has to be there. */
 export function hasComplete(c: Character, metric: Metric, key: string): boolean {
-  if (isCreatureMetric(metric)) return c[metric].includes(key) && stepOf(c, metric, key) === STEP_MAX[metric]
+  if (isMonsterMetric(metric)) return c[metric].includes(key) && stepOf(c, metric, key) === STEP_MAX[metric]
   return metric === 'outfit' ? key in c.outfit : c[metric].includes(key)
 }
 
 /** Set (or with null, remove) a bestiary / bosstiary entry at a step. */
-export function setStep(c: Character, metric: CreatureMetric, key: string, step: number | null): Character {
+export function setStep(c: Character, metric: MonsterMetric, key: string, step: number | null): Character {
   const steps = { ...c.steps?.[metric] }
   if (step == null) delete steps[key]
   else steps[key] = Math.max(0, Math.min(STEP_MAX[metric], step))
@@ -373,7 +373,7 @@ export function setStep(c: Character, metric: CreatureMetric, key: string, step:
 
 /** Counted the way the bazaar statistics count (bestiary / bosstiary: completed only). */
 export function ownedCount(c: Character, metric: Metric, catalog?: Catalog): number {
-  if (isCreatureMetric(metric)) {
+  if (isMonsterMetric(metric)) {
     return c[metric].filter((k) => stepOf(c, metric, k) === STEP_MAX[metric] && (!catalog || catalog.index[metric].has(k)))
       .length
   }
@@ -390,26 +390,14 @@ export function toggleKey(list: string[], key: string, on?: boolean): string[] {
   return want ? [...list, key] : list.filter((k) => k !== key)
 }
 
-// ---- backup -------------------------------------------------------------------------------
+// ---- account export --------------------------------------------------------------------
 
-/** Every character as a character file, in one backup. */
-export function exportBackup(catalog: Catalog | null): string {
-  return JSON.stringify({ app: 'Tibia100', version: 3, characters: read().map((c) => toCharacterFile(c, catalog)) }, null, 1)
-}
-
-/** True for a backup made by `exportBackup` (or the version before character files). */
-export function isBackup(v: unknown): boolean {
-  const o = v as { app?: unknown; version?: unknown; characters?: unknown } | null
-  return o?.app === 'Tibia100' && (o.version === 2 || o.version === 3) && Array.isArray(o.characters)
-}
-
-/** Accepts a backup made by `exportBackup`. Merges by id. */
-export function importBackup(parsed: unknown, catalog: Catalog | null): number {
-  if (!isBackup(parsed)) throw new Error('Not a Tibia100 backup')
-  const o = parsed as { version: number; characters: unknown[] }
-  const incoming = coerceList(
-    o.version === 2 ? o.characters : o.characters.filter(isCharacterFile).map((f) => fileToCharacter(f, catalog)),
-  )
+/**
+ * The characters an account export carried (character files, `lib/browserTransfer.ts`), merged
+ * into this browser's by id. Returns how many it carried.
+ */
+export function mergeCharacterFiles(files: unknown[], catalog: Catalog | null): number {
+  const incoming = coerceList(files.filter(isCharacterFile).map((f) => fileToCharacter(f, catalog)))
   const byId = new Map(read().map((c) => [c.id, c]))
   for (const c of incoming) byId.set(c.id, c)
   write([...byId.values()])

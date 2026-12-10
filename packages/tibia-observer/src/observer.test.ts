@@ -133,6 +133,25 @@ describe('worldActivity', () => {
     expect(worldActivity(all, 'Antica', Date.parse('2026-12-04T13:30:00Z'))[1]).toMatchObject({ ended: true })
   })
 
+  it('says when a raid was first announced: its earliest stage', () => {
+    const stage = (announcementDate: string) => ({ raidId: 'r2', announcementDate, startDate: '2026-12-04T12:00:00Z', worldName: 'Antica', areaName: 'Edron', subareaName: null, ruleIds: [] })
+    const raids = (dates: string[]) =>
+      worldActivity({ raidAnnouncements: dates.map(stage) } as unknown as AllNotifications, 'Antica', Date.parse('2026-12-04T11:30:00Z'))
+    expect(raids(['2026-12-04T11:45:00Z', '2026-12-04T11:00:00Z'])[0].announced).toBe('2026-12-04T11:00:00.000Z')
+    expect(raids([''])[0].announced).toBeUndefined()
+  })
+
+  it('says which stage a raid is at, and when its area and subarea showed', () => {
+    const stage = (category: string, announcementDate: string, subareaName: string | null) => ({ raidId: 'r3', category, announcementDate, startDate: '2026-12-04T12:00:00Z', worldName: 'Antica', areaName: 'Edron', subareaName, ruleIds: [] })
+    const area = stage('areaRevealed', '2026-12-04T11:00:00Z', null)
+    const sub = stage('subareaRevealed', '2026-12-04T11:45:00Z', 'Hero Cave')
+    const at = (list: unknown[], iso: string) => worldActivity({ raidAnnouncements: list } as unknown as AllNotifications, 'Antica', Date.parse(iso))[0]!
+    expect(at([area], '2026-12-04T11:10:00Z').stage).toBe('area')
+    expect(at([area, sub], '2026-12-04T11:50:00Z')).toMatchObject({ stage: 'subarea', revealed: { area: '2026-12-04T11:00:00.000Z', subarea: '2026-12-04T11:45:00.000Z' } })
+    expect(at([area, sub], '2026-12-04T12:10:00Z').stage).toBe('started')
+    expect(at([area, sub], '2026-12-04T13:10:00Z').stage).toBe('over')
+  })
+
   it('makes one activity of a raid\'s stages, with its start message', () => {
     const stage = (category: string, subareaName: string | null, raidTypeId = 0, startMessage?: string) => ({
       raidId: 'r1',

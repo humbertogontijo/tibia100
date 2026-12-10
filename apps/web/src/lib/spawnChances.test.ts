@@ -7,7 +7,7 @@ const respawn = { n: 100, window: [6, 6, 7] as [number, number, number], hazard:
 const file: SpawnChancesFile = {
   source: 'test',
   asOf: '2026-12-08',
-  creatures: { dharalion: respawn, 'the-old-whopper': respawn },
+  monsters: { dharalion: respawn, 'the-old-whopper': respawn },
   names: { dharalion: 'Dharalion', 'the-old-whopper': 'The Old Whopper' },
   races: { Dharalion: 'dharalion', 'The Old Whopper': 'the-old-whopper' },
   // Dharalion in the 2026-12-03 file (killed 12-02); the Old Whopper not in a year.

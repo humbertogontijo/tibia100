@@ -1,5 +1,5 @@
 /**
- * Where the highlighted creature spawns, under the Bestiary filter: a floor (each with its spawns,
+ * Where the highlighted monster spawns, under the Bestiary filter: a floor (each with its spawns,
  * in floor order), then the places on that floor, busiest first. A place is a cluster of its own
  * spawn squares (`lib/spawnGroups.ts`), named after the subarea it lies in, else the nearest one
  * ("near …"); underground, subareas are the surface's above, so the name is a guide, not a border.
@@ -19,14 +19,14 @@ const SHOWN = 5
 export function SpawnPlaces({
   spawns,
   areas,
-  creature,
+  monster,
   z,
   onFloor,
   onGo,
 }: {
   spawns: SpawnsFile
   areas: AreasFile
-  creature: string
+  monster: string
   /** The floor shown on the map. */
   z: number
   onFloor: (z: number) => void
@@ -35,7 +35,7 @@ export function SpawnPlaces({
 }) {
   const t = useT()
   const [all, setAll] = useState(false)
-  const squares = spawns.spawns[creature] ?? []
+  const squares = spawns.monsters[monster] ?? []
   const floors = useMemo(() => floorsOf(squares).sort((a, b) => a.z - b.z), [squares])
   const named = useMemo(
     () => areas.subareas.flatMap((s) => (labelOf(s) ? [{ name: s.name, at: labelOf(s)! }] : [])),
@@ -43,8 +43,8 @@ export function SpawnPlaces({
   )
   const places = useMemo(() => {
     if (!floors.some((f) => f.z === z)) return []
-    return [...floorGroups(spawns, areas, z, PLACE, creature)].sort((a, b) => b.spawns - a.spawns)
-  }, [spawns, areas, creature, z, floors])
+    return [...floorGroups(spawns, areas, z, PLACE, monster)].sort((a, b) => b.spawns - a.spawns)
+  }, [spawns, areas, monster, z, floors])
 
   const nameOf = (g: SpawnGroup) => {
     const sub = g.sub ? subareaById(areas, g.sub) : undefined

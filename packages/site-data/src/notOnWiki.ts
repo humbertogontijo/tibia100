@@ -27,7 +27,7 @@ export function addNotOnWiki(cat: Lists): void {
       holders: null,
       permanent: false,
       description:
-        "Upgraded the bounty talisman's against creatures, life leech from creatures and loot bonus effects to at least 25%, and its double bestiary progress effect to at least 50%.",
+        "Upgraded the bounty talisman's against monsters, life leech from monsters and loot bonus effects to at least 25%, and its double bestiary progress effect to at least 50%.",
     })
 }
 

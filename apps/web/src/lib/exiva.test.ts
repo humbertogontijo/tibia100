@@ -7,13 +7,13 @@ test('reads Find Person and Find Fiend results', () => {
   expect(parseExiva('Bob is to the north.')).toEqual({ range: 'near', dir: 'north', level: 'same' })
   expect(parseExiva('Bob is on a lower level to the north-west.')).toEqual({ range: 'near', dir: 'north-west', level: 'lower' })
   expect(parseExiva('Bob is above you.')).toEqual({ range: 'next', dir: null, level: 'higher' })
-  expect(parseExiva('The fiend is far to the east. Be prepared to find a creature of difficulty level “Medium”.')).toEqual({
+  expect(parseExiva('The fiend is far to the east. Be prepared to find a monster of difficulty level “Medium”.')).toEqual({
     range: 'far',
     dir: 'east',
     level: 'any',
     difficulty: 'medium',
   })
-  expect(parseExiva('A fiend is standing next to you. Be prepared to find a creature of difficulty level "unknown".')).toMatchObject({ range: 'next', difficulty: 'unknown' })
+  expect(parseExiva('A fiend is standing next to you. Be prepared to find a monster of difficulty level "unknown".')).toMatchObject({ range: 'next', difficulty: 'unknown' })
   expect(parseExiva('hello there')).toBeNull()
 })
 

@@ -1,5 +1,5 @@
 /**
- * Where creatures spawn (`spawns.json`: the world map's spawns counted per square; see the data
+ * Where monsters spawn (`spawns.json`: the world map's spawns counted per square; see the data
  * pipeline's `site/write.ts`), by bestiary / bosstiary key. Loaded by the map only.
  */
 import { useEffect, useState } from 'react'

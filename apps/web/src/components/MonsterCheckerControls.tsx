@@ -1,11 +1,11 @@
 /**
- * The creature checker's controls, shared by the Tools page and the top bar's alarm menu: the
+ * The monster checker's controls, shared by the Tools page and the top bar's alarm menu: the
  * server boot (world, boot time, Bewitched). They read and write the
- * site-wide settings in `data/creatureChecker`; the alarm's sound is a notification setting
+ * site-wide settings in `data/monsterChecker`; the alarm's sound is a notification setting
  * (`NotificationSettings`).
  */
-import { formatBootTime, lastServerSaveMs, parseBootTime, type ScheduledCheck } from '../lib/creatureChecks'
-import { useCreatureChecker } from '../data/creatureChecker'
+import { formatBootTime, lastServerSaveMs, parseBootTime, type ScheduledCheck } from '../lib/monsterChecks'
+import { useMonsterChecker } from '../data/monsterChecker'
 import { locale, useT } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
 
@@ -31,7 +31,7 @@ export function orderChecks(checks: ScheduledCheck[], alarms: ReadonlySet<string
 
 /** The server boot the checks count from: the world, the boot time, and Bewitched. */
 export function ServerBootSettings() {
-  const c = useCreatureChecker()
+  const c = useMonsterChecker()
   const t = useT()
   const { update, world, worldLocked, myWorlds, allWorlds, saveData, saveLoading, boot, auto, detected, setManualBoot, now, plan } = c
   const { observerBewitched, bewitchedRun, bewitched, autoBewitched } = c

@@ -1,51 +1,18 @@
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { CHARACTER_PATH } from './OpenCharacter'
 import { MapProvider } from './map/MapDialog'
 import { useCharacters } from '../data/characters'
+import { useTheme } from '../data/theme'
 import { useCatalogState } from '../data/CatalogProvider'
 import { CharacterSwitcher } from './CharacterSwitcher'
-import { CreatureAlarmMenu } from './CreatureAlarmMenu'
+import { MonsterAlarmMenu } from './MonsterAlarmMenu'
 import { BrandMark, IconAlert, IconMoon, IconSun } from './icons'
 import { useSyncSiteCharacters } from '../observer/siteSync'
 import { fmt, fmtDate, LANGS, setLang, useLang, useT, type Lang } from '../i18n'
 
-type Theme = 'light' | 'dark'
-
-function systemTheme(): Theme {
-  return window.matchMedia?.('(prefers-color-scheme: light)').matches ? 'light' : 'dark'
-}
-
-function useTheme(): [Theme, () => void] {
-  const [theme, setTheme] = useState<Theme>(() => {
-    try {
-      const t = localStorage.getItem('ttf.theme')
-      if (t === 'light' || t === 'dark') return t
-    } catch {
-      /* storage blocked */
-    }
-    return systemTheme()
-  })
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-  }, [theme])
-  return [
-    theme,
-    () =>
-      setTheme((t) => {
-        const next = t === 'dark' ? 'light' : 'dark'
-        try {
-          localStorage.setItem('ttf.theme', next)
-        } catch {
-          /* storage blocked */
-        }
-        return next
-      }),
-  ]
-}
-
 export function Layout() {
-  const [theme, toggleTheme] = useTheme()
+  const [theme, setTheme] = useTheme()
   const t = useT()
   const { catalog, error } = useCatalogState()
   const characters = useCharacters()
@@ -74,12 +41,12 @@ export function Layout() {
             <NavItem to="/tools">{t('nav.tools')}</NavItem>
           </nav>
           <div className="topbar-actions">
-            <CreatureAlarmMenu />
+            <MonsterAlarmMenu />
             <LanguagePicker />
             <button
               type="button"
               className="btn btn-ghost btn-icon btn-sm"
-              onClick={toggleTheme}
+              onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
               aria-label={theme === 'dark' ? t('layout.toLight') : t('layout.toDark')}
               title={theme === 'dark' ? t('layout.light') : t('layout.dark')}
             >

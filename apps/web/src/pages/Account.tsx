@@ -1,13 +1,16 @@
 /**
  * The visitor's "account": everything that is theirs on Tibia100, kept in this browser. Their
- * saved characters, their notifications (each kind with its own sound; raids per character), and Tibia
- * Observer, which watches those characters' worlds. (Characters on the
+ * saved characters, their preferences (every setting they can tweak elsewhere, in one place), their
+ * notifications (each kind with its own sound; raids per character), and Tibia Observer, which
+ * watches those characters' worlds. All of it moves to another browser in one encrypted account
+ * export; a single character has its own export. (Characters on the
  * Tibia account that aren't on Tibia100 yet are offered on the add page.)
  */
 import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
+import { AccountPreferences } from '../components/AccountPreferences'
 import { CharacterCard } from '../components/CharacterBits'
-import { CreatureNotifications, RaidNotifications } from '../components/NotificationSettings'
+import { MonsterNotifications, RaidNotifications } from '../components/NotificationSettings'
 import { ReceiveBrowserDialog, SendBrowserDialog } from '../components/BrowserTransfer'
 import { ExportCharacterDialog, ImportCharacterDialog } from '../components/CharacterTransfer'
 import { IconDownload, IconExport, IconPlus } from '../components/icons'
@@ -75,6 +78,16 @@ export function AccountPage() {
         )}
       </section>
 
+      <section id="preferences" className="home-section stack gap-12" aria-labelledby="account-preferences">
+        <div>
+          <h2 id="account-preferences" className="section-title">
+            {t('prefs.title')}
+          </h2>
+          <p className="muted mt-4">{t('prefs.sub')}</p>
+        </div>
+        <AccountPreferences />
+      </section>
+
       <section id="notifications" className="home-section stack gap-12" aria-labelledby="account-notifications">
         <div>
           <h2 id="account-notifications" className="section-title">
@@ -83,7 +96,7 @@ export function AccountPage() {
           <p className="muted mt-4">{t('notif.sub')}</p>
         </div>
         <div className="checker-controls">
-          <CreatureNotifications />
+          <MonsterNotifications />
           <RaidNotifications />
         </div>
       </section>

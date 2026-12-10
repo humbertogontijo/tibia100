@@ -18,6 +18,7 @@ export function testCatalog(fields: Record<string, unknown>): Catalog {
     subquest: [],
     event: [],
     mwc: [],
+    wc: [],
     raid: [],
     updates: [],
   }
