@@ -11,6 +11,7 @@ import { useT, type MessageKey } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { AlarmStatus, shortTimeFmt } from './CreatureCheckerControls'
 import { OfferCount } from './OfferCount'
+import { PauseButton } from './PauseButton'
 
 export const LEAD_OPTIONS = [
   [0, 'tools.lead0'],
@@ -93,7 +94,13 @@ export function CreatureNotifications() {
       </div>
       <SoundFields kind="creature" />
       <p className="field-hint m-0">
-        {!c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}{' '}
+        {c.paused
+          ? t('notif.creaturePaused')
+          : !c.alarmOn
+            ? t('tools.hintOff')
+            : c.locked
+              ? t('tools.hintLocked')
+              : t('tools.hintOn')}{' '}
         <Link to="/tools/creature-checker">{t('alarms.open')}</Link>
       </p>
     </section>
@@ -112,15 +119,20 @@ export function RaidNotifications() {
           <h3 className="section-title">{t('notif.raidTitle')}</h3>
           <span className="tag tag-outline">{t('notif.perChar')}</span>
         </div>
-        <span className={`alarm-status ${n.raidAlarmOn ? 'alarm-live' : 'muted'}`} role="status">
-          {n.raidAlarmOn ? (
-            <>
-              <span className="live-dot" aria-hidden /> {t('notif.raidOnFor', { n: on })}
-            </>
-          ) : (
-            t('tools.off')
-          )}
-        </span>
+        <div className="row gap-8 items-center">
+          <span className={`alarm-status ${n.raidAlarmOn ? 'alarm-live' : 'muted'}`} role="status">
+            {n.raidAlarmOn ? (
+              <>
+                <span className="live-dot" aria-hidden /> {t('notif.raidOnFor', { n: on })}
+              </>
+            ) : n.raidPaused ? (
+              t('notif.paused')
+            ) : (
+              t('tools.off')
+            )}
+          </span>
+          {n.raidWatching && <PauseButton kind="raid" />}
+        </div>
       </div>
       <SoundFields kind="raid" />
       <ObserverHint id="checker-raids">{t('tools.raidLink')}</ObserverHint>

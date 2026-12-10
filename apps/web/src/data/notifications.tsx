@@ -35,6 +35,8 @@ export type NotificationPrefs = {
   creatureLead: number
   /** Raid alarm per character id; one without an entry gets `DEFAULT_RAID_ALARM`. */
   raids: Record<string, RaidAlarmMode>
+  /** Paused per kind: nothing sounds while paused, and raids that come up meanwhile never sound later. */
+  paused: Record<NotificationKind, boolean>
 }
 
 const PREFS_KEY = 'ttf.notifications.v1'
@@ -48,6 +50,7 @@ const DEFAULT_PREFS: NotificationPrefs = {
   },
   creatureLead: 0,
   raids: {},
+  paused: { creature: false, raid: false },
 }
 
 function readJson<T>(key: string): T | null {
@@ -78,6 +81,7 @@ function loadPrefs(): NotificationPrefs {
       raid: { ...DEFAULT_PREFS.sounds.raid, ...saved.sounds?.raid },
     },
     raids: { ...saved.raids },
+    paused: { ...DEFAULT_PREFS.paused, ...saved.paused },
   }
 }
 
@@ -131,11 +135,16 @@ export type NotificationsState = {
   setSound: (kind: NotificationKind, patch: Partial<AlarmSettings>) => void
   setCreatureLead: (seconds: number) => void
   setRaidAlarm: (characterId: string, mode: RaidAlarmMode) => void
+  setPaused: (kind: NotificationKind, paused: boolean) => void
   /** Observer is linked: raids can sound. */
   observerLinked: boolean
   /** Your characters (with a world), each with its raid alarm. */
   raids: CharacterRaids[]
-  /** Some character's raid alarm is on (and Observer is linked). */
+  /** Some character's raid alarm is on (and Observer is linked): raid alarms are set, whether or not paused. */
+  raidWatching: boolean
+  /** The raid alarm is set and paused: no raid sounds until resumed. */
+  raidPaused: boolean
+  /** The raid alarm is set, on and sounding (`raidWatching` and not paused). */
   raidAlarmOn: boolean
   /** The raid alarm is on but the browser blocks sound until the page gets a click. */
   raidLocked: boolean
@@ -172,6 +181,13 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     (characterId: string, mode: RaidAlarmMode) => {
       unlockAudio() // a click: lets the browser start audio
       change((p) => ({ ...p, raids: { ...p.raids, [characterId]: mode } }))
+    },
+    [change],
+  )
+  const setPaused = useCallback(
+    (kind: NotificationKind, paused: boolean) => {
+      if (!paused) unlockAudio() // resuming is a click: lets the browser start audio
+      change((p) => ({ ...p, paused: { ...p.paused, [kind]: paused } }))
     },
     [change],
   )
@@ -212,7 +228,9 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       })
   }, [characters, catalog, live.all, prefs.raids, watchedWorlds, minute])
 
-  const raidAlarmOn = live.linked && raids.some((r) => r.mode !== 'off')
+  const raidWatching = live.linked && raids.some((r) => r.mode !== 'off')
+  const raidPaused = raidWatching && prefs.paused.raid
+  const raidAlarmOn = raidWatching && !prefs.paused.raid
   // Nothing to queue ahead (Observer tells us as it happens); running keeps audio alive in a
   // background tab so the sound below can play.
   const keepAlive = useRef<AlarmScheduler | null>(null)
@@ -227,26 +245,32 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   const raidLocked = useAudioLocked(raidAlarmOn)
   const raidSound = useRef(prefs.sounds.raid)
   raidSound.current = prefs.sounds.raid
-  const due = raidAlarmOn ? qualifyingRaids(raids) : []
+  const raidPausedNow = useRef(prefs.paused.raid)
+  raidPausedNow.current = prefs.paused.raid
+  // Raids are claimed even while paused, so a resumed alarm doesn't sound what came up meanwhile.
+  const due = raidWatching ? qualifyingRaids(raids) : []
   const dueKey = due.join(',')
   useEffect(() => {
     // Only a tab that can play claims a raid; a blocked one leaves it to another tab, or claims
     // it once it gets a click (late beats never).
-    if (!due.length || raidLocked || audioLocked()) return
+    if (!due.length || (!prefs.paused.raid && (raidLocked || audioLocked()))) return
     // Not cancelled when `due` changes meanwhile: the claim already marked these seen.
     void claimRaids(due, Date.now()).then((fresh) => {
-      if (fresh.length) previewAlarm(raidSound.current)
+      if (fresh.length && !raidPausedNow.current) previewAlarm(raidSound.current)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dueKey, raidLocked])
+  }, [dueKey, raidLocked, prefs.paused.raid])
 
   const value: NotificationsState = {
     prefs,
     setSound,
     setCreatureLead,
     setRaidAlarm,
+    setPaused,
     observerLinked: live.linked,
     raids,
+    raidWatching,
+    raidPaused,
     raidAlarmOn,
     raidLocked,
   }

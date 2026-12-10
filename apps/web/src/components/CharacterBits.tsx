@@ -113,9 +113,10 @@ export function CharacterSummary({ catalog, character }: { catalog: Catalog | nu
 
 export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
   useLang()
+  const openEntry = useOpenEntry()
   const tier = tierOf(item.pct)
-  return (
-    <div className={`rare-tile tier-${tier}`}>
+  const content = (
+    <>
       <Slot tier={tier} size={64}>
         <EntryArt metric={item.metric} entry={item.entry} addons={item.addons} />
       </Slot>
@@ -127,8 +128,20 @@ export function RareTile({ item, sub }: { item: Owned; sub?: string }) {
           {sub ?? METRIC_LABEL[item.metric]} · {item.pct == null ? t('card.noneSeen') : formatPct(item.pct)}
         </div>
       </div>
-    </div>
+    </>
   )
+  if (openEntry) {
+    return (
+      <button
+        type="button"
+        className={`rare-tile tier-${tier}`}
+        onClick={() => openEntry({ metric: item.metric, key: item.entry.key })}
+      >
+        {content}
+      </button>
+    )
+  }
+  return <div className={`rare-tile tier-${tier}`}>{content}</div>
 }
 
 const SHOWCASE_MAX = 3

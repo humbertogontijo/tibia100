@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CharacterCard, CharacterSummary, RareTile } from '../components/CharacterBits'
+import { EntryDetailsProvider } from '../components/EntryDetails'
 import { CharacterLink } from '../components/OpenCharacter'
 import { Radar, type RadarShares } from '../components/Completion'
 import { IconArrowRight, IconPlus, IconSearch } from '../components/icons'
@@ -196,22 +197,24 @@ function Welcome() {
 
       {catalog?.updates.length ? <UpdateDigestList catalog={catalog} /> : null}
 
-      {showcase.length > 0 && (
-        <section className="home-section" aria-labelledby="home-rare">
-          <div className="row between wrap gap-8">
-            <h2 id="home-rare" className="section-title">
-              {t('home.rarest')}
-            </h2>
-            <Link to="/explore" className="row gap-4 small">
-              {t('home.exploreAll')} <IconArrowRight />
-            </Link>
-          </div>
-          <div className="home-rare-grid">
-            {showcase.map((item) => (
-              <RareTile key={`${item.metric}:${item.entry.key}`} item={item} />
-            ))}
-          </div>
-        </section>
+      {catalog && showcase.length > 0 && (
+        <EntryDetailsProvider catalog={catalog} character={lead}>
+          <section className="home-section" aria-labelledby="home-rare">
+            <div className="row between wrap gap-8">
+              <h2 id="home-rare" className="section-title">
+                {t('home.rarest')}
+              </h2>
+              <Link to="/explore" className="row gap-4 small">
+                {t('home.exploreAll')} <IconArrowRight />
+              </Link>
+            </div>
+            <div className="home-rare-grid">
+              {showcase.map((item) => (
+                <RareTile key={`${item.metric}:${item.entry.key}`} item={item} />
+              ))}
+            </div>
+          </section>
+        </EntryDetailsProvider>
       )}
     </div>
   )

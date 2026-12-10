@@ -11,6 +11,7 @@ import { useT } from '../i18n'
 import { useDismiss } from './ui'
 import { IconBell, IconBellOff } from './icons'
 import { AlarmStatus, countdown, orderChecks, timeFmt } from './CreatureCheckerControls'
+import { PauseButton } from './PauseButton'
 
 export function CreatureAlarmMenu() {
   const c = useCreatureChecker()
@@ -80,20 +81,25 @@ export function CreatureAlarmMenu() {
               {t('alarms.empty')}
             </p>
           )}
-          {n.raidAlarmOn && (
-            <p className="small m-0 row gap-8">
-              <span className="live-dot" aria-hidden />
-              {t('alarms.raidOn', { n: raidChars })}
-            </p>
+          {n.raidWatching && (
+            <div className="row gap-8 items-center">
+              <span className="small grow min-0">
+                {n.raidAlarmOn ? (
+                  <>
+                    <span className="live-dot" aria-hidden /> {t('alarms.raidOn', { n: raidChars })}
+                  </>
+                ) : (
+                  t('notif.paused')
+                )}
+              </span>
+              <PauseButton kind="raid" />
+            </div>
           )}
           {locked && (
             <p className="field-hint m-0">
               {t('tools.hintLocked')}
             </p>
           )}
-          <Link to="/tools/creature-checker" className="alarm-open" onClick={() => setOpen(false)}>
-            {t('alarms.open')}
-          </Link>
           <Link to="/account#notifications" className="alarm-open" onClick={() => setOpen(false)}>
             {t('alarms.settings')}
           </Link>

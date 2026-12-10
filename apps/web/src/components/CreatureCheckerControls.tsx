@@ -8,6 +8,7 @@ import { formatBootTime, lastServerSaveMs, parseBootTime, type ScheduledCheck } 
 import { useCreatureChecker } from '../data/creatureChecker'
 import { locale, useT } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
+import { PauseButton } from './PauseButton'
 
 export const timeFmt = {
   format: (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
@@ -29,7 +30,7 @@ export function orderChecks(checks: ScheduledCheck[], alarms: ReadonlySet<string
   return [...checks].sort((a, b) => Number(alarms.has(b.check.id)) - Number(alarms.has(a.check.id)) || a.nextMs - b.nextMs)
 }
 
-/** How many alarms are on, and a button to turn them all off. */
+/** How many alarms are on, a button to turn them all off, and whether they are paused. */
 export function AlarmStatus() {
   const c = useCreatureChecker()
   const t = useT()
@@ -41,14 +42,19 @@ export function AlarmStatus() {
           <>
             <span className="live-dot" aria-hidden /> {t('tools.onFor', { n: c.alarmCount })}
           </>
+        ) : c.paused ? (
+          t('notif.paused')
         ) : (
           t('tools.off')
         )}
       </span>
-      {c.alarmOn && (
-        <button type="button" className="btn btn-sm btn-ghost" onClick={c.allAlarmsOff}>
-          {t('tools.allOff')}
-        </button>
+      {c.alarmCount > 0 && (
+        <>
+          <button type="button" className="btn btn-sm btn-ghost" onClick={c.allAlarmsOff}>
+            {t('tools.allOff')}
+          </button>
+          <PauseButton kind="creature" />
+        </>
       )}
     </div>
   )

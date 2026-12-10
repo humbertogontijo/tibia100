@@ -92,7 +92,10 @@ export type CreatureCheckerState = {
   plan: ReturnType<typeof schedule>
   alarms: Set<string>
   alarmCount: number
+  /** Alarms are on and sounding: some bell is on and the creature checks aren't paused. */
   alarmOn: boolean
+  /** Some bell is on but the creature checks are paused (see `data/notifications`). */
+  paused: boolean
   /** Alarms are on but the browser blocks their sound until the page gets a click. */
   locked: boolean
   settings: AlarmSettings
@@ -168,8 +171,9 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
   const scheduler = useRef<AlarmScheduler | null>(null)
   scheduler.current ??= new AlarmScheduler()
   const alarmCount = plan.checks.filter((c) => alarms.has(c.check.id)).length
-  const alarmOn = alarmCount > 0
   const { prefs: notify } = useNotifications()
+  const paused = alarmCount > 0 && notify.paused.creature
+  const alarmOn = alarmCount > 0 && !notify.paused.creature
   const settings: AlarmSettings = notify.sounds.creature
   const lead = notify.creatureLead
 
@@ -222,6 +226,7 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
     alarms,
     alarmCount,
     alarmOn,
+    paused,
     locked,
     settings,
     toggleAlarm,

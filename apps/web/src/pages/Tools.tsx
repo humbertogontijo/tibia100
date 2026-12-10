@@ -135,7 +135,7 @@ function CreatureChecker() {
             <AlarmStatus />
           </div>
           <p className="field-hint m-0">
-            {!c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}
+            {c.paused ? t('notif.creaturePaused') : !c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}
           </p>
           <p className="field-hint m-0">
             {t('tools.soundMoved')} <Link to="/account#notifications">{t('alarms.settings')}</Link>
