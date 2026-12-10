@@ -16,7 +16,6 @@ import {
   type AnyEntry,
   type Catalog,
   type Metric,
-  type MountEntry,
   type OutfitEntry,
 } from '../data/catalog'
 import type { Character } from '../data/characters'
@@ -24,7 +23,7 @@ import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderS
 import { howToGet } from '../lib/howToGet'
 import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
-import { CreatureArt, MountArt, OutfitArt } from './LookSprite'
+import { EntryArt } from './Slot'
 import { CREATURE_ELEMENTS, useCreatureStats } from '../data/creatures'
 import { creatureCharmPoints, creatureEchoPoints } from '@tibia100/shared/completion'
 import { Dialog, StepBar, TierBadge } from './ui'
@@ -66,7 +65,6 @@ export function EntryDetailsDialog({
   const tier = tierOf(pct)
   const ach = metric === 'achievement' ? (entry as AchievementEntry) : null
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
-  const mount = metric === 'mount' ? (entry as MountEntry) : null
   const odds = oneIn(pct)
   const creature = isCreatureMetric(metric) ? metric : null
   const steps = creature ? (entry as BestiaryEntry).steps : undefined
@@ -81,17 +79,9 @@ export function EntryDetailsDialog({
       subtitle={<span className="capitalize">{METRIC_SINGULAR[metric]}</span>}
     >
       <div className="details-head">
-        {(creature || outfit || mount) && (
-          <div className="details-art">
-            {creature ? (
-              <CreatureArt metric={creature} entry={entry as BestiaryEntry} />
-            ) : outfit ? (
-              <OutfitArt outfit={outfit} addons={completeAddons(outfit)} />
-            ) : (
-              <MountArt mount={mount!} />
-            )}
-          </div>
-        )}
+        <div className="details-art">
+          <EntryArt metric={metric} entry={entry} addons={outfit ? completeAddons(outfit) : undefined} />
+        </div>
         <div className="grow min-0">
           <div className="details-stats">
             <span className={`details-pct tier-${tier}`}>{pct == null ? t('ui.noneSeen') : formatPct(pct)}</span>
@@ -486,11 +476,9 @@ function CreatureFacts({ metric, entry }: { metric: CreatureMetric; entry: AnyEn
   return (
     <section className="details-text creature-facts">
       {facts.length > 0 && (
-        <p className="muted small">
-          {facts.join(' · ')}
-          <CreatureMapLink creature={entry.key} className="linkish map-link-sep" />
-        </p>
+        <p className="muted small">{facts.join(' · ')}</p>
       )}
+      <CreatureMapLink creature={entry.key} />
       {s?.res && (
         <ul className="res-list" aria-label={t('creature.resistances')}>
           {CREATURE_ELEMENTS.filter((el) => s.res![el] != null).map((el) => {

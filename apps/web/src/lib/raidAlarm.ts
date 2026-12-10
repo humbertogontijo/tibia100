@@ -12,7 +12,8 @@ import type { Offer } from './observerLinks'
 export type RaidAlarmMode = 'off' | 'missing' | 'all'
 export const RAID_ALARM_MODES: RaidAlarmMode[] = ['off', 'missing', 'all']
 
-export type RaidRow = { item: WorldActivity; offers: Offer[]; missing: number }
+/** `name`: the TibiaWiki raid it is, once it started (see `raidOf`). */
+export type RaidRow = { item: WorldActivity; offers: Offer[]; missing: number; name?: string }
 
 /** When each raid (Observer's id) first qualified, in ms. */
 export type RaidSeen = Record<string, number>
@@ -21,7 +22,8 @@ export type RaidSeen = Record<string, number>
 const KEEP_MS = 24 * 3600_000
 
 export function raidQualifies(row: RaidRow, mode: RaidAlarmMode): boolean {
-  if (mode === 'off' || row.item.kind !== 'raid' || !row.item.raidId) return false
+  // An ended one is from earlier today (Observer keeps the day's raids): too late to sound.
+  if (mode === 'off' || row.item.kind !== 'raid' || !row.item.raidId || row.item.ended) return false
   return mode === 'all' || row.missing > 0
 }
 

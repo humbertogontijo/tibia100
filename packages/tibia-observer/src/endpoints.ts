@@ -215,7 +215,7 @@ export const OBSERVER_ENDPOINTS = {
     auth: true,
     body: 'RaidTypeIds',
     response: 'RaidTypeInformation[]',
-    note: 'POST with JSON body { ids: string[] }, not GET.',
+    note: 'POST with JSON body { ids: number[] } (strings are refused), not GET.',
   },
   settingsStoreUserSettings: {
     method: 'POST',

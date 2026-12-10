@@ -23,7 +23,7 @@ import {
 } from '../lib/creatureChecks'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
 import { worldActivity } from '@tibia100/tibia-observer'
-import { activityOffers } from '../lib/observerLinks'
+import { activityOffers, raidOf } from '../lib/observerLinks'
 import { markSeen, type RaidAlarmMode, type RaidRow, type RaidSeen } from '../lib/raidAlarm'
 
 export type CheckerPrefs = {
@@ -246,10 +246,10 @@ export function CreatureCheckerProvider({ children }: { children: ReactNode }) {
   const raids = useMemo<RaidRow[]>(() => {
     if (!catalog || !world) return []
     return worldActivity(live.all, world, now)
-      .filter((item) => item.kind === 'raid')
+      .filter((item) => item.kind === 'raid' && !item.ended)
       .map((item) => {
         const offers = activityOffers(catalog, item, raidCharacter ?? undefined)
-        return { item, offers, missing: offers.filter((o) => !o.owned).length }
+        return { item, offers, missing: offers.filter((o) => !o.owned).length, name: raidOf(catalog, item)?.name }
       })
     // `now` only matters for "announced" vs "started"; re-run with each poll and minute.
     // eslint-disable-next-line react-hooks/exhaustive-deps

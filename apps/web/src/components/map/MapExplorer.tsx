@@ -30,10 +30,14 @@ import { CreatureArt } from '../LookSprite'
 import { SearchCombo, type ComboOption } from '../SearchCombo'
 import { useCatalogState } from '../../data/CatalogProvider'
 import { useActiveCharacter } from '../../data/characters'
-import { anchorOf, areaNameOf, findPlace, forEachRun, gridOf, isPlace, labelOf, subareaAt, subareaById, useAreas } from '../../data/areas'
+import { anchorOf, areaNameOf, boundsOf, findPlace, forEachRun, gridOf, isPlace, labelOf, subareaAt, subareaById, useAreas, type MapSubarea } from '../../data/areas'
 import { useMapNpcs } from '../../data/mapNpcs'
 import { busiestSquare, floorsOf, useSpawns, type SpawnSquare } from '../../data/spawns'
 import { floorGroups, groupLevel, type SpawnGroup } from '../../lib/spawnGroups'
+import { worldActivity } from '@tibia100/tibia-observer'
+import { useObserverLive } from '../../observer/useObserver'
+import { raidLabel } from '../../lib/observerLinks'
+import { assetUrl } from '../../lib/paths'
 import { useT } from '../../i18n'
 
 const TILES = 'https://tibiamaps.github.io/tibia-map-data'
@@ -41,7 +45,8 @@ const TILES = 'https://tibiamaps.github.io/tibia-map-data'
 const BOUNDS = { xMin: 31744, yMin: 30976, width: 2560, height: 2048 }
 export { GROUND } from './floors'
 const MIN_SCALE = 0.2
-const MAX_SCALE = 8
+/** The closest zoom: a tile is 16 px (half a game tile), so even a small subarea can fill the map. */
+const MAX_SCALE = 16
 const THAIS = { x: 32369, y: 32241 }
 /** Below this scale the map names areas; at or above it, subareas. */
 const SUBAREA_LABELS_AT = 1
@@ -55,6 +60,8 @@ const MAX_SPOTS = 500
 const MARK_CHUNK = 64
 /** The scale the map zooms to when centering on a search result. */
 const FOCUS_SCALE = 2
+/** Fitting a subarea to the map: the share of the view's width or height (whichever is tighter) it fills. */
+const FIT_MARGIN = 0.8
 /** A press that moves less than this (px) is a click. */
 const CLICK_SLOP = 5
 const floorName = (z: number) => String(z).padStart(2, '0')
@@ -72,8 +79,10 @@ export const NO_MAP_STATE: MapState = { c: '', z: null, a: 0, n: '', p: '', tab:
 type View = { x: number; y: number; s: number }
 /** The tiles in view and the scale, reported once the map stops moving. */
 type Viewport = { x0: number; y0: number; x1: number; y1: number; s: number }
-/** A request to center the map; `n` makes each request new. */
-type Focus = { x: number; y: number; s: number; n: number }
+/** A request to center the map; `n` makes each request new. With `fit` (tiles), the scale is the one
+ * that fits that much of the map in view (it fills {@link FIT_MARGIN} of it, up to the closest zoom)
+ * instead of `s`: only the map knows its size. */
+type Focus = { x: number; y: number; s: number; n: number; fit?: { w: number; h: number } }
 const EMPTY: SpawnSquare[] = []
 
 
@@ -133,6 +142,14 @@ export function MapExplorer({
   const selected = onSurface ? subarea : null
   const subQuery = typedSub?.for === state.a ? typedSub.text : (subarea?.name ?? '')
 
+  /** Centers on a subarea, zoomed so all of it fits the map (see `Focus`). Falls back to its name's spot. */
+  const fitSubarea = (s: MapSubarea) => {
+    const b = boundsOf(s)
+    if (b) return setFocus({ x: (b.x0 + b.x1 + 1) / 2, y: (b.y0 + b.y1 + 1) / 2, s: 1, fit: { w: b.x1 - b.x0 + 1, h: b.y1 - b.y0 + 1 }, n: ++focusN.current })
+    const at = labelOf(s)
+    if (at) centerOn(at[0], at[1], Math.max(viewport?.s ?? 1, 1.5))
+  }
+
   /** Centers on where `k` spawns most on floor `fz`. */
   const focusCreature = (k: string, fz: number) => {
     const spot = spawns?.spawns[k] && busiestSquare(spawns.spawns[k]!, fz, cell)
@@ -170,10 +187,9 @@ export function MapExplorer({
     const place = state.p ? findPlace(areas, state.p) : null
     if (place) {
       update({ p: '', a: place.subarea?.id ?? 0, z: GROUND })
-      return centerOn(place.at[0], place.at[1], place.subarea ? 1.5 : 1)
+      return place.subarea ? fitSubarea(place.subarea) : centerOn(place.at[0], place.at[1], 1)
     }
-    const label = subarea && labelOf(subarea)
-    if (label) centerOn(label[0], label[1], 1.5)
+    if (subarea) fitSubarea(subarea)
     else centerOn(THAIS.x, THAIS.y, 1)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [spawns, areas, npcs])
@@ -197,12 +213,11 @@ export function MapExplorer({
     focusCreature(k, on[0].z)
   }
 
-  /** Selects a subarea, going up to the surface when below it, and centers on it. */
+  /** Selects a subarea, going up to the surface when below it, and fits the map to it. */
   const pickSubarea = (id: number) => {
     update({ a: id, ...(onSurface ? {} : { z: GROUND }) })
     const s = areas && subareaById(areas, id)
-    const label = s && labelOf(s)
-    if (label) centerOn(label[0], label[1], Math.max(viewport?.s ?? 1, 1.5))
+    if (s) fitSubarea(s)
   }
 
   const typeSubarea = (name: string) => {
@@ -493,7 +508,10 @@ function MapView({
     if (!focus) return
     const r = box.current?.getBoundingClientRect()
     if (!r) return
-    setView({ s: focus.s, x: r.width / 2 - (focus.x - BOUNDS.xMin) * focus.s, y: r.height / 2 - (focus.y - BOUNDS.yMin) * focus.s })
+    const s = focus.fit
+      ? Math.min(MAX_SCALE, Math.max(MIN_SCALE, Math.min(r.width / focus.fit.w, r.height / focus.fit.h) * FIT_MARGIN))
+      : focus.s
+    setView({ s, x: r.width / 2 - (focus.x - BOUNDS.xMin) * s, y: r.height / 2 - (focus.y - BOUNDS.yMin) * s })
   }, [focus])
 
   // Report what is in view once the map settles.
@@ -699,6 +717,8 @@ function MapView({
               open={card?.kind === 'npc' ? card.index : null}
             />
           )}
+          {/* Last, so a raid's marker shows over the creatures and NPCs where it is. */}
+          {file && <RaidMarks {...near} world={world} />}
         </div>
       </div>
       {/* The card has buttons, so it sits outside the hidden marker layer, moving with it. */}
@@ -787,6 +807,40 @@ const Labels = memo(function Labels({ big, selected, ...n }: Near & { big: boole
             {l.name}
           </span>
         ) : null,
+      )}
+    </>
+  )
+})
+
+const RAID_ICON = assetUrl('images/icon-raid.png')
+
+/**
+ * The game's raid marker (its Cyclopedia map pins the client's `icon-raid.png`, unscaled, where the
+ * server says a raid is) on each place a raid is on now on `world`, as Observer reports them: its
+ * subarea once revealed, else its area; on every floor, like the names. Hovering names the raid.
+ */
+const RaidMarks = memo(function RaidMarks({ world, ...n }: Near & { world: string }) {
+  const t = useT()
+  const areas = useAreas()
+  const { catalog } = useCatalogState()
+  const { all } = useObserverLive()
+  const marks = useMemo(() => {
+    if (!areas || !world) return []
+    const seen = new Set<string>()
+    return worldActivity(all, world).flatMap((r) => {
+      if (r.kind !== 'raid' || r.ended || r.startsAt || !r.area) return []
+      const place = findPlace(areas, [r.area, r.subarea].filter(Boolean).join(' · '))
+      const id = place && `${place.at[0]},${place.at[1]}`
+      if (!place || !id || seen.has(id)) return []
+      seen.add(id)
+      const name = catalog ? raidLabel(catalog, r) : r.detail || r.title
+      return [{ id, at: place.at, title: `${t('world.raidOnNow')}: ${name}` }]
+    })
+  }, [areas, world, all, catalog, t])
+  return (
+    <>
+      {marks.map((m) =>
+        inNear(n, m.at[0], m.at[1]) ? <img key={m.id} className="map-raid" src={RAID_ICON} alt="" title={m.title} draggable={false} style={spot(n, m.at[0], m.at[1])} /> : null,
       )}
     </>
   )

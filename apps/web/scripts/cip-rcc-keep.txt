@@ -4,3 +4,19 @@
 # Animus Mastery and Echo Warden badges (CategoryPanel)
 images/indicator_soulcore.png
 images/indicator_charmpoints.png
+
+# Category icons (CategoryIcon); the mount and quest ones are cut out by the script (DERIVED)
+images/icon-character-achievement.png
+images/icon-character-outfitsmounts.png
+images/icon-character-titles.png
+images/skin/classic/icon-bestiarytracker-widget.png
+images/icon-bosstiary-nemesis.png
+
+# The Cyclopedia map's active-raid marker (MapExplorer)
+images/icon-raid.png
+
+# Entries' art (Slot's EntryArt), as the client's info banners (InfoBannerIcon.qml)
+images/tutorial/icon-infobanner-achievements.png
+images/tutorial/icon-infobanner-quests.png
+images/tutorial/icon-infobanner-title.png
+images/tutorial/icon-infobanner-unlock.png

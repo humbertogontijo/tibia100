@@ -6,15 +6,17 @@
  * Observer is linked; until then, a hint to link it.
  */
 import { useMemo, useState, type ReactNode } from 'react'
+import type { RaidEntry } from '@tibia100/shared/siteData'
 import { Link } from 'react-router-dom'
-import { worldActivity, type WorldActivity } from '@tibia100/tibia-observer'
-import { METRIC_SINGULAR, type AnyEntry, type Catalog, type Metric, type MountEntry, type OutfitEntry } from '../data/catalog'
+import { RAID_SUBAREA_LEAD_MS, worldActivity, type WorldActivity } from '@tibia100/tibia-observer'
+import { METRIC_SINGULAR, type AnyEntry, type Catalog, type OutfitEntry } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { activityOffers, type Offer, type RelatedEntry } from '../lib/observerLinks'
+import { activityOffers, possibleRaids, raidOf, type Offer, type RelatedEntry } from '../lib/observerLinks'
 import { completeAddons } from '../lib/insights'
 import { useOpenEntry } from '../components/EntryDetails'
-import { CreatureArt, MountArt, OutfitArt } from '../components/LookSprite'
-import { IconCheck, IconChevronDown, IconCrown, IconMount, IconScroll, IconShirt, IconSkull, IconTrophy } from '../components/icons'
+import { EntryArt } from '../components/Slot'
+import { IconCheck, IconChevronDown } from '../components/icons'
+import { OfferCount } from '../components/OfferCount'
 import { ObserverHint, OBSERVER_PATH } from './ObserverPromo'
 import { MapLink, PlaceMapLink } from '../components/map/MapDialog'
 import { useObserverLive } from './useObserver'
@@ -25,17 +27,13 @@ const KINDS: [WorldActivity['kind'], MessageKey][] = [
   ['miniWorldChange', 'world.mwc'],
   ['event', 'world.events'],
 ]
-const METRIC_ICON: Record<Metric, () => ReactNode> = {
-  achievement: IconTrophy,
-  bestiary: IconSkull,
-  bosstiary: IconCrown,
-  quest: IconScroll,
-  outfit: IconShirt,
-  mount: IconMount,
-}
 const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 
-type Row = { item: WorldActivity; offers: Offer[]; missing: number }
+/**
+ * `name`: the TibiaWiki raid a started raid is. A raid without one is a guess: its offers are what
+ * any of the `possible` raids (TibiaWiki's, for its subarea or area) could bring.
+ */
+type Row = { item: WorldActivity; offers: Offer[]; missing: number; name?: string; guess?: boolean; possible?: RaidEntry[] }
 
 export function WorldNow({
   catalog,
@@ -57,19 +55,26 @@ export function WorldNow({
   const [shown, setShown] = useState<string | null>(null)
   const t = useT()
   const world = character.world.trim()
-  const rows = useMemo<Row[]>(
+  const everything = useMemo<Row[]>(
     () =>
       worldActivity(all, world)
         .filter((item) => !kinds || kinds.includes(item.kind))
         .map((item) => {
           const offers = activityOffers(catalog, item, character)
-          return { item, offers, missing: offers.filter((o) => !o.owned).length }
+          const row: Row = { item, offers, missing: offers.filter((o) => !o.owned).length }
+          if (item.kind !== 'raid') return row
+          const name = raidOf(catalog, item)?.name
+          if (name) return { ...row, name }
+          return { ...row, guess: true, possible: possibleRaids(catalog, item) }
         })
         // Chances first, then the rest as they came.
         .sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [all, world, catalog, character, kinds?.join()],
   )
+  // Observer keeps the day's raids; the ones long started go below, as earlier today.
+  const rows = everything.filter((r) => !r.item.ended)
+  const earlier = everything.filter((r) => r.item.ended).sort((a, b) => (b.item.start ?? '').localeCompare(a.item.start ?? ''))
   if (!world) return null
   if (!linked) {
     return (
@@ -79,8 +84,23 @@ export function WorldNow({
     )
   }
   const unwatched = state?.watch.skipped.mwc.some((w) => w.toLowerCase() === world.toLowerCase())
-  if (!rows.length && !unwatched && !empty) return null
+  if (!rows.length && !earlier.length && !unwatched && !empty) return null
   const groups = KINDS.filter(([kind]) => !kinds || kinds.includes(kind))
+  const toggle = (key: string) => setShown((k) => (k === key ? null : key))
+  const section = (key: string, label: string | null, list: Row[], cls?: string) => {
+    const open = list.find((r) => r.item.key === shown)
+    return (
+      <div key={key} className={cls ? `world-now-group ${cls}` : 'world-now-group'}>
+        {label && <div className="world-now-kind">{label}</div>}
+        <div className="world-now-tiles">
+          {list.map((r) => (
+            <Tile key={r.item.key} row={r} open={r === open} onToggle={() => toggle(r.item.key)} />
+          ))}
+        </div>
+        {open && <Panel catalog={catalog} row={open} name={character.name} />}
+      </div>
+    )
+  }
 
   return (
     <section className={rows.length ? 'card world-now' : 'card world-now idle'} aria-label={title ?? t('world.nowOn', { world })}>
@@ -93,51 +113,34 @@ export function WorldNow({
         </Link>
       </div>
       {!rows.length && empty && <div className="world-now-empty">{empty}</div>}
-      {groups.map(([kind, label]) => {
+      {groups.flatMap(([kind, label]) => {
         const group = rows.filter((r) => r.item.kind === kind)
-        if (!group.length) return null
-        const open = group.find((r) => r.item.key === shown)
-        return (
-          <div key={kind} className="world-now-group">
-            {groups.length > 1 && <div className="world-now-kind">{t(label)}</div>}
-            <div className="world-now-tiles">
-              {group.map((r) => (
-                <Tile key={r.item.key} row={r} open={r === open} onToggle={() => setShown((k) => (k === r.item.key ? null : r.item.key))} />
-              ))}
-            </div>
-            {open && <Panel catalog={catalog} row={open} name={character.name} />}
-          </div>
-        )
+        if (kind !== 'raid') return group.length ? [section(kind, groups.length > 1 ? t(label) : null, group)] : []
+        // Raids by when: coming up (soonest first), on now and earlier today (latest first).
+        const byStart = (a: Row, b: Row) => (a.item.start ?? '').localeCompare(b.item.start ?? '')
+        const parts: [string, MessageKey, Row[], string?][] = [
+          ['raid-next', 'world.raidsNext', group.filter((r) => r.item.startsAt).sort(byStart)],
+          ['raid-now', 'world.raidsNow', group.filter((r) => !r.item.startsAt).sort((a, b) => byStart(b, a))],
+          ['raid-earlier', 'world.earlier', earlier, 'world-now-earlier'],
+        ]
+        return parts
+          .filter(([, , list]) => list.length)
+          .map(([key, sub, list, cls]) => section(key, groups.length > 1 ? `${t(label)} · ${t(sub)}` : t(sub), list, cls))
       })}
       {unwatched && <p className="world-now-note muted">{t('world.unwatched', { world })}</p>}
     </section>
   )
 }
 
-function Tile({ row: { item, offers, missing }, open, onToggle }: { row: Row; open: boolean; onToggle: () => void }) {
-  const t = useT()
-  const metrics = [...new Set(offers.filter((o) => !o.owned).map((o) => o.metric))]
-  const label = item.kind === 'raid' ? item.detail || item.title : item.title
+function Tile({ row: { item, offers, missing, name, guess }, open, onToggle }: { row: Row; open: boolean; onToggle: () => void }) {
+  const label = item.kind === 'raid' ? name || item.detail || item.title : item.title
+  // Every raid shows its start time; the group it's in says whether that's ahead or behind.
+  const at = item.kind === 'raid' ? item.start || null : null
   return (
-    <button type="button" className={missing ? 'world-now-tile has' : 'world-now-tile'} aria-expanded={open} onClick={onToggle}>
+    <button type="button" className={`world-now-tile${missing ? ' has' : ''}${guess ? ' guess' : ''}`} aria-expanded={open} onClick={onToggle}>
       <span className="world-now-tile-title">{label}</span>
-      {item.startsAt && <span className="world-now-time">{time(item.startsAt)}</span>}
-      {missing > 0 ? (
-        <span className="world-now-gain" title={offers.filter((o) => !o.owned).map((o) => o.name).join(', ')}>
-          {metrics.slice(0, 3).map((m) => {
-            const Icon = METRIC_ICON[m]
-            return <Icon key={m} />
-          })}
-          <b>+{missing}</b>
-          {offers.length > missing && <span className="world-now-of">/{offers.length}</span>}
-        </span>
-      ) : offers.length > 0 ? (
-        <span className="world-now-gain all">
-          <IconCheck /> {t('world.allHave', { n: offers.length })}
-        </span>
-      ) : (
-        <span className="world-now-gain none">{t('world.nothingListed')}</span>
-      )}
+      {at && <span className="world-now-time">{time(at)}</span>}
+      <OfferCount offers={offers} guess={guess} />
       <span className="world-now-chev" aria-hidden>
         <IconChevronDown />
       </span>
@@ -145,14 +148,20 @@ function Tile({ row: { item, offers, missing }, open, onToggle }: { row: Row; op
   )
 }
 
-function Panel({ catalog, row: { item, offers }, name }: { catalog: Catalog; row: Row; name: string }) {
+function Panel({ catalog, row: { item, offers, name: raidName, guess, possible }, name }: { catalog: Catalog; row: Row; name: string }) {
   const t = useT()
-  const about = [item.kind === 'raid' ? item.title : item.detail, item.startsAt && t('world.starts', { time: time(item.startsAt) })]
+  const started = item.kind === 'raid' && !item.startsAt && item.start ? t('world.startedAt', { time: time(item.start) }) : null
+  const about = [
+    item.kind === 'raid' ? (raidName ? item.detail : item.title) : item.detail,
+    item.startsAt ? t('world.starts', { time: time(item.startsAt) }) : started,
+  ]
     .filter(Boolean)
     .join(' · ')
   return (
     <div className="world-now-panel">
       {about && <p className="world-now-about">{about}</p>}
+      {item.kind === 'raid' && item.message && <p className="world-now-about world-now-quote">“{item.message}”</p>}
+      {guess && <RaidUnknown item={item} />}
       {item.kind === 'raid' && item.detail && (
         <p className="world-now-about">
           <PlaceMapLink place={item.detail}>{t('map.raidOnMap')}</PlaceMapLink>
@@ -160,11 +169,13 @@ function Panel({ catalog, row: { item, offers }, name }: { catalog: Catalog; row
       )}
       {item.kind === 'miniWorldChange' && /oriental|yasir/i.test(item.text) && (
         <p className="world-now-about">
-          <MapLink to={{ n: 'Yasir' }} className="linkish small" />
+          <MapLink to={{ n: 'Yasir' }} />
         </p>
       )}
-      {offers.length ? (
-        <OfferGrid catalog={catalog} offers={offers} name={name} />
+      {guess && possible?.length ? (
+        <PossibleRaids catalog={catalog} raids={possible} offers={offers} name={name} />
+      ) : offers.length ? (
+        <OfferGrid catalog={catalog} offers={offers} name={name} label={guess ? t('world.couldBring', { n: offers.length }) : undefined} />
       ) : (
         <p className="world-now-about muted">{t('world.nothingListedLong')}</p>
       )}
@@ -172,15 +183,70 @@ function Panel({ catalog, row: { item, offers }, name }: { catalog: Catalog; row
   )
 }
 
+/** A raid not known yet: says so, and (until it's revealed) when the subarea should be. */
+function RaidUnknown({ item }: { item: WorldActivity }) {
+  const t = useT()
+  const start = item.start ? Date.parse(item.start) : NaN
+  const sub = !!item.startsAt && !item.subarea && Number.isFinite(start) ? time(new Date(start - RAID_SUBAREA_LEAD_MS).toISOString()) : null
+  return (
+    <p className="world-now-unknown">
+      <b>{t('world.raidUnknown')}</b>
+      {sub && <span className="muted"> · {t('world.raidUnknownWhen', { sub })}</span>}
+    </p>
+  )
+}
+
+/**
+ * Each raid a raid not yet known could be, one line each (the ones with most missing first);
+ * selecting one opens what it would bring.
+ */
+function PossibleRaids({ catalog, raids, offers, name }: { catalog: Catalog; raids: RaidEntry[]; offers: Offer[]; name: string }) {
+  const t = useT()
+  const [open, setOpen] = useState<string | null>(null)
+  const groups = raids
+    .map((r) => {
+      const keys = new Set([...(r.bosstiary ?? []).map((k) => `bosstiary:${k}`), ...(r.bestiary ?? []).map((k) => `bestiary:${k}`)])
+      const own = offers.filter((o) => keys.has(`${o.metric}:${o.key}`))
+      return { raid: r, offers: own, missing: own.filter((o) => !o.owned).length }
+    })
+    .filter((g) => g.offers.length)
+    .sort((a, b) => b.missing - a.missing)
+  return (
+    <div className="world-now-possible">
+      <div className="world-now-kind">{t('world.possibleRaids', { n: groups.length })}</div>
+      {groups.map((g) => {
+        const shown = open === g.raid.key
+        return (
+          <div key={g.raid.key} className="world-now-possible-raid">
+            <button
+              type="button"
+              className={`world-now-tile${g.missing ? ' has' : ''}`}
+              aria-expanded={shown}
+              onClick={() => setOpen((k) => (k === g.raid.key ? null : g.raid.key))}
+            >
+              <span className="world-now-tile-title">{g.raid.name}</span>
+              <OfferCount offers={g.offers} />
+              <span className="world-now-chev" aria-hidden>
+                <IconChevronDown />
+              </span>
+            </button>
+            {shown && <OfferGrid catalog={catalog} offers={g.offers} name={name} />}
+          </div>
+        )
+      })}
+    </div>
+  )
+}
+
 /** What something offers as thumbnails: the missing ones first, the ones `name` has marked done. */
-export function OfferGrid({ catalog, offers, name }: { catalog: Catalog; offers: Offer[]; name: string }) {
+export function OfferGrid({ catalog, offers, name, label }: { catalog: Catalog; offers: Offer[]; name: string; label?: string }) {
   const t = useT()
   const openEntry = useOpenEntry()
   const missing = offers.filter((o) => !o.owned).length
   return (
     <>
       <div className="world-now-panel-label">
-        {t('world.offers', { n: offers.length })}
+        {label ?? t('world.offers', { n: offers.length })}
         <span className="world-now-legend">
           <span className="missing">{t('world.missingN', { n: missing, name })}</span>
           <span className="owned">{t('world.ownedN', { n: offers.length - missing })}</span>
@@ -213,14 +279,8 @@ export function OfferGrid({ catalog, offers, name }: { catalog: Catalog; offers:
   )
 }
 
-function Thumb({ catalog, entry: { metric, key } }: { catalog: Catalog; entry: RelatedEntry }) {
+function Thumb({ catalog, entry: { metric, key, name } }: { catalog: Catalog; entry: RelatedEntry }) {
   const entry = (catalog[metric] as AnyEntry[]).find((e) => e.key === key)
-  if (entry && (metric === 'bestiary' || metric === 'bosstiary')) return <CreatureArt metric={metric} entry={entry} />
-  if (entry && metric === 'outfit') {
-    const o = entry as OutfitEntry
-    return <OutfitArt outfit={o} addons={completeAddons(o)} />
-  }
-  if (entry && metric === 'mount') return <MountArt mount={entry as MountEntry} />
-  const Icon = METRIC_ICON[metric]
-  return <Icon />
+  const addons = entry && metric === 'outfit' ? completeAddons(entry as OutfitEntry) : undefined
+  return <EntryArt metric={metric} entry={entry ?? { key, name }} addons={addons} />
 }

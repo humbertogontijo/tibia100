@@ -14,7 +14,8 @@ import { activityOffers, type Offer } from '../lib/observerLinks'
 import { useObserverLive } from '../observer/useObserver'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { OfferGrid } from '../observer/WorldNow'
-import { IconCheck, IconChevronDown } from './icons'
+import { IconChevronDown } from './icons'
+import { OfferCount } from './OfferCount'
 import { locale, useT } from '../i18n'
 
 const EVENT_METRICS = ['outfit', 'mount', 'achievement', 'quest', 'bosstiary', 'bestiary'] as const satisfies readonly Metric[]
@@ -97,7 +98,6 @@ function EventItem({ catalog, row, character, live }: { catalog: Catalog; row: E
   const t = useT()
   const [open, setOpen] = useState(false)
   const offers = useMemo(() => offersOf(catalog, row, character), [catalog, row, character])
-  const missing = offers.filter((o) => !o.owned).length
   const range = (r: Run) => `${dateFmt().format(r.startMs)} – ${dateFmt().format(r.endMs - DAY_MS / 2)}`
   const when = (() => {
     if (row.observer) return [t('events.observerOn'), row.observer.eventSubtitle].filter(Boolean).join(' · ')
@@ -118,17 +118,7 @@ function EventItem({ catalog, row, character, live }: { catalog: Catalog; row: E
           </span>
           <span className="muted small event-when">{when}</span>
         </span>
-        {offers.length > 0 &&
-          (missing ? (
-            <span className="event-gain num">
-              +{missing}
-              {offers.length > missing && <span className="muted">/{offers.length}</span>}
-            </span>
-          ) : (
-            <span className="event-gain all">
-              <IconCheck /> {t('world.allHave', { n: offers.length })}
-            </span>
-          ))}
+        {offers.length > 0 && <OfferCount offers={offers} />}
         {offers.length > 0 && (
           <span className="event-chev" aria-hidden>
             <IconChevronDown />

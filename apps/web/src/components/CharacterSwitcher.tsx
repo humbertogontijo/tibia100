@@ -14,7 +14,7 @@ import { useT } from '../i18n'
 
 /**
  * The top bar's account menu, and the site's one character picker. The button shows the selected
- * character (a person icon with none) with Tibia Observer's status dot. The menu: the account page,
+ * character (a person icon with none); Tibia Observer's status is in its label. The menu: the account page,
  * "no character" and the saved characters to select (yours first, by score, then shared ones; picking
  * one keeps you on the page, which then shows it), Collections, and add / paste.
  */
@@ -72,7 +72,6 @@ export function CharacterSwitcher() {
                   <IconUser />
                 </span>
               )}
-              {observer !== 'loading' && <span className={`account-obs account-obs-${observer}`} aria-hidden />}
             </span>
             <span className="hide-mobile account-trigger-name">{active?.name ?? t('acct.account')}</span>
             <IconChevronDown />

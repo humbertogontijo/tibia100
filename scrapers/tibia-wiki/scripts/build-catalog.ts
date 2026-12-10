@@ -3,6 +3,7 @@ import { loadWikiCatalogSources } from '../src/fetch/loadWikiSources'
 import { moduleBody, writeGeneratedV1Modules } from '../src/generate/writeGeneratedV1'
 import { fetchTitles } from '../src/titles'
 import { fetchGemMods } from '../src/gemMods'
+import { fetchRaids } from '../src/raids'
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 
@@ -23,6 +24,12 @@ async function main(): Promise<void> {
     )
   } catch (err) {
     console.warn(`[tibia-wiki] gem mods unavailable, keeping the previous list: ${String(err)}`)
+  }
+  try {
+    const raids = await fetchRaids()
+    await writeFile(join(import.meta.dir, '..', '..', '..', 'data', 'tibia-wiki', 'v1', 'raids.ts'), moduleBody(raids))
+  } catch (err) {
+    console.warn(`[tibia-wiki] raids unavailable, keeping the previous list: ${String(err)}`)
   }
 
   console.log('[tibia-wiki] catalog ready', {

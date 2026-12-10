@@ -29,3 +29,8 @@ test('a raid sounds once: the first time it qualifies', () => {
 test('forgets raids after a day', () => {
   expect(markSeen({ '1': 0 }, [], 'missing', 25 * 3600_000).seen).toEqual({})
 })
+
+test('a raid that ended (earlier today) never sounds', () => {
+  const old = { ...raid('1', 2), item: { ...raid('1', 2).item, ended: true } }
+  expect(markSeen({}, [old], 'all', 1000).fresh).toEqual([])
+})

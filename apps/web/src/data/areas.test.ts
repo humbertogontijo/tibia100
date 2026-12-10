@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { anchorOf, inBox, labelOf, subareaAt, subareaGrid, type MapSubarea } from './areas'
+import { anchorOf, boundsOf, inBox, labelOf, subareaAt, subareaGrid, type MapSubarea } from './areas'
 
 const sub = (id: number, origin: [number, number, number] | null, runs: number[], label: MapSubarea['label'] = null): MapSubarea => ({
   id,
@@ -38,5 +38,11 @@ describe('areas', () => {
     expect(anchorOf(file, 99)).toBeNull()
     expect(inBox({ x0: 0, y0: 0, x1: 10, y1: 10 }, 9, 0)).toBe(true)
     expect(inBox({ x0: 0, y0: 0, x1: 10, y1: 10 }, 10, 0)).toBe(false)
+  })
+
+  test('a subarea spans the tiles of all its runs', () => {
+    // Rows (dy, dx, len) from (100, 200): 2 tiles at dx 1, then 4 at dx 0, 2 rows down.
+    expect(boundsOf(sub(5, [100, 200, 7], [0, 1, 2, 2, 0, 4]))).toEqual({ x0: 100, y0: 200, x1: 103, y1: 202 })
+    expect(boundsOf(sub(6, null, []))).toBeNull()
   })
 })

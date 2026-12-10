@@ -172,6 +172,7 @@ export type EventNotificationRule = {
 export type RaidNotificationRule = {
   ruleId?: string
   ruleName?: string
+  isEnabled?: boolean
   world?: string
   /** Cyclopedia area ids from `/Area/GetAreaData` (fully discovered regions). */
   regionIds?: number[]
@@ -181,6 +182,10 @@ export type RaidNotificationRule = {
 }
 
 export type OfflineTrainingNotificationRule = {
+  ruleId?: string
+  /** Required by `/Settings/StoreUserSettings` (HTTP 400 without it). */
+  ruleName?: string
+  isEnabled?: boolean
   characterId?: number | string
   characterName?: string
   sixHoursAscending?: NotificationSettings
@@ -320,14 +325,23 @@ export type CharacterBazaarNotification = {
   auctionEnd: ObserverDateTime
 }
 
+/**
+ * One stage of a raid. Observer sends a notification per stage (`areaRevealed`, `subareaRevealed`,
+ * `raidStarted`), all with the same `raidId`, and keeps them for the rest of the day.
+ */
 export type RaidAnnouncementNotification = {
   raidId: string | number
+  /** Which raid it is (`/Raids/RaidTypeInformation`); 0 until it starts. */
+  raidTypeId?: number
+  category?: 'areaRevealed' | 'subareaRevealed' | 'raidStarted' | (string & {})
   announcementDate: ObserverDateTime
   startDate: ObserverDateTime
   worldName: string
   areaName: string
-  subareaName: string
+  subareaName: string | null
   ruleIds: string[]
+  /** Not Observer's: the raid's first broadcast, which Tibia100's engine looks up by `raidTypeId`. */
+  startMessage?: string
 }
 
 export type OfflineTrainingData = {
@@ -424,12 +438,13 @@ export type SkillData = {
   skills: Skill[]
 }
 
+/** Numbers: Observer answers 400 to `ids: ["104"]`. */
 export type RaidTypeIds = {
-  ids: string[]
+  ids: number[]
 }
 
 export type RaidTypeInformation = {
-  raidTypeId: string
+  raidTypeId: number
   startMessage: string | null
 }
 

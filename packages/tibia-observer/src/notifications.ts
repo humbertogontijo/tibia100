@@ -4,7 +4,7 @@
  * Observer only returns what is currently active, with no "sent at", so every item gets a stable
  * key and the engine shows the ones it has not seen before.
  */
-import type { AllNotifications } from './types'
+import type { AllNotifications, RaidAnnouncementNotification } from './types'
 
 export const DESKTOP_CATEGORIES = [
   'raid',
@@ -59,7 +59,7 @@ export function desktopItems(all: Partial<AllNotifications> | null | undefined, 
       key: `raid:${r.raidId}:${r.subareaName || r.areaName}:${started ? 'started' : 'announced'}`,
       category: 'raid',
       title: `${started ? 'Raid started' : 'Raid announced'} on ${r.worldName}`,
-      message: where || 'Raid',
+      message: [where, r.startMessage].filter(Boolean).join(' · ') || 'Raid',
     })
   }
   for (const m of arr(all.miniWorldChanges)) {
@@ -179,7 +179,19 @@ export type WorldActivity = {
   /** Raids: Observer's id (the same while the area, then the subarea, is revealed) and start (ISO). */
   raidId?: string
   start?: string
+  /** Raids: its first broadcast, once it started and the engine looked it up. */
+  message?: string
+  /** Raids: started more than {@link RAID_ON_MS} ago. Observer keeps a day's raids; this one is likely over. */
+  ended?: boolean
 }
+
+/** How long after its start a raid still counts as going on. Observer never says when one ends. */
+export const RAID_ON_MS = 60 * 60_000
+/**
+ * How long before its start Observer reveals a raid's subarea (seen on every raid so far: the area
+ * an hour before, the subarea 15 minutes before, which raid it is at the start).
+ */
+export const RAID_SUBAREA_LEAD_MS = 15 * 60_000
 
 const sameWorld = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.trim().toLowerCase()
 
@@ -202,22 +214,35 @@ export function worldActivity(all: Partial<AllNotifications> | null | undefined,
       startsAt: null,
     })
   }
+  // One activity per raid: its stages (area, subarea, started) share the raid id.
+  const raids = new Map<string, RaidAnnouncementNotification[]>()
   for (const r of arr(all.raidAnnouncements)) {
     if (!sameWorld(r.worldName, world)) continue
-    const start = Date.parse(r.startDate)
-    const where = [r.areaName, r.subareaName].filter(Boolean).join(' · ')
+    const id = String(r.raidId)
+    raids.set(id, [...(raids.get(id) ?? []), r])
+  }
+  for (const [id, stages] of raids) {
+    const pick = <T>(f: (r: RaidAnnouncementNotification) => T | null | undefined) => stages.map(f).find((v) => v != null && v !== '' && v !== 0) ?? undefined
+    const startDate = pick((r) => r.startDate) ?? ''
+    const start = Date.parse(startDate)
+    const area = pick((r) => r.areaName) ?? ''
+    const subarea = pick((r) => r.subareaName) ?? ''
+    const message = pick((r) => r.startMessage)
+    const where = [area, subarea].filter(Boolean).join(' · ')
     out.push({
-      key: `raid:${r.raidId}:${r.subareaName || r.areaName}`,
+      key: `raid:${id}`,
       kind: 'raid',
       title: start > now ? 'Raid announced' : 'Raid started',
       detail: where,
       topic: null,
-      text: where,
+      text: [where, message].filter(Boolean).join(' '),
       startsAt: start > now ? new Date(start).toISOString() : null,
-      area: r.areaName ?? '',
-      subarea: r.subareaName ?? '',
-      raidId: String(r.raidId),
-      start: r.startDate,
+      area,
+      subarea,
+      raidId: id,
+      start: startDate,
+      ...(message ? { message } : {}),
+      ended: now - start > RAID_ON_MS,
     })
   }
   for (const e of arr(all.events)) {

@@ -10,6 +10,7 @@ import { MapExplorer, type MapState } from './MapExplorer'
 import { mapHref, mapStateOf, type MapTarget } from './mapLinks'
 import { findPlace, useAreas } from '../../data/areas'
 import { useSpawns } from '../../data/spawns'
+import { IconMapPin } from '../icons'
 import { useT } from '../../i18n'
 
 const OpenMap = createContext<((target: MapTarget) => void) | null>(null)
@@ -56,8 +57,12 @@ export function MapProvider({ children }: { children: ReactNode }) {
   )
 }
 
-/** A "show on map" link: opens the map dialog when there is one, else (or in a new tab) the page. */
-export function MapLink({ to, className = 'linkish', children, title }: { to: MapTarget; className?: string; children?: ReactNode; title?: string }) {
+/** Every "show on map" is a small button with a map pin (`className` replaces its look). */
+const MAP_BUTTON = 'btn btn-sm map-btn'
+
+/** A "show on map" button: opens the map dialog when there is one, else (or in a new tab) the page.
+ * It's a link underneath, so a new tab or a copied link still gets the map page. */
+export function MapLink({ to, className = MAP_BUTTON, children, title }: { to: MapTarget; className?: string; children?: ReactNode; title?: string }) {
   const t = useT()
   const open = useOpenMap()
   const onClick = (e: MouseEvent) => {
@@ -68,6 +73,7 @@ export function MapLink({ to, className = 'linkish', children, title }: { to: Ma
   }
   return (
     <Link to={mapHref(to)} className={className} onClick={onClick} title={title}>
+      {className === MAP_BUTTON && <IconMapPin />}
       {children ?? t('map.show')}
     </Link>
   )
@@ -75,7 +81,7 @@ export function MapLink({ to, className = 'linkish', children, title }: { to: Ma
 
 /** "Show <place> on the map", for a place named in words (a TibiaWiki location, a raid's area);
  * nothing until the map data is loaded, or when the map has no place by that name. */
-export function PlaceMapLink({ place, className = 'linkish small', children }: { place: string; className?: string; children?: ReactNode }) {
+export function PlaceMapLink({ place, className = MAP_BUTTON, children }: { place: string; className?: string; children?: ReactNode }) {
   const t = useT()
   const areas = useAreas()
   if (!areas || !findPlace(areas, place)) return null

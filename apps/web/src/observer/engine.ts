@@ -80,6 +80,8 @@ type Stored = {
   activityLog?: ActivityLogEntry[]
   /** The newest offline training report per vocation (Observer drops them after a while). */
   training?: OfflineTrainingData[]
+  /** Each raid type's first broadcast, by `raidTypeId` (`/Raids/RaidTypeInformation`; they don't change). */
+  raidTypes?: Record<string, string>
 }
 
 /** A raid or mini world change on a watched world, as polls saw it come and go. */
@@ -273,14 +275,13 @@ function syncManaged(base?: UserSettings): Promise<void> {
       if (!base) await refresh()
       const s = store.get()
       await withBearer(async (bearerToken) => {
-        const [account, catalog, areas] = await Promise.all([
+        const [account, catalog, explored] = await Promise.all([
           call('accountCharacters', { bearerToken }),
           call('miniWorldChangesGet', { bearerToken }),
-          call('areaGetAreaData', { bearerToken }).then(parseAreaData),
+          call('areaExploredAreas', { bearerToken }).then(parseExploredAreas),
         ])
         const mwcIds = (catalog ?? []).map((m) => m.id)
-        const areaIds = areas.map((a) => a.areaId)
-        if (!mwcIds.length || !areaIds.length) throw new Error('Observer did not send its mini world change or raid region lists.')
+        if (!mwcIds.length || !explored.length) throw new Error('Observer did not send its mini world change or explored region lists.')
         const worlds = watchedWorlds(s.siteCharacters ?? [], account ?? [])
         const limits = s.cache?.limits ?? null
         const plan = reconcileManagedRules({
@@ -288,7 +289,7 @@ function syncManaged(base?: UserSettings): Promise<void> {
           worlds: worlds.map((w) => w.world),
           created: s.managedRuleIds ?? [],
           mwcIds,
-          areaIds,
+          explored,
           limits: ruleLimits(limits),
           clientLimits: limits,
           trainingCharacters: trainingCharacters(s.siteCharacters ?? [], account ?? []),
@@ -356,13 +357,39 @@ function askPermission(): Promise<NotificationPermission> {
 
 let polling: Promise<void> | null = null
 
+/**
+ * `all` with each started raid's first broadcast (`startMessage`), which says which raid it is.
+ * Looks up the raid types it hasn't seen before; a failed lookup just leaves them out this time.
+ */
+async function withRaidMessages(all: AllNotifications, known: Record<string, string>, bearerToken: string) {
+  const raids = all.raidAnnouncements ?? []
+  const ids = [...new Set(raids.map((r) => Number(r.raidTypeId)).filter((id) => id > 0 && known[id] == null))]
+  let raidTypes = known
+  if (ids.length) {
+    try {
+      const info = (await call('raidsRaidTypeInformation', { bearerToken, body: { ids } })) ?? []
+      const got = info.filter((i) => i.startMessage).map((i) => [String(i.raidTypeId), i.startMessage!] as const)
+      if (got.length) raidTypes = { ...known, ...Object.fromEntries(got) }
+    } catch {
+      // Next poll tries again.
+    }
+  }
+  const raidAnnouncements = raids.map((r) => {
+    const msg = r.raidTypeId ? raidTypes[r.raidTypeId] : undefined
+    return msg ? { ...r, startMessage: msg } : r
+  })
+  return { all: { ...all, raidAnnouncements }, raidTypes }
+}
+
 function poll(): Promise<void> {
   polling ??= (async () => {
     const s = store.get()
     if (!s.session || s.session.expired) return
     const prefs = desktopPrefs(s)
     try {
-      const all = await withBearer((bearerToken) => call('accountAllNotifications', { bearerToken }))
+      const { all, raidTypes } = await withBearer(async (bearerToken) =>
+        withRaidMessages(await call('accountAllNotifications', { bearerToken }), s.raidTypes ?? {}, bearerToken),
+      )
       const { show, seen } = pickNew(desktopItems(all), s.seen ?? null, prefs.categories)
       const at = new Date().toISOString()
       // Only rewrite `live` when it changed: pages listen for that key to refresh.
@@ -371,7 +398,8 @@ function poll(): Promise<void> {
       const activityLog = logActivity(s.activityLog ?? [], all, worlds, at)
       const reports = all.miscNotifications?.offlineTrainingData ?? []
       const training = reports.length ? { training: latestTrainingReports(s.training ?? [], reports) } : {}
-      store.set({ seen, lastPoll: { at, error: null }, activityLog, ...live, ...training })
+      const types = raidTypes === s.raidTypes ? {} : { raidTypes }
+      store.set({ seen, lastPoll: { at, error: null }, activityLog, ...live, ...training, ...types })
       if (!prefs.enabled) return
       for (const item of show.slice(0, BURST)) notify(item)
       if (show.length > BURST) {

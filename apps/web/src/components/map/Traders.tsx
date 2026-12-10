@@ -27,7 +27,7 @@ export function Traders({ world }: { world: string }) {
       <div className="trader">
         <Look look={rashid.look} name={rashid.name} />
         <span className="grow">{t('map.rashidToday', { town: today.town })}</span>
-        <MapLink to={{ n: 'Rashid' }} className="linkish small" />
+        <MapLink to={{ n: 'Rashid' }} />
       </div>
       {yasir && yasirAt ? (
         <div className="trader">
@@ -35,7 +35,7 @@ export function Traders({ world }: { world: string }) {
           <span className="grow">
             {yasirAt.length === 1 ? t('map.yasirToday', { town: yasirAt[0]!.town, world }) : t('map.yasirTodayMaybe', { world })}
           </span>
-          <MapLink to={{ n: 'Yasir' }} className="linkish small" />
+          <MapLink to={{ n: 'Yasir' }} />
         </div>
       ) : (
         !linked && world && <p className="muted small trader-hint">{t('map.tradersYasirHint')}</p>

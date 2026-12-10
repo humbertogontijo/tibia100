@@ -56,6 +56,17 @@ export function forEachRun(s: MapSubarea, fn: (x: number, y: number, len: number
   for (let i = 0; i < s.runs.length; i += 3) fn(ox + s.runs[i + 1]!, oy + s.runs[i]!, s.runs[i + 2]!)
 }
 
+/** The tiles a subarea's shape spans (inclusive), or null for one without a shape. */
+export function boundsOf(s: MapSubarea): { x0: number; y0: number; x1: number; y1: number } | null {
+  let b: { x0: number; y0: number; x1: number; y1: number } | null = null
+  forEachRun(s, (x, y, len) => {
+    if (len <= 0) return
+    if (!b) b = { x0: x, y0: y, x1: x + len - 1, y1: y }
+    else b = { x0: Math.min(b.x0, x), y0: Math.min(b.y0, y), x1: Math.max(b.x1, x + len - 1), y1: Math.max(b.y1, y) }
+  })
+  return b
+}
+
 export function subareaGrid(subareas: MapSubarea[]): SubareaGrid {
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity]
   for (const s of subareas)

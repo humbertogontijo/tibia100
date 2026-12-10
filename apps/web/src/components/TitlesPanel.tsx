@@ -2,7 +2,7 @@ import { useMemo } from 'react'
 import { titlePct, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { ownedTitles, titleName } from '../lib/titles'
-import { IconCrown } from './icons'
+import { EntryArt } from './Slot'
 import { CheckButton, RarityCell } from './ui'
 import { ListRow } from './ListRow'
 import { labels, tr, useT } from '../i18n'
@@ -149,7 +149,7 @@ export function TitlesPanel({
             key={r.key}
             rank={ranked ? i + 1 : undefined}
             lead={character && editable ? <CheckButton on={r.on} label={r.name} onToggle={() => onToggle?.(r.key, !r.on)} /> : undefined}
-            art={<IconCrown />}
+            art={<EntryArt metric="title" entry={r} />}
             pct={r.pct}
             rated
             owned={character ? (r.on ? (editable ? undefined : true) : false) : undefined}

@@ -6,12 +6,13 @@
  *
  * The user may still edit those rules (in the Observer app or the advanced editor) as long as the
  * edit doesn't take away what Tibia100 relies on: every reconcile re-enables the rule, re-adds every
- * mini world change / raid region and lifts "Off" to "In app". Names and app-vs-push are theirs.
+ * mini world change and sets the raid rule to the world's explored regions and lifts "Off" to "In app". Names and app-vs-push are theirs.
  */
 import { EVENT_FIELDS, RAID_FIELDS, ruleNameProblem, TRAINING_FIELDS, type RuleLimits, type TrainingField } from './rules'
 import type {
   CharacterData,
   DynamicClientSettings,
+  ExploredAreaData,
   MiniWorldChangeNotificationRule,
   NotificationSettings,
   OfflineTrainingNotificationRule,
@@ -46,6 +47,7 @@ export type WatchStatus = {
 }
 
 export const MANAGED_RULE_PREFIX = 'Tibia100'
+const EMPTY_GUID = '00000000-0000-0000-0000-000000000000'
 
 const ON: NotificationSettings = 'appNotifications'
 const key = (world: string | undefined) => (world ?? '').trim().toLowerCase()
@@ -92,8 +94,11 @@ export type ReconcileInput = {
   created: string[]
   /** Every mini world change id (`/MiniWorldChanges/GetMiniWorldChanges`). */
   mwcIds: number[]
-  /** Every raid region id (`/Area/GetAreaData`). */
-  areaIds: number[]
+  /**
+   * Each world's explored raid regions (`/Area/ExploredAreas`). Observer marks a raid rule invalid
+   * (`/Account/invalidRuleGuids`) and never fires it when it lists a region the world hasn't explored.
+   */
+  explored: ExploredAreaData[]
   limits: RuleLimits
   clientLimits?: DynamicClientSettings | null
   newId?: () => string
@@ -193,7 +198,9 @@ function reconcileList<R extends Rule>(
 }
 
 export function reconcileManagedRules(input: ReconcileInput): ReconcileResult {
-  const { settings, worlds, mwcIds, areaIds, limits } = input
+  const { settings, worlds, mwcIds, limits } = input
+  const regionsOf = (world: string | undefined) =>
+    [...new Set(input.explored.find((e) => key(e.world) === key(world))?.exploredAreas.map((a) => a.areaId) ?? [])].sort((a, b) => a - b)
   const newId = input.newId ?? (() => crypto.randomUUID())
   const created = new Set(input.created)
   const name = (world: string) => managedRuleName(world, input.clientLimits ?? null)
@@ -224,11 +231,12 @@ export function reconcileManagedRules(input: ReconcileInput): ReconcileResult {
       regionIds: union(keep.regionIds, extra.regionIds ?? []),
       ...Object.fromEntries(RAID_FIELDS.map(([k]) => [k, strongest(keep[k], extra[k])])),
     }),
-    (r) => ({ ...r, regionIds: union(r.regionIds, areaIds), ...raidFloor(r) }),
-    (world) => ({ ruleId: newId(), ruleName: name(world), world, regionIds: [] }),
+    // Exactly the explored regions: every one Observer accepts, and none it would reject.
+    (r) => ({ ...r, isEnabled: true, regionIds: regionsOf(r.world), ...raidFloor(r) }),
+    (world) => ({ ruleId: newId(), ruleName: name(world), isEnabled: true, world, regionIds: [] }),
   )
 
-  const training = reconcileTraining(settings.offlineTrainingNotificationRules ?? [], input.trainingCharacters ?? [], created, limits.training)
+  const training = reconcileTraining(settings.offlineTrainingNotificationRules ?? [], input.trainingCharacters ?? [], created, limits.training, name, newId)
 
   const events = { ...settings.eventNotificationRule }
   for (const [k] of EVENT_FIELDS) events[k] = floor(events[k])
@@ -265,6 +273,8 @@ function reconcileTraining(
   chars: TrainingCharacter[],
   created: Set<string>,
   limit: number,
+  name: (character: string) => string,
+  newId: () => string,
 ): { rules: OfflineTrainingNotificationRule[]; watching: string[]; skipped: string[]; made: string[] } {
   const id = (r: { characterId?: number | string }) => String(r.characterId ?? '')
   const wanted = new Set(chars.map((c) => String(c.characterId)))
@@ -278,8 +288,13 @@ function reconcileTraining(
       list[at] = { ...keep, ...Object.fromEntries(MANAGED_TRAINING_FIELDS.map((k) => [k, strongest(keep[k], r[k])])) }
     }
   }
+  // Observer refuses a training rule without a name, and stores one without an id or
+  // `isEnabled` as disabled under the empty GUID.
   const enforce = (r: OfflineTrainingNotificationRule): OfflineTrainingNotificationRule => ({
     ...r,
+    ruleId: r.ruleId && r.ruleId !== EMPTY_GUID ? r.ruleId : newId(),
+    ruleName: r.ruleName?.trim() ? r.ruleName : name(r.characterName ?? ''),
+    isEnabled: true,
     ...Object.fromEntries(MANAGED_TRAINING_FIELDS.map((k) => [k, floor(r[k])])),
   })
   const watching: string[] = []

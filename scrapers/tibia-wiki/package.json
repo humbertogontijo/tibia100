@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./types": "./src/types.ts",
     "./split-creatures": "./src/splitCreatures.ts",
-    "./events": "./src/events.ts"
+    "./events": "./src/events.ts",
+    "./raids": "./src/raids.ts"
   },
   "dependencies": {
     "@tibia100/data": "workspace:*",
@@ -19,7 +20,8 @@
     "outfits-mounts": "bun run scripts/outfits-mounts.ts",
     "subarea-pins": "bun run scripts/subarea-pins.ts",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src"
+    "test": "bun test src",
+    "raids": "bun run scripts/raids.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.3.13",

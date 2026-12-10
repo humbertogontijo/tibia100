@@ -225,6 +225,25 @@ export type MiniWorldChangeEntry = {
   outfit?: string[]
   mount?: string[]
 }
+/** A raid (TibiaWiki's "<Area> Raids" pages) and the creatures it brings, by catalog key. Observer
+ * names a raid by its first broadcast, which is the first of `messages`. */
+export type RaidEntry = {
+  key: string
+  /** The wiki's name for it ("Orshabaal Raid near Edron"). */
+  name: string
+  /** As Observer names the area and subarea ("Edron", "Edron Surroundings"). */
+  area: string
+  subarea?: string
+  /** Its broadcasts, in order; none for an unannounced raid. */
+  messages?: string[]
+  /**
+   * The event it only happens during: `key` is the catalog's event (its windows say when), absent
+   * for one the catalog doesn't list, like a past anniversary, so the raid isn't expected again.
+   */
+  event?: { name: string; key?: string }
+  bestiary?: string[]
+  bosstiary?: string[]
+}
 export type ExtraList = 'storeOutfit' | 'storeMount' | 'charm' | 'gemMod' | 'questLine' | 'subquest'
 
 /** What a named update added (with the patches after it), by catalog key per list. */
@@ -270,6 +289,7 @@ export type SiteCatalog = {
   subquest: SubquestEntry[]
   event: EventEntry[]
   mwc: MiniWorldChangeEntry[]
+  raid: RaidEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
 // ---- bazaar/<xx>.json and auctions/<xxx>.json ----------------------------------------------------

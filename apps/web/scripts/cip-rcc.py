@@ -11,6 +11,9 @@ appearances and sprite sheets (see `outfit-sprites.py`).
   public/<rcc path>               each kept file, byte for byte, at its RCC path
   scripts/generated/cip-rcc.json  client version, RCC hash, and a hash per kept file
 
+A few icons the client only has inside bigger images are cut out of them (`DERIVED`, below; needs
+Pillow): written to public/images/derived/ and hashed in the manifest like the rest.
+
 To use another file, add its path (or a glob) to the keep list and rerun. After a client update,
 rerun: it reports which kept files changed and which the new RCC no longer has, and removes files
 the keep list no longer matches.
@@ -36,6 +39,15 @@ DEST = WEB / "public"
 MANIFEST = WEB / "scripts/generated/cip-rcc.json"
 
 FLAG_ZLIB, FLAG_DIR, FLAG_ZSTD = 1, 2, 4
+
+# Icons cut out of bigger client images: output path -> (RCC source, crop box (left, top, right,
+# bottom), whether to clear the backdrop around the figure).
+DERIVED: dict[str, tuple[str, tuple[int, int, int, int], bool]] = {
+    # The horse off the hunting-task shop's mount banner (the client has no small mount icon).
+    "images/derived/icon-mount.png": ("images/taskboard/backdrop_huntingtaskpoint_shop_Mount.png", (14, 4, 32, 22), True),
+    # The "!" quest flag the client shows over NPCs (cell 18 of its 11px strip).
+    "images/derived/icon-quest.png": ("images/creatures/hud/flags/quests.png", (198, 0, 209, 11), False),
+}
 
 
 def read_rcc(data: bytes) -> dict[str, bytes]:
@@ -107,6 +119,41 @@ def keep_patterns() -> list[str]:
     return [l.lstrip("/") for l in lines if l]
 
 
+def derive(source: bytes, box: tuple[int, int, int, int], clear: bool) -> bytes:
+    """`box` out of `source` (a PNG). With `clear`, the banner backdrop around the figure goes
+    transparent: from the edges in, every greyish (unsaturated, not black) pixel, so the figure's
+    black outline and everything inside it stay. Trimmed to what's left."""
+    import colorsys
+    import io
+
+    from PIL import Image
+
+    img = Image.open(io.BytesIO(source)).convert("RGBA").crop(box)
+    if clear:
+        w, h = img.size
+        px = img.load()
+
+        def backdrop(x: int, y: int) -> bool:
+            r, g, b, a = px[x, y]
+            _, sat, val = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            return a == 0 or (sat < 0.45 and val > 0.1)
+
+        todo = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]
+        seen: set[tuple[int, int]] = set()
+        while todo:
+            x, y = todo.pop()
+            if (x, y) in seen or not (0 <= x < w and 0 <= y < h) or not backdrop(x, y):
+                continue
+            seen.add((x, y))
+            todo += [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+        for xy in seen:
+            px[xy] = (0, 0, 0, 0)
+        img = img.crop(img.getbbox())
+    out = io.BytesIO()
+    img.save(out, "PNG", optimize=True)
+    return out.getvalue()
+
+
 def sha(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()[:16]
 
@@ -126,6 +173,11 @@ def main() -> None:
     patterns = keep_patterns()
     kept = {p: files[p] for p in sorted(files) if any(fnmatch.fnmatchcase(p, g) for g in patterns)}
     unmatched = [g for g in patterns if not any(fnmatch.fnmatchcase(p, g) for p in files)]
+    for out, (source, box, clear) in DERIVED.items():
+        if source in files:
+            kept[out] = derive(files[source], box, clear)
+        else:
+            unmatched.append(source)
 
     before = json.loads(MANIFEST.read_text()).get("files", {}) if MANIFEST.exists() else {}
     hashes = {p: sha(b) for p, b in kept.items()}

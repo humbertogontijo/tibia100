@@ -6,7 +6,8 @@ import { titleName } from '../lib/titles'
 import { outfitFullPct } from '../lib/insights'
 import { wornSide, type OutfitChoice, type QuestChoice } from '../lib/questChoices'
 import { formatPct, tierOf } from '../lib/rarity'
-import { IconCheck, IconCrown, IconMount, IconScroll, IconShirt } from './icons'
+import { IconCheck } from './icons'
+import { CategoryIcon } from './CategoryIcon'
 import { MountArt, OutfitArt } from './LookSprite'
 import { fmt, t, useT } from '../i18n'
 
@@ -132,7 +133,7 @@ export function UnlockSections({
   return (
     <>
       <ImportSection
-        icon={<IconShirt />}
+        icon={<CategoryIcon category="outfit" />}
         title={t('metric.outfit')}
         added={outfits.length}
         note={t('imp.outfitsNote')}
@@ -157,7 +158,7 @@ export function UnlockSections({
         <ChipList items={outfits.sort(byRarity)} />
       </ImportSection>
       <ImportSection
-        icon={<IconMount />}
+        icon={<CategoryIcon category="mount" />}
         title={t('metric.mount')}
         added={mounts.length + (chosen?.size ?? 0)}
         note={t('imp.mountsNote')}
@@ -201,7 +202,7 @@ export function UnlockSections({
         <ChipList items={mounts.sort(byRarity)} />
       </ImportSection>
       <ImportSection
-        icon={<IconScroll />}
+        icon={<CategoryIcon category="quest" />}
         title={t('metric.quest')}
         added={quests.length}
         note={t('imp.questsNote')}
@@ -234,7 +235,7 @@ export function TitleSection({
   const byRarity = (a: Chip, b: Chip) => (a.pct ?? -1) - (b.pct ?? -1)
   return (
     <ImportSection
-      icon={<IconCrown />}
+      icon={<CategoryIcon category="title" />}
       title={t('part.titles')}
       added={added.length || removed.length}
       removed={added.length === 0}

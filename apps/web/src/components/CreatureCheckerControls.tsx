@@ -10,6 +10,7 @@ import { RAID_ALARM_MODES, type RaidAlarmMode } from '../lib/raidAlarm'
 import type { MessageKey } from '../i18n'
 import { locale, useT } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
+import { OfferCount } from './OfferCount'
 
 export const LEAD_OPTIONS = [
   [0, 'tools.lead0'],
@@ -253,23 +254,15 @@ export function RaidAlarmSettings() {
       {c.observerLinked && world && (
         <ul className="raid-alarm-list">
           {c.raids.length === 0 && <li className="muted small">{t('tools.raidNone', { world })}</li>}
-          {c.raids.map(({ item, offers, missing }) => (
+          {c.raids.map(({ item, offers, missing, name }) => (
             <li key={item.key} className={missing ? 'has' : undefined}>
               <span className="grow min-0">
-                <b>{item.detail || item.title}</b>{' '}
+                <b>{name || item.detail || item.title}</b>{' '}
                 <span className="muted small">
                   {item.startsAt ? t('world.starts', { time: shortTimeFmt.format(Date.parse(item.startsAt)) }) : item.title}
                 </span>
-                {offers.length > 0 && (
-                  <span className="small raid-alarm-offers">
-                    {offers
-                      .filter((o) => !o.owned)
-                      .map((o) => o.name)
-                      .join(', ') || t('world.allHave', { n: offers.length })}
-                  </span>
-                )}
               </span>
-              {missing > 0 && <span className="raid-alarm-gain num">+{missing}</span>}
+              <OfferCount offers={offers} guess={!name} />
             </li>
           ))}
         </ul>

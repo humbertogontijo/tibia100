@@ -18,6 +18,7 @@ import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useActiveCharacter, useCharacters, type Character } from '../data/characters'
 import { CHARACTER_PATH } from '../components/OpenCharacter'
+import { raidLabel } from '../lib/observerLinks'
 import { readActivityLog } from '../observer/engine'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { useObserverCharacters } from '../observer/useObserverCharacters'
@@ -90,7 +91,8 @@ export function useBriefSummary(character: Character): BriefSummary {
   const observerChars = useObserverCharacters(live.linked)
   const onObserver = observerChars.find((o) => sameName(o.name, character.name))
   const world = character.world.trim()
-  const now = useMemo(() => worldActivity(live.all, world), [live.all, world])
+  // Raids from earlier today (Observer keeps them) aren't news any more.
+  const now = useMemo(() => worldActivity(live.all, world).filter((a) => !a.ended), [live.all, world])
   const watched = live.state?.watch.worlds.some((w) => sameName(w.world, world)) ?? false
   // Reports name a vocation only: they're this character's when no other tracked one shares it.
   const trackedNames = live.state?.watch.training ?? []
@@ -132,7 +134,7 @@ function Preview({ catalog, character }: { catalog: Catalog; character: Characte
           <span className="brief-preview-now">
             {s.now.slice(0, 3).map((a) => (
               <span key={a.key} className={`tag tag-outline${a.kind === 'raid' ? ' tag-danger' : a.kind === 'miniWorldChange' ? ' tag-accent' : ''}`}>
-                {a.kind === 'raid' ? a.detail || a.title : a.title}
+                {a.kind === 'raid' ? raidLabel(catalog, a) : a.title}
               </span>
             ))}
             {s.now.length > 3 && <span className="muted small">+{s.now.length - 3}</span>}

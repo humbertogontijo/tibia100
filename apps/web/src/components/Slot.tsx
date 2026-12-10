@@ -6,7 +6,7 @@ import type { CSSProperties, ReactNode } from 'react'
 import type { AnyEntry, Metric, MountEntry, OutfitEntry } from '../data/catalog'
 import type { Sex } from '../data/characters'
 import { tierOf, TIER_LABEL, type Tier } from '../lib/rarity'
-import { IconCrown, IconScroll, IconTrophy } from './icons'
+import { assetUrl } from '../lib/paths'
 import { CreatureArt, MountArt, OutfitArt } from './LookSprite'
 import { useLang } from '../i18n'
 
@@ -40,22 +40,42 @@ export function Slot({
   )
 }
 
-/** What fills an entry's slot: creatures, outfits and mounts drawn from their looks (see
- * LookSprite), else its category's icon. */
+/**
+ * What fills an entry's slot, as the game client's info banners show the same things
+ * (`InfoBannerIcon.qml`): achievements, quests and titles on their own banner; creatures (Bestiary,
+ * Bosstiary, Echo Wardens), outfits and mounts drawn from their looks (see LookSprite) on the
+ * "unlock" banner, as the client does for bestiary and bosstiary progress, a leader monster (Echo
+ * Warden) killed and an outfit part unlocked. The client has no banner of its own for mounts; they
+ * get the outfit's.
+ */
 export function EntryArt({ metric, entry, sex, addons }: { metric: Metric | 'title'; entry: AnyEntry | { key: string; name: string }; sex?: Sex; addons?: number }) {
   switch (metric) {
     case 'title':
-      return <IconCrown />
+      return <Banner of="title" />
+    case 'quest':
+      return <Banner of="quests" />
+    case 'achievement':
+      return <Banner of="achievements" />
     case 'bestiary':
     case 'bosstiary':
-      return <CreatureArt metric={metric} entry={entry} />
+      return (
+        <Banner of="unlock">
+          <CreatureArt metric={metric} entry={entry} />
+        </Banner>
+      )
     case 'outfit':
-      return 'male' in entry ? <OutfitArt outfit={entry as OutfitEntry} sex={sex} addons={addons} /> : <IconTrophy />
+      return <Banner of="unlock">{'male' in entry && <OutfitArt outfit={entry as OutfitEntry} sex={sex} addons={addons} />}</Banner>
     case 'mount':
-      return 'ids' in entry ? <MountArt mount={entry as MountEntry} /> : <IconTrophy />
-    case 'quest':
-      return <IconScroll />
-    default:
-      return <IconTrophy />
+      return <Banner of="unlock">{'ids' in entry && <MountArt mount={entry as MountEntry} />}</Banner>
   }
+}
+
+/** One of the client's info banners (72×75, at its own size), with `children` (a 64px look) centred on it. */
+function Banner({ of, children }: { of: 'achievements' | 'quests' | 'title' | 'unlock'; children?: ReactNode }) {
+  return (
+    <span className="banner-art">
+      <img className="banner-art-bg" src={assetUrl(`images/tutorial/icon-infobanner-${of}.png`)} alt="" draggable={false} />
+      {children}
+    </span>
+  )
 }

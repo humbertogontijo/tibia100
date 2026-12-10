@@ -54,7 +54,7 @@ export function BoostedToday({
                     ? t('boosted.creatureDone')
                     : t('boosted.notBestiary')}
             </span>
-            {creature && <CreatureMapLink creature={creature.key} className="linkish small" />}
+            {creature && <CreatureMapLink creature={creature.key} />}
           </div>
         </div>
       )}
@@ -75,7 +75,7 @@ export function BoostedToday({
                     ? t('boosted.bossDone')
                     : t('boosted.bossAny')}
             </span>
-            {boss && <CreatureMapLink creature={boss.key} className="linkish small" />}
+            {boss && <CreatureMapLink creature={boss.key} />}
           </div>
         </div>
       )}

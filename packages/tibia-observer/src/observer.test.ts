@@ -145,7 +145,42 @@ describe('worldActivity', () => {
     expect(items[2]).toMatchObject({ topic: 'Bewitched' })
   })
 
-  it('says a raid started once its start time passed', () => {
-    expect(worldActivity(all, 'Antica', Date.parse('2026-12-04T13:00:00Z'))[1]).toMatchObject({ title: 'Raid started', startsAt: null })
+  it('says a raid started once its start time passed, and ended an hour later', () => {
+    expect(worldActivity(all, 'Antica', Date.parse('2026-12-04T12:30:00Z'))[1]).toMatchObject({ title: 'Raid started', startsAt: null, ended: false })
+    expect(worldActivity(all, 'Antica', Date.parse('2026-12-04T13:30:00Z'))[1]).toMatchObject({ ended: true })
+  })
+
+  it('makes one activity of a raid\'s stages, with its start message', () => {
+    const stage = (category: string, subareaName: string | null, raidTypeId = 0, startMessage?: string) => ({
+      raidId: 'r1',
+      raidTypeId,
+      category,
+      announcementDate: '',
+      startDate: '2026-12-04T12:00:00Z',
+      worldName: 'Antica',
+      areaName: 'Edron',
+      subareaName,
+      ruleIds: [],
+      ...(startMessage ? { startMessage } : {}),
+    })
+    const raids = worldActivity(
+      {
+        raidAnnouncements: [
+          stage('areaRevealed', null),
+          stage('subareaRevealed', 'Edron Surroundings'),
+          stage('raidStarted', 'Edron Surroundings', 104, "Orshabaal's minions are working on his return"),
+        ],
+      } as unknown as AllNotifications,
+      'Antica',
+      Date.parse('2026-12-04T12:10:00Z'),
+    )
+    expect(raids).toHaveLength(1)
+    expect(raids[0]).toMatchObject({
+      key: 'raid:r1',
+      area: 'Edron',
+      subarea: 'Edron Surroundings',
+      detail: 'Edron · Edron Surroundings',
+      message: "Orshabaal's minions are working on his return",
+    })
   })
 })

@@ -947,10 +947,32 @@ main {
   border: 1px solid color-mix(in srgb, var(--tier-mark, transparent) 75%, var(--border));
   box-shadow: inset 0 0 calc(var(--slot, 32px) / 4) color-mix(in srgb, var(--tier-mark, transparent) 35%, transparent);
 }
-.slot img:not(.look-canvas) {
+.slot img:not(.look-canvas):not(.category-icon):not(.banner-art-bg) {
   max-width: calc(var(--slot, 32px) - 4px);
   max-height: calc(var(--slot, 32px) - 4px);
   object-fit: contain;
+  image-rendering: pixelated;
+}
+/* An entry's art on the client's info banner (EntryArt): the banner at its own 72×75, the look
+   (64px) centred on it. It takes a look's 64px box and overflows it evenly, so it fits wherever a
+   look does. */
+.banner-art {
+  position: relative;
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 75px;
+  margin: -6px -4px -5px;
+}
+.banner-art > * {
+  grid-area: 1 / 1;
+}
+.banner-art-bg {
+  width: 72px;
+  height: 75px;
+  max-width: none;
+  max-height: none;
   image-rendering: pixelated;
 }
 .slot > svg {
@@ -2335,26 +2357,6 @@ details.method ul {
   width: 16px;
   height: 16px;
 }
-.account-obs {
-  position: absolute;
-  right: -1px;
-  bottom: -1px;
-  width: 9px;
-  height: 9px;
-  border-radius: var(--radius-round);
-  box-shadow: 0 0 0 2px var(--surface-2);
-  z-index: 1;
-}
-.account-obs-linked {
-  background: var(--ok);
-}
-.account-obs-expired {
-  background: var(--warn);
-}
-.account-obs-off {
-  background: var(--surface);
-  border: 1.5px solid var(--accent);
-}
 .account-head {
   gap: var(--space-2-5);
   padding-top: var(--space-2) !important;
@@ -2788,18 +2790,6 @@ a > svg,
   display: flex;
   align-items: center;
   gap: var(--space-3);
-}
-.raid-alarm-offers {
-  display: block;
-  color: var(--muted);
-}
-.raid-alarm-list li.has .raid-alarm-offers {
-  color: inherit;
-}
-.raid-alarm-gain {
-  flex: none;
-  color: var(--accent-strong);
-  font-weight: var(--fw-semibold);
 }
 .checker-alarm-grid {
   display: grid;
@@ -3383,7 +3373,7 @@ a > svg,
   font-size: var(--fs-2xs);
   letter-spacing: var(--ls-wide);
 }
-.slot-big img:not(.look-canvas) {
+.slot-big img:not(.look-canvas):not(.banner-art-bg) {
   max-width: var(--slot);
   max-height: var(--slot);
 }
@@ -4336,33 +4326,6 @@ button.showcase-badge {
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
-.world-now-gain {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-0-5);
-  flex: none;
-  color: var(--accent-strong);
-  font-size: var(--fs-xs);
-}
-.world-now-gain svg {
-  width: 14px;
-  height: 14px;
-}
-.world-now-gain b {
-  margin-left: var(--space-0-5);
-  font-variant-numeric: tabular-nums;
-}
-.world-now-gain.none {
-  color: var(--text-2);
-  opacity: 0.7;
-}
-.world-now-gain.all {
-  color: var(--ok);
-}
-.world-now-of {
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
 .world-now-chev {
   display: inline-flex;
   flex: none;
@@ -4389,6 +4352,34 @@ button.showcase-badge {
   margin: 0;
   font-size: var(--fs-sm);
   color: var(--text-2);
+}
+.world-now-quote {
+  font-style: italic;
+}
+/* A raid not known yet: what it lists is only what it could be. */
+.world-now-tile.guess {
+  border-style: dashed;
+}
+.world-now-unknown {
+  margin: 0;
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  font-size: var(--fs-sm);
+}
+.world-now-possible {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+.world-now-possible-raid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+/* Raids from earlier today: still listed, but quieter than what's on now. */
+.world-now-earlier .world-now-tile {
+  opacity: 0.7;
 }
 .world-now-panel-label {
   font-size: var(--fs-xs);
@@ -5982,6 +5973,16 @@ button.showcase-badge {
 .map-label.on {
   color: var(--map-mark);
 }
+/* The client's raid marker, at its own size, just above the place's name. */
+.map-raid {
+  position: absolute;
+  width: 16px;
+  height: 16px;
+  transform: translate(-50%, calc(-100% - 8px));
+  image-rendering: pixelated;
+  pointer-events: auto;
+  z-index: 2;
+}
 .map-npc {
   position: absolute;
   width: 8px;
@@ -7255,9 +7256,12 @@ button.showcase-badge {
   margin: 0;
 }
 
-.map-link-sep::before {
-  content: ' · ';
-  color: var(--muted);
+.map-btn {
+  align-self: flex-start;
+}
+.map-btn svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
 }
 
 /* ---- sort buttons -------------------------------------------------------------------- */
@@ -7734,18 +7738,48 @@ button.compact-axis {
 .event-when {
   display: block;
 }
-.event-gain {
-  flex: none;
+/* The offer counter (OfferCount) and category icons (CategoryIcon), everywhere. */
+.offer-count {
   display: inline-flex;
   align-items: center;
-  gap: var(--space-1);
+  gap: var(--space-0-5);
+  flex: none;
   color: var(--accent-strong);
-  font-weight: var(--fw-semibold);
+  font-size: var(--fs-xs);
 }
-.event-gain.all {
-  color: var(--muted);
-  font-weight: var(--fw-regular);
-  font-size: var(--fs-sm);
+.offer-count svg {
+  width: 14px;
+  height: 14px;
+}
+.offer-count b {
+  margin-left: var(--space-0-5);
+  font-variant-numeric: tabular-nums;
+}
+.offer-count.none {
+  color: var(--text-2);
+  opacity: 0.7;
+}
+.offer-count.all {
+  color: var(--ok);
+}
+.offer-count-of {
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+/* Client pixel art, never scaled down: every icon is 12-14 px, so each sits at its own size,
+   centred in the same 14 px box. */
+.category-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  object-fit: none;
+  image-rendering: pixelated;
+  vertical-align: middle;
+}
+/* Doubled where it stands for an entry or a section (whole pixels, so still crisp). */
+.slot > .category-icon,
+.import-ico .category-icon {
+  zoom: 2;
 }
 .event-chev {
   flex: none;

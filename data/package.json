@@ -22,6 +22,7 @@
     "./tibia-wiki/updates": "./tibia-wiki/v1/updates.ts",
     "./tibia-wiki/titles": "./tibia-wiki/v1/titles.ts",
     "./tibia-wiki/gemMods": "./tibia-wiki/v1/gemMods.ts",
+    "./tibia-wiki/raids": "./tibia-wiki/v1/raids.ts",
     "./tibia-wiki/creature-images": "./tibia-wiki/creature-images.json",
     "./subareas": "./subareas/subareas.json"
   }

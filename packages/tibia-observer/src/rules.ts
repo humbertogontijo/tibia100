@@ -55,7 +55,7 @@ export const RAID_FIELDS: [keyof RaidNotificationRule & ('areaRevealed' | 'subar
   ['subareaRevealed', 'Subarea revealed'],
   ['raidStarted', 'Raid started'],
 ]
-export type TrainingField = Exclude<keyof OfflineTrainingNotificationRule, 'characterId' | 'characterName'>
+export type TrainingField = Exclude<keyof OfflineTrainingNotificationRule, 'ruleId' | 'ruleName' | 'isEnabled' | 'characterId' | 'characterName'>
 export const TRAINING_FIELDS: [TrainingField, string][] = [
   ['sixHoursAscending', '6 h stored'],
   ['oneHourAscending', '1 h to full'],

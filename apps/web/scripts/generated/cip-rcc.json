@@ -1,8 +1,20 @@
 {
- "client": "15.40.ba705a",
- "rcc": "4ed633f3349576c5",
+ "client": "15.33.0aa90c",
+ "rcc": "97d6ddcffd743576",
  "files": {
+  "images/icon-bosstiary-nemesis.png": "2bf910a3f615ff1b",
+  "images/icon-character-achievement.png": "3a0249e5873352ca",
+  "images/icon-character-outfitsmounts.png": "16cc5e46193cfe56",
+  "images/icon-character-titles.png": "589a2997a6200fbf",
+  "images/icon-raid.png": "bcd8a9a74e129345",
   "images/indicator_charmpoints.png": "0b8634f0d50874a0",
-  "images/indicator_soulcore.png": "02a6082d8f598281"
+  "images/indicator_soulcore.png": "02a6082d8f598281",
+  "images/skin/classic/icon-bestiarytracker-widget.png": "6797fb257269f664",
+  "images/tutorial/icon-infobanner-achievements.png": "6f72af2932f13305",
+  "images/tutorial/icon-infobanner-quests.png": "4f3f1fcbd24f2035",
+  "images/tutorial/icon-infobanner-title.png": "c3acbf1772075ddf",
+  "images/tutorial/icon-infobanner-unlock.png": "edc488c8daacacdc",
+  "images/derived/icon-mount.png": "46d1942c5d0b1021",
+  "images/derived/icon-quest.png": "6cb2c123901a6548"
  }
 }

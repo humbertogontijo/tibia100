@@ -78,3 +78,55 @@ test('a raid offers the creatures that raid there, the subarea first', async () 
   expect(names('Edron', '')).toEqual(['Skunk'])
   expect(names('Edron', 'Hero Cave')).toEqual(['Skunk'])
 })
+
+test('a started raid offers exactly what its TibiaWiki raid brings, found by its first broadcast', async () => {
+  const { testCatalog } = await import('../data/catalog.fixtures')
+  const { activityOffers, raidOf } = await import('./observerLinks')
+  const cat = testCatalog({
+    event: [{ key: 'halloween', name: 'Halloween', time: '', windows: [{ kind: 'fixed', from: { month: 10, day: 31 }, to: { month: 11, day: 3 } }] }],
+    bestiary: [
+      { key: 'demon', name: 'Demon', loc: [] },
+      { key: 'monk', name: 'Monk', loc: [] },
+      { key: 'skunk', name: 'Skunk', loc: ['Edron'], raid: ['Edron'] },
+    ],
+    bosstiary: [{ key: 'orshabaal', name: 'Orshabaal', loc: [] }],
+    raid: [
+      {
+        key: 'orsh',
+        name: 'Orshabaal Raid near Edron',
+        area: 'Edron',
+        subarea: 'Edron Surroundings',
+        messages: ["Orshabaal's minions are working on his return to the World. LEAVE Edron at once, mortals."],
+        bosstiary: ['orshabaal'],
+        bestiary: ['demon'],
+      },
+      { key: 'monks', name: 'Monks and Warlocks Raid', area: 'Edron', subarea: 'Edron Surroundings', messages: ['Some monks have gathered.'], bestiary: ['monk'] },
+      // Halloween only (Oct 31 – Nov 3), and a past anniversary the catalog doesn't list.
+      { key: 'pumpkin', name: 'The Mutated Pumpkin', area: 'Edron', messages: ['Pumpkins!'], event: { name: 'Halloween', key: 'halloween' }, bestiary: ['skunk'] },
+      { key: 'anniv', name: 'Old Anniversary Raid', area: 'Edron', messages: ['Party!'], event: { name: "Tibia's 10th Anniversary" }, bestiary: ['skunk'] },
+      // Unannounced: never a candidate.
+      { key: 'skunks', name: 'Skunk Raid in Edron', area: 'Edron', bestiary: ['skunk'] },
+    ],
+  })
+  const raid = { kind: 'raid' as const, text: '', topic: null, area: 'Edron', subarea: 'Edron Surroundings' }
+  const names = (r: Parameters<typeof activityOffers>[1]) => activityOffers(cat, r).map((o) => o.name)
+  // Observer's copy may differ in punctuation.
+  const message = "Orshabaal's minions are working on his return to the World - LEAVE Edron at once, mortals!"
+  expect(raidOf(cat, { ...raid, message })?.name).toBe('Orshabaal Raid near Edron')
+  expect(names({ ...raid, message })).toEqual(['Orshabaal', 'Demon'])
+  // Before it starts: every announced raid in the subarea, then the area.
+  expect(names(raid)).toEqual(['Orshabaal', 'Demon', 'Monk'])
+  // Nowhere the wiki lists a raid: the old guess from creature locations.
+  expect(names({ ...raid, subarea: 'Hero Cave', area: 'Edron City' })).toEqual([])
+  expect(raidOf(cat, { ...raid, message: 'Something else entirely is happening here.' })).toBeNull()
+  const { possibleRaids } = await import('./observerLinks')
+  expect(possibleRaids(cat, raid).map((r) => r.key)).toEqual(['orsh', 'monks'])
+  // The area's raids: the Halloween one only on Halloween; the past anniversary never.
+  const area = { ...raid, subarea: '' }
+  expect(possibleRaids(cat, area, Date.parse('2026-12-09T22:00:00Z')).map((r) => r.key)).toEqual(['orsh', 'monks'])
+  expect(possibleRaids(cat, area, Date.parse('2026-11-01T22:00:00Z')).map((r) => r.key)).toEqual(['orsh', 'monks', 'pumpkin'])
+  expect(possibleRaids(cat, { ...raid, message })).toEqual([])
+  // Before it starts, never named, even where the wiki lists one raid (it may be behind an update).
+  cat.raid = cat.raid.filter((r) => r.key !== 'monks')
+  expect(raidOf(cat, raid)).toBeNull()
+})
