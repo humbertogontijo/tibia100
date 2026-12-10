@@ -5,7 +5,7 @@
  * app.
  */
 import type { ParquetTable, RangeFetch } from '@tibia100/shared/parquetTable'
-import { BAZAAR_FILES, type BazaarFile } from '@tibia100/shared/siteData'
+import { BAZAAR_FILES, bazaarFileName, type BazaarFile } from '@tibia100/shared/siteData'
 import { assetUrl } from '../lib/paths'
 import { t } from '../i18n'
 import type { Catalog } from './catalog'
@@ -32,7 +32,7 @@ export function bazaarTable(catalog: Catalog, file: BazaarFile): Promise<Parquet
   if (!table) {
     const info = catalog.files[file]
     table = import('@tibia100/shared/parquetTable').then(
-      ({ ParquetTable }) => new ParquetTable(rangeFetch(assetUrl(`data/${file}.parquet?v=${catalog.version}`), info.bytes), info),
+      ({ ParquetTable }) => new ParquetTable(rangeFetch(assetUrl(`data/${bazaarFileName(file)}?v=${catalog.version}`), info.bytes), info),
     )
     table.catch(() => tables.delete(id))
     tables.set(id, table)

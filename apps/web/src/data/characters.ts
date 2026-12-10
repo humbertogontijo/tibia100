@@ -240,18 +240,12 @@ export function getCharacter(id: string): Character | undefined {
 // follows to every tab (a `storage` event switches the open ones too).
 
 const ACTIVE_KEY = 'tibia100.activeChar'
-/** Where earlier versions kept "the last character" (the character page's, Today's, the map's). */
-const OLD_ACTIVE_KEYS = ['tibia100.lastChar', 'tibia100.brief.char', 'tibia100.mapCharacter']
 const activeListeners = new Set<() => void>()
 
 function readActiveId(): string {
   try {
     const id = localStorage.getItem(ACTIVE_KEY)
     if (id !== null) return id
-    for (const k of OLD_ACTIVE_KEYS) {
-      const old = localStorage.getItem(k)
-      if (old) return old
-    }
   } catch {
     /* storage blocked */
   }
@@ -265,7 +259,6 @@ export function setActiveCharacter(id: string): void {
   memoryActive = id
   try {
     localStorage.setItem(ACTIVE_KEY, id)
-    for (const k of OLD_ACTIVE_KEYS) localStorage.removeItem(k)
   } catch {
     /* storage blocked: memoryActive holds it */
   }

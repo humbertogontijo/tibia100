@@ -38,8 +38,6 @@ export type NotificationPrefs = {
 }
 
 const PREFS_KEY = 'ttf.notifications.v1'
-/** Where the creature checker kept its one sound before notifications had their own. */
-const OLD_CHECKER_KEY = 'ttf.creatureChecker.v1'
 const SEEN_KEY = 'ttf.raidAlarm.seen.v2'
 const SEEN_LOCK = 'tibia100:raid-alarm'
 
@@ -71,32 +69,16 @@ function writeJson(key: string, value: unknown) {
 
 function loadPrefs(): NotificationPrefs {
   const saved = readJson<Partial<NotificationPrefs>>(PREFS_KEY)
-  if (saved) {
-    return {
-      ...DEFAULT_PREFS,
-      ...saved,
-      sounds: {
-        creature: { ...DEFAULT_PREFS.sounds.creature, ...saved.sounds?.creature },
-        raid: { ...DEFAULT_PREFS.sounds.raid, ...saved.sounds?.raid },
-      },
-      raids: { ...saved.raids },
-    }
-  }
-  // First visit since: the creature checker's sound becomes the creature checks' sound.
-  const old = readJson<Partial<AlarmSettings & { lead: number }>>(OLD_CHECKER_KEY)
-  if (!old) return DEFAULT_PREFS
-  const creature = { ...DEFAULT_PREFS.sounds.creature }
-  if (old.sound) creature.sound = old.sound
-  if (typeof old.volume === 'number') creature.volume = old.volume
-  if (typeof old.repeats === 'number') creature.repeats = old.repeats
-  const migrated: NotificationPrefs = {
+  if (!saved) return DEFAULT_PREFS
+  return {
     ...DEFAULT_PREFS,
-    sounds: { creature, raid: { ...DEFAULT_PREFS.sounds.raid, volume: creature.volume } },
-    creatureLead: typeof old.lead === 'number' ? old.lead : 0,
+    ...saved,
+    sounds: {
+      creature: { ...DEFAULT_PREFS.sounds.creature, ...saved.sounds?.creature },
+      raid: { ...DEFAULT_PREFS.sounds.raid, ...saved.sounds?.raid },
+    },
+    raids: { ...saved.raids },
   }
-  // Saved now: the creature checker drops those fields the next time it saves its own.
-  writeJson(PREFS_KEY, migrated)
-  return migrated
 }
 
 /**

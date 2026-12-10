@@ -6,8 +6,6 @@ import { useCallback, useReducer, useSyncExternalStore } from 'react'
 import { SCORE_PARTS, type ScorePart } from '@tibia100/shared/completion'
 
 const PARTS_KEY = 'tibia100.score'
-/** Before Echo Wardens could be left out on their own: a list of categories, Echo inside charm. */
-const LEGACY_PARTS_KEY = 'tibia100.parts'
 const listeners = new Set<() => void>()
 
 function pick(list: unknown): ScorePart[] | null {
@@ -19,12 +17,7 @@ function pick(list: unknown): ScorePart[] | null {
 function readParts(): ScorePart[] {
   try {
     const raw = localStorage.getItem(PARTS_KEY)
-    if (raw) return pick(JSON.parse(raw)) ?? SCORE_PARTS
-    const legacy = localStorage.getItem(LEGACY_PARTS_KEY)
-    if (!legacy) return SCORE_PARTS
-    const list = JSON.parse(legacy)
-    // Echo Wardens counted wherever charm points did.
-    return pick(Array.isArray(list) && list.includes('charm') ? [...list, 'echo'] : list) ?? SCORE_PARTS
+    return raw ? (pick(JSON.parse(raw)) ?? SCORE_PARTS) : SCORE_PARTS
   } catch {
     return SCORE_PARTS
   }
@@ -37,7 +30,6 @@ function setParts(next: ScorePart[]) {
   try {
     if (current.length === SCORE_PARTS.length) localStorage.removeItem(PARTS_KEY)
     else localStorage.setItem(PARTS_KEY, JSON.stringify(current))
-    localStorage.removeItem(LEGACY_PARTS_KEY)
   } catch {
     // Not saved; it still applies until the page reloads.
   }
@@ -47,7 +39,7 @@ function setParts(next: ScorePart[]) {
 function subscribe(l: () => void) {
   listeners.add(l)
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== PARTS_KEY && e.key !== LEGACY_PARTS_KEY) return
+    if (e.key !== PARTS_KEY) return
     current = readParts()
     l()
   }

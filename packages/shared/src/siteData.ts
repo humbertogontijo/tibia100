@@ -304,6 +304,17 @@ export type SiteCatalog = {
 
 export const BAZAAR_FILES = ['auctions', 'names', 'holders'] as const
 export type BazaarFile = (typeof BAZAAR_FILES)[number]
+
+/**
+ * The published name of a bazaar Parquet file. Not `.parquet`: GitHub Pages compresses every type it
+ * serves as `application/octet-stream` in transit and then counts Range requests in the compressed
+ * bytes, which breaks every read. Archives and media it serves as stored, so the files go out as
+ * `.zip` (still plain Parquet inside; checked on the live site, see ADR 0005).
+ */
+export const BAZAAR_FILE_EXT = '.parquet.zip'
+export function bazaarFileName(file: BazaarFile): string {
+  return `${file}${BAZAAR_FILE_EXT}`
+}
 /** `footer`: the footer's length including its 8-byte trailer (the file's last `footer` bytes). */
 export type ParquetFileInfo = { bytes: number; footer: number }
 

@@ -49,11 +49,7 @@ const DEFAULT_PREFS: CheckerPrefs = {
 function loadPrefs(): CheckerPrefs {
   try {
     const raw = localStorage.getItem(PREFS_KEY)
-    if (raw) {
-      // Older versions kept the alarm's sound here too (now in `data/notifications`): drop it.
-      const { boot, bootMode, world, bewitched, alarms } = { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<CheckerPrefs>) }
-      return { boot, bootMode, world, bewitched, alarms }
-    }
+    if (raw) return { ...DEFAULT_PREFS, ...(JSON.parse(raw) as Partial<CheckerPrefs>) }
   } catch {
     /* storage unavailable */
   }

@@ -38,3 +38,9 @@ ships a Parquet reader (~24 KB gzipped). In exchange the site serves three files
 thousands, and the same files can answer column queries across every auction. A host must serve the
 files with Range support and without compressing them in transit (the reader checks the reported
 size against the catalog's).
+
+GitHub Pages compresses every type it serves as `application/octet-stream` (`.parquet`, `.bin`,
+`.arrow`, `.zst`, `.sqlite`, …) and `.wasm`, and counts Range requests in the compressed bytes. It
+serves archives and media as stored (`.zip`, `.gz`, `.7z`, `.png`, `.jpg`, `.webp`, `.pdf`, `.woff2`,
+`.mp4`; probed on the live site 2026-12-10), so the files are published as `<name>.parquet.zip`
+(`BAZAAR_FILE_EXT`): plain Parquet, named so Pages leaves the bytes alone.

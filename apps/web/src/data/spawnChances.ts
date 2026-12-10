@@ -13,23 +13,6 @@ import type { SpawnChancesFile } from '@tibia100/shared/siteData'
 export const PREFS_KEY = 'ttf.spawnChances.v1'
 export const LIST_SCOPE = 'tools.spawnChances'
 
-// The tool was "boss chances": carry over what people picked under the old names, once.
-try {
-  const moves: [string, string][] = [
-    ['ttf.bossChances.v1', PREFS_KEY],
-    ['tibia100.sort.tools.bossChances', `tibia100.sort.${LIST_SCOPE}`],
-    ['tibia100.sort.tools.bossChances.flip', `tibia100.sort.${LIST_SCOPE}.flip`],
-  ]
-  for (const [from, to] of moves) {
-    const v = localStorage.getItem(from)
-    if (v != null && localStorage.getItem(to) == null) localStorage.setItem(to, v)
-    localStorage.removeItem(from)
-  }
-  if (localStorage.getItem('tibia100.tools.tab') === 'bosses') localStorage.setItem('tibia100.tools.tab', 'spawn-chances')
-} catch {
-  /* storage unavailable */
-}
-
 let pending: Promise<SpawnChancesFile> | null = null
 
 function loadSpawnChances(): Promise<SpawnChancesFile> {

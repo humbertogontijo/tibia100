@@ -6,6 +6,7 @@ import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import {
   BAZAAR_FILES,
+  bazaarFileName,
   HOLDERS_ROW_GROUP,
   holderKey,
   METRICS,
@@ -63,7 +64,7 @@ export function writeBundle(
     const files = {} as Record<BazaarFile, ParquetFileInfo>
 
     // The table and every snapshot, newest first: a holder set names rows of this file.
-    files.auctions = writeSiteParquet(join(stage, 'auctions.parquet'), version, PARQUET_ROW_GROUP, [
+    files.auctions = writeSiteParquet(join(stage, bazaarFileName('auctions')), version, PARQUET_ROW_GROUP, [
       { name: 'auction_id', data: rows.map((r) => r[0]), type: 'INT32', key: true },
       { name: 'name', data: rows.map((r) => r[1]), type: 'STRING' },
       { name: 'level', data: rows.map((r) => r[2]), type: 'INT32' },
@@ -75,7 +76,7 @@ export function writeBundle(
 
     // Names point at the row of the auction's snapshot rather than repeating it.
     const names = [...b.latestByName].sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
-    files.names = writeSiteParquet(join(stage, 'names.parquet'), version, PARQUET_ROW_GROUP, [
+    files.names = writeSiteParquet(join(stage, bazaarFileName('names')), version, PARQUET_ROW_GROUP, [
       { name: 'name', data: names.map(([n]) => n), type: 'STRING', key: true },
       { name: 'row', data: names.map(([, s]) => rowOfAuction.get(s.i)!), type: 'INT32' },
     ])
@@ -88,7 +89,7 @@ export function writeBundle(
       }
     }
     holders.sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))
-    files.holders = writeSiteParquet(join(stage, 'holders.parquet'), version, HOLDERS_ROW_GROUP, [
+    files.holders = writeSiteParquet(join(stage, bazaarFileName('holders')), version, HOLDERS_ROW_GROUP, [
       { name: 'key', data: holders.map(([k]) => k), type: 'STRING', key: true },
       { name: 'holders', data: holders.map(([, h]) => h), type: 'STRING' },
     ])
@@ -98,7 +99,10 @@ export function writeBundle(
     // Swap in: the data files first, the catalog (which names the version they carry) last. The
     // JSON shard folders of older builds go.
     for (const dir of ['bazaar', 'auctions', 'holders']) rmSync(join(outDir, dir), { recursive: true, force: true })
-    for (const f of BAZAAR_FILES) renameSync(join(stage, `${f}.parquet`), join(outDir, `${f}.parquet`))
+    for (const f of BAZAAR_FILES) {
+      rmSync(join(outDir, `${f}.parquet`), { force: true })
+      renameSync(join(stage, bazaarFileName(f)), join(outDir, bazaarFileName(f)))
+    }
     renameSync(join(stage, 'catalog.json'), join(outDir, 'catalog.json'))
     rmSync(stage, { recursive: true, force: true })
     return files
