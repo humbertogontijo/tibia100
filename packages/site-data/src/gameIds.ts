@@ -1,88 +1,41 @@
 /**
  * Ids for catalog entries, so characters can be stored and exchanged by id instead of name.
  *
- * - `gid`: the game's own id, as the Tibia client sees it. The client's static data
- *   (`data/tibia-client/staticdata.json`) is the source we trust first:
- *   - achievement: its id (TibiaWiki's, which agrees with every id the client ships);
- *   - bestiary / bosstiary: the monster race id (TibiaWiki's, else the client's by name);
- *   - outfit: the male look type; mount: its look type, the id the client's outfit dialog uses;
- *   - quest (line): the client's quest log id;
- *   - title and charm: Crystal Server's id (`crystal.json`), since the client doesn't ship them in
- *     staticdata. Crystal lags the game, so new entries may have none.
- * - `did`: Tibia Draptor's id (none on quest lines: Draptor's quests are the ones inside them) (`data/tibia-draptor/draptor.json`), for reading and writing
- *   its character files. Draptor numbers its lists itself, so this is a name join done once here.
+ * `gid`: the game's own id, as the Tibia client sees it. The client's static data
+ * (`data/tibia-client/staticdata.json`) is the source we trust first:
+ * - achievement: its id (TibiaWiki's, which agrees with every id the client ships);
+ * - bestiary / bosstiary: the monster race id (TibiaWiki's, else the client's by name);
+ * - outfit: the male look type; mount: its look type, the id the client's outfit dialog uses;
+ * - quest (line): the client's quest log id;
+ * - title and charm: Crystal Server's id (`crystal.json`), since the client doesn't ship them in
+ *   staticdata. Crystal lags the game, so new entries may have none.
  *
- * Also builds the charm list (Draptor's names, types and stage costs; Crystal's ids).
+ * Also sets the free-account flag TibiaWiki lacks (`kept/freeAccount.ts`), and builds the charm
+ * list and the quests inside quest lines from the hand-kept lists in `kept/`.
  */
 import crystal from '@tibia100/data/crystal-server/crystal'
-import draptor from '@tibia100/data/tibia-draptor/draptor'
 import staticdata from '@tibia100/data/tibia-client/staticdata'
 import type { CharmEntry, QuestLineEntry, SubquestEntry } from '@tibia100/shared/siteData'
 import { questKey } from '@tibia100/tibia-bazaar/canon'
+import { CHARMS } from './kept/charms.ts'
+import { FREE_ACCOUNT } from './kept/freeAccount.ts'
+import { SUBQUESTS } from './kept/subquests.ts'
 
-type Row = { id: number; name: string }
 type Entry = {
   key: string
   name: string
   wiki?: string
   female?: string | number | null
   gid?: number
-  did?: number
   /** A free account can get it (see `site/catalog.ts`). */
   free?: true
   /** Quests: the game's quest log lists it. */
   log?: true
 }
 
-export type IdSection =
-  | 'achievement'
-  | 'bestiary'
-  | 'bosstiary'
-  | 'quest'
-  | 'outfit'
-  | 'mount'
-  | 'title'
-  | 'storeOutfit'
-  | 'storeMount'
-
-/** Draptor's list behind each section. Quest lines have none: Draptor's quests are the quests
- * inside them (see `questCatalog`). */
-const DRAPTOR_SECTION: Record<Exclude<IdSection, 'quest'>, keyof typeof draptor> = {
-  achievement: 'achievements',
-  bestiary: 'bestiary',
-  bosstiary: 'bosstiary',
-  outfit: 'outfits',
-  mount: 'mounts',
-  title: 'titles',
-  storeOutfit: 'outfits',
-  storeMount: 'mounts',
-}
-
-/** Draptor names that differ from ours beyond the rules in `draptorName` (theirs → our name). */
-const DRAPTOR_ALIASES: Partial<Record<IdSection, Record<string, string>>> = {
-  bestiary: { 'Horse (Gray)': 'Horse (Grey)' },
-  bosstiary: { 'Ascending Ferumbras': 'Ferumbras Mortal Shell', Tentugly: "Tentugly's Head", 'Dragon Pack': 'Despor' },
-  outfit: { Captain: 'Captains' },
-  title: Object.fromEntries([1, 2, 3, 4, 5].map((g) => [`Beastrider (Grade ${g})`, `Beaststrider (Grade ${g})`])),
-}
-
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '')
-/** A quest line's name for matching: the client and Draptor sometimes add " Quest" ("Soul War Quest"). */
+/** A quest line's name for matching: the client sometimes adds " Quest" ("Soul War Quest"). */
 const lineNorm = (s: string) => norm(s).replace(/quest$/, '')
-
-/**
- * Draptor's spelling → ours: drops " (Mount)" / " Outfit", and of a "male / female" title keeps the
- * male form ("Master / Mistress of Illusion" → "Master of Illusion").
- */
-export function draptorName(section: IdSection, name: string): string {
-  const alias = DRAPTOR_ALIASES[section === 'storeOutfit' ? 'outfit' : section]?.[name]
-  if (alias) return alias
-  let n = name.replace(/\s*\(Mount\)$/i, '')
-  if (section === 'outfit' || section === 'storeOutfit') n = n.replace(/ Outfit$/, '')
-  const slash = n.match(/^(.+?) \/ (\S+)(.*)$/)
-  if (slash) n = slash[1]! + slash[3]!
-  return n
-}
 
 function byName(entries: readonly Entry[]): Map<string, Entry> {
   const map = new Map<string, Entry>()
@@ -95,28 +48,22 @@ function byName(entries: readonly Entry[]): Map<string, Entry> {
 }
 
 
-/** Every charm, by Draptor's list, with Crystal Server's id. */
+/** Every charm (`kept/charms.ts`), with Crystal Server's id. */
 export function charmCatalog(): CharmEntry[] {
   const charmIds = new Map(
     crystal.charm.map((x) => [x.code === 'VAMPIRIC' ? 'vampiricembrace' : norm(x.code), x.id]),
   )
-  return (draptor.charms as (Row & { type: string; costs: number[] })[])
-    .map((r) => {
-      const n = norm(r.name)
-      const gid = charmIds.get(n)
-      return {
-        key: n,
-        name: r.name,
-        type: r.type === 'Minor' ? ('Minor' as const) : ('Major' as const),
-        costs: r.costs,
-        ...(gid != null ? { gid } : {}),
-        did: r.id,
-      }
-    })
-    .sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name))
+  return CHARMS.map((r) => {
+    const n = norm(r.name)
+    const gid = charmIds.get(n)
+    return { key: n, name: r.name, type: r.type, costs: [...r.costs], ...(gid != null ? { gid } : {}) }
+  }).sort((a, b) => a.type.localeCompare(b.type) || a.name.localeCompare(b.name))
 }
 
-type Lists = { [S in IdSection]: Entry[] } & {
+type Lists = {
+  achievement: Entry[]
+  quest: Entry[]
+  title: Entry[]
   bestiary: (Entry & { race?: number })[]
   bosstiary: (Entry & { race?: number })[]
   outfit: (Entry & { male: number | null })[]
@@ -125,8 +72,9 @@ type Lists = { [S in IdSection]: Entry[] } & {
   storeMount: (Entry & { ids: string[] })[]
 }
 
-/** Sets `gid` and `did` on the catalog's entries. Returns the names left without a Draptor id. */
-export function assignGameIds(cat: Lists): Partial<Record<IdSection, string[]>> {
+/** Sets `gid` and the free-account flag on the catalog's entries. Returns the free-account keys
+ * (`kept/freeAccount.ts`) the catalog doesn't list: renamed or dropped entries to fix there. */
+export function assignGameIds(cat: Lists): Partial<Record<keyof typeof FREE_ACCOUNT, string[]>> {
   for (const e of cat.achievement) e.gid = Number(e.key)
   for (const [entries, rows] of [
     [cat.bestiary, staticdata.monster],
@@ -167,18 +115,14 @@ export function assignGameIds(cat: Lists): Partial<Record<IdSection, string[]>> 
     if (e && e.gid == null) e.gid = r.id
   }
 
-  const missing: Partial<Record<IdSection, string[]>> = {}
-  for (const section of Object.keys(DRAPTOR_SECTION) as Exclude<IdSection, 'quest'>[]) {
-    const names = byName(cat[section])
-    for (const r of draptor[DRAPTOR_SECTION[section]] as Row[]) {
-      const e = names.get(norm(draptorName(section, r.name)))
-      if (e && e.did == null) {
-        e.did = r.id
-        // Draptor's flag the wiki lacks: a free account can get it.
-        if ((r as Row & { free?: boolean }).free) e.free = true
-      }
+  const missing: Partial<Record<keyof typeof FREE_ACCOUNT, string[]>> = {}
+  for (const [section, keys] of Object.entries(FREE_ACCOUNT) as [keyof typeof FREE_ACCOUNT, readonly string[]][]) {
+    const byKey = new Map(cat[section].map((e) => [e.key, e]))
+    for (const key of keys) {
+      const e = byKey.get(key)
+      if (e) e.free = true
+      else (missing[section] ??= []).push(key)
     }
-    missing[section] = cat[section].filter((e) => e.did == null).map((e) => e.name)
   }
   return missing
 }
@@ -187,9 +131,8 @@ export function assignGameIds(cat: Lists): Partial<Record<IdSection, string[]>> 
 /**
  * Quest lines and the quests inside them. A quest line is a quest log entry (the client's quest
  * id); a quest always belongs to one. Lines: every one the client knows, plus our tracked ones it
- * doesn't (Dawnport), keyed like the tracked list so the two join. Quests: Draptor's, placed by
- * the quest log entry Draptor files them under; Draptor's quests outside the quest log (chest
- * quests) have no line, so they aren't listed.
+ * doesn't (Dawnport), keyed like the tracked list so the two join. Quests: the hand-kept list
+ * (`kept/subquests.ts`), which names each one's line by key.
  */
 export function questCatalog(tracked: readonly { key: string; name: string; gid?: number }[]): {
   questLine: QuestLineEntry[]
@@ -202,21 +145,15 @@ export function questCatalog(tracked: readonly { key: string; name: string; gid?
     if (lines.has(n)) continue
     lines.set(n, { key: questKey(r.name), name: r.name, gid: r.id, quests: [] })
   }
-  const subquest: SubquestEntry[] = []
-  const used = new Set<string>()
-  for (const r of draptor.quests as (Row & { line?: string })[]) {
-    if (!r.line) continue
-    const line = lines.get(lineNorm(r.line))
-    if (!line) throw new Error(`Draptor quest "${r.name}": no quest line "${r.line}" in the client`)
-    let key = questKey(r.name)
-    if (used.has(key)) key = `${key}_${r.id}`
-    used.add(key)
-    subquest.push({ key, name: r.name, line: line.key, did: r.id })
-    line.quests.push(key)
-  }
-  subquest.sort((a, b) => a.name.localeCompare(b.name))
-  const byKey = new Map(subquest.map((q) => [q.key, q.name]))
+  const byKey = new Map([...lines.values()].map((l) => [l.key, l]))
+  const subquest: SubquestEntry[] = SUBQUESTS.map((q) => {
+    const line = byKey.get(q.line)
+    if (!line) throw new Error(`kept/subquests.ts: quest "${q.name}" is in quest line "${q.line}", which neither the client nor the bazaar lists`)
+    line.quests.push(q.key)
+    return { ...q }
+  }).sort((a, b) => a.name.localeCompare(b.name))
+  const names = new Map(subquest.map((q) => [q.key, q.name]))
   const questLine = [...lines.values()].sort((a, b) => a.name.localeCompare(b.name))
-  for (const l of questLine) l.quests.sort((a, b) => byKey.get(a)!.localeCompare(byKey.get(b)!))
+  for (const l of questLine) l.quests.sort((a, b) => names.get(a)!.localeCompare(names.get(b)!))
   return { questLine, subquest }
 }

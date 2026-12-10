@@ -37,7 +37,6 @@
         "tesseract.js": "5.1.1",
       },
       "devDependencies": {
-        "@tibia100/data": "workspace:*",
         "@types/node": "22",
         "@types/react": "^19.2.7",
         "@types/react-dom": "^19.2.3",
@@ -141,17 +140,6 @@
     "scrapers/tibia-client": {
       "name": "@tibia100/tibia-client",
       "version": "0.0.0",
-      "devDependencies": {
-        "@types/bun": "^1.3.13",
-        "typescript": "^6.0.3",
-      },
-    },
-    "scrapers/tibia-draptor": {
-      "name": "@tibia100/tibia-draptor",
-      "version": "0.0.0",
-      "dependencies": {
-        "@tibia100/tibia-wiki": "workspace:*",
-      },
       "devDependencies": {
         "@types/bun": "^1.3.13",
         "typescript": "^6.0.3",
@@ -458,8 +446,6 @@
     "@tibia100/tibia-bazaar": ["@tibia100/tibia-bazaar@workspace:scrapers/tibia-bazaar"],
 
     "@tibia100/tibia-client": ["@tibia100/tibia-client@workspace:scrapers/tibia-client"],
-
-    "@tibia100/tibia-draptor": ["@tibia100/tibia-draptor@workspace:scrapers/tibia-draptor"],
 
     "@tibia100/tibia-observer": ["@tibia100/tibia-observer@workspace:packages/tibia-observer"],
 

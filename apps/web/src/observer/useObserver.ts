@@ -1,15 +1,19 @@
 /**
  * Observer's active notifications on the site. The engine's polling tab keeps the latest answer;
  * this reads that copy and re-reads it when it changes. No timers here, and one Observer poll however
- * many tabs are open. Before an account is linked it's simply empty.
+ * many tabs are open. Before an account is linked it holds what other players' polls saw today.
  */
 import { useEffect, useSyncExternalStore } from 'react'
 import type { AllNotifications, ObserverState } from '@tibia100/tibia-observer'
 import { observerSend as pageSend, onObserverChange } from './engine'
 
 export type ObserverLive = {
-  /** Linked and the session works: `all` is what Observer has active. */
+  /** Linked and the session works. */
   linked: boolean
+  /**
+   * What Observer has active: linked, the account's answer with what other players' polls saw on
+   * the site's worlds today merged in (`shared: true`); not linked, those shared world facts alone.
+   */
   all: AllNotifications | null
   /** When `all` was last fetched from Observer. */
   at: string | null
@@ -39,7 +43,8 @@ function load(): Promise<void> {
     try {
       const state = await pageSend({ type: 'state' })
       const linked = state.linked && !state.expired
-      const live = linked ? await pageSend({ type: 'live' }) : null
+      // Not linked, it's the shared answer: other players' reports of today's world facts.
+      const live = await pageSend({ type: 'live' })
       publish({ linked, all: live?.all ?? null, at: live?.at ?? null, state })
     } catch {
       // Offline or Observer down: keep what we had rather than show an error.

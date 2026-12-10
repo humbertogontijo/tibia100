@@ -18,8 +18,7 @@ earlier design. Packages also reached into each other with relative paths
   (`./types`) and the helpers only its build uses.
 - **`@tibia100/game-ids`**: the generated id / spawn tables.
 - Dependencies point one way: `shared` ← `tibia-wiki` ← `game-ids` ← `bazaar-data`; the web app
-  depends on `shared` (and `tibia-observer`), never on a scraper at runtime (its Draptor test reads
-  `game-ids` as a dev dependency).
+  depends on `shared` (and `tibia-observer`), never on a scraper at runtime.
 - Workspaces import each other only through package names and their `exports`, declared in
   `package.json` — no relative paths into another package.
 

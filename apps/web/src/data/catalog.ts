@@ -131,7 +131,7 @@ export function loadCatalog(): Promise<Catalog> {
   pending ??= (async () => {
     // Revalidate every time (a 304 when unchanged): the code is hashed per deploy but this URL isn't,
     // and the host caches it for 10 minutes, so a cached copy can predate fields the new code needs
-    // (it once lacked `gid` / `did`, and exports came out without ids). Other data files are
+    // (it once lacked `gid`, and exports came out without ids). Other data files are
     // versioned by `catalog.version`.
     const res = await fetch(assetUrl('data/catalog.json'), { cache: 'no-cache' })
     if (!res.ok) throw new Error(`catalog.json: HTTP ${res.status}`)

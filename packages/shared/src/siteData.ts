@@ -56,12 +56,12 @@ export type EntryBase = {
   since?: string
   pop?: number
   /** The game's id (achievement id, race id, male look type, mount id, title / quest log id) when
-   * known; `did`: the id from the game-id list the pipeline joins. See the pipeline's `gameIds.ts`. */
+   * known. See the pipeline's `gameIds.ts`. */
   gid?: number
-  did?: number
   /**
-   * A free account can get it: the flag from the game-id list for achievements, monsters, bosses and
-   * mounts, TibiaWiki's for outfits and quests. Titles have no source, so none is flagged.
+   * A free account can get it: the pipeline's hand-kept list (`kept/freeAccount.ts`) for
+   * achievements, monsters, bosses and mounts, TibiaWiki's for outfits and quests. Titles have no
+   * source, so none is flagged.
    */
   free?: true
   /** How to get it, in a line of plain text (mounts and outfits; the others have `spoiler`, `loc`…). */
@@ -175,13 +175,13 @@ export type AnyEntry = EntryOf[Metric]
 // Extras: tracked and shown, but with no rarity and outside the score.
 
 /** Outfits and mounts sold in the store (the bazaar doesn't list them, and anyone can buy them). */
-export type StoreOutfitEntry = { key: string; name: string; male: number | null; female: number | null; gid?: number; did?: number; free?: true; how?: string }
-export type StoreMountEntry = { key: string; name: string; ids: string[]; gid?: number; did?: number; free?: true; how?: string }
+export type StoreOutfitEntry = { key: string; name: string; male: number | null; female: number | null; gid?: number; free?: true; how?: string }
+export type StoreMountEntry = { key: string; name: string; ids: string[]; gid?: number; free?: true; how?: string }
 /** A charm; `costs`: charm points for each of its stages. */
-export type CharmEntry = { key: string; name: string; type: 'Major' | 'Minor'; costs: number[]; gid?: number; did: number }
+export type CharmEntry = { key: string; name: string; type: 'Major' | 'Minor'; costs: number[]; gid?: number }
 /** A Fragment Workshop gem mod; `grades`: its bonus at grades I–IV. `voc`: General, a vocation, or
  * Mage (druids and sorcerers). */
-export type GemModEntry = { key: string; name: string; kind: 'basic' | 'supreme'; voc: string; grades: string[]; did?: number }
+export type GemModEntry = { key: string; name: string; kind: 'basic' | 'supreme'; voc: string; grades: string[] }
 /** A quest line (quest log entry), tracked or not, with the quests inside it. */
 export type QuestLineEntry = {
   key: string
@@ -193,8 +193,8 @@ export type QuestLineEntry = {
   /** Its quests' keys, in name order. */
   quests: string[]
 }
-/** A quest, always inside a quest line (`line`: its key). From the game-id list; `did`: its id. */
-export type SubquestEntry = { key: string; name: string; line: string; did: number }
+/** A quest, always inside a quest line (`line`: its key). From the pipeline's `kept/subquests.ts`. */
+export type SubquestEntry = { key: string; name: string; line: string }
 /** A yearly event (TibiaWiki) and the catalog keys the wiki ties to it. */
 export type EventEntry = {
   key: string

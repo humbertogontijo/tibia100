@@ -277,6 +277,8 @@ export type MiniWorldChangeNotification = {
   title: string
   body: string
   ruleIds: string[]
+  /** Not Observer's: Tibia100's Worker merged it in from another player's poll (the shared world log). */
+  shared?: true
 }
 
 export type NewsNotification = {
@@ -312,6 +314,8 @@ export type EventNotification = {
   eventCategory: EventCategory | (string & {})
   eventTitle: string
   eventSubtitle: string
+  /** Not Observer's: Tibia100's Worker merged it in from another player's poll (the shared world log). */
+  shared?: true
 }
 
 export type CharacterBazaarNotification = {
@@ -342,6 +346,8 @@ export type RaidAnnouncementNotification = {
   ruleIds: string[]
   /** Not Observer's: the raid's first broadcast, which Tibia100's engine looks up by `raidTypeId`. */
   startMessage?: string
+  /** Not Observer's: Tibia100's Worker merged it in from another player's poll (the shared world log). */
+  shared?: true
 }
 
 export type OfflineTrainingData = {

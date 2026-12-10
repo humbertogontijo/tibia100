@@ -104,6 +104,8 @@ export const MINI_WORLD_CHANGES: MiniWorldChangeSource[] = [
     location: 'Goroma',
     messages: [
       'The volcano on Goroma sends his fiery message into the sky. A lot of creatures are flooding the lands together with its lava.',
+      // The World Board's wording.
+      'The volcano on Goroma sends its fiery message into the sky. A lot of creatures are flooding the lands together with its lava.',
       'Hear ye! Hear ye! The volcano on Goroma is spitting fire. Creatures are spawning, strong and dire. Lava is heading up the land. Adventurer, be careful or it will be your last stand!',
     ],
     // Its creatures (Dragonlings included) also live in the Fury Dungeon and elsewhere.

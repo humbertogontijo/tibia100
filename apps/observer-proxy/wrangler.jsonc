@@ -3,6 +3,7 @@
   //  - /api/v1.0/*      proxy so the site (GitHub Pages) can call observer.tibia.com, which sends no CORS headers
   //  - /server-save/*   server-save boot times, recorded by the cron below
   //  - /spawns/kills/*  each world's last kill days of world-spawning creatures, recorded by the cron below (kill statistics)
+  //  - /api/v1.0/Shared/* the world log: events, raids and mini world changes Observer reported through the proxy (D1 below), also merged into /Account/allNotifications
   "name": "tibia100-observer",
   "main": "src/worker.ts",
   "compatibility_date": "2025-11-01",
@@ -13,6 +14,8 @@
     "ALLOWED_ORIGINS": "https://humbertogontijo.github.io"
   },
   "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
+  // Created with `wrangler d1 create tibia100-world-log`; schema in migrations/ (`wrangler d1 migrations apply tibia100-world-log --remote`).
+  "d1_databases": [{ "binding": "WORLD_LOG", "database_name": "tibia100-world-log", "database_id": "6579c13c-773e-4ad8-a3e1-367e5016ae11", "migrations_dir": "migrations" }],
   "triggers": {
     // Every minute 07:00–10:59 UTC: covers server save (08:00Z in summer, 09:00Z in winter) from
     // a few minutes before to the watch deadline. The handler skips minutes outside the window.

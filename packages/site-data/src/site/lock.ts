@@ -68,7 +68,6 @@ export const STAGE_INPUTS: Record<SiteDataStage, StageInputs> = {
       r('data', 'tibia-bazaar', 'auctions'),
       r('data', 'tibia-bazaar', 'derived'),
       r('data', 'tibia-wiki'),
-      r('data', 'tibia-draptor'),
       r('data', 'tibia-client', 'staticdata.json'),
       r('data', 'crystal-server', 'crystal.json'),
       // The wiki's event parser the builder runs.

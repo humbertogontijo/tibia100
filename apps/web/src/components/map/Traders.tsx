@@ -1,9 +1,9 @@
 /**
- * The travelling traders, for Today (`/today`): where Rashid is today, and Yasir while Tibia Observer
- * reports the Oriental Trader on the character's world (a hint to link Observer otherwise). Each
- * opens the map on them.
+ * The travelling traders, for Today (`/today`): one card each, as the boosted cards. Rashid's town
+ * today, and Yasir's while Tibia Observer reports the Oriental Trader on the character's world (that
+ * he isn't there otherwise, or a hint to link Observer). Each opens the map on them.
  */
-import { useMemo } from 'react'
+import { useMemo, type ReactNode } from 'react'
 import { LookSprite } from '../LookSprite'
 import { MapLink } from './MapDialog'
 import { useAreas } from '../../data/areas'
@@ -23,32 +23,44 @@ export function Traders({ world }: { world: string }) {
   const yasirAt = yasir && visits.length ? yasirSpots(yasir, visits.map((v) => v.text)) : null
   if (!rashid || !today) return null
   return (
-    <div className="card traders">
-      <div className="trader">
-        <Look look={rashid.look} name={rashid.name} />
-        <div className="grow trader-text">
-          <span>{t('map.rashidToday', { town: today.town })}</span>
-          <MapLink to={{ n: 'Rashid' }} />
-        </div>
-      </div>
-      {yasir && yasirAt ? (
-        <div className="trader">
-          <Look look={yasir.look} name={yasir.name} />
-          <div className="grow trader-text">
-            <span>
-              {yasirAt.length === 1 ? t('map.yasirToday', { town: yasirAt[0]!.town, world }) : t('map.yasirTodayMaybe', { world })}
-            </span>
-            <MapLink to={{ n: 'Yasir' }} />
-          </div>
-        </div>
-      ) : (
-        !linked && world && <p className="muted small trader-hint">{t('map.tradersYasirHint')}</p>
+    <section className="boosted" aria-label={t('map.tradersTitle')}>
+      <TraderCard look={rashid.look} name={rashid.name} eyebrow={t('map.rashidEyebrow')}>
+        <span className="muted small">{t('map.rashidToday', { town: today.town })}</span>
+        <MapLink to={{ n: 'Rashid' }} />
+      </TraderCard>
+      {yasir && (
+        <TraderCard look={yasir.look} name={yasir.name} eyebrow={t('map.yasirEyebrow')}>
+          <span className="muted small">
+            {yasirAt
+              ? yasirAt.length === 1
+                ? t('map.yasirToday', { town: yasirAt[0]!.town, world })
+                : t('map.yasirTodayMaybe', { world })
+              : linked && world
+                ? t('map.yasirAway', { world })
+                : t('map.tradersYasirHint')}
+          </span>
+          {yasirAt && <MapLink to={{ n: 'Yasir' }} />}
+        </TraderCard>
       )}
+    </section>
+  )
+}
+
+/** A trader's card, laid out as the boosted and rotation cards: look, eyebrow, name, then the rest. */
+function TraderCard({ look, name, eyebrow, children }: { look: number[] | null; name: string; eyebrow: string; children: ReactNode }) {
+  return (
+    <div className="card boosted-card">
+      <Look look={look} name={name} />
+      <div className="grow">
+        <span className="eyebrow">{eyebrow}</span>
+        <b>{name}</b>
+        {children}
+      </div>
     </div>
   )
 }
 
 function Look({ look, name }: { look: number[] | null; name: string }) {
   const value = useMemo(() => (look ? monsterLook(look) : null), [look])
-  return <span className="trader-look">{value && <LookSprite look={value} still fallback={null} alt={name} />}</span>
+  return <span className="plan-sprite">{value && <LookSprite look={value} still fallback={null} alt={name} />}</span>
 }

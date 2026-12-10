@@ -6,15 +6,15 @@ import { characterFileName, fromCharacterFile, toCharacterFile, type CharacterFi
 
 function catalog(): Catalog {
   const raw = {
-    achievement: [{ key: '2', name: 'Chorister', gid: 2, did: 2 }],
+    achievement: [{ key: '2', name: 'Chorister', gid: 2 }],
     bestiary: [
-      { key: 'toad', name: 'Toad', difficulty: 'Easy', gid: 262, did: 1 },
-      { key: 'bogfrog', name: 'Bog Frog', difficulty: 'Trivial', gid: 1, did: 8 },
-      { key: 'crustaceagigantica', name: 'Crustacea Gigantica', difficulty: 'Medium', rare: true, gid: 697, did: 23 },
+      { key: 'toad', name: 'Toad', difficulty: 'Easy', gid: 262 },
+      { key: 'bogfrog', name: 'Bog Frog', difficulty: 'Trivial', gid: 1 },
+      { key: 'crustaceagigantica', name: 'Crustacea Gigantica', difficulty: 'Medium', rare: true, gid: 697 },
     ],
     bosstiary: [
-      { key: 'abyssador', name: 'Abyssador', class: 'Archfoe', gid: 887, did: 1 },
-      { key: 'adlerauge', name: 'Adlerauge', class: 'Bane', gid: 2000, did: 337 },
+      { key: 'abyssador', name: 'Abyssador', class: 'Archfoe', gid: 887 },
+      { key: 'adlerauge', name: 'Adlerauge', class: 'Bane', gid: 2000 },
     ],
     quest: [
       { key: 'a_fathers_burden', name: "A Father's Burden", gid: 47 },
@@ -26,17 +26,17 @@ function catalog(): Catalog {
       { key: 'tibia_tales', name: 'Tibia Tales', gid: 25, quests: ['aritos_task', 'hidden_threats'] },
     ],
     subquest: [
-      { key: 'a_fathers_burden', name: "A Father's Burden", line: 'a_fathers_burden', did: 1 },
-      { key: '20_years_a_cook', name: '20 Years a Cook', line: '20_years_a_cook', did: 228 },
-      { key: 'aritos_task', name: "Arito's Task", line: 'tibia_tales', did: 8 },
-      { key: 'hidden_threats', name: 'Hidden Threats', line: 'tibia_tales', did: 65 },
+      { key: 'a_fathers_burden', name: "A Father's Burden", line: 'a_fathers_burden' },
+      { key: '20_years_a_cook', name: '20 Years a Cook', line: '20_years_a_cook' },
+      { key: 'aritos_task', name: "Arito's Task", line: 'tibia_tales' },
+      { key: 'hidden_threats', name: 'Hidden Threats', line: 'tibia_tales' },
     ],
-    outfit: [{ key: 'deepling', name: 'Deepling', gid: 463, did: 20 }],
-    mount: [{ key: '1257', name: 'Blue Rolling Barrel', ids: ['1257'], gid: 156, did: 4 }],
-    title: [{ key: 'aeternal', name: 'Aeternal', permanent: true, gid: 82, did: 83 }, { key: 'adeptenhancer', name: 'Adept Enhancer', permanent: false, did: 97 }],
-    charm: [{ key: 'curse', name: 'Curse', type: 'Major', costs: [360, 540, 1800], gid: 5, did: 5 }],
-    storeOutfit: [{ key: 'arena_champion', name: 'Arena Champion', male: 884, female: 885, gid: 884, did: 54 }],
-    storeMount: [{ key: '728', name: 'Batcat', ids: ['728'], gid: 77, did: 72 }],
+    outfit: [{ key: 'deepling', name: 'Deepling', gid: 463 }],
+    mount: [{ key: '1257', name: 'Blue Rolling Barrel', ids: ['1257'], gid: 156 }],
+    title: [{ key: 'aeternal', name: 'Aeternal', permanent: true, gid: 82 }, { key: 'adeptenhancer', name: 'Adept Enhancer', permanent: false }],
+    charm: [{ key: 'curse', name: 'Curse', type: 'Major', costs: [360, 540, 1800], gid: 5 }],
+    storeOutfit: [{ key: 'arena_champion', name: 'Arena Champion', male: 884, female: 885, gid: 884 }],
+    storeMount: [{ key: '728', name: 'Batcat', ids: ['728'], gid: 77 }],
   }
   return testCatalog(raw)
 }
@@ -113,6 +113,24 @@ describe('character files', () => {
     // Kept as they came: what we can't place, the animus not unlocked.
     expect(data.foreign.mounts).toEqual([{ id: 81, name: 'Bogwurm' }])
     expect(data.foreign.quests).toEqual([{ id: 3, name: 'Adorned UH Rune', stage: 0, note: null }])
+  })
+
+  test("another tracker's file is read by name, not by its own ids", () => {
+    // Draptor numbers its own lists: its Toad is 1, which is Bog Frog's race id.
+    const draptorFile: CharacterFile = {
+      version: 1,
+      exported_at: '2026-12-07T17:50:39-06:00',
+      sections: {
+        bestiary: [{ id: 1, name: 'Toad', progress: 100, kills: 500 }],
+        bosstiary: [{ id: 1, name: 'Abyssador', progress: 33.33, kills: 20 }],
+        outfits: [{ id: 20, name: 'Deepling Outfit', progress: 3, status: 2 }],
+      },
+    }
+    const { data, unmatched } = fromCharacterFile(draptorFile, cat)
+    expect(data.bestiary).toEqual(['toad'])
+    expect(data.bosstiary).toEqual(['abyssador'])
+    expect(data.outfit).toEqual({ deepling: 3 })
+    expect(unmatched).toEqual([])
   })
 
   test('our file round-trips, with game ids, and reads back without the catalog', () => {

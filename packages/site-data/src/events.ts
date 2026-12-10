@@ -4,7 +4,7 @@
  *
  * Ties are wiki links to the event's page: an achievement's related pages or spoiler, a monster's
  * location ("[[Green Claw Swamp]], on the [[Bewitched]] area."), an outfit's "how to get"; plus
- * Tibia Draptor's hand-kept ones (`extra`). An outfit or mount also belongs when the achievement
+ * hand-kept ones (`extra`, `kept/eventTies.ts`). An outfit or mount also belongs when the achievement
  * that proves it does, or when its "how to get" links one that belongs (a sleigh's variants link
  * the sleigh); a quest when it is named like the event. Quest "dangers" would add more, but they also list what you meet on the way
  * there (Rotworms and Snakes for Bewitched).
@@ -43,8 +43,8 @@ type Lists = 'achievement' | 'bestiary' | 'bosstiary' | 'outfit' | 'mount' | 'qu
 const LISTS: Lists[] = ['achievement', 'bestiary', 'bosstiary', 'outfit', 'mount', 'quest']
 
 /**
- * `extra`: more ties by event name, already as catalog keys (Tibia Draptor's, which it keeps by
- * hand: they catch monsters whose wiki location doesn't link the event, like Bane Bringer's).
+ * `extra`: more ties by event name, already as catalog keys (`kept/eventTies.ts`, first taken
+ * from Tibia Draptor's hand-kept lists: they catch monsters whose wiki location doesn't link the event, like Bane Bringer's).
  */
 export function eventCatalog(
   events: readonly WikiEventRow[],

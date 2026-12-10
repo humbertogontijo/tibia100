@@ -1,20 +1,21 @@
 /**
  * The world changes (the big ones, `catalog.wc`): where each happens and what it offers the
- * character, in the same rows as events. Nothing reports their state, so each says what to ask a
- * Guide NPC. Today (`/today`) shows the few with the most the character is missing; the whole list
- * is a click away (`WorldChangesLink`).
+ * character, as tiles like the mini world changes'. Nothing reports their state, so each says what
+ * to ask a Guide NPC, and what a guide answered today when a player read it from the game
+ * (`WorldReport.tsx`). Today (`/today`) shows only the ones a guide answered about today; the whole
+ * list is a click away (`WorldChangesLink`).
  */
 import { useMemo, useState } from 'react'
 import type { WorldChangeEntry } from '@tibia100/shared/siteData'
+import type { GuideReport } from '@tibia100/shared/worldStatus'
 import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import type { Offer } from '../lib/observerLinks'
-import { OfferGrid } from '../observer/WorldNow'
+import { TileGrid, type PlainTile } from '../observer/WorldNow'
 import { listedOffers } from './EventCalendar'
-import { IconChevronDown } from './icons'
-import { OfferCount } from './OfferCount'
+import { GuideSaid, ReadFoot, useGuideToday } from './WorldReport'
 import { Dialog } from './ui'
-import { useT } from '../i18n'
+import { locale, useT } from '../i18n'
 
 type Row = { change: WorldChangeEntry; offers: Offer[]; missing: number }
 
@@ -32,20 +33,56 @@ function useRows(catalog: Catalog, character: Character | null): Row[] {
   )
 }
 
-/** Today's look: the few with the most still to get. */
-export function WorldChangesToday({ catalog, character, limit = 3 }: { catalog: Catalog; character: Character | null; limit?: number }) {
+/** A world change's tile: today's guide answer when someone read it, else its place. */
+function useTiles(rows: Row[], said: Record<string, GuideReport>): PlainTile[] {
   const t = useT()
-  const rows = useRows(catalog, character).filter((r) => r.missing > 0)
-  if (!rows.length) return <p className="muted small">{t('wc.allDone')}</p>
+  return useMemo(
+    () =>
+      rows.map(({ change, offers }) => {
+        const g = said[change.name]
+        return {
+          key: change.key,
+          title: change.name,
+          line: g ? `“${g.says[0]}”` : change.location,
+          pin: !g,
+          offers,
+          about: (
+            <>
+              <p className="world-now-about">
+                {[change.location, change.keyword ? t('wc.ask', { keyword: change.keyword }) : t('wc.noGuide')].join(' · ')}
+              </p>
+              {g && (
+                <p className="world-now-about">
+                  <GuideSaid report={g} />
+                </p>
+              )}
+            </>
+          ),
+        }
+      }),
+    [rows, said, t],
+  )
+}
+
+/**
+ * Today's look: like Today's mini world changes, only what is known today, so only the world changes
+ * a guide answered about (read from the game, or shared); the whole list is "All world changes".
+ */
+export function WorldChangesToday({ catalog, character }: { catalog: Catalog; character: Character | null }) {
+  const t = useT()
+  const said = useGuideToday(character?.world.trim() ?? '')
+  const all = useRows(catalog, character)
+  const rows = useMemo(() => all.filter((r) => said[r.change.name]), [all, said])
+  const tiles = useTiles(rows, said)
   return (
-    <div className="stack gap-8">
-      <p className="muted small">{t('wc.sub')}</p>
-      <ul className="event-list">
-        {rows.slice(0, limit).map((r) => (
-          <WorldChangeItem key={r.change.key} catalog={catalog} row={r} character={character} />
-        ))}
-      </ul>
-    </div>
+    <section className="card world-now">
+      {tiles.length > 0 && <TileGrid catalog={catalog} tiles={tiles} name={character?.name ?? t('events.you')} />}
+      {character && (
+        <ReadFoot character={character} kind="guide">
+          {tiles.length ? <ReadNote character={character} said={said} /> : t('wc.noneToday')}
+        </ReadFoot>
+      )}
+    </section>
   )
 }
 
@@ -58,8 +95,8 @@ export function WorldChangesLink({ catalog, character, className = 'linkish smal
       <button type="button" className={className} onClick={() => setOpen(true)}>
         {t('wc.all')}
       </button>
-      <Dialog open={open} onClose={() => setOpen(false)} title={t('wc.title')} wide>
-        <WorldChanges catalog={catalog} character={character} />
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('wc.title')} subtitle={t('wc.allSub')} wide>
+        {open && <WorldChanges catalog={catalog} character={character} />}
       </Dialog>
     </>
   )
@@ -67,42 +104,23 @@ export function WorldChangesLink({ catalog, character, className = 'linkish smal
 
 export function WorldChanges({ catalog, character }: { catalog: Catalog; character: Character | null }) {
   const t = useT()
-  const rows = useRows(catalog, character)
+  const said = useGuideToday(character?.world.trim() ?? '')
+  const tiles = useTiles(useRows(catalog, character), said)
   return (
     <div className="stack gap-8">
-      <p className="muted small">{t('wc.sub')}</p>
-      <ul className="event-list">
-        {rows.map((r) => (
-          <WorldChangeItem key={r.change.key} catalog={catalog} row={r} character={character} />
-        ))}
-      </ul>
+      <TileGrid catalog={catalog} tiles={tiles} name={character?.name ?? t('events.you')} />
+      <ReadNote character={character} said={said} para />
     </div>
   )
 }
 
-function WorldChangeItem({ catalog, row: { change, offers }, character }: { catalog: Catalog; row: Row; character: Character | null }) {
+/** How much of the world's day was read from the game; nothing until someone did. */
+function ReadNote({ character, said, para }: { character: Character | null; said: Record<string, GuideReport>; para?: boolean }) {
   const t = useT()
-  const [open, setOpen] = useState(false)
-  const where = [change.location, change.keyword ? t('wc.ask', { keyword: change.keyword }) : t('wc.noGuide')].join(' · ')
-  return (
-    <li className="card event-item">
-      <button type="button" className="event-head" aria-expanded={open} onClick={() => setOpen((o) => !o)} disabled={!offers.length}>
-        <span className="grow min-0">
-          <span className="event-name">{change.name}</span>
-          <span className="muted small event-when">{where}</span>
-        </span>
-        <OfferCount offers={offers} />
-        {offers.length > 0 && (
-          <span className="event-chev" aria-hidden>
-            <IconChevronDown />
-          </span>
-        )}
-      </button>
-      {open && (
-        <div className="event-offers">
-          <OfferGrid catalog={catalog} offers={offers} name={character?.name ?? t('events.you')} />
-        </div>
-      )}
-    </li>
-  )
+  const world = character?.world.trim()
+  const read = Object.values(said)
+  const last = read.reduce<string | null>((a, g) => (!a || g.at > a ? g.at : a), null)
+  if (!world || !last) return null
+  const text = t('wc.readToday', { n: read.length, world, time: new Date(last).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })
+  return para ? <p className="world-now-note muted">{text}</p> : <>{text}</>
 }

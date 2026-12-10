@@ -53,6 +53,16 @@ export const IconChevronDown = () => (
     <path d="m6 9 6 6 6-6" />
   </Svg>
 )
+export const IconChevronLeft = () => (
+  <Svg>
+    <path d="m15 6-6 6 6 6" />
+  </Svg>
+)
+export const IconChevronRight = () => (
+  <Svg>
+    <path d="m9 6 6 6-6 6" />
+  </Svg>
+)
 export const IconSwap = () => (
   <Svg>
     <path d="M7 4 3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />
@@ -129,6 +139,18 @@ export const IconMapPin = () => (
 export const IconExternal = () => (
   <Svg>
     <path d="M14 4h6v6M20 4 10 14M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5" />
+  </Svg>
+)
+export const IconCopy = () => (
+  <Svg>
+    <rect x="9" y="9" width="11" height="11" rx="2" />
+    <path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" />
+  </Svg>
+)
+export const IconLink = () => (
+  <Svg>
+    <path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7" />
+    <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
   </Svg>
 )
 export const IconBell = () => (

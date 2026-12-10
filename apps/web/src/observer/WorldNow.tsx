@@ -13,7 +13,6 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { RaidEntry } from '@tibia100/shared/siteData'
-import { Link } from 'react-router-dom'
 import { RAID_ON_MS, RAID_SUBAREA_LEAD_MS, worldActivity, type RaidStage, type WorldActivity } from '@tibia100/tibia-observer'
 import { METRIC_SINGULAR, type AnyEntry, type Catalog, type OutfitEntry } from '../data/catalog'
 import type { Character } from '../data/characters'
@@ -24,7 +23,8 @@ import { EntryArt } from '../components/Slot'
 import { IconBell, IconCheck, IconChevronDown, IconMapPin } from '../components/icons'
 import { nextServerSaveMs } from '../lib/monsterChecks'
 import { OfferCount } from '../components/OfferCount'
-import { ObserverHint, OBSERVER_PATH } from './ObserverPromo'
+import { WhenGroup, type When } from '../components/WhenGroup'
+import { ObserverHint } from './ObserverPromo'
 import { MapLink, PlaceMapLink } from '../components/map/MapDialog'
 import { useObserverLive } from './useObserver'
 import { useNotifications } from '../data/notifications'
@@ -74,17 +74,20 @@ export function WorldNow({
   catalog,
   character,
   kinds,
-  title,
   empty,
+  extra,
+  note,
 }: {
   catalog: Catalog
   character: Character
   /** Only these kinds (all by default). */
   kinds?: WorldActivity['kind'][]
-  /** Heading, instead of "Now on <world>". */
-  title?: string
   /** Shown in the card when nothing is on; without it, nothing renders then. */
   empty?: ReactNode
+  /** More of what's on, from elsewhere than Observer (the World Board); with it, the card shows unlinked too. */
+  extra?: WorldActivity[]
+  /** Below everything, inside the card. */
+  note?: ReactNode
 }) {
   const { linked, all, state } = useObserverLive()
   const [shown, setShown] = useState<string | null>(null)
@@ -97,12 +100,16 @@ export function WorldNow({
   const keyOf = (item: WorldActivity) => (item.kind === 'raid' && item.raidId ? raidKey(world, item.raidId) : null)
   const everything = useMemo<Row[]>(
     () =>
-      worldActivity(all, world)
+      [...worldActivity(all, world), ...(extra ?? [])]
         .filter((item) => !kinds || kinds.includes(item.kind))
         .map((item) => {
           const offers = activityOffers(catalog, item, character)
           const row: Row = { item, offers, missing: offers.filter((o) => !o.owned).length }
-          if (item.kind === 'miniWorldChange') return { ...row, location: miniWorldChange(catalog, item)?.location }
+          if (item.kind === 'miniWorldChange') {
+            const location = miniWorldChange(catalog, item)?.location
+            // The board's variant ("portal by the river near Drefia") says more than the change's area.
+            return { ...row, location: item.key.startsWith('board:') && item.detail ? [item.detail, location].filter(Boolean).join(' · ') : location }
+          }
           if (item.kind !== 'raid') return row
           const name = raidOf(catalog, item)?.name
           if (name) return { ...row, name }
@@ -111,13 +118,14 @@ export function WorldNow({
         // Chances first, then the rest as they came.
         .sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [all, world, catalog, character, kinds?.join()],
+    [all, world, catalog, character, kinds?.join(), extra],
   )
   // Observer keeps the day's raids; the ones long started go below, as earlier today.
   const rows = everything.filter((r) => !r.item.ended)
   const earlier = everything.filter((r) => r.item.ended).sort((a, b) => (b.item.start ?? '').localeCompare(a.item.start ?? ''))
   if (!world) return null
-  if (!linked) {
+  // Not linked, `all` is what other players' polls saw: shown when it has something.
+  if (!linked && !extra && !everything.length) {
     return (
       <ObserverHint id="world-now">
         {t('world.hint', { world, name: character.name })}
@@ -125,18 +133,17 @@ export function WorldNow({
     )
   }
   const unwatched = state?.watch.skipped.mwc.some((w) => w.toLowerCase() === world.toLowerCase())
-  if (!rows.length && !earlier.length && !unwatched && !empty) return null
+  if (!rows.length && !earlier.length && !unwatched && !empty && !note) return null
   const groups = KINDS.filter(([kind]) => !kinds || kinds.includes(kind))
   const toggle = (row: Row) => {
     const key = keyOf(row.item)
     if (key && unread.has(key)) markRead([key])
     setShown((k) => (k === row.item.key ? null : row.item.key))
   }
-  const section = (key: string, label: string | null, list: Row[], cls?: string) => {
+  const section = (key: string, list: Row[], head: { when?: When; label?: string; prefix?: string }) => {
     const open = list.find((r) => r.item.key === shown)
     return (
-      <div key={key} className={cls ? `world-now-group ${cls}` : 'world-now-group'}>
-        {label && <div className="world-now-kind">{label}</div>}
+      <WhenGroup key={key} {...head}>
         <div className="world-now-tiles">
           {list.map((r) => (
             <Tile
@@ -151,21 +158,16 @@ export function WorldNow({
           ))}
         </div>
         {open && <Panel catalog={catalog} row={open} name={character.name} />}
-      </div>
+      </WhenGroup>
     )
   }
 
+  // With raids, what to say when none is on goes under On now.
+  const hasRaids = groups.some(([kind]) => kind === 'raid')
   return (
-    <section className={rows.length ? 'card world-now' : 'card world-now idle'} aria-label={title ?? t('world.nowOn', { world })}>
-      <div className="world-now-head">
-        <span className={rows.length ? 'live-dot' : 'live-dot off'} aria-hidden />
-        <b>{title ?? t('world.nowOn', { world })}</b>
-        <span className="grow" />
-        <Link to={OBSERVER_PATH} className="btn btn-sm btn-ghost">
-          Observer
-        </Link>
-      </div>
-      {!rows.length && empty && <div className="world-now-empty">{empty}</div>}
+    // Its heading is the Today section around it.
+    <section className={rows.length ? 'card world-now' : 'card world-now idle'}>
+      {!rows.length && empty && !hasRaids && <div className="world-now-empty">{empty}</div>}
       {groups.flatMap(([kind, label]) => {
         const group = rows.filter((r) => r.item.kind === kind)
         if (kind !== 'raid') {
@@ -174,25 +176,90 @@ export function WorldNow({
           const ss = nextServerSaveMs(now)
           const until = kind === 'miniWorldChange' ? t('world.untilSs', { time: clock(ss), rel: relTime(ss, now, 'narrow') }) : ''
           const head = [groups.length > 1 ? t(label) : '', until].filter(Boolean).join(' · ')
-          return [section(kind, head || null, group)]
+          return [section(kind, group, { label: head || undefined })]
         }
         // Raids by when: coming up (soonest first), on now and earlier today (latest first).
         const byStart = (a: Row, b: Row) => (a.item.start ?? '').localeCompare(b.item.start ?? '')
-        const parts: [string, MessageKey, Row[], string?][] = [
-          ['raid-next', 'world.raidsNext', group.filter((r) => r.item.startsAt).sort(byStart)],
-          ['raid-now', 'world.raidsNow', group.filter((r) => !r.item.startsAt).sort((a, b) => byStart(b, a))],
-          ['raid-earlier', 'world.earlier', earlier, 'world-now-earlier'],
+        const parts: [When, Row[]][] = [
+          ['next', group.filter((r) => r.item.startsAt).sort(byStart)],
+          ['now', group.filter((r) => !r.item.startsAt).sort((a, b) => byStart(b, a))],
+          ['earlier', earlier],
         ]
-        return parts
-          .filter(([, , list]) => list.length)
-          .map(([key, sub, list, cls]) => section(key, groups.length > 1 ? `${t(label)} · ${t(sub)}` : t(sub), list, cls))
+        const prefix = groups.length > 1 ? t(label) : undefined
+        return parts.flatMap(([when, list]) => {
+          if (list.length) return [section(`raid-${when}`, list, { when, prefix })]
+          if (when !== 'now' || !empty) return []
+          return [
+            <WhenGroup key="raid-now" when="now" prefix={prefix}>
+              {empty}
+            </WhenGroup>,
+          ]
+        })
       })}
       {unwatched && <p className="world-now-note muted">{t('world.unwatched', { world })}</p>}
+      {note}
     </section>
   )
 }
 
 const clock = (ms: number) => time(new Date(ms).toISOString())
+
+/** A tile for what Observer doesn't report (world changes, the catalog's lists): `Tile`'s look. */
+export type PlainTile = {
+  key: string
+  title: string
+  /** Its second line (cut when long); with `pin`, a place. */
+  line?: string
+  pin?: boolean
+  offers: Offer[]
+  /** Above its offers when opened. */
+  about?: ReactNode
+}
+
+/** Tiles like the ones Observer's activity shows, one opened at a time below them. */
+export function TileGrid({ catalog, tiles, name }: { catalog: Catalog; tiles: PlainTile[]; name: string }) {
+  const t = useT()
+  const [shown, setShown] = useState<string | null>(null)
+  const open = tiles.find((x) => x.key === shown)
+  return (
+    <div className="world-now-group">
+      <div className="world-now-tiles">
+        {tiles.map((x) => (
+          <button
+            key={x.key}
+            type="button"
+            className={`world-now-tile${x.offers.some((o) => !o.owned) ? ' has' : ''}`}
+            aria-expanded={x === open}
+            onClick={() => setShown((k) => (k === x.key ? null : x.key))}
+          >
+            <span className="world-now-tile-body">
+              <span className="world-now-tile-row">
+                <span className="world-now-tile-title" title={x.title}>
+                  {x.title}
+                </span>
+                <OfferCount offers={x.offers} />
+              </span>
+              <TileLine cls="world-now-line-text" lead={x.pin ? <IconMapPin /> : undefined} main={x.line} />
+            </span>
+            <span className="world-now-chev" aria-hidden>
+              <IconChevronDown />
+            </span>
+          </button>
+        ))}
+      </div>
+      {open && (
+        <div className="world-now-panel">
+          {open.about}
+          {open.offers.length ? (
+            <OfferGrid catalog={catalog} offers={open.offers} name={name} />
+          ) : (
+            <p className="world-now-about muted">{t('world.nothingListedLong')}</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 /**
  * A tile, the same for raids, mini world changes and events: what it is and what it brings, then one
@@ -387,7 +454,7 @@ function RaidTimeline({ catalog, item, known }: { catalog: Catalog; item: WorldA
   const t = useT()
   const start = item.start ? Date.parse(item.start) : NaN
   const hasStart = Number.isFinite(start)
-  // Observer's times to the second; "likely over" is a guess, so to the minute.
+  // Observer's times are to the second; so is everything worked out from them.
   const at = (ms: number, guess = false) => `${guess ? '~' : ''}${timeSec(ms)}`
   const order: RaidStage[] = ['area', 'subarea', 'started', 'over']
   const current = order.indexOf(item.stage!)
@@ -421,7 +488,7 @@ function RaidTimeline({ catalog, item, known }: { catalog: Catalog; item: WorldA
     },
     ...later.map((quote, i): Moment => ({ key: `then-${i}`, at: t('world.broadcastLater'), quote, state: state('started') })),
     ...(hasStart
-      ? [{ key: 'over', at: `~${time(new Date(start + RAID_ON_MS).toISOString())}`, label: t('world.stageOver'), state: state('over') } satisfies Moment]
+      ? [{ key: 'over', at: at(start + RAID_ON_MS, true), label: t('world.stageOver'), state: state('over') } satisfies Moment]
       : []),
   ]
   return (

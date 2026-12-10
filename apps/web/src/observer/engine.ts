@@ -5,6 +5,11 @@
  *
  * One open tab polls (Web Locks elect it); every tab hears about changes through `storage` events.
  * Nothing polls while no Tibia100 tab is open.
+ *
+ * Linked, the poll is the account's `/Account/allNotifications`, which the Worker merges with what
+ * other players' polls saw today on the site's worlds (their rules, their explored regions); those
+ * items carry `shared: true`. Not linked, the poll is the Worker's `/Shared/allNotifications`: the
+ * same world facts in the same shape, without an account. Pages read either as `live`.
  */
 import {
   BridgeError,
@@ -15,6 +20,7 @@ import {
   normalizeAppToken,
   normalizeUserSettings,
   observerCall,
+  OBSERVER_API_VERSION,
   parseAreaData,
   parseBoosted,
   parseExploredAreas,
@@ -54,6 +60,8 @@ const REFRESH_EVERY_MS = 12 * 60 * 60_000
 const RESYNC_AFTER_MS = 30 * 60_000
 /** How often the polling tab asks Observer what is active. */
 const POLL_EVERY_MS = 60_000
+/** After failures in a row, wait twice as long each time, up to this. */
+const MAX_BACKOFF_MS = 15 * 60_000
 /**
  * A known raid's next stage is due at a known second (see `nextRaidStageMs`): poll this long after
  * it as well, so it shows (and sounds) then rather than up to a minute later.
@@ -65,7 +73,8 @@ type Cache = { accounts: AccountData[]; settings: UserSettings | null; limits: D
 type Stored = {
   session?: Session
   cache?: Cache
-  lastPoll?: { at: string; error: string | null }
+  /** `failures`: failed polls in a row, for the backoff (see `nextPollMs`). */
+  lastPoll?: { at: string; error: string | null; failures?: number }
   siteCharacters?: SiteCharacter[]
   /** Observer rule ids Tibia100 created (removed again when their world stops being watched). */
   managedRuleIds?: string[]
@@ -165,9 +174,44 @@ if (typeof window !== 'undefined') {
 
 // ---- Observer calls through the proxy --------------------------------------------------------
 
+/** The worlds the Worker merges the shared log in for: the site's characters' and the watched ones. */
+function logWorlds(s: Stored): string[] {
+  const worlds = [...(s.siteCharacters ?? []).map((c) => c.world), ...(s.watch?.worlds ?? []).map((w) => w.world)]
+  return [...new Set(worlds.map((w) => w.trim()).filter(Boolean))].sort().slice(0, 20)
+}
+
 const viaProxy: typeof fetch = (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  return fetch(url.startsWith(UPSTREAM) ? OBSERVER_PROXY + url.slice(UPSTREAM.length) : url, init)
+  let to = url.startsWith(UPSTREAM) ? OBSERVER_PROXY + url.slice(UPSTREAM.length) : url
+  // Ours, not Observer's (the Worker takes it off): which worlds to merge the shared log in for.
+  if (/\/Account\/allNotifications$/i.test(to)) {
+    const worlds = logWorlds(store.get())
+    if (worlds.length) to += `?worlds=${encodeURIComponent(worlds.join(','))}`
+  }
+  return fetch(to, init)
+}
+
+/** Without an account: today's world facts from the Worker's log, as Observer's answer. */
+async function sharedNotifications(s: Stored): Promise<AllNotifications> {
+  const worlds = logWorlds(s)
+  const res = await fetch(`${OBSERVER_PROXY}/api/v${OBSERVER_API_VERSION}/Shared/allNotifications?worlds=${encodeURIComponent(worlds.join(','))}`, {
+    credentials: 'omit',
+    signal: AbortSignal.timeout(30_000),
+  })
+  if (!res.ok) throw new Error(`Tibia100 shared notifications: HTTP ${res.status}`)
+  const part = (await res.json()) as Partial<AllNotifications>
+  // Started raids' first broadcasts this browser already knows (looking them up needs an account).
+  const known = s.raidTypes ?? {}
+  return {
+    news: { newsNotifications: [], newsTickerNotifications: [] },
+    forumActions: [],
+    characterBazaarNotification: [],
+    miscNotifications: { offlineTrainingData: [], houseAuctionData: [], houseOwnerChangedData: [] },
+    communityManagementTrackerNotifications: [],
+    events: part.events ?? [],
+    raidAnnouncements: (part.raidAnnouncements ?? []).map((r) => (r.raidTypeId && known[r.raidTypeId] ? { ...r, startMessage: known[r.raidTypeId] } : r)),
+    miniWorldChanges: part.miniWorldChanges ?? [],
+  }
 }
 
 type CallOpts<K extends ObserverEndpointKey> = Omit<NonNullable<Parameters<typeof observerCall<K>>[1]>, 'fetchImpl'>
@@ -338,10 +382,39 @@ async function withRaidMessages(all: AllNotifications, known: Record<string, str
   return { all: { ...all, raidAnnouncements }, raidTypes }
 }
 
+const linkedNow = <S extends Pick<Stored, 'session'>>(s: S): s is S & { session: Session } => !!s.session && !s.session.expired
+
+/**
+ * When the next poll is due: a minute after the last (linked or not), and after failures
+ * twice as long each time up to MAX_BACKOFF_MS, so an outage (Observer's, the Worker's) costs a
+ * request now and then rather than a burst.
+ */
+export function nextPollMs(s: Pick<Stored, 'lastPoll'>): number {
+  const last = Date.parse(s.lastPoll?.at ?? '')
+  if (!last) return 0
+  const every = POLL_EVERY_MS
+  const failures = s.lastPoll?.error ? Math.max(1, s.lastPoll.failures ?? 1) : 0
+  return last + (failures ? Math.min(every * 2 ** (failures - 1), MAX_BACKOFF_MS) : every)
+}
+
+const failed = (s: Stored, err: unknown) => ({
+  lastPoll: { at: new Date().toISOString(), error: errorText(err), failures: (s.lastPoll?.error ? (s.lastPoll.failures ?? 1) : 0) + 1 },
+})
+
 function poll(): Promise<void> {
   polling ??= (async () => {
     const s = store.get()
-    if (!s.session || s.session.expired) return
+    if (!s.session || s.session.expired) {
+      try {
+        const all = await sharedNotifications(s)
+        const at = new Date().toISOString()
+        const live = JSON.stringify(all) === JSON.stringify(s.live?.all) ? {} : { live: { all, at } }
+        store.set({ lastPoll: { at, error: null }, ...live })
+      } catch (err) {
+        store.set(failed(s, err))
+      }
+      return
+    }
     try {
       const { all, raidTypes } = await withBearer(async (bearerToken) =>
         withRaidMessages(await call('accountAllNotifications', { bearerToken }), s.raidTypes ?? {}, bearerToken),
@@ -356,7 +429,7 @@ function poll(): Promise<void> {
       const types = raidTypes === s.raidTypes ? {} : { raidTypes }
       store.set({ lastPoll: { at, error: null }, activityLog, ...live, ...training, ...types })
     } catch (err) {
-      store.set({ lastPoll: { at: new Date().toISOString(), error: errorText(err) } })
+      store.set(failed(s, err))
     }
   })().finally(() => {
     polling = null
@@ -379,6 +452,8 @@ function planStagePoll() {
   if (timer == null) return
   if (stageTimer != null) window.clearTimeout(stageTimer)
   stageTimer = null
+  // While polls fail, the backoff decides when to try again.
+  if (store.get().lastPoll?.error) return
   const due = nextRaidStageMs(store.get().live?.all)
   if (due == null) return
   stageTimer = window.setTimeout(() => {
@@ -390,12 +465,16 @@ function planStagePoll() {
 /** Runs in the one tab holding the poll lock: poll every minute, re-login twice a day. */
 function tick() {
   const s = store.get()
-  if (!s.session || s.session.expired) return
+  // Another tab may have polled moments ago (before it closed and handed us the lock).
+  const due = Date.now() >= nextPollMs(s) - 5_000
+  // Not linked: the shared answer (it can sound raids too, so in the background as well).
+  if (!linkedNow(s)) {
+    if (due) void poll()
+    return
+  }
   const refreshed = Date.parse(s.session.refreshedAt)
   if (!refreshed || Date.now() - refreshed > REFRESH_EVERY_MS) void syncManaged().catch(() => {})
-  const last = Date.parse(s.lastPoll?.at ?? '')
-  // Another tab may have polled moments ago (before it closed and handed us the lock).
-  if (!last || Date.now() - last >= POLL_EVERY_MS - 5_000) void poll()
+  if (due) void poll()
 }
 
 let started = false
@@ -512,8 +591,9 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       return state()
     case 'live': {
       const s = store.get()
-      if (!s.session || s.session.expired) return null
-      if (!s.live) await poll()
+      // Not linked, `live` is the shared answer (see `poll`). Only when a poll is due: a failed one
+      // changes `lastPoll`, which has every page ask again, and they mustn't each poll.
+      if (!s.live && Date.now() >= nextPollMs(s)) await poll()
       return store.get().live ?? null
     }
     case 'setAdvanced':

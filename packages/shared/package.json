@@ -14,7 +14,8 @@
     "./parquetTable": "./src/parquetTable.ts",
     "./scoreMax": "./src/scoreMax.ts",
     "./scoreTable": "./src/scoreTable.ts",
-    "./siteData": "./src/siteData.ts"
+    "./siteData": "./src/siteData.ts",
+    "./worldStatus": "./src/worldStatus.ts"
   },
   "name": "@tibia100/shared",
   "private": true,

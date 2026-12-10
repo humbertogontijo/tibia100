@@ -30,7 +30,7 @@ test('ties achievements and monsters by wiki links to the event page', () => {
   expect(light!.bestiary).toBeUndefined()
 })
 
-test('adds extra ties (Draptor) without duplicates', () => {
+test('adds the hand-kept ties without duplicates', () => {
   const [bew] = eventCatalog(
     [bewitched],
     { achievement: [{ key: '1', text: ['[[Bewitched]]'] }], bestiary: [], bosstiary: [] },

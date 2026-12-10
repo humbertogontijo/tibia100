@@ -11,7 +11,6 @@
     "./crystal-server/bosses": "./crystal-server/bosses.json",
     "./tibia-client/staticdata": "./tibia-client/staticdata.json",
     "./tibia-client/mapdata": "./tibia-client/mapdata.json",
-    "./tibia-draptor/draptor": "./tibia-draptor/draptor.json",
     "./kill-stats/bosses": "./kill-stats/bosses.json",
     "./kill-stats/boss-names": "./kill-stats/boss-names.json",
     "./tibia-wiki/achievements": "./tibia-wiki/v1/achievements.ts",

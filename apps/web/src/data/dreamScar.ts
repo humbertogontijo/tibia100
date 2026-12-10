@@ -57,6 +57,13 @@ export function useDreamScarOffsets(): [Record<string, number>, (world: string, 
   return [all, set]
 }
 
+/** Sets `world`'s offset outside React (a shared Today link brings one). */
+export function setDreamScarOffset(world: string, offset: number): void {
+  const name = world.trim()
+  if (!name || !Number.isInteger(offset) || offset < 0 || offset >= 5) return
+  write({ ...current, [name]: offset })
+}
+
 /** The offset the player set for `world` (undefined when none), and a way to set or clear it. */
 export function useDreamScarOffset(world: string): [number | undefined, (offset: number | null) => void] {
   const all = useSyncExternalStore(subscribe, () => current, () => current)

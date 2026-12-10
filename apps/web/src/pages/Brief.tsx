@@ -1,10 +1,11 @@
 /**
  * Today (`/today`, the daily brief, for the character selected in the account menu): one page a player opens each day (or whenever a raid might be
  * on) to see how their character's world is going. Today's boosted monster and boss (the same on
- * every world), the character's daily status on Observer, the Dream Scar boss and Tibiadrome
+ * every world), the character's daily status on Observer, the travelling traders, the Dream Scar boss and Tibiadrome
  * rotation, events on now and next (the whole calendar a click away), the world changes with most
- * still to get (all of them a click away), what's on its world now, and its raids (always
- * shown, so players know where they'd appear).
+ * still to get (all of them a click away) beside its mini world changes (Observer's and the World
+ * Board's as a player last read it, `WorldReport.tsx`), and its raids (always shown, so players
+ * know where they'd appear).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -17,14 +18,13 @@ import { EventCalendarLink, EventsToday } from '../components/EventCalendar'
 import { Traders } from '../components/map/Traders'
 import { Rotations } from '../components/Rotations'
 import { WorldChangesLink, WorldChangesToday } from '../components/WorldChanges'
+import { MiniWorldChanges, MiniWorldChangesLink, ShareDayButton } from '../components/WorldReport'
 import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../components/icons'
 import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useActiveCharacter, useCharacters, type Character } from '../data/characters'
 import { CHARACTER_PATH, CharacterLink } from '../components/OpenCharacter'
 import { raidLabel } from '../lib/observerLinks'
-import { readActivityLog } from '../observer/engine'
-import { ObserverHint } from '../observer/ObserverPromo'
 import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { useObserverLive } from '../observer/useObserver'
 import { WorldNow } from '../observer/WorldNow'
@@ -148,9 +148,11 @@ export function BriefToday({ catalog, character }: { catalog: Catalog; character
 
 function Brief({ catalog, character }: { catalog: Catalog; character: Character }) {
   const t = useT()
-  const { linked, world, now, watched, onObserver, training, trainingShared } = useBriefSummary(character)
+  const { linked, world, onObserver, training, trainingShared } = useBriefSummary(character)
   const today = fmtDate(new Date().toISOString(), { weekday: 'long', month: 'long', day: 'numeric' })
-  const others = now.some((a) => a.kind !== 'raid')
+  // Without Observer linked, raids other players' polls saw on this world today still show.
+  const live = useObserverLive()
+  const sharedRaids = useMemo(() => worldActivity(live.all, world).some((a) => a.kind === 'raid'), [live.all, world])
 
   return (
     <div>
@@ -159,8 +161,11 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
         character={character}
         avatarLink={CHARACTER_PATH}
         below={
-          <span className="brief-eyebrow brief-date">
-            <IconSun /> {today}
+          <span className="brief-date-row">
+            <span className="brief-eyebrow brief-date">
+              <IconSun /> {today}
+            </span>
+            <ShareDayButton world={world} />
           </span>
         }
       />
@@ -175,6 +180,10 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
         <BoostedToday catalog={catalog} character={character} historyLink={false} />
       </BriefSection>
 
+      <BriefSection title={t('map.tradersTitle')}>
+        <Traders world={world} />
+      </BriefSection>
+
       <BriefSection title={t('rot.title')}>
         <Rotations catalog={catalog} character={character} />
       </BriefSection>
@@ -184,73 +193,41 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
       </BriefSection>
 
       {catalog.wc?.length > 0 && (
-        <BriefSection title={t('wc.title')} aside={<WorldChangesLink catalog={catalog} character={character} />}>
+        <BriefSection
+          title={t('wc.title')}
+          aside={<WorldChangesLink catalog={catalog} character={character} />}
+        >
           <WorldChangesToday catalog={catalog} character={character} />
         </BriefSection>
       )}
 
-      <BriefSection title={t('map.tradersTitle')}>
-        <Traders world={world} />
-      </BriefSection>
+      {world && (
+        <BriefSection
+          title={t('world.mwc')}
+          aside={<MiniWorldChangesLink catalog={catalog} character={character} />}
+        >
+          <MiniWorldChanges catalog={catalog} character={character} />
+        </BriefSection>
+      )}
 
       {!world ? (
         <p className="muted">{t('brief.noWorld')}</p>
-      ) : !linked ? (
-        <ObserverHint id="brief">{t('world.hint', { world, name: character.name })}</ObserverHint>
       ) : (
-        <>
-          {!watched && (
-            <div className="banner brief-banner">
-              <IconAlert />
-              <span>{t('brief.notWatched', { world })}</span>
-            </div>
-          )}
-          {others ? (
-            <WorldNow catalog={catalog} character={character} kinds={['miniWorldChange', 'event']} />
-          ) : (
-            <section className="card brief-quiet">
-              <span className="live-dot" aria-hidden />
-              <div>
-                <b>{t('world.nowOn', { world })}</b>
-                <p className="muted small">{t('brief.quiet')}</p>
-              </div>
-            </section>
-          )}
-          <WorldNow
-            catalog={catalog}
-            character={character}
-            kinds={['raid']}
-            title={t('brief.raidsOn', { world })}
-            empty={<NoRaid world={world} />}
-          />
-        </>
+        (linked || sharedRaids) && (
+          <BriefSection title={t('brief.raidsOn', { world })}>
+            <WorldNow catalog={catalog} character={character} kinds={['raid']} empty={<NoRaid world={world} />} />
+          </BriefSection>
+        )
       )}
       </div>
     </div>
   )
 }
 
-/** No raid on: say this is where one would show, and when the last one was (from our own log). */
+/** No raid on: say this is where one would show. Earlier raids list themselves below it. */
 function NoRaid({ world }: { world: string }) {
   const t = useT()
-  const live = useObserverLive()
-  // The log changes with every poll that `live` re-renders us for.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const last = useMemo(() => readActivityLog().filter((e) => e.kind === 'raid' && sameName(e.world, world)).sort((a, b) => b.lastSeen.localeCompare(a.lastSeen))[0], [live.at, world])
-  return (
-    <p className="muted small">
-      {t('brief.noRaid', { world })}
-      {last && (
-        <>
-          {' '}
-          {t('brief.lastRaid', {
-            name: last.detail || last.title,
-            when: new Date(last.startsAt ?? last.firstSeen).toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
-          })}
-        </>
-      )}
-    </p>
-  )
+  return <p className="muted small">{t('brief.noRaid', { world })}</p>
 }
 
 /** Whether today's daily reward is still waiting, from Observer. */

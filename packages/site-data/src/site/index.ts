@@ -19,7 +19,7 @@ import { join } from 'node:path'
 import gemModsWiki from '@tibia100/data/tibia-wiki/gemMods'
 import titlesWiki from '@tibia100/data/tibia-wiki/titles'
 import { METRICS, type EntryBase as Base, type GemModEntry, type Metric, type SiteCatalog } from '@tibia100/shared/siteData'
-import { addNotOnWiki, draptorOnly } from '../notOnWiki.ts'
+import { addNotOnWiki } from '../notOnWiki.ts'
 import { assignGameIds, charmCatalog, questCatalog } from '../gameIds.ts'
 import { REPO_ROOT } from '@tibia100/tibia-bazaar/paths'
 import { ECHO_WARDEN_RELEASE } from '../releases.ts'
@@ -77,13 +77,11 @@ export async function buildSiteData(options: { outDir?: string } = {}) {
   const updates = updateDigest(c, v.wikiVersion, releasedOn)
 
   // ---- ids and events -----------------------------------------------------------------------
-  // Before the ids, so they get their Draptor id (and free flag) like the rest.
+  // Before the ids, so they get their ids (and free flag) like the rest.
   addNotOnWiki({ outfit, mount, title, storeOutfit, storeMount })
-  const noDraptorId = assignGameIds({ achievement, bestiary, bosstiary, quest, outfit, mount, title, storeOutfit, storeMount })
-  for (const [section, names] of Object.entries(draptorOnly({ outfit, mount, title, storeOutfit, storeMount })))
-    console.log(`on Draptor, not in the catalog: ${names.length} ${section}: ${names.slice(0, 12).join(', ')}`)
-  for (const [section, names] of Object.entries(noDraptorId))
-    if (names?.length) console.log(`no Draptor id for ${names.length} ${section}: ${names.slice(0, 12).join(', ')}`)
+  const freeMissing = assignGameIds({ achievement, bestiary, bosstiary, quest, outfit, mount, title, storeOutfit, storeMount })
+  for (const [section, keys] of Object.entries(freeMissing))
+    if (keys?.length) console.log(`kept/freeAccount.ts: ${keys.length} ${section} not in the catalog: ${keys.slice(0, 12).join(', ')}`)
   const { questLine, subquest } = questCatalog(quest)
   const event = siteEvents(c)
   const mwc = siteMiniWorldChanges(c)

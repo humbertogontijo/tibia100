@@ -8,7 +8,9 @@
  * mount look type, title id, quest log id; see the data pipeline's `gameIds.ts`). `null` where the
  * game id isn't known (quests have none: only their quest line does, written as `line`).
  *
- * Reading prefers `key`, then `id`, then the name, so files read without the catalog. Store outfits
+ * Reading prefers `key`, then `id`, then the name, so files read without the catalog. The `id` is
+ * only trusted in a file marked `ids: 'game'`: other trackers' files (Tibia Draptor's) number
+ * their lists themselves, so theirs are read by name. Store outfits
  * and mounts share the `outfits` / `mounts` sections with the tracked ones (they go to
  * `storeOutfit` / `storeMount`). Quests live inside quest lines: `quest_lines` holds the tracked
  * lines (finished in `quest`, in progress in `questActive`), `quests` the quests inside them with
@@ -359,6 +361,8 @@ export function fromCharacterFile(file: CharacterFile, catalog: Catalog | null):
   }
   const unmatched: FileRead['unmatched'] = []
   let matched = 0
+  // Another tracker's ids are its own (Draptor's Toad is 1, not race 262): match those by name.
+  const ways = file.ids === 'game' ? (['key', 'id', 'name'] as const) : (['key', 'name'] as const)
   const keep = (section: Section, e: FileEntry) => (data.foreign[section] ??= []).push(e)
   const add = (list: string[], key: string) => {
     if (!list.includes(key)) list.push(key)
@@ -373,7 +377,7 @@ export function fromCharacterFile(file: CharacterFile, catalog: Catalog | null):
       // Our files mark store items; try their list first (and without the catalog, only it).
       const order = e.store === true ? [...lists].reverse() : lists
       let hit: { field: Field; list: CatList; key: string } | undefined
-      for (const how of ['key', 'id', 'name'] as const) {
+      for (const how of ways) {
         for (const { field, list } of order) {
           let key: string | undefined
           if (how === 'key' && typeof e.key === 'string' && e.key && (look ? look.entry(list, e.key) : list === order[0]!.list))

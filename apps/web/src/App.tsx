@@ -18,6 +18,7 @@ import { HomePage } from './pages/Home'
 import { SnapshotPage } from './pages/Snapshot'
 import { StyleguidePage } from './pages/Styleguide'
 import { ToolsPage } from './pages/Tools'
+import { TodayImportPage } from './pages/TodayImport'
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -44,6 +45,7 @@ export default function App() {
                   <Route path="snapshot/local" element={<SharedCharacterPage />} />
                   <Route path="snapshot/auction" element={<SnapshotPage />} />
                   <Route path="today" element={<BriefPage />} />
+                  <Route path="today/import" element={<TodayImportPage />} />
                   <Route path="compare" element={<ComparePage />} />
                   <Route path="explore" element={<ExplorePage />} />
                   <Route path="collections" element={<CollectionsPage />} />

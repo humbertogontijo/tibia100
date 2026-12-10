@@ -170,11 +170,11 @@ export type NotificationsState = {
   /** Turn every character's raid alarm off. */
   clearRaidAlarms: () => void
   setPaused: (kind: NotificationKind, paused: boolean) => void
-  /** Observer is linked: raids can sound. */
+  /** Observer is linked: raids sound as this account's rules report them (without, as other players' do). */
   observerLinked: boolean
   /** Your characters (with a world), each with its raid alarm. */
   raids: CharacterRaids[]
-  /** Some character's raid alarm is on (and Observer is linked): raid alarms are set, whether or not paused. */
+  /** Some character's raid alarm is on: raid alarms are set, whether or not paused. */
   raidWatching: boolean
   /** The raid alarm is set and paused: no raid sounds until resumed. */
   raidPaused: boolean
@@ -279,7 +279,8 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     })
   }, [change, raids])
 
-  const raidWatching = live.linked && raids.some((r) => r.mode !== 'off')
+  // Without Observer linked too: `live.all` then has the raids other players' polls report.
+  const raidWatching = raids.some((r) => r.mode !== 'off')
   const raidPaused = raidWatching && prefs.paused.raid
   const raidAlarmOn = raidWatching && !prefs.paused.raid
   // Nothing to queue ahead (Observer tells us as it happens); running keeps audio alive in a

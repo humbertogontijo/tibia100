@@ -153,7 +153,6 @@ function CharacterRaidRow({ r, linked, onMode }: { r: CharacterRaids; linked: bo
           className="select select-sm"
           aria-label={t('notif.raidFor', { name: r.character.name })}
           value={r.mode}
-          disabled={!linked}
           onChange={(e) => onMode(e.target.value as RaidAlarmMode)}
         >
           {RAID_ALARM_MODES.map((m) => (
@@ -164,7 +163,7 @@ function CharacterRaidRow({ r, linked, onMode }: { r: CharacterRaids; linked: bo
         </select>
       </div>
       {linked && !r.watched && <p className="field-hint m-0">{t('tools.raidUnwatched', { world: r.world })}</p>}
-      {linked && r.raids.length > 0 && (
+      {r.raids.length > 0 && (
         <ul className="raid-alarm-list">
           {r.raids.map(({ item, offers, missing, name }) => (
             <li key={item.key} className={missing ? 'has' : undefined}>
