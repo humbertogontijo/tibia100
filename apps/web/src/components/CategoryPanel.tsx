@@ -7,11 +7,9 @@
 import { MapLink } from './map/MapDialog'
 import { useMemo, useState, type ReactNode } from 'react'
 import {
-  holderPct,
   isMonsterMetric,
   METRIC_LABEL,
   STEP_LABEL,
-  STEP_MAX,
   METRIC_SINGULAR,
   normalizeLookup,
   type AchievementEntry,
@@ -24,7 +22,7 @@ import {
   type QuestEntry,
 } from '../data/catalog'
 import { addedAt, type Character, type Sex } from '../data/characters'
-import { byRarity, outfitComplete, outfitFullPct } from '../lib/insights'
+import { byRarity } from '../lib/insights'
 import { byDone, gameOrder, ordinal } from '../lib/gameOrder'
 import { useCountResets } from '../data/prefs'
 import {
@@ -37,16 +35,18 @@ import {
   questPlan,
   type PlanItem,
 } from '../lib/planner'
-import { blockedAchievements, outfitExclusions, type OutfitBlock } from '../lib/questChoices'
-import { BOSS_CLASSES, monsterEchoPoints, type BossClass } from '@tibia100/shared/completion'
-import { killThresholds } from '../data/characterFile'
+import { blockedAchievements, outfitExclusions } from '../lib/questChoices'
+import { BOSS_CLASSES, type BossClass } from '@tibia100/shared/completion'
 import { MONSTER_ELEMENTS, monsterStatsNow, useMonsterStats, type MonsterElement } from '../data/monsters'
 import { EntryDetailsDialog } from './EntryDetails'
+import { useOpenEntry } from './OpenEntry'
 import { FilterCheck, ListBar } from './ListControls'
 import { rarityFilter, useListView, type ListFilter, type ListSort } from './useListView'
 import { fmt, fmtDate, labels, t, useLang } from '../i18n'
 
-import { EntryRow, type ExtraField, type Row } from './CategoryRow'
+import { EntryRow } from './CategoryRow'
+import { buildRow, rowContext, type Row } from '../lib/entryRow'
+import type { EntryEdit } from '../lib/entryEdit'
 
 /**
  * Whether a row is under "mine". Bestiary and bosstiary: only what's done (completed / mastered),
@@ -221,7 +221,7 @@ const EXTRA_FILTERS = ['echoMissing', 'echoHave', 'animusMissing', 'animusHave']
 type Status = 'done' | 'progress' | 'none'
 const STATUSES: Status[] = ['done', 'progress', 'none']
 
-export function statusOf(r: Row): Status {
+function statusOf(r: Row): Status {
   if (r.complete) return 'done'
   if (r.owned || (r.kills ?? 0) > 0 || r.active) return 'progress'
   return 'none'
@@ -243,95 +243,12 @@ function extraMatches(r: Row, f: ExtraFilter): boolean {
   }
 }
 
-/** What a character holds in one category, gathered once for building its rows. */
-export type RowContext = {
-  metric: Metric
-  character?: Character
-  owned: Map<string, number>
-  extras: { echo: Set<string>; animus: Set<string> } | null
-  active: Set<string> | null
-  unreachable: Set<string> | null
-  /** Outfits on the other side of a quest choice the character took. */
-  otherSide: Map<string, OutfitBlock> | null
-}
-
-export function rowContext(metric: Metric, character?: Character): RowContext {
-  let owned = new Map<string, number>()
-  if (character) {
-    if (metric === 'outfit') owned = new Map(Object.entries(character.outfit))
-    else if (isMonsterMetric(metric)) {
-      const steps = character.steps?.[metric] ?? {}
-      owned = new Map(character[metric].map((k) => [k, steps[k] ?? -1]))
-    } else owned = new Map(character[metric].map((k) => [k, 0]))
-  }
-  return {
-    metric,
-    character,
-    owned,
-    extras:
-      character && metric === 'bestiary'
-        ? { echo: new Set(character.echo ?? []), animus: new Set(character.animus ?? []) }
-        : null,
-    active: character && metric === 'quest' ? new Set(character.questActive ?? []) : null,
-    unreachable: character && metric === 'outfit' ? new Set(character.unobtainable ?? []) : null,
-    otherSide: null,
-  }
-}
-
-/** One entry's row: its rarity and, with a character, where they stand on it. */
-export function buildRow(catalog: Catalog, metric: Metric, entry: AnyEntry, ctx: RowContext): Row {
-  const { character, owned, extras, active, unreachable, otherSide } = ctx
-  const has = owned.has(entry.key)
-  const addons = owned.get(entry.key)
-  const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
-  const pct = outfit ? outfitFullPct(catalog, outfit) : holderPct(catalog, metric, entry)
-  if (isMonsterMetric(metric)) {
-    const step = has && addons! >= 0 ? addons : undefined
-    const row: Row = {
-      entry,
-      pct,
-      owned: has,
-      complete: step === STEP_MAX[metric],
-      step,
-    }
-    if (character) {
-      const kills = character.kills?.[metric]?.[entry.key]
-      if (kills != null) row.kills = kills
-      const th = killThresholds(catalog, metric, entry.key)
-      if (th && !row.complete) row.left = Math.max(0, th[2] - (kills ?? 0))
-    }
-    if (extras) {
-      // Monsters without a known difficulty have no Echo Warden bonus to show.
-      if (monsterEchoPoints(entry as BestiaryEntry) > 0) row.echo = extras.echo.has(entry.key)
-      row.animus = extras.animus.has(entry.key)
-    }
-    return row
-  }
-  const complete = has && (!outfit || outfitComplete(outfit, addons))
-  const row: Row = { entry, pct, owned: has, complete, addons }
-  if (active && !has) row.active = active.has(entry.key)
-  if (unreachable && !complete) row.unobtainable = unreachable.has(entry.key)
-  const side = otherSide?.get(entry.key)
-  if (side) row.otherSide = side.taken
-  if (character && metric === 'quest') {
-    row.questLog = true
-    const note = character.notes?.[`quest:${entry.key}`]
-    if (note) row.note = note
-  }
-  return row
-}
-
 export function CategoryPanel({
   catalog,
   metric,
   character,
   editable = false,
-  onToggle,
-  onOutfit,
-  onStep,
-  onExtra,
-  onKills,
-  onNote,
+  onEdit,
   actions,
   explore = false,
   scoreGain,
@@ -341,15 +258,8 @@ export function CategoryPanel({
   metric: Metric
   character?: Character
   editable?: boolean
-  onToggle?: (key: string, on: boolean) => void
-  onOutfit?: (key: string, addons: number | null) => void
-  onStep?: (key: string, step: number | null) => void
-  /** Bestiary: tick a monster's Echo Warden or Animus Mastery. Quests: mark one in progress. */
-  onExtra?: (key: string, field: ExtraField, on: boolean) => void
-  /** Bestiary / bosstiary: set the kill count (null clears it). */
-  onKills?: (key: string, kills: number | null) => void
-  /** Quests: tick a quest log mission, or set the quest's note. */
-  onNote?: (key: string, note: string) => void
+  /** While editing: one change to the character's hold on an entry (see `applyEdit`). */
+  onEdit?: (key: string, e: EntryEdit) => void
   actions?: ReactNode
   explore?: boolean
   /** What finishing one entry here adds to the character's score, in percent points (unset when
@@ -363,8 +273,10 @@ export function CategoryPanel({
   const planning = Boolean(character) && !explore
   const [resets, setResets] = useCountResets()
   const [opened, setOpened] = useState<AnyEntry | null>(null)
-  // Clicking an entry always opens its details; in edit mode the checkbox marks it.
-  const onOpen = (entry: AnyEntry) => setOpened(entry)
+  // Clicking an entry always opens its details (in edit mode the checkbox marks it): the page's
+  // dialog, which can also update the character; this panel's own only outside a provider.
+  const openEntry = useOpenEntry()
+  const onOpen = (entry: AnyEntry) => (openEntry ? openEntry({ metric, key: entry.key }) : setOpened(entry))
   const lang = useLang()
   const sex: Sex = character?.sex ?? 'male'
 
@@ -409,6 +321,7 @@ export function CategoryPanel({
           : (a: [string, number], b: [string, number]) => b[1] - a[1]
     return [...counts.entries()].sort(order).map(([f]) => f)
     // `lang`: achievement categories are translated.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [allRows, metric, lang])
 
   // ---- sorts
@@ -469,8 +382,7 @@ export function CategoryPanel({
 
   // ---- filters
   const monsterMetric = isMonsterMetric(metric) ? metric : null
-  const unobtainableCount = allRows.filter((r) => r.unobtainable).length
-  const showOrigin = (metric === 'outfit' || metric === 'mount') && (store != null || unobtainableCount > 0)
+  const showOrigin = (metric === 'outfit' || metric === 'mount') && store != null
   const hasLog = metric === 'quest' && allRows.some((r) => (r.entry as QuestEntry).log)
   const hasFree = allRows.some((r) => r.entry.free)
   const hasUnknownStep = monsterMetric != null && allRows.some((r) => r.owned && r.step == null)
@@ -520,9 +432,8 @@ export function CategoryPanel({
           { value: 'regular', label: t('origin.regular') },
           // The store's items aren't rows: picking it shows the store's list instead.
           ...(store ? [{ value: 'store', label: t('origin.store'), count: store.count }] : []),
-          ...(metric === 'outfit' && character ? [{ value: 'unobtainable', label: t('origin.unobtainable') }] : []),
         ],
-        match: (r: Row, v: string) => v !== 'store' && (v === 'unobtainable') === (r.unobtainable === true),
+        match: (_r: Row, v: string) => v !== 'store',
       },
     }),
     ...(hasLog && {
@@ -618,14 +529,7 @@ export function CategoryPanel({
       editable={editable}
       sex={sex}
       catalog={catalog}
-      onToggle={() =>
-        metric === 'outfit' ? onOutfit?.(r.entry.key, r.owned ? null : 0) : onToggle?.(r.entry.key, !r.owned)
-      }
-      onAddons={(addons) => onOutfit?.(r.entry.key, addons)}
-      onStep={(step) => onStep?.(r.entry.key, step)}
-      onExtra={(field, on) => onExtra?.(r.entry.key, field, on)}
-      onKills={onKills ? (kills) => onKills(r.entry.key, kills) : undefined}
-      onNote={onNote ? (note) => onNote(r.entry.key, note) : undefined}
+      onEdit={onEdit && ((e) => onEdit(r.entry.key, e))}
       onOpen={onOpen}
       plan={plan.get(r.entry.key)}
       scoreGain={planning ? scoreGain : undefined}
@@ -723,9 +627,7 @@ export function CategoryPanel({
         metric={metric}
         entry={opened}
         onClose={() => setOpened(null)}
-        owned={opened && character ? ctx.owned.has(opened.key) : undefined}
-        ownedStep={opened && character && isMonsterMetric(metric) ? ctx.owned.get(opened.key) : undefined}
-        ownedKills={opened && character && isMonsterMetric(metric) ? character.kills?.[metric]?.[opened.key] : undefined}
+        character={character}
         world={character?.world}
       />
     </div>

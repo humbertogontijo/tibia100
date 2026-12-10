@@ -64,7 +64,7 @@ function useEventCalendar(catalog: Catalog) {
   const slot = Math.floor(Date.now() / (15 * 60_000))
   const cal = useMemo(
     () => eventCalendar(catalog.event as EventEntry[], all?.events ?? [], Date.now()),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `slot` stands for `Date.now()`
     [catalog, all, slot],
   )
   return { cal, linked }
@@ -121,14 +121,14 @@ const shiftMonth = ({ year, month }: YM, by: number): YM => {
 }
 
 /** A month of events as a calendar (server days), the picked one's offers below, then the undated. */
-export function EventCalendar({ catalog, character }: { catalog: Catalog; character: Character | null }) {
+function EventCalendar({ catalog, character }: { catalog: Catalog; character: Character | null }) {
   const t = useT()
   const { cal, linked } = useEventCalendar(catalog)
   const nowMs = Date.now()
   const here = useMemo(() => {
     const p = serverParts(lastServerSaveMs(nowMs))
     return { year: p.year, month: p.month }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `nowMs` moves on with `cal` (each quarter hour), not every render
   }, [cal])
   const [shown, setShown] = useState<YM>(here)
   const [picked, setPicked] = useState<CalendarBar | null>(null)
@@ -142,7 +142,7 @@ export function EventCalendar({ catalog, character }: { catalog: Catalog; charac
       return [{ day: { year, month, day }, event: e.data }]
     })
     return eventMonth(catalog.event as EventEntry[], cal, shown.year, shown.month, nowMs, seen)
-  }, [catalog, cal, shown, log]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [catalog, cal, shown, log]) // eslint-disable-line react-hooks/exhaustive-deps -- `nowMs` moves on with `cal` (each quarter hour), not every render
   const rows = useMemo(() => new Map([...cal.now, ...cal.upcoming, ...cal.undated].map((r) => [r.key, r])), [cal])
   // One that isn't on the list now (only Observer knew it, on a day past): from what it said.
   const pickedRow: EventRow | undefined = picked

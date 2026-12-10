@@ -5,7 +5,11 @@
 #
 #   scripts/data-branch.sh pull [--discard]   set up data/tibia-bazaar, or reset it to origin/data
 #   scripts/data-branch.sh push MESSAGE       commit data/tibia-bazaar, keep the last KEEP commits,
-#                                             force-push to origin/data, start the Pages deploy
+#                                             force-push to origin/data, back it up, start the Pages deploy
+#
+# A push that would leave fewer auction files, or noticeably fewer auction bytes, than origin/data is
+# refused: only a scrape adds to auctions/, so shrinking means a broken sync. DATA_PUSH_ALLOW_SHRINK=1
+# pushes anyway (after a deliberate cleanup).
 set -euo pipefail
 
 KEEP=7
@@ -70,6 +74,28 @@ squash() {
   echo "data/tibia-bazaar: kept the last $KEEP of $count commits"
 }
 
+# "<files> <bytes>" of auctions/ in a commit.
+auction_totals() {
+  git -C "$DIR" ls-tree -r -l "$1" -- auctions/ | awk '{ n++; b += $4 } END { printf "%d %d\n", n, b }'
+}
+
+# Refuse a push that loses auctions (see the header).
+guard_shrink() {
+  git -C "$DIR" rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" >/dev/null || return 0
+  [ "${DATA_PUSH_ALLOW_SHRINK:-}" = 1 ] && return 0
+  local before after
+  read -r -a before <<<"$(auction_totals "origin/$BRANCH")"
+  read -r -a after <<<"$(auction_totals HEAD)"
+  # 1% of slack for bytes: a re-scraped day may encode a little smaller.
+  if [ "${after[0]}" -lt "${before[0]}" ] || [ "${after[1]}" -lt $((before[1] - before[1] / 100)) ]; then
+    echo "data/tibia-bazaar: refusing to push, auctions/ would shrink against origin/$BRANCH:" >&2
+    echo "  files ${before[0]} -> ${after[0]}, bytes ${before[1]} -> ${after[1]}" >&2
+    echo "A sync only adds auctions, so this looks like a broken run. Inspect it, then drop it with" >&2
+    echo "'scripts/data-branch.sh pull --discard', or push anyway with DATA_PUSH_ALLOW_SHRINK=1." >&2
+    exit 1
+  fi
+}
+
 push() {
   local message=${1:?usage: data-branch.sh push MESSAGE}
   git -C "$DIR" add -A
@@ -78,6 +104,7 @@ push() {
   else
     git -C "$DIR" commit --quiet -m "$message"
   fi
+  guard_shrink
   squash
   # The lease is what this checkout last fetched: a push someone else made since is never overwritten.
   if git -C "$DIR" rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" >/dev/null; then
@@ -86,6 +113,8 @@ push() {
     git -C "$DIR" push --quiet origin "HEAD:refs/heads/$BRANCH"
   fi
   echo "data/tibia-bazaar: pushed $(git -C "$DIR" log -1 --format='%h %s')"
+  # The off-GitHub copy (scripts/data-backup.ts); a failed backup doesn't undo the push.
+  bun "$ROOT/scripts/data-backup.ts" backup || echo "Backup failed; retry with: bun run data:backup" >&2
   deploy
 }
 

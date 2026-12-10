@@ -79,7 +79,7 @@ export function LookSprite({
     return () => {
       live = false
     }
-  }, [loadKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [loadKey]) // eslint-disable-line react-hooks/exhaustive-deps -- `loadKey` stands for the parts of `look` that `loadLook` reads
 
   useEffect(() => {
     if (animate) {
@@ -109,7 +109,7 @@ export function LookSprite({
     // Sprites of one shape mount together, and the first to measure sets the shift for all of them.
     // Any that rendered before that (still unshifted, in the bottom-right corner) must render again.
     if ((shifts.get(shapeKey) ?? null) !== shift) rendered((n) => n + 1)
-  }, [look, loaded, frame, shift]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [look, loaded, frame, shift]) // eslint-disable-line react-hooks/exhaustive-deps -- `shapeKey` follows from `look`; `still` is fixed per use
 
   const picKey = still ? `${shapeKey}|${colorKey(look.colors)}|${look.mounted ? colorKey(look.mountColors) : ''}` : ''
   const pic = still ? (pictures.get(picKey) ?? null) : null
@@ -122,7 +122,7 @@ export function LookSprite({
     }
     // As above: a sprite that rendered before its shape's picture was made has none yet, so render again.
     if (!pic) rendered((n) => n + 1)
-  }, [picKey, loaded, pic]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [picKey, loaded, pic]) // eslint-disable-line react-hooks/exhaustive-deps -- `picKey` stands for `look` and `still`
 
   if (still) {
     if (pic)

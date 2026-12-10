@@ -105,6 +105,7 @@ export function MapExplorer({
   const onSurface = z <= (areas?.subareaFloor ?? GROUND)
   /** The NPC picked in the search, by its index in `npcs`. */
   const [npc, setNpc] = useState<number | null>(null)
+  const [tradersOpen, setTradersOpen] = useState(false)
   const [showNpcs, setShowNpcs] = useState(true)
   const [showLooks, setShowLooks] = useState(true)
   // Text typed in the subarea box, for the subarea selected then: it shows the selected one's
@@ -139,6 +140,10 @@ export function MapExplorer({
   const found = areas && state.a ? subareaById(areas, state.a) : undefined
   const subarea = found?.origin ? found : null
   const selected = onSurface ? subarea : null
+  const tradersSelected = tradersOpen && !state.a
+  useEffect(() => {
+    if (state.a) setTradersOpen(false)
+  }, [state.a])
   const subQuery = typedSub?.for === state.a ? typedSub.text : (subarea?.name ?? '')
 
   /** Centers on a subarea, zoomed so all of it fits the map (see `Focus`). Falls back to its name's spot. */
@@ -159,8 +164,7 @@ export function MapExplorer({
     const found = npcs?.[i]
     if (!found) return
     setNpc(i)
-    // A travelling trader stands outside every subarea: picking one leaves the selected subarea.
-    update({ c: '', n: found.name, z: found.z, ...(found.traveler ? { a: 0 } : {}) })
+    update({ c: '', n: found.name, z: found.z })
     if (center) centerOn(found.x, found.y, Math.max(viewport?.s ?? 0, FOCUS_SCALE))
   }
 
@@ -194,7 +198,7 @@ export function MapExplorer({
     }
     if (subarea) fitSubarea(subarea)
     else centerOn(THAIS.x, THAIS.y, 1)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the opening view, once the map data is in; the URL state is read at that moment only
   }, [spawns, areas, npcs])
 
   const clearNpc = () => {
@@ -342,6 +346,7 @@ export function MapExplorer({
           showNpcs={showNpcs}
           showLooks={monsterLayer && showLooks}
           npcLayer={tab === 'npcs'}
+          tradersOnly={tab === 'npcs' && tradersSelected}
           active={monsterLayer || bossLayer ? key : ''}
           bossLayer={bossLayer}
           showBosses={showLooks}
@@ -411,6 +416,12 @@ export function MapExplorer({
                 areas={areas}
                 selected={state.a}
                 picked={npc}
+                tradersOpen={tradersSelected}
+                onToggleTraders={() => {
+                  if (tradersSelected) return setTradersOpen(false)
+                  if (state.a) toggleArea(state.a)
+                  setTradersOpen(true)
+                }}
                 viewport={viewport}
                 onPickSubarea={(id) => {
                   toggleArea(id)
@@ -473,6 +484,7 @@ function MapView({
   showNpcs,
   showLooks,
   npcLayer,
+  tradersOnly,
   active,
   bossLayer,
   showBosses,
@@ -500,6 +512,8 @@ function MapView({
   showLooks: boolean
   /** Draw NPCs at all (all of them with `showNpcs`, else the picked one and the travellers). */
   npcLayer: boolean
+  /** The Travelling traders group is selected: show only travelling traders on the map. */
+  tradersOnly: boolean
   /** The searched monster, shown first in its squares (or, on the boss layer, the boss shown alone). */
   active: string
   /** Draw boss pins instead of spawns: every boss's (with `showBosses`), or the active one's. */
@@ -583,7 +597,7 @@ function MapView({
       onViewport({ x0, y0, x1: x0 + Math.ceil(size.w / view.s), y1: y0 + Math.ceil(size.h / view.s), s: view.s })
     }, 200)
     return () => clearTimeout(id)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `onViewport` is the parent's, new each render
   }, [view, size])
 
   useEffect(() => setBroken(false), [z])
@@ -774,6 +788,7 @@ function MapView({
               z={z}
               all={showNpcs && (view.s >= NPCS_AT || (area > 0 && view.s >= LOOKS_AT))}
               picked={npc}
+              tradersOnly={tradersOnly}
               world={world}
               area={area}
               anywhere={!surface}
@@ -910,20 +925,22 @@ const RaidMarks = memo(function RaidMarks({ world, ...n }: Near & { world: strin
 })
 
 /** NPCs on this floor (`all`), else only the picked one and the travelling traders (always: they're
- * news); with their look, else a dot. The other towns Yasir may be in are marked as maybes. Like
- * `SpawnSpots`, picking an NPC shows it alone and selecting a subarea (`area`) shows only its NPCs.
+ * news, and selecting a subarea never hides them); with their look, else a dot. The other towns Yasir
+ * may be in are marked as maybes. Like `SpawnSpots`, picking an NPC shows it alone and selecting a
+ * subarea (`area`) shows only its NPCs (and the travelling traders).
  * The selected subarea's NPCs (and the picked one) can be clicked to pick or clear them; `anywhere`
  * (underground), all. */
 const Npcs = memo(function Npcs({
   z,
   all,
   picked,
+  tradersOnly,
   world,
   area,
   anywhere,
   open,
   ...n
-}: Near & { z: number; all: boolean; picked: number | null; world: string; area: number; anywhere: boolean; open: number | null }) {
+}: Near & { z: number; all: boolean; picked: number | null; tradersOnly: boolean; world: string; area: number; anywhere: boolean; open: number | null }) {
   const t = useT()
   const npcs = useMapNpcs(world) ?? []
   const pickedName = picked != null ? npcs[picked]?.name : undefined
@@ -932,8 +949,8 @@ const Npcs = memo(function Npcs({
       {npcs.map((p, i) => {
         const isPicked = picked != null && (i === picked || (p.traveler && p.name === pickedName))
         if (p.z !== z || !inNear(n, p.x, p.y)) return null
-        if (picked != null ? !isPicked : (area > 0 && p.sub !== area) || !(all || p.traveler)) return null
-        const pick = anywhere || isPicked || (area > 0 && p.sub === area)
+        if (picked != null ? !isPicked : tradersOnly ? !p.traveler : (area > 0 && p.sub !== area && !p.traveler) || !(all || p.traveler)) return null
+        const pick = anywhere || isPicked || (tradersOnly && !!p.traveler) || (area > 0 && p.sub === area)
         const cls = `${isPicked ? ' on' : ''}${p.traveler ? ' traveler' : ''}${p.maybe && p.maybe > 1 ? ' maybe' : ''}${pick ? ' pick' : ''}${i === open ? ' open' : ''}`
         const title = p.traveler ? `${p.name} · ${travelerNote(t, p)}` : p.name
         const data = pick ? { 'data-npc': i } : {}

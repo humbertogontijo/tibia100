@@ -51,7 +51,7 @@ export function ImportSection({
   )
 }
 
-export type Chip = { key: string; name: string; pct: number | null; sprite?: ReactNode; detail?: string }
+type Chip = { key: string; name: string; pct: number | null; sprite?: ReactNode; detail?: string }
 
 const CHIP_LIMIT = 24
 
@@ -381,7 +381,7 @@ function OutfitSideChoice({
   )
 }
 
-export type MountChoice = { ach: string; achName: string; mounts: { entry: MountEntry; owned: boolean }[] }
+type MountChoice = { ach: string; achName: string; mounts: { entry: MountEntry; owned: boolean }[] }
 
 /** Achievements that prove "one of these mounts" (e.g. any one of three sleighs), when the character
  * doesn't already have every mount in the group. */

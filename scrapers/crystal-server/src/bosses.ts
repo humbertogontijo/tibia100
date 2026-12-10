@@ -60,7 +60,7 @@ export function readRaid(xml: string, want: (name: string) => boolean, file: str
 const POSITION = /Position\s*\(\s*(\d{4,5})\s*,\s*(\d{4,5})\s*,\s*(\d{1,2})\s*\)|\{\s*x\s*=\s*(\d{4,5})\s*,\s*y\s*=\s*(\d{4,5})\s*,\s*z\s*=\s*(\d{1,2})\s*\}/
 
 /** The first literal position in `text`. */
-export function literalPosition(text: string): Point | null {
+function literalPosition(text: string): Point | null {
   const m = text.match(POSITION)
   if (!m) return null
   return m[1] ? [num(m[1]), num(m[2]), num(m[3])] : [num(m[4]), num(m[5]), num(m[6])]

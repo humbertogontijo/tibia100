@@ -21,7 +21,7 @@ import { DREAM_SCAR_BOSSES, dreamScarBoss, dreamScarOffset, dromeRotation, type 
 import { useDreamScarOffset } from '../data/dreamScar'
 import { OfferGrid } from '../observer/WorldNow'
 import { listedOffers } from './EventCalendar'
-import { openRowProps } from './EntryDetails'
+import { openRowProps } from './OpenEntry'
 import { CategoryIcon } from './CategoryIcon'
 import { IconCheck, IconChevronDown } from './icons'
 import { IconInfo } from './icons'

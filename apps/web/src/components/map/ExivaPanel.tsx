@@ -25,7 +25,7 @@ function floorsFor(c: Cast): number[] {
 }
 
 /** Bestiary monsters of `difficulty` with spawns where every cast fits: [key, spawns there]. */
-export function fiendCandidates(spawns: SpawnsFile, entries: BestiaryEntry[], casts: Cast[], difficulty: string): [string, number][] {
+function fiendCandidates(spawns: SpawnsFile, entries: BestiaryEntry[], casts: Cast[], difficulty: string): [string, number][] {
   const floors = casts.map(floorsFor).reduce((a, b) => a.filter((f) => b.includes(f)))
   const out: [string, number][] = []
   for (const e of entries) {

@@ -12,7 +12,7 @@ import { useT } from '../i18n'
 export type Choice<T extends string> = { value: T; label: ReactNode; count?: number; disabled?: boolean }
 
 /** A dropdown filter. `''` is "any" (labelled `anyLabel`). Counts show after each option. */
-export function FilterSelect<T extends string>({
+function FilterSelect<T extends string>({
   label,
   value,
   options,

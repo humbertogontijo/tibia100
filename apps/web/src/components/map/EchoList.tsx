@@ -110,7 +110,7 @@ export function EchoList({
     note: a.readyPoints > 0 && a.readyPoints < a.missingPoints ? t('echo.readyPts', { n: fmt(a.readyPoints) }) : undefined,
     looks: a.monsters.filter((x) => !x.have).map((x) => x.entry.key),
   })
-  // eslint-disable-next-line react-hooks/exhaustive-deps
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `rowOf` is new each render and reads only `t`
   const shownRows = useMemo(() => rows.map(rowOf), [rows, t])
   const byId = useMemo(() => new Map(all.map((a) => [a.sub.id, a])), [all])
   const pinnedArea = selected ? byId.get(selected) : undefined

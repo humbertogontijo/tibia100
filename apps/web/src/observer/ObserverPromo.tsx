@@ -9,7 +9,7 @@ import { IconArrowRight, IconX } from '../components/icons'
 import { useObserverLive } from './useObserver'
 import { useT, type MessageKey } from '../i18n'
 
-export const OBSERVER_PATH = '/account'
+const OBSERVER_PATH = '/account'
 
 type Status = 'loading' | 'linked' | 'expired' | 'off'
 

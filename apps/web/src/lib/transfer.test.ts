@@ -61,7 +61,6 @@ describe('transfer', () => {
       mapAreas: 40,
       mapAreaTotal: 120,
       promoted: true,
-      unobtainable: ['deepling'],
       extra: { bosstiary: { abyssador: { stage: 1 } } },
     }
     const r = readTransfer(exportAs(rich, 'link', cat).text, cat)
@@ -81,7 +80,6 @@ describe('transfer', () => {
     expect([c.mapAreas, c.mapAreaTotal]).toEqual([40, 120])
     // Details without a short form, and fields a file carries that we don't use.
     expect(c.promoted).toBe(true)
-    expect(c.unobtainable).toEqual(['deepling'])
     expect(c.extra).toEqual(rich.extra!)
   })
 

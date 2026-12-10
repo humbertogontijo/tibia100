@@ -10,7 +10,25 @@ import { json } from './http'
 import { handleObserver, isObserverPath, observerDaily, type ObserverEnv } from './observer/proxy'
 import { serveServerSave, tick, type ServerSaveEnv } from './serverSave/serverSave'
 
-export type Env = ServerSaveEnv & ObserverEnv
+export type Env = ServerSaveEnv & ObserverEnv & { RATE_LIMITER?: RateLimit }
+
+/**
+ * Whether `request`'s client is over its rate (per IP; see `ratelimits` in wrangler.jsonc). The
+ * proxy's origin check is CORS, not access control (any script can send an Origin header), so
+ * this is what keeps a script from hammering D1 or Observer through the Worker.
+ */
+async function overRate(request: Request, env: Env): Promise<boolean> {
+  if (!env.RATE_LIMITER) return false
+  const ip = request.headers.get('cf-connecting-ip')
+  if (!ip) return false
+  try {
+    return !(await env.RATE_LIMITER.limit({ key: ip })).success
+  } catch (err) {
+    // Let the request through, but say so: a broken limiter must show in the logs.
+    console.error(`[rate-limit] ${err instanceof Error ? err.message : String(err)}`)
+    return false
+  }
+}
 
 export default {
   async scheduled(_controller: ScheduledController, env: Env, ctx: ExecutionContext): Promise<void> {
@@ -29,6 +47,8 @@ export default {
   async fetch(request: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     if (url.pathname === '/' || url.pathname === '/health') return json(200, { ok: true })
+    if (await overRate(request, env))
+      return json(429, { error: 'too many requests' }, { 'access-control-allow-origin': '*', 'retry-after': '60' })
     if (url.pathname.startsWith('/server-save/')) return serveServerSave(request, url, env)
     if (isObserverPath(url.pathname)) return handleObserver(request, url, env, ctx)
     return json(404, { error: 'unknown path' })

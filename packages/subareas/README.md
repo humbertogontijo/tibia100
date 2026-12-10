@@ -16,7 +16,7 @@ rest from what we do know, and scores the method against what CipSoft does publi
      rope spots). Larger yellow patches are terrain.
    - A floor change links to the floor changes facing it (within 2 tiles) one floor up and
      down.
-   - Crystal Server's teleports (`@tibia100/crystal-map`) are one-way links, and its door
+   - Crystal Server's teleports (`@tibia100/crystal-server`) are one-way links, and its door
      tiles are walkable.
 2. **Starts**:
    - CipSoft's floor-7 masks, as they are.
@@ -75,7 +75,7 @@ it is not used in production, where the masks are known.
 
 What didn't help, so it's not used:
 
-- **More of Crystal Server's links.** Each `crystal-map` kind was added on top of the recipe:
+- **More of Crystal Server's links.** Each Crystal Server link kind was added on top of the recipe:
   stairs and holes 83.8%, ladders and rope spots 85.0% (no change), scripted moves 82.8%,
   NPC travel 84.2%. Retuning costs didn't recover it.
 - **Floors by subarea kind.** Cutting floors apart helps maskless caves (72% vs 67%) and hurts

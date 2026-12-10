@@ -9,12 +9,14 @@ import outfitsWiki from '@tibia100/data/tibia-wiki/outfits'
 import { COMPLETION_PARTS, monsterEchoPoints, outfitComplete, type CompletionParts } from '@tibia100/shared/completion'
 import type { ScoreRow } from '@tibia100/shared/scoreTable'
 import {
+  HOLDER_LISTS,
   METRICS,
   normalizeName,
   STEP_MAX,
   type AuctionRow,
   type BazaarSnapshot,
   type EntryBase as Base,
+  type HolderList,
   type Metric,
   type SiteCatalog,
 } from '@tibia100/shared/siteData'
@@ -28,10 +30,10 @@ import { titleLookupKey } from './wikiText.ts'
 /** Auctions per listing day (`derived.day`, see `derive.ts`). */
 export type PerDay = Map<string, number>
 
-/** The auction table and, per metric and entry index, a bitset over its rows: "who had it". */
+/** The auction table and, per holder list and entry index, a bitset over its rows: "who had it". */
 export type Holders = {
   rows: AuctionRow[]
-  bits: Record<Metric, Map<number, Uint8Array>>
+  bits: Record<HolderList, Map<number, Uint8Array>>
   bitBytes: number
 }
 
@@ -115,10 +117,10 @@ export function tallyAuctions(
   const rowOf = new Map([...facts].sort((a, b) => b.auction_id - a.auction_id).map((f, r) => [f.auction_id, r]))
   const auctionRows: AuctionRow[] = new Array(total)
   const bitBytes = Math.ceil(total / 8)
-  const holderBits = Object.fromEntries(METRICS.map((m) => [m, new Map<number, Uint8Array>()])) as Holders['bits']
+  const holderBits = Object.fromEntries(HOLDER_LISTS.map((l) => [l, new Map<number, Uint8Array>()])) as Holders['bits']
   let row = 0
-  const remember = (metric: Metric, i: number) => {
-    const map = holderBits[metric]
+  const remember = (list: HolderList, i: number) => {
+    const map = holderBits[list]
     let bits = map.get(i)
     if (!bits) map.set(i, (bits = new Uint8Array(bitBytes)))
     bits[row >> 3]! |= 1 << (row & 7)
@@ -230,7 +232,10 @@ export function tallyAuctions(
         if (i == null) unmatchedTitles.set(name, (unmatchedTitles.get(name) ?? 0) + 1)
         else titleSet.add(i)
       }
-      for (const i of titleSet) title[i]!.holders! += 1
+      for (const i of titleSet) {
+        title[i]!.holders! += 1
+        remember('title', i)
+      }
     }
     let animusSet: Set<number> | null = null
     if (progress.bestiary && !unknown.has('bestiary')) {
@@ -242,7 +247,10 @@ export function tallyAuctions(
         const i = idx.bestiary.get(keys[k]!)
         if (i != null && mastery[k] === '1') animusSet.add(i)
       }
-      for (const i of animusSet) animusCount[i]! += 1
+      for (const i of animusSet) {
+        animusCount[i]! += 1
+        remember('animus', i)
+      }
     }
     // Echo Wardens: the page's fourth bestiary column, when it has one.
     let echoSet: Set<number> | null = null
@@ -258,7 +266,10 @@ export function tallyAuctions(
       if (day >= ECHO_WARDEN_RELEASE) {
         echoPopulation += 1
         echoPopulationByDay.set(day, (echoPopulationByDay.get(day) ?? 0) + 1)
-        for (const i of echoSet) echoCount[i]! += 1
+        for (const i of echoSet) {
+          echoCount[i]! += 1
+          remember('echo', i)
+        }
       }
     }
 

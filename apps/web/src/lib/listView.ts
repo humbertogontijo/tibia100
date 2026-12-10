@@ -11,8 +11,6 @@
 
 export type Dir = 'asc' | 'desc'
 
-export type SortDef<T> = { compare: (a: T, b: T) => number; dir: Dir }
-
 export type FilterDef<T> =
   | { kind: 'choice'; options: readonly string[]; match: (x: T, v: string) => boolean }
   | { kind: 'check'; match: (x: T) => boolean }
@@ -20,7 +18,7 @@ export type FilterDef<T> =
 export type FilterValue = string | boolean
 export type FilterValues = Record<string, FilterValue>
 
-export const isOn = (v: FilterValue | undefined): boolean => v !== '' && v !== false && v != null
+const isOn = (v: FilterValue | undefined): boolean => v !== '' && v !== false && v != null
 
 export const flipDir = (d: Dir): Dir => (d === 'asc' ? 'desc' : 'asc')
 

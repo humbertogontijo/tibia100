@@ -64,6 +64,7 @@ describe('map progress', () => {
     origin: [x, 100, 7],
     runs: Array.from({ length: 32 }, (_, row) => [row, 0, 32]).flat(),
     monsters,
+    size: null,
   })
   // Two 32×32 subareas side by side: one with a finished rat, one with a bear and a panther.
   const subs = [sub(1, 0, [['rat', 4]]), sub(2, 32, [['bear', 3], ['panther', 1]])]

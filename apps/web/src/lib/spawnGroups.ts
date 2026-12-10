@@ -24,7 +24,7 @@ export type SpawnGroup = {
   list: [string, number][]
 }
 
-export type GroupLevel = {
+type GroupLevel = {
   /** Widest a group may grow, in tiles. */
   span: number
   /** How many squares apart two squares may be and still join. */

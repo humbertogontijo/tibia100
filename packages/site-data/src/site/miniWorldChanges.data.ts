@@ -15,7 +15,7 @@
  * The site build fails when a name doesn't resolve, so a rename on the wiki can't drop one quietly.
  */
 
-export type MiniWorldChangeSource = {
+type MiniWorldChangeSource = {
   /** As the World Board, and Observer, call it. */
   name: string
   wiki: string

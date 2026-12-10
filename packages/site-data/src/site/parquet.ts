@@ -13,7 +13,7 @@ const PAGE_SIZE = 8192
 /** Level 19 took ~37 s of a ~80 s build for files ~3% smaller; 9 is a fraction of that. */
 const ZSTD_LEVEL = 9
 
-export type SiteColumn = { name: string; data: unknown[]; type: 'INT32' | 'STRING'; key?: boolean }
+type SiteColumn = { name: string; data: unknown[]; type: 'INT32' | 'STRING'; key?: boolean }
 
 export function writeSiteParquet(path: string, version: string, rowGroupSize: number, columns: SiteColumn[]): ParquetFileInfo {
   const columnData: ColumnSource[] = columns.map((c) => ({

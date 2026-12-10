@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import type { BosstiaryEntry, OutfitEntry, TitleEntry } from '@tibia100/shared/siteData'
 import type { Catalog } from '../data/catalog'
 import { testCatalog } from '../data/catalog.fixtures'
 import type { Character } from '../data/characters'
@@ -240,40 +241,32 @@ describe('completion', () => {
   })
 
   test('quest, outfit, boss and map titles are inferred from character data', () => {
-    const extraTitles = [
-      { key: 'heroofbounac', name: 'Hero of Bounac', permanent: true, description: 'Battle of Bounac.' },
-      { key: 'pensivewanderer', name: 'Pensive Wanderer', permanent: true, description: 'Merudri path.' },
-      { key: 'royalbounaceanadvisor', name: 'Royal Bounacean Advisor', permanent: true, description: 'Court of Bounac.' },
-      { key: 'timetraveller', name: 'Time Traveller', permanent: true, description: 'Anywhere in time.' },
-      { key: 'dedicatedentrepreneur', name: 'Dedicated Entrepreneur', permanent: false, description: 'Explored 50% of all the map areas.' },
-      { key: 'globetrotter', name: 'Globetrotter', permanent: false, description: 'Explored all map areas.' },
+    const extraTitles: TitleEntry[] = [
+      { key: 'heroofbounac', name: 'Hero of Bounac', holders: 0, permanent: true, description: 'Battle of Bounac.' },
+      { key: 'pensivewanderer', name: 'Pensive Wanderer', holders: 0, permanent: true, description: 'Merudri path.' },
+      { key: 'royalbounaceanadvisor', name: 'Royal Bounacean Advisor', holders: 0, permanent: true, description: 'Court of Bounac.' },
+      { key: 'timetraveller', name: 'Time Traveller', holders: 0, permanent: true, description: 'Anywhere in time.' },
+      { key: 'dedicatedentrepreneur', name: 'Dedicated Entrepreneur', holders: 0, permanent: false, description: 'Explored 50% of all the map areas.' },
+      { key: 'globetrotter', name: 'Globetrotter', holders: 0, permanent: false, description: 'Explored all map areas.' },
+    ]
+    const extraBosses: BosstiaryEntry[] = [
+      { key: 'drume', name: 'Drume', holders: 2, class: 'Archfoe', steps: [] },
+      { key: 'lordretro', name: 'Lord Retro', holders: 1, class: 'Archfoe', steps: [] },
+    ]
+    const extraOutfits: OutfitEntry[] = [
+      { key: 'royal_bounacean_advisor', name: 'Royal Bounacean Advisor', holders: 5, addons: [1, 1, 1], male: 7, female: 8, type: null },
+      { key: 'discoverer', name: 'Discoverer', holders: 4, addons: [2, 1, 1], male: 9, female: 10, type: null },
     ]
     const inferCat: Catalog = {
       ...cat,
-      bosstiary: [
-        ...cat.bosstiary,
-        { key: 'drume', name: 'Drume', holders: 2, class: 'Archfoe' },
-        { key: 'lordretro', name: 'Lord Retro', holders: 1, class: 'Archfoe' },
-      ],
-      outfit: [
-        ...cat.outfit,
-        { key: 'royal_bounacean_advisor', name: 'Royal Bounacean Advisor', holders: 5, addons: [1, 1, 1], male: 7, female: 8, type: null },
-        { key: 'discoverer', name: 'Discoverer', holders: 4, addons: [2, 1, 1], male: 9, female: 10, type: null },
-      ],
+      bosstiary: [...cat.bosstiary, ...extraBosses],
+      outfit: [...cat.outfit, ...extraOutfits],
       title: [...cat.title, ...extraTitles],
       titleIndex: new Map([...cat.title, ...extraTitles].map((t) => [t.key, t])),
       index: {
         ...cat.index,
-        bosstiary: new Map([
-          ...cat.index.bosstiary,
-          ['drume', { key: 'drume', name: 'Drume', holders: 2, class: 'Archfoe' }],
-          ['lordretro', { key: 'lordretro', name: 'Lord Retro', holders: 1, class: 'Archfoe' }],
-        ]),
-        outfit: new Map([
-          ...cat.index.outfit,
-          ['royal_bounacean_advisor', { key: 'royal_bounacean_advisor', name: 'Royal Bounacean Advisor', holders: 5, addons: [1, 1, 1], male: 7, female: 8, type: null }],
-          ['discoverer', { key: 'discoverer', name: 'Discoverer', holders: 4, addons: [2, 1, 1], male: 9, female: 10, type: null }],
-        ]),
+        bosstiary: new Map([...cat.index.bosstiary, ...extraBosses.map((b) => [b.key, b] as const)]),
+        outfit: new Map([...cat.index.outfit, ...extraOutfits.map((o) => [o.key, o] as const)]),
       },
     }
     expect(provenTitles(inferCat, character({ bosstiary: ['drume'], steps: { bosstiary: { drume: 0 } } }))).toContain('heroofbounac')
@@ -299,14 +292,14 @@ describe('completion', () => {
   })
 
   test('boss titles count mastery, not a listed kill', () => {
-    const banes = Array.from({ length: 10 }, (_, i) => ({ key: `bane${i}`, name: `Bane ${i}`, holders: 1, class: 'Bane' }))
-    const bossCat = {
+    const banes: BosstiaryEntry[] = Array.from({ length: 10 }, (_, i) => ({ key: `bane${i}`, name: `Bane ${i}`, holders: 1, class: 'Bane', steps: [] }))
+    const bossCat: Catalog = {
       ...cat,
       bosstiary: [...banes, cat.bosstiary.find((b) => b.key === 'ferumbras')!],
       title: [
         ...cat.title,
-        { key: 'bossslayer', name: 'Boss Slayer', permanent: false, description: 'Unlocked all Bane bosses.' },
-        { key: 'bossexecutioner', name: 'Boss Executioner', permanent: false, description: 'Unlocked all bosses.' },
+        { key: 'bossslayer', name: 'Boss Slayer', holders: 0, permanent: false, description: 'Unlocked all Bane bosses.' },
+        { key: 'bossexecutioner', name: 'Boss Executioner', holders: 0, permanent: false, description: 'Unlocked all bosses.' },
       ],
     }
     const keys = banes.map((b) => b.key)
@@ -356,16 +349,6 @@ describe('Echo Wardens, charm corrections and out-of-reach outfits', () => {
     expect(completionOf(cat, c).have.echo).toBe(1)
   })
 
-  test("an unobtainable outfit leaves the maximum, less what's held of it", () => {
-    const cat = catalog()
-    const full = completionOf(cat, character()).max.outfits
-    const golden = completionOf(cat, character({ unobtainable: ['golden'] })).max.outfits
-    expect(golden).toBeLessThan(full)
-    // A completed one stays in the maximum.
-    const held = completionOf(cat, character({ unobtainable: ['golden'], outfit: { golden: 3 } }))
-    expect(held.max.outfits).toBe(full)
-    expect(outfitPlan(cat, character({ unobtainable: ['golden'] })).some((p) => p.key === 'golden')).toBe(false)
-  })
 })
 
 describe('charm budget', () => {

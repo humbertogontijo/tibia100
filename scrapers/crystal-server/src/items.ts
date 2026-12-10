@@ -10,7 +10,7 @@ export const EAST_ALT = 64
 
 const FLOOR_CHANGE: Record<string, number> = { down: DOWN, north: NORTH, south: SOUTH, east: EAST, west: WEST, southalt: SOUTH_ALT, eastalt: EAST_ALT }
 
-export type ItemInfo = { floorChange: Map<number, number>; types: Map<number, string> }
+type ItemInfo = { floorChange: Map<number, number>; types: Map<number, string> }
 
 export function parseItems(xml: string): ItemInfo {
   const floorChange = new Map<number, number>()

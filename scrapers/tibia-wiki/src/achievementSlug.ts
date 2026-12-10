@@ -12,7 +12,7 @@ export function normalizeAchievementTitleForSlug(raw: string): string {
 }
 
 /** Human-readable achievement title → URL-ish slug (before storage normalization). */
-export function achievementTextToSlug(text: string): string {
+function achievementTextToSlug(text: string): string {
   return text
     .trim()
     .toLowerCase()
@@ -32,7 +32,7 @@ function djb2Hash(s: string): string {
 }
 
 /** Normalize an already slug-shaped string for storage (length cap). */
-export function normalizeStorageSlug(slug: string): string {
+function normalizeStorageSlug(slug: string): string {
   const base = slug.trim()
   if (!base) return ''
   if (base.length <= ACHIEVEMENT_SLUG_MAX_LEN) return base
@@ -54,7 +54,7 @@ export function dedupeCompendiumAchievementSlugs(slugs: readonly string[]): stri
 }
 
 /** Deduplicates Tibia client achievement ids before compendium batch insert. */
-export function dedupeCompendiumAchievementIds(ids: readonly string[]): string[] {
+function dedupeCompendiumAchievementIds(ids: readonly string[]): string[] {
   const seen = new Set<string>()
   const out: string[] = []
   for (const raw of ids) {

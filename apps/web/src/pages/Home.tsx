@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { CharacterCard, CharacterSummary, RareTile } from '../components/CharacterBits'
-import { EntryDetailsProvider } from '../components/EntryDetails'
+import { EntryDetailsProvider } from '../components/OpenEntry'
 import { CharacterLink } from '../components/OpenCharacter'
 import { Radar, type RadarShares } from '../components/Completion'
 import { IconArrowRight, IconPlus, IconSearch } from '../components/icons'

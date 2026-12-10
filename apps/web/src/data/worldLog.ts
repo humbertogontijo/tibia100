@@ -9,7 +9,7 @@ import { OBSERVER_API_VERSION, type EventNotification, type MiniWorldChangeNotif
 import { WORKER_URL } from '../lib/worker'
 import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
 
-export type LogEntry =
+type LogEntry =
   | { day: string; kind: 'event'; world: ''; id: string; data: EventNotification; firstSeen: string; lastSeen: string }
   | { day: string; kind: 'raid'; world: string; id: string; data: RaidAnnouncementNotification[]; firstSeen: string; lastSeen: string }
   | { day: string; kind: 'mwc'; world: string; id: string; data: MiniWorldChangeNotification; firstSeen: string; lastSeen: string }
@@ -21,7 +21,7 @@ const pad = (n: number) => String(n).padStart(2, '0')
 export const ymd = (d: { year: number; month: number; day: number }) => `${d.year}-${pad(d.month)}-${pad(d.day)}`
 
 /** Today's server day, YYYY-MM-DD. */
-export const serverToday = (nowMs = Date.now()) => ymd(serverParts(lastServerSaveMs(nowMs)))
+const serverToday = (nowMs = Date.now()) => ymd(serverParts(lastServerSaveMs(nowMs)))
 
 const cache = new Map<string, { at: number; entries: Promise<LogEntry[]> }>()
 

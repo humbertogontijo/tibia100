@@ -1,4 +1,4 @@
-# @tibia100/bazaar-data
+# @tibia100/tibia-bazaar
 
 Sync Tibia Char Bazaar auction facts and publish grouped rarity statistics for the SPA (`/data` at monorepo root).
 
@@ -72,7 +72,7 @@ Set `TIBIA_FETCH_PROXY` or `HTTPS_PROXY` for outbound fetches if needed.
 ## Library
 
 ```ts
-import { sync, rebuildRarityStats } from '@tibia100/bazaar-data'
+import { sync, rebuildRarityStats } from '@tibia100/tibia-bazaar'
 ```
 
 HTML parsing uses **cheerio** only (no tibiapy): the auction header from the `.Auction` block and each section by its container id (`#Achievements`, `#BestiaryProgress`, …).

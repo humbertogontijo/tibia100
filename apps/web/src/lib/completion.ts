@@ -30,7 +30,7 @@ import { maxParts as sharedMaxParts } from '@tibia100/shared/scoreMax'
 import { STEP_MAX, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { fmt, labels } from '../i18n'
-import { countBeyondOneSide, outfitExclusions, pointsBeyondOneSide, resetOnlyPoints, sideOutfits } from './questChoices'
+import { countBeyondOneSide, outfitExclusions, pointsBeyondOneSide, resetOnlyPoints } from './questChoices'
 import { bestiaryDone, bossStep, hasEcho, outfitDone } from './progress'
 import { ownedTitles } from './titles'
 
@@ -101,7 +101,7 @@ export const AXIS_LABEL: Record<Axis, string> = labels({
 const echoCache = new WeakMap<Catalog, number>()
 
 /** Every Echo Warden bonus there is. */
-export function maxEchoPoints(catalog: Catalog): number {
+function maxEchoPoints(catalog: Catalog): number {
   let n = echoCache.get(catalog)
   if (n == null) {
     n = catalog.bestiary.reduce((s, b) => s + monsterEchoPoints(b), 0)
@@ -180,23 +180,7 @@ export type Completion = {
 }
 
 /** A tibia.com profile this recent is trusted over the summed list (it refreshes every 6 h). */
-export const PROFILE_TRUST_MS = 24 * 3600_000
-
-/**
- * Outfits the player marked out of reach (`unobtainable`) that the character hasn't completed:
- * they leave the outfit count's maximum. `free`: only free-account outfits. Outfits on one side of a
- * quest choice are left to `outfitExclusions`, which already takes the other sides out.
- */
-export function outOfReach(catalog: Catalog, c: Character, free = false): number {
-  let n = 0
-  const sides = sideOutfits(catalog)
-  for (const key of new Set(c.unobtainable ?? [])) {
-    if (sides.has(key)) continue
-    const o = catalog.index.outfit.get(key)
-    if (o && (!free || o.free) && !outfitDone(o, c.outfit[key])) n++
-  }
-  return n
-}
+const PROFILE_TRUST_MS = 24 * 3600_000
 
 /** What the character has finished in each category; `free`: only what a free account can get. */
 function haveParts(catalog: Catalog, c: Character, titles: number, free: boolean): CompletionParts {
@@ -238,7 +222,7 @@ export function completionOf(
       // A character holding more than one side of a choice raises their own maximum.
       achievements: base.achievements + (resets ? 0 : countBeyondOneSide(catalog, c.achievement, free)),
       // Outfits that exclude each other (Nightmare or Brotherhood) count once, resets or not.
-      outfits: base.outfits - outOfReach(catalog, c, free) - outfitExclusions(catalog, c, free).reduce,
+      outfits: base.outfits - outfitExclusions(catalog, c, free).reduce,
     }
   }
   const max = maxFor(false)
@@ -337,7 +321,7 @@ const pointCache = new WeakMap<Catalog, { charm: number; echo: number; boss: num
 
 /** Every point there is: bestiary entries' and Echo Wardens' charm points, boss points, achievement
  * points (every side of every quest choice). */
-export function pointMaxima(catalog: Catalog): { charm: number; echo: number; boss: number; achievements: number } {
+function pointMaxima(catalog: Catalog): { charm: number; echo: number; boss: number; achievements: number } {
   let p = pointCache.get(catalog)
   if (p) return p
   p = { charm: 0, echo: maxEchoPoints(catalog), boss: 0, achievements: 0 }

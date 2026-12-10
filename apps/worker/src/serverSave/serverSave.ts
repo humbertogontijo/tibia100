@@ -1,7 +1,7 @@
 /**
  * Server-save boot times, recorded by the Worker's cron (every minute around server save) and
  * served to the site. Replaces the GitHub Actions watcher: no long-lived runner, no missed runs,
- * no bot commits. Detection logic is the shared `@tibia100/server-save` module.
+ * no bot commits. Detection logic is shared, in `@tibia100/tibiadata` (`src/watch.ts`).
  *
  * KV keeps one cycle per Berlin date (`cycle:<YYYY-MM-DD>`) for HISTORY_DAYS.
  */
@@ -24,15 +24,15 @@ import { json } from '../http'
 
 const MIN = 60_000
 /** Start watching this long before SS. */
-export const LEAD_MS = 5 * MIN
+const LEAD_MS = 5 * MIN
 /** Don't declare done before this, so slow worlds that still read "online" can flip. */
-export const SETTLE_MS = 15 * MIN
+const SETTLE_MS = 15 * MIN
 /** Stop watching this long after SS, whatever is still offline. */
-export const DEADLINE_MS = 90 * MIN
+const DEADLINE_MS = 90 * MIN
 /**
  * World-detail reads per tick. The Worker allows 50 subrequests per invocation; the list takes one.
  */
-export const DETAIL_BUDGET = 40
+const DETAIL_BUDGET = 40
 const HISTORY_DAYS = 90
 const DAY = 24 * 3_600_000
 
@@ -55,7 +55,7 @@ export function currentDate(now: Date): string {
   return berlinDate(new Date(serverSaveAt(today).getTime() - DAY))
 }
 
-export async function readCycle(env: ServerSaveEnv, date: string): Promise<ServerSaveCycle | null> {
+async function readCycle(env: ServerSaveEnv, date: string): Promise<ServerSaveCycle | null> {
   return env.SERVER_SAVE.get<ServerSaveCycle>(key(date), 'json')
 }
 

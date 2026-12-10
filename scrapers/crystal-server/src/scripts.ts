@@ -6,11 +6,11 @@ import type { Pos } from './links'
 
 const POSITION = /Position\(\s*(\d{5})\s*,\s*(\d{5})\s*,\s*(\d{1,2})\s*\)|\{\s*x\s*=\s*(\d{5})\s*,\s*y\s*=\s*(\d{5})\s*,\s*z\s*=\s*(\d{1,2})\s*\}/g
 
-export function positions(text: string): Pos[] {
+function positions(text: string): Pos[] {
   return [...text.matchAll(POSITION)].map((m) => (m[1] ? [Number(m[1]), Number(m[2]), Number(m[3])] : [Number(m[4]), Number(m[5]), Number(m[6])]))
 }
 
-export type Script = {
+type Script = {
   /** Action / unique ids the script registers (`:aid(…)`, `:uid(…)`). */
   ids: number[]
   /** `[id] = { … Position(…) … }` entries on one line: id → the positions there. */

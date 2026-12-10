@@ -6,7 +6,7 @@
 import { useEffect, useState } from 'react'
 import { assetUrl } from '../lib/paths'
 
-export type ItemAtlas = { size: number; cols: number; items: Record<string, number> }
+type ItemAtlas = { size: number; cols: number; items: Record<string, number> }
 
 export const ITEM_ATLAS_URL = assetUrl('items/atlas.webp')
 

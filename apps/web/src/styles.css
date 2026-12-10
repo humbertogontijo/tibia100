@@ -1760,7 +1760,18 @@ html:has(dialog.dialog[open]) {
   font-size: var(--fs-md);
   margin-top: var(--space-1);
 }
+/* Head and footer stay put; only the body scrolls. */
+.dialog[open] {
+  display: flex;
+  flex-direction: column;
+}
+.dialog-head,
+.dialog-foot {
+  flex: none;
+}
 .dialog-body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: var(--space-5) var(--space-6);
   overflow: auto;
 }
@@ -2510,6 +2521,9 @@ a > svg,
   border-radius: var(--radius);
   background: var(--surface-2);
 }
+.details-art {
+  position: relative;
+}
 .details-art img:not(.look-canvas) {
   max-width: 64px;
   max-height: 64px;
@@ -2527,7 +2541,6 @@ a > svg,
   font-variant-numeric: tabular-nums;
 }
 .details-text {
-  margin-top: var(--space-4);
   display: grid;
   gap: var(--space-1-5);
   color: var(--text-2);
@@ -2570,7 +2583,7 @@ a > svg,
   padding: var(--space-2) var(--space-3);
   color: inherit;
   text-decoration: none;
-  transition: background-color 120ms ease;
+  transition: background-color var(--dur-fast) ease;
 }
 .holder-link:hover,
 .holder-link:focus-visible {
@@ -2627,17 +2640,71 @@ a > svg,
   display: flex;
   gap: var(--space-1-5);
 }
-.details-actions {
+/* The sheet's description and tags, beside the art. */
+.details-what {
+  display: grid;
+  gap: var(--space-2);
+  color: var(--text-2);
+  font-size: var(--fs-md);
+}
+.details-tags {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-top: var(--space-2-5);
+  gap: var(--space-1-5);
 }
-.details-owned-tag {
-  align-self: center;
+/* One share of characters; a monster's Animus Mastery and Echo Warden each get their own. */
+.details-rarity-line + .details-rarity-line,
+.details-rarity-line + .muted + .details-rarity-line,
+.step-reach + .details-rarity-line,
+.step-reach + .muted + .details-rarity-line {
+  margin-top: var(--space-3);
+}
+.details-rarity-line h4 {
+  margin: 0 0 var(--space-1);
+  color: var(--text-2);
+}
+/* A character's parts of it: an outfit's addons, a monster's Animus Mastery and Echo Warden. */
+.details-flags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  font-weight: var(--fw-regular);
+}
+.details-flags .on {
+  color: var(--ok);
+}
+.details-flags .off {
+  color: var(--muted);
+}
+/* The details dialog's update, in its footer: the controls, then Cancel / Save. */
+.entry-editor {
+  display: grid;
+  gap: var(--space-3);
+  width: 100%;
+}
+.entry-editor-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-4);
+}
+.entry-editor-controls .row-steps {
+  margin-top: 0;
+}
+.entry-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
   font-size: var(--fs-sm);
   font-weight: var(--fw-semibold);
-  color: var(--ok);
+}
+.entry-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+.holder-count {
+  margin: var(--space-2) 0;
 }
 .details-owners {
   list-style: none;
@@ -3485,7 +3552,8 @@ a > svg,
 .list-row.missing .slot .look-canvas {
   filter: grayscale(0.85) opacity(0.55);
 }
-.list-row.missing .slot .slot-badge img {
+.list-row.missing .slot .slot-badge img,
+.details-art .slot-badge img {
   filter: none;
 }
 .slot-owned {
@@ -3524,7 +3592,8 @@ a > svg,
   background: none;
   overflow: hidden;
 }
-.slot .slot-badge img {
+.slot .slot-badge img,
+.details-art .slot-badge img {
   width: 20px;
   height: 20px;
   max-width: none;
@@ -4648,6 +4717,11 @@ button.showcase-badge {
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
+}
+.world-now-panel-title {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
 }
 .world-now-about {
   margin: 0;
@@ -5815,9 +5889,6 @@ button.showcase-badge {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   background: var(--surface);
-}
-.details-rarity {
-  margin-top: var(--space-4);
 }
 /* Once the dialog narrows, the elements and Locations go under the rest. */
 @media (max-width: 719px) {

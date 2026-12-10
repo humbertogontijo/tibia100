@@ -1,16 +1,16 @@
 /**
  * The top bar's notifications: a bell that shows how many monster alarms are on and how many
- * notifications are unread, and a compact summary: what sounded lately (each one opens Today for a
- * character on its world), the monster alarms and the raid alarms, with a link to their settings.
+ * notifications are unread, and a compact summary: what sounded lately (each one opens its raid in a
+ * dialog), the monster alarms and the raid alarms, with a link to their settings.
  * The alarms keep sounding wherever you are (see `data/monsterChecker`, `data/notifications`).
  */
 import { useId, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import { useMonsterChecker } from '../data/monsterChecker'
-import { setActiveCharacter, useActiveCharacter, useCharacters } from '../data/characters'
+import { useCharacters } from '../data/characters'
 import { useNotifications } from '../data/notifications'
 import type { NotificationEntry } from '../lib/notificationLog'
-import { relTime } from '../observer/WorldNow'
+import { RaidDialog, relTime } from '../observer/WorldNow'
 import { useT } from '../i18n'
 import { useDismiss } from './ui'
 import { IconBell, IconBellOff } from './icons'
@@ -25,6 +25,8 @@ export function MonsterAlarmMenu() {
   const locked = c.locked || n.raidLocked
   const raidsOn = n.raids.filter((r) => r.mode !== 'off')
   const [open, setOpen] = useState(false)
+  // Kept here, not in the history: the dialog outlives the popover, which closes when one opens.
+  const [raid, setRaid] = useState<NotificationEntry | null>(null)
   const ref = useRef<HTMLDivElement>(null)
   const panelId = useId()
   useDismiss(open, ref, () => setOpen(false))
@@ -58,7 +60,15 @@ export function MonsterAlarmMenu() {
       {open && (
         <div className="alarm-pop" id={panelId} role="dialog" aria-label={t('notif.title')}>
           <b className="alarm-pop-title">{t('notif.title')}</b>
-          {n.history.length > 0 && <History now={c.now} onOpen={() => setOpen(false)} />}
+          {n.history.length > 0 && (
+            <History
+              now={c.now}
+              onOpen={(e) => {
+                setOpen(false)
+                setRaid(e)
+              }}
+            />
+          )}
           <section className="alarm-pop-section" aria-label={t('notif.monsterTitle')}>
             <div className="alarm-pop-head">
               <h4 className="alarm-pop-sub">{t('notif.monsterTitle')}</h4>
@@ -134,32 +144,23 @@ export function MonsterAlarmMenu() {
           </Link>
         </div>
       )}
+      {raid && <RaidDialog raid={raid} onClose={() => setRaid(null)} />}
     </div>
   )
 }
 
 const HISTORY_SHOWN = 8
 
-/** What sounded lately, newest first; selecting one opens Today for a character on its world. */
-function History({ now, onOpen }: { now: number; onOpen: () => void }) {
+/** What sounded lately, newest first; selecting one opens its raid in a dialog. */
+function History({ now, onOpen }: { now: number; onOpen: (e: NotificationEntry) => void }) {
   const n = useNotifications()
   const t = useT()
   const characters = useCharacters()
-  const active = useActiveCharacter()
-  const navigate = useNavigate()
   const [all, setAll] = useState(false)
   const shown = all ? n.history : n.history.slice(0, HISTORY_SHOWN)
-  const sameWorld = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
   const open = (e: NotificationEntry) => {
     n.markRead([e.key])
-    if (!active || !sameWorld(active.world, e.world)) {
-      const pick =
-        characters.find((c) => e.characters.includes(c.id)) ??
-        characters.find((c) => c.source.kind !== 'shared' && sameWorld(c.world, e.world))
-      if (pick) setActiveCharacter(pick.id)
-    }
-    onOpen()
-    navigate('/today')
+    onOpen(e)
   }
   return (
     <section className="alarm-pop-section" aria-label={t('notif.recent')}>

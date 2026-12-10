@@ -1,12 +1,13 @@
 /**
  * One monster of the spawn chances list, opened from its row: the same details the bestiary and
- * bosstiary lists open (its Cyclopedia sheet with the character's progress, loot, rarity), its
- * spawn statistics on the picked world first. A world spawn in neither list gets the statistics alone.
+ * bosstiary lists open (its Cyclopedia sheet with the character's progress, loot, rarity), with
+ * its spawn statistics on the picked world. A world spawn in neither list gets the statistics alone.
  */
 import type { Catalog, MonsterMetric } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { useT } from '../i18n'
 import { EntryDetailsDialog } from './EntryDetails'
+import { canUpdate, useSaveCharacter } from './EntryEditor'
 import { MonsterSpawn } from './MonsterSpawn'
 import { Dialog } from './ui'
 
@@ -27,20 +28,18 @@ export function SpawnChanceDialog({
   onClose: () => void
 }) {
   const t = useT()
+  const save = useSaveCharacter()
   const metric = monsterKey ? monsterMetric(catalog, monsterKey) : null
   if (monsterKey && metric) {
-    const p = character ? progressOf(catalog, character, monsterKey) : null
     return (
       <EntryDetailsDialog
         catalog={catalog}
         metric={metric}
         entry={catalog.index[metric].get(monsterKey) ?? null}
         onClose={onClose}
-        owned={p?.listed}
-        ownedStep={p?.step}
-        ownedKills={character?.kills?.[metric]?.[monsterKey]}
+        character={character ?? undefined}
         world={world}
-        spawnFirst
+        onUpdate={character && canUpdate(character) ? (next) => save(character, next) : undefined}
       />
     )
   }

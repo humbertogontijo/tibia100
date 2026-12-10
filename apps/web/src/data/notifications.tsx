@@ -39,9 +39,8 @@ import {
 } from '../lib/notificationLog'
 
 export type NotificationKind = 'creature' | 'raid'
-export const NOTIFICATION_KINDS: NotificationKind[] = ['creature', 'raid']
 
-export type NotificationPrefs = {
+type NotificationPrefs = {
   /** How each kind sounds. */
   sounds: Record<NotificationKind, AlarmSettings>
   /** Seconds before a monster check to sound. */
@@ -162,7 +161,7 @@ export type CharacterRaids = RaidWatch & {
   watched: boolean
 }
 
-export type NotificationsState = {
+type NotificationsState = {
   prefs: NotificationPrefs
   setSound: (kind: NotificationKind, patch: Partial<AlarmSettings>) => void
   setMonsterLead: (seconds: number) => void
@@ -290,7 +289,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (raidAlarmOn) keepAlive.current!.start(() => [], prefs.sounds.raid)
     else keepAlive.current!.stop()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- the raid sound is read as the keep-alive starts
   }, [raidAlarmOn])
   useEffect(() => () => keepAlive.current?.stop(), [])
 
@@ -342,7 +341,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
       setHistory(loadLog())
       if (!raidPausedNow.current) previewAlarm(raidSound.current)
     })
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `dueKey` stands for `due`; the rest is read through refs
   }, [dueKey, raidLocked, prefs.paused.raid])
 
   // Keep logged raids' details current: the bell rings when the area is announced, the raid's
@@ -351,7 +350,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!history.some((e) => raidInfo.has(e.key))) return
     void changeLog((log) => refreshEntries(log, raidInfo)).then(setHistory)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `detailsKey` stands for `raidInfo`, `history.length` for `history`
   }, [detailsKey, history.length])
 
   const markRead = useCallback((keys?: string[]) => {

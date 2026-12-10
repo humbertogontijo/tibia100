@@ -24,7 +24,7 @@ export const ACHIEVEMENT_CATEGORIES = [
 
 export type AchievementCategory = (typeof ACHIEVEMENT_CATEGORIES)[number]
 
-export type AchievementCategoryInput = {
+type AchievementCategoryInput = {
   name: string
   spoiler: string | null
   description: string | null

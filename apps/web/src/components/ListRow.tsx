@@ -6,12 +6,12 @@
  */
 import type { ReactNode } from 'react'
 import type { Tier } from '../lib/rarity'
-import { openRowProps } from './EntryDetails'
+import { openRowProps } from './OpenEntry'
 import { IconCheck } from './icons'
 import { Slot } from './Slot'
 import { useT } from '../i18n'
 
-export const ROW_SLOT = 64
+const ROW_SLOT = 64
 
 export function ListRow({
   as: Tag = 'li',

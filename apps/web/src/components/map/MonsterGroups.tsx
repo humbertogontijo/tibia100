@@ -4,7 +4,7 @@
  * Warden, coloured, named on hover) and the bonus on the right (charm points, or what the tool
  * passes as `aside`). Also the hook the map reads the character's progress through.
  */
-import { EntryInfoButton } from '../EntryDetails'
+import { EntryInfoButton } from '../OpenEntry'
 import { useCatalogState } from '../../data/CatalogProvider'
 import { useCharacters } from '../../data/characters'
 import { mapProgress, type MonsterState, type MapProgress } from '../../lib/mapProgress'
@@ -101,7 +101,7 @@ export function MonsterGroups({
 }
 
 /** A monster's progress in words: "Finished", "Step 2 of 4 (312 kills)", "Not started". */
-export function stateText(t: ReturnType<typeof useT>, st: MonsterState): string {
+function stateText(t: ReturnType<typeof useT>, st: MonsterState): string {
   if (st.status === 'done') return t('map.stateDone')
   if (st.status === 'none') return t('map.stateNone')
   const step = t('map.stateStep', { step: st.step, max: st.max })

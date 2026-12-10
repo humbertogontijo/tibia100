@@ -18,7 +18,7 @@ type AtlasIndex = Record<string, [number, number, 'o' | 'm', number?, number?]>
 let indexPromise: Promise<AtlasIndex> | null = null
 const atlases = new Map<number, Promise<HTMLImageElement | null>>()
 
-export function loadAtlasIndex(): Promise<AtlasIndex> {
+function loadAtlasIndex(): Promise<AtlasIndex> {
   // Revalidated (ETag) on each load, like the catalog: the atlas URLs below are versioned by it.
   indexPromise ??= fetch(assetUrl('outfits/index.json'), { cache: 'no-cache' })
     .then((r) => (r.ok ? (r.json() as Promise<AtlasIndex>) : {}))
@@ -154,7 +154,7 @@ function column(part: LoadedPart, frame: LookFrame): number {
  * (animated for looks with an idle animation). Returns false when there is nothing to draw.
  */
 /** Game tiles are 32px; a look is drawn on a grid of at least 2×2 of them, at its own pixels. */
-export const LOOK_TILE = 32
+const LOOK_TILE = 32
 export const LOOK_MIN = 2 * LOOK_TILE
 
 /** The side of the square a loaded look is drawn on: whole tiles, never under `LOOK_MIN`. */

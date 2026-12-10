@@ -10,7 +10,7 @@ export type MapTarget = Partial<MapState>
 
 const TABS: MapTab[] = ['bestiary', 'bosses', 'npcs', 'echo', 'exiva']
 /** Where the map lives: the Tools page's map tool. */
-export const MAP_PATH = '/tools/map'
+const MAP_PATH = '/tools/map'
 
 export function mapStateFrom(params: URLSearchParams): MapState {
   const z = Number(params.get('z'))

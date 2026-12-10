@@ -17,7 +17,7 @@ function dayKey(now = new Date()): string {
 
 let pending: Promise<Boosted> | null = null
 
-export function loadBoosted(): Promise<Boosted> {
+function loadBoosted(): Promise<Boosted> {
   try {
     const cached = JSON.parse(sessionStorage.getItem(KEY) ?? 'null') as { day: string; value: Boosted } | null
     if (cached?.day === dayKey()) return Promise.resolve(cached.value)

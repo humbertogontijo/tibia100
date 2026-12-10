@@ -26,7 +26,7 @@ function rangeFetch(url: string, bytes: number): RangeFetch {
 
 const tables = new Map<string, Promise<ParquetTable>>()
 
-export function bazaarTable(catalog: Catalog, file: BazaarFile): Promise<ParquetTable> {
+function bazaarTable(catalog: Catalog, file: BazaarFile): Promise<ParquetTable> {
   const id = `${catalog.version}/${file}`
   let table = tables.get(id)
   if (!table) {

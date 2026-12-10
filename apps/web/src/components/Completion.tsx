@@ -99,7 +99,7 @@ export function SourceBanner({ source }: { source: PartSource }) {
 /** How complete each category is (0..1), or null when the player doesn't count it. */
 export type RadarShares = Record<PartKey, number | null>
 
-export function radarShares(c: Completion): RadarShares {
+function radarShares(c: Completion): RadarShares {
   return Object.fromEntries(PARTS.map((k) => [k, c.parts.includes(k) ? partShare(c, k) : null])) as RadarShares
 }
 

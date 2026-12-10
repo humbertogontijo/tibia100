@@ -34,7 +34,7 @@ export function parsePart(v: string | null, fallback: PartKey): PartKey {
 }
 
 /** How many entries in the category are held by under 1% of characters (or nobody seen). */
-export function rareCount(catalog: Catalog, part: PartKey): number {
+function rareCount(catalog: Catalog, part: PartKey): number {
   const rare = (pct: number | null) => pct == null || pct < TIER_MAX_PCT.epic
   if (part === 'titles') return catalog.title.filter((t) => rare(titlePct(catalog, t))).length
   if (part === 'animus') return catalog.bestiary.filter((e) => rare(animusPct(catalog, e))).length

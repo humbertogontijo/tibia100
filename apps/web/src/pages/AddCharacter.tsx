@@ -104,6 +104,8 @@ export function AddCharacterPage() {
     return () => {
       live = false
     }
+    // Not `t`: it only words an error, and a language change shouldn't ask TibiaData again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [searched, auctionId, catalog])
 
   // Prefill: live TibiaData beats the (older) auction snapshot.

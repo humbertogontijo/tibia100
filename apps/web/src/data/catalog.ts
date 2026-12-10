@@ -4,6 +4,7 @@
  */
 import {
   METRICS,
+  isMonsterMetric,
   type AnyEntry,
   type BestiaryEntry,
   type BosstiaryEntry,
@@ -20,6 +21,11 @@ import { labels, t } from '../i18n'
 import { assetUrl } from '../lib/paths'
 
 export { METRICS, STEP_MAX, isMonsterMetric } from '@tibia100/shared/siteData'
+
+/** What can be opened, shown and edited one entry at a time: a catalog list's entry, or a title. */
+export type EntryKind = Metric | 'title'
+/** A bestiary or bosstiary entry (a monster, with steps and kills). */
+export const isMonsterKind = (k: EntryKind): k is MonsterMetric => k !== 'title' && isMonsterMetric(k)
 export type {
   AchievementEntry,
   AnyEntry,

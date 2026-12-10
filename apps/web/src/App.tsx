@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, useEffect, type ComponentType } from 'react'
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { Layout } from './components/Layout'
 import { ToastProvider } from './components/ui'
@@ -6,19 +6,30 @@ import { CatalogProvider } from './data/CatalogProvider'
 import { MonsterCheckerProvider } from './data/monsterChecker'
 import { NotificationsProvider } from './data/notifications'
 import { routerBasename } from './lib/paths'
-import { AboutPage } from './pages/About'
-import { BriefPage } from './pages/Brief'
-import { AccountPage } from './pages/Account'
-import { AddCharacterPage } from './pages/AddCharacter'
-import { CharacterPage, SharedCharacterPage } from './pages/Character'
-import { ComparePage } from './pages/Compare'
-import { ExplorePage } from './pages/Explore'
-import { CollectionPage, CollectionsPage, SharedCollectionPage } from './pages/Collections'
 import { HomePage } from './pages/Home'
-import { SnapshotPage } from './pages/Snapshot'
-import { StyleguidePage } from './pages/Styleguide'
-import { ToolsPage } from './pages/Tools'
-import { TodayImportPage } from './pages/TodayImport'
+
+/**
+ * Every page but the home page is its own chunk, fetched when first opened (the layout shows a
+ * placeholder meanwhile; see `Layout`).
+ */
+function page<M>(load: () => Promise<M>, name: keyof M) {
+  return lazy(() => load().then((m) => ({ default: m[name] as ComponentType })))
+}
+const AboutPage = page(() => import('./pages/About'), 'AboutPage')
+const BriefPage = page(() => import('./pages/Brief'), 'BriefPage')
+const AccountPage = page(() => import('./pages/Account'), 'AccountPage')
+const AddCharacterPage = page(() => import('./pages/AddCharacter'), 'AddCharacterPage')
+const CharacterPage = page(() => import('./pages/Character'), 'CharacterPage')
+const SharedCharacterPage = page(() => import('./pages/Character'), 'SharedCharacterPage')
+const ComparePage = page(() => import('./pages/Compare'), 'ComparePage')
+const ExplorePage = page(() => import('./pages/Explore'), 'ExplorePage')
+const CollectionsPage = page(() => import('./pages/Collections'), 'CollectionsPage')
+const CollectionPage = page(() => import('./pages/Collections'), 'CollectionPage')
+const SharedCollectionPage = page(() => import('./pages/Collections'), 'SharedCollectionPage')
+const SnapshotPage = page(() => import('./pages/Snapshot'), 'SnapshotPage')
+const StyleguidePage = page(() => import('./pages/Styleguide'), 'StyleguidePage')
+const ToolsPage = page(() => import('./pages/Tools'), 'ToolsPage')
+const TodayImportPage = page(() => import('./pages/TodayImport'), 'TodayImportPage')
 
 function ScrollToTop() {
   const { pathname } = useLocation()

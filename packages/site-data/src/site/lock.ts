@@ -79,7 +79,6 @@ export const STAGE_INPUTS: Record<SiteDataStage, StageInputs> = {
     ],
     exclude: [
       r('data', 'tibia-wiki', 'boss-positions.json'),
-      r('data', 'tibia-wiki', 'monster-images.json'),
       join(SITE_SRC, 'site', 'world.ts'),
       join(SITE_SRC, 'site', 'bossPins.ts'),
     ],

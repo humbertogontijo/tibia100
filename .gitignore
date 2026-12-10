@@ -24,3 +24,6 @@ scrapers/crystal-server/.cache/
 scrapers/tibia-wiki/.cache/
 # Bazaar auctions: a worktree of the `data` branch (bun run data:pull)
 /data/tibia-bazaar/
+# Bazaar backup bookkeeping (scripts/data-backup.ts) and restores
+/.cache/
+/data/tibia-bazaar-restore/

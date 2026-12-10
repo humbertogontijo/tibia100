@@ -210,11 +210,10 @@ export function questPlan(catalog: Catalog, c: Character): PlanItem[] {
 /** What's missing per outfit: the outfit itself and/or its addons, as one item. */
 export function outfitPlan(catalog: Catalog, c: Character): PlanItem[] {
   const out: PlanItem[] = []
-  const unreachable = new Set(c.unobtainable ?? [])
   // The other side of a quest choice: never this character's (see `outfitExclusions`).
   const { blocked, open } = outfitExclusions(catalog, c)
   for (const o of catalog.outfit) {
-    if (unreachable.has(o.key) || blocked.has(o.key)) continue
+    if (blocked.has(o.key)) continue
     const addons = c.outfit[o.key] ?? (o.default ? 0 : undefined)
     const full = outfitWorth(o, 3)
     const now = outfitWorth(o, addons)
@@ -275,7 +274,7 @@ export function byValue(a: PlanItem, b: PlanItem): number {
   return vb - va || b.gain - a.gain
 }
 
-export type HuntingArea = { place: string; items: PlanItem[]; gain: number; hours: number }
+type HuntingArea = { place: string; items: PlanItem[]; gain: number; hours: number }
 
 /**
  * "If I go to X, what can I finish there?": unfinished monsters grouped by every place TibiaWiki

@@ -14,6 +14,7 @@ import { toCharacterFile } from '../data/characterFile'
 import { exportSettings, importSettings, type AccountSettings } from '../data/accountSettings'
 import { getCharacters, mergeCharacterFiles } from '../data/characters'
 import { exportObserverData, importObserverData, type ObserverExportData } from '../observer/engine'
+import { fromBase64Url, toBase64Url } from './base64url'
 
 const KEY_PREFIX = 'T100-KEY-'
 const INFO = new TextEncoder().encode('tibia100-browser-transfer-v1')
@@ -21,7 +22,7 @@ const DB_NAME = 'tibia100:browser-keys'
 const STORE_NAME = 'keys'
 const KEY_ID = 'pairing'
 
-export type BrowserTransferEnvelope = {
+type BrowserTransferEnvelope = {
   app: 'Tibia100'
   kind: 'browser-transfer'
   version: 1
@@ -40,7 +41,7 @@ export type BrowserTransferPayload = {
   settings?: AccountSettings
 }
 
-export type BrowserTransferErrorCode = 'invalidKey' | 'invalidFile' | 'wrongBrowser' | 'unsupported'
+type BrowserTransferErrorCode = 'invalidKey' | 'invalidFile' | 'wrongBrowser' | 'unsupported'
 
 export class BrowserTransferError extends Error {
   constructor(
@@ -52,22 +53,6 @@ export class BrowserTransferError extends Error {
 }
 
 // ---- base64url helpers ----------------------------------------------------------------------
-
-function toBase64Url(bytes: Uint8Array): string {
-  let bin = ''
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i])
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-function fromBase64Url(str: string): Uint8Array<ArrayBuffer> {
-  const clean = str.trim().replace(/-/g, '+').replace(/_/g, '/')
-  const pad = clean.length % 4 === 0 ? '' : '='.repeat(4 - (clean.length % 4))
-  const bin = atob(clean + pad)
-  const buf = new ArrayBuffer(bin.length)
-  const out = new Uint8Array(buf)
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
-  return out
-}
 
 // ---- IndexedDB key storage ------------------------------------------------------------------
 
@@ -131,7 +116,7 @@ export async function generateBrowserKeyPair(): Promise<CryptoKeyPair> {
 }
 
 /** Return this browser's persistent pairing keypair, creating it on first use. */
-export async function getOrCreateBrowserKeyPair(): Promise<CryptoKeyPair> {
+async function getOrCreateBrowserKeyPair(): Promise<CryptoKeyPair> {
   const existing = await loadStoredKeyPair()
   if (existing?.privateKey && existing?.publicKey) return existing
   const pair = await generateBrowserKeyPair()
@@ -152,7 +137,7 @@ export async function getBrowserPairingKey(): Promise<string> {
 }
 
 /** Decode and validate a `T100-KEY-...` string into an ECDH P-256 public key. */
-export async function decodePublicKey(keyText: string): Promise<CryptoKey> {
+async function decodePublicKey(keyText: string): Promise<CryptoKey> {
   const trimmed = keyText.trim()
   if (!trimmed.startsWith(KEY_PREFIX)) {
     throw new BrowserTransferError('invalidKey', 'Pairing key must start with T100-KEY-')
@@ -206,7 +191,7 @@ export async function encryptPayloadForKey(
   }
 }
 
-export function isBrowserTransferEnvelope(v: unknown): v is BrowserTransferEnvelope {
+function isBrowserTransferEnvelope(v: unknown): v is BrowserTransferEnvelope {
   const o = v as Partial<BrowserTransferEnvelope> | null
   return (
     !!o &&

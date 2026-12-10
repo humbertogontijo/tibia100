@@ -2,8 +2,9 @@
 
 The road to 100% in Tibia. A fan site that scores how complete a character is (bestiary, bosstiary,
 achievements and titles) and plans what to do next: where to hunt, which bosses to push, which
-titles the character already qualifies for. No database, no accounts: characters live in the
-visitor's browser.
+titles the character already qualifies for. No accounts: characters live in the visitor's browser.
+The only server is a small Cloudflare Worker (`apps/worker`) for Tibia Observer and server-save
+times.
 
 **Live:** https://humbertogontijo.github.io/tibia100/
 
@@ -24,22 +25,27 @@ the catalog, so they follow game updates. The character's score is
 [`titles.ts`](apps/web/src/lib/titles.ts). Bazaar percentiles leave
 Echo Wardens out, which auctions don't show.
 
+Everything the scrapers produce lands in [`data/`](data) (the `@tibia100/data` workspace), one
+folder per source; the site build (`packages/site-data`) reads it from there.
+
 | Path | Role |
 |------|------|
 | [`apps/web`](apps/web) | React + Vite SPA |
-| [`packages/bazaar-data`](packages/bazaar-data) | Scrapes finished Char Bazaar auctions → facts → site data |
-| `data/tibia-bazaar` | Finished auctions as Parquet, one file per end date (`auctions/` as scraped, `derived/` with the catalog ids worked out), plus sync state and rarity stats. Lives on the `data` branch (only its last 7 commits are kept), mounted here as a git worktree: `bun run data:pull` |
-| [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes, creature rarity, titles from the Cyclopedia page) |
 | [`apps/worker`](apps/worker) | The Cloudflare Worker, two parts that share only its router. **Observer** (`src/observer`): forwards the site's Observer calls to observer.tibia.com (which sends no CORS headers), allowlisted endpoints and origins only, storing nothing about the user (the token passes through); it keeps the world facts in the answers it forwards (events, raids, mini world changes) in D1 (`tibia100-observer`), merges today's into each account's `/Account/allNotifications`, and serves them without an account at `/api/v1.0/Shared/allNotifications` (today) and `/api/v1.0/Shared/allNotificationsLog` (days past). **Server save** (`src/serverSave`): records boot times on a cron (KV) and serves them at `/server-save/latest`. `bun run --cwd apps/worker deploy` (needs `wrangler login`). The site reads its URL from `VITE_WORKER_URL` |
-| [`packages/shared`](packages/shared) | What the pipeline and the site both need: the site data contract (`siteData.ts`), the score rules (`completion.ts`), creature slugs and event windows |
-| [`scrapers/game-ids`](scrapers/game-ids) | Game ids, the client's and Crystal Server's ids and spawns (`generated/`), joined onto the catalog by `bazaar-data` |
-| [`packages/kill-stats`](packages/kill-stats) | The kill statistics source, behind one interface (`KillStatsSource`; today [tibiamaps/tibia-kill-stats](https://github.com/tibiamaps/tibia-kill-stats)): where they are, how their files read, and `catchUp`, the days since the build, which the spawn chances tool reads in the browser and keeps in localStorage |
-| [`scrapers/kill-stats`](scrapers/kill-stats) | How world-spawning bosses respawn and each world's last kills, from a year of kill statistics read through `packages/kill-stats` (`data/kill-stats/bosses.json`; `bun run --cwd scrapers/kill-stats build`, run locally: it keeps a ~450 MB clone in `.cache/`) |
-| [`scrapers/crystal-map`](scrapers/crystal-map) | Ways around the map from Crystal Server's world (stairs and holes with the engine's destinations, ladders, teleports, scripted levers and quest teleports, NPC travel, doors), as static data (`generated/links.json`; `bun run --cwd scrapers/crystal-map build`, sparse checkout in `.cache/`). |
-| [`scrapers/subareas`](scrapers/subareas) | Every Cyclopedia subarea on every floor, grown from CipSoft's surface masks, map.dat's labels and NPCs, and TibiaWiki pins over TibiaMaps' walkable floors (plus the local client's minimap), with each subarea's tile count, spawns and how far to trust it (`generated/subareas.json`; `bun run --cwd scrapers/subareas fetch`, then `build`). `bun run evaluate` scores the method against CipSoft's own masks and NPC tags; results in its README. |
+| [`packages/shared`](packages/shared) | What the pipeline and the site both need: the site data contract (`siteData.ts`), the score rules (`completion.ts`), the Parquet range reader, creature slugs and event windows |
+| [`packages/site-data`](packages/site-data) | Joins the bazaar facts with the catalogs into `apps/web/public/data/` (`bun run site:data`); rebuilds only the stages whose inputs changed |
 | [`packages/tibia-observer`](packages/tibia-observer) | Observer API client, the site's Observer request types, notification diffing |
 | [`packages/tibiadata`](packages/tibiadata) | The TibiaData source (api.tibiadata.com): where its answers are and how they read (worlds, boosted, characters), used by the site and the Worker alike; plus server-save boot detection on its world list (`src/watch.ts`), run every minute around server save by the Worker's cron |
-| [`packages/tibiamaps`](packages/tibiamaps) | TibiaMaps' map images (tibiamaps.github.io/tibia-map-data): where each floor is and its bounds, for the site's map and the scripts that download them ([`scrapers/tibiamaps`](scrapers/tibiamaps), `packages/subareas`) |
+| [`packages/kill-stats`](packages/kill-stats) | The kill statistics source, behind one interface (`KillStatsSource`; today [tibiamaps/tibia-kill-stats](https://github.com/tibiamaps/tibia-kill-stats)): where they are, how their files read, and `catchUp`, the days since the build, which the spawn chances tool reads in the browser and keeps in localStorage |
+| [`packages/tibiamaps`](packages/tibiamaps) | TibiaMaps' map images (tibiamaps.github.io/tibia-map-data): where each floor is and its bounds, for the site's map and the scripts that download them |
+| [`packages/subareas`](packages/subareas) | Every Cyclopedia subarea on every floor, grown from CipSoft's surface masks, map.dat's labels and NPCs, and TibiaWiki pins over TibiaMaps' walkable floors, with each subarea's tile count, spawns and how far to trust it (`data/subareas/subareas.json`; `bun run --cwd packages/subareas build`). `bun run evaluate` scores the method against CipSoft's own masks and NPC tags; results in its README |
+| [`scrapers/tibia-bazaar`](scrapers/tibia-bazaar) | Scrapes finished Char Bazaar auctions into facts (`bun run bazaar:sync`, local only) |
+| `data/tibia-bazaar` | Finished auctions as Parquet, one file per end date (`auctions/` as scraped, `derived/` with the catalog ids worked out), plus sync state and rarity stats. Lives on the `data` branch (only its last 7 commits are kept), mounted here as a git worktree: `bun run data:pull` |
+| [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes, creature rarity, titles from the Cyclopedia page) into `data/tibia-wiki/v1` (`bun run wiki:build`) |
+| [`scrapers/tibia-client`](scrapers/tibia-client) | The official client's static data and map labels (`data/tibia-client/`; `staticdata`, `mapdata`) |
+| [`scrapers/crystal-server`](scrapers/crystal-server) | Crystal Server's world: spawns, NPCs, bosses and the ways around the map (stairs, ladders, teleports, scripted levers, NPC travel, doors) as static data (`data/crystal-server/`; `bun run --cwd scrapers/crystal-server build`, sparse checkout in `.cache/`) |
+| [`scrapers/kill-stats`](scrapers/kill-stats) | How world-spawning bosses respawn and each world's last kills, from a year of kill statistics read through `packages/kill-stats` (`data/kill-stats/bosses.json`; `bun run --cwd scrapers/kill-stats build`, run locally: it keeps a ~450 MB clone in `.cache/`) |
+| [`scrapers/tibiamaps`](scrapers/tibiamaps) | Downloads TibiaMaps' floor images into `data/tibiamaps/` for `packages/subareas` |
 
 ## How it fits together
 
@@ -48,7 +54,11 @@ Echo Wardens out, which auctions don't show.
    `scrapers/tibia-bazaar/src/canon.ts` for key formats) and records the rest so they are never asked
    for again. Details and speed limits: [`scrapers/tibia-bazaar/README.md`](scrapers/tibia-bazaar/README.md#sync).
    Only run locally: `bun run data:pull` first, then the sync, then `bun run data:push "message"`,
-   which commits to the `data` branch and starts the Pages deploy.
+   which commits to the `data` branch, backs the auctions up off GitHub and starts the Pages deploy.
+   It refuses a push that would shrink `auctions/` (a broken sync). The backup
+   ([`scripts/data-backup.ts`](scripts/data-backup.ts)) is append-only and content-addressed in the
+   `tibia100-backups` Workers KV namespace; `bun run data:restore` brings one back into
+   `data/tibia-bazaar-restore`.
 2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`. Every file's shape is
    defined once, in [`packages/shared/src/siteData.ts`](packages/shared/src/siteData.ts), which
    both the builder and the site import:
@@ -120,7 +130,7 @@ python3 scripts/cip-rcc.py <path-to-tibia-client> --list   # every path in the R
 ## Data jobs
 
 ```bash
-bun run wiki:build       # refresh the TibiaWiki catalog (scrapers/tibia-wiki/generated/v1, the only copy)
+bun run wiki:build       # refresh the TibiaWiki catalog (data/tibia-wiki/v1, the only copy)
 bun run bazaar:sync      # fetch finished auctions newest → epoch (Ctrl-C safe, resumes)
 bun run bazaar:repair    # one-off cleanup of facts from the old caption parser (idempotent)
 bun run site:data
@@ -130,6 +140,7 @@ bun run site:data
 
 ```bash
 bun run typecheck   # every workspace (CI runs the same)
+bun run lint        # the rules of hooks and their dependency lists (apps/web)
 bun run test        # every workspace's bun tests
 ```
 

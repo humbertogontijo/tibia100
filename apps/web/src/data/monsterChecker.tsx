@@ -26,7 +26,7 @@ import {
 } from '../lib/monsterChecks'
 import { isEventActive, useObserverLive } from '../observer/useObserver'
 
-export type CheckerPrefs = {
+type CheckerPrefs = {
   /** Manual boot time (server time), used when `bootMode` is 'manual'. */
   boot: string
   /** 'auto': the boot the server-save watcher saw for `world` (10:00 until it has one). */
@@ -65,7 +65,7 @@ function savePrefs(p: CheckerPrefs) {
   }
 }
 
-export type MonsterCheckerState = {
+type MonsterCheckerState = {
   prefs: CheckerPrefs
   update: (patch: Partial<CheckerPrefs>) => void
   /** Clock, ticks every second. */
@@ -195,7 +195,7 @@ export function MonsterCheckerProvider({ children }: { children: ReactNode }) {
     }
     if (alarmOn) scheduler.current!.start(alarmTimes, settings)
     else scheduler.current!.stop()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `alarmKey` stands for everything `alarmTimes` and `settings` read
   }, [alarmKey, alarmOn])
   useEffect(() => () => scheduler.current?.stop(), [])
 

@@ -15,7 +15,7 @@ export const PREFS_KEY = 'ttf.spawnChances.v1'
 export const LIST_SCOPE = 'tools.spawnChances'
 
 /** The server day (it starts at server save) of an instant, `YYYY-MM-DD`. */
-export function serverDay(ms: number): string {
+function serverDay(ms: number): string {
   const p = serverParts(lastServerSaveMs(ms))
   return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
 }

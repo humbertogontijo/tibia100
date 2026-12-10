@@ -22,7 +22,7 @@ export type World = {
   tiles: Uint8Array
 }
 
-export type Seed = { sub: number; x: number; y: number; z: number }
+type Seed = { sub: number; x: number; y: number; z: number }
 
 export type GrowOptions = {
   /** Cost of a straight step. */
@@ -47,7 +47,7 @@ export type GrowOptions = {
 
 export const DEFAULTS: GrowOptions = { step: 2, diagonal: 3, floorCost: 10, linkReach: 2 }
 
-export type Growth = { label: Uint16Array; dist: Uint32Array }
+type Growth = { label: Uint16Array; dist: Uint32Array }
 
 const UNSEEN = 0xffffffff
 

@@ -110,7 +110,6 @@ export function useCountResets(): [boolean, (on: boolean) => void] {
   return [on, set]
 }
 
-const SORT_PREFIX = 'tibia100.sort.'
 /** Picks made this session, for when storage is unavailable. */
 const choiceMemory = new Map<string, string>()
 
@@ -146,7 +145,3 @@ export function useStoredChoice<T extends string>(key: string, allowed: readonly
   return [value, set]
 }
 
-/** A list's sort, remembered per `scope` (e.g. "char.achievement"). */
-export function useSortPref<T extends string>(scope: string, allowed: readonly T[], fallback: T): [T, (v: T) => void] {
-  return useStoredChoice(SORT_PREFIX + scope, allowed, fallback)
-}

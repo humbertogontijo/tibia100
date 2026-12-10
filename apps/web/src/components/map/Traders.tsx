@@ -8,7 +8,7 @@ import { LookSprite } from '../LookSprite'
 import { useAreas } from '../../data/areas'
 import { serverWeekday } from '../../data/mapNpcs'
 import { monsterLook } from '../../lib/outfitRender'
-import { openRowProps } from '../EntryDetails'
+import { openRowProps } from '../OpenEntry'
 import { useOpenNpc, useYasirToday, yasirText } from '../NpcDetails'
 import { useT } from '../../i18n'
 

@@ -48,7 +48,7 @@ export function canonicalWikiQuestSlugForAuctionKey(
   return auctionKeyMap.get(auctionKey.toLowerCase())?.slug ?? auctionKey
 }
 
-export function canonicalAuctionQuestSlugSet(
+function canonicalAuctionQuestSlugSet(
   auctionKeys: Set<string>,
   auctionKeyMap: Map<string, QuestCatalogEntry>,
 ): Set<string> {
@@ -95,7 +95,7 @@ export function resolveQuestCatalogEntry(
 }
 
 /** Prefer slug match; otherwise map auction-style keys (short Tibia titles, etc.) to the wiki row. */
-export function resolveQuestCatalogEntryForAuctionKey(
+function resolveQuestCatalogEntryForAuctionKey(
   catalog: PublicWikiCatalog | null,
   auctionKey: string,
   auctionKeyMap?: Map<string, QuestCatalogEntry>,

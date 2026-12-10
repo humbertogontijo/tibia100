@@ -38,6 +38,7 @@ import {
   type DynamicClientSettings,
   type LoginResult,
   type OfflineTrainingData,
+  type FetchLike,
   type ObserverEndpointKey,
   type ObserverLiveData,
   type ObserverResource,
@@ -180,7 +181,7 @@ function logWorlds(s: Stored): string[] {
   return [...new Set(worlds.map((w) => w.trim()).filter(Boolean))].sort().slice(0, 20)
 }
 
-const viaProxy: typeof fetch = (input, init) => {
+const viaProxy: FetchLike = (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
   let to = url.startsWith(UPSTREAM) ? OBSERVER_PROXY + url.slice(UPSTREAM.length) : url
   // Ours, not Observer's (the Worker takes it off): which worlds to merge the shared log in for.
@@ -244,7 +245,9 @@ async function withBearer<T>(fn: (bearerToken: string) => Promise<T>): Promise<T
     return await fn(session.bearerToken)
   } catch (err) {
     if (err instanceof ObserverHttpError && err.unauthorized) {
-      store.set({ session: { ...session, expired: true } })
+      // Only if it is still this token: a re-link meanwhile (this tab or another) stays linked.
+      const now = store.get().session
+      if (now?.bearerToken === session.bearerToken) store.set({ session: { ...now, expired: true } })
       throw new BridgeError(t('eng.expired'), 'expired')
     }
     throw err
@@ -416,17 +419,22 @@ function poll(): Promise<void> {
       return
     }
     try {
+      const knownTypes = s.raidTypes ?? {}
       const { all, raidTypes } = await withBearer(async (bearerToken) =>
-        withRaidMessages(await call('accountAllNotifications', { bearerToken }), s.raidTypes ?? {}, bearerToken),
+        withRaidMessages(await call('accountAllNotifications', { bearerToken }), knownTypes, bearerToken),
       )
       const at = new Date().toISOString()
+      // Folded into what is stored now, not what was there before the call: a sync or another
+      // tab may have written meanwhile.
+      const cur = store.get()
       // Only rewrite `live` when it changed: pages listen for that key to refresh.
-      const live = JSON.stringify(all) === JSON.stringify(s.live?.all) ? {} : { live: { all, at } }
-      const worlds = (s.watch?.worlds ?? []).map((w) => w.world)
-      const activityLog = logActivity(s.activityLog ?? [], all, worlds, at)
+      const live = JSON.stringify(all) === JSON.stringify(cur.live?.all) ? {} : { live: { all, at } }
+      const worlds = (cur.watch?.worlds ?? []).map((w) => w.world)
+      const activityLog = logActivity(cur.activityLog ?? [], all, worlds, at)
       const reports = all.miscNotifications?.offlineTrainingData ?? []
-      const training = reports.length ? { training: latestTrainingReports(s.training ?? [], reports) } : {}
-      const types = raidTypes === s.raidTypes ? {} : { raidTypes }
+      const training = reports.length ? { training: latestTrainingReports(cur.training ?? [], reports) } : {}
+      // `withRaidMessages` hands `knownTypes` back when it learned nothing new.
+      const types = raidTypes === knownTypes ? {} : { raidTypes: { ...cur.raidTypes, ...raidTypes } }
       store.set({ lastPoll: { at, error: null }, activityLog, ...live, ...training, ...types })
     } catch (err) {
       store.set(failed(s, err))

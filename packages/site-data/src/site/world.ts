@@ -101,7 +101,7 @@ function wikiMonsters(): Map<string, { key: string; name: string }> {
  * ("midnight panthers"), so an "s" or "es" ending matches too. Other races (no wiki page) keep their
  * own name.
  */
-export function spawnChancesFile(): SpawnChancesFile {
+function spawnChancesFile(): SpawnChancesFile {
   const wiki = wikiMonsters()
   const asOf = killStats.to
   const monsters: SpawnChancesFile['monsters'] = {}

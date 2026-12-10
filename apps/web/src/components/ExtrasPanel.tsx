@@ -8,7 +8,7 @@ import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { useT } from '../i18n'
 
-export type ExtrasKind = 'charms' | 'storeOutfit' | 'storeMount'
+type ExtrasKind = 'charms' | 'storeOutfit' | 'storeMount'
 
 const ROMAN = ['', 'I', 'II', 'III']
 const TITLE = { charms: 'extras.charms', storeOutfit: 'extras.storeOutfit', storeMount: 'extras.storeMount' } as const

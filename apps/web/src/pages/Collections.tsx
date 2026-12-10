@@ -6,9 +6,9 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { Avatar } from '../components/CharacterBits'
-import { buildRow, rowContext, type RowContext } from '../components/CategoryPanel'
+import { buildRow, rowContext, type RowContext } from '../lib/entryRow'
 import { EntryRow } from '../components/CategoryRow'
-import { EntryDetailsProvider, useOpenEntry } from '../components/EntryDetails'
+import { EntryDetailsProvider, useOpenEntry } from '../components/OpenEntry'
 import { ListRow } from '../components/ListRow'
 import { EntryArt, Slot } from '../components/Slot'
 import { IconCheck, IconCollection, IconEdit, IconExport, IconMore, IconPlus, IconSearch, IconTrash, IconX } from '../components/icons'
@@ -868,7 +868,6 @@ function ItemRow({
       editable={false}
       sex={character?.sex ?? 'male'}
       catalog={catalog}
-      onToggle={() => {}}
       onOpen={open ? () => open({ metric, key: item.key }) : undefined}
     />
   )

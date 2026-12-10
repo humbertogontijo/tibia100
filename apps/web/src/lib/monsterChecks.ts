@@ -9,7 +9,7 @@
 import { occurrenceOn, type EventWindow } from '@tibia100/shared/events'
 import type { Metric } from '../data/catalog'
 
-export const SERVER_TIMEZONE = 'Europe/Berlin'
+const SERVER_TIMEZONE = 'Europe/Berlin'
 
 export type BootTime = { hour: number; minute: number; second: number }
 

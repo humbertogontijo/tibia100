@@ -17,7 +17,7 @@ export type Columns = Readonly<Record<string, string>>
 let connection: Promise<DuckDBConnection> | null = null
 
 /** One in-memory DuckDB for the process. */
-export function duck(): Promise<DuckDBConnection> {
+function duck(): Promise<DuckDBConnection> {
   connection ??= DuckDBInstance.create(':memory:').then((db) => db.connect())
   return connection
 }

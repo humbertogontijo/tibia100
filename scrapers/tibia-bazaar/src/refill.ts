@@ -15,7 +15,7 @@ import type { AuctionFact } from './models.ts'
 import { rebuildRarityStats } from './stats.ts'
 import { loadState, rangesToSet, refillCandidates, saveState, setToRanges, writeFacts } from './store.ts'
 
-export type RefillOptions = {
+type RefillOptions = {
   /** Stop after asking for this many auctions. */
   maxIds?: number | null
   /** Request ceiling per second; the client backs off below it on 429s. */

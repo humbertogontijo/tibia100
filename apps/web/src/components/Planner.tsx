@@ -7,7 +7,7 @@ import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
 import { bestiaryPlan, bossPlan } from '../lib/planner'
 import { MonsterArt } from './LookSprite'
-import { openRowProps, useOpenEntry } from './EntryDetails'
+import { openRowProps, useOpenEntry } from './OpenEntry'
 import { useT } from '../i18n'
 
 export { formatHours } from '../lib/planner'

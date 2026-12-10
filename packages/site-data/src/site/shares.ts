@@ -12,7 +12,7 @@ import type { PerDay, Tally } from './tally.ts'
 /** Named updates kept in the digest, newest first. */
 const UPDATE_DIGEST_SIZE = 8
 
-export type ReleasedOn = (version: string | null | undefined) => string | null
+type ReleasedOn = (version: string | null | undefined) => string | null
 
 /** A game version's release day; versions the update pages don't list are counted in `undated`. */
 export function releaseDays() {

@@ -355,8 +355,15 @@ export const HOLDERS_COLUMNS = ['key', 'holders'] as const
  */
 export const SCORES_COLUMNS = ['key', 'thresholds'] as const
 
-export function holderKey(metric: Metric, key: string): string {
-  return `${metric}/${key}`
+/**
+ * The lists `holders.parquet` has "who had it" sets for: each metric's entries, titles, and bestiary
+ * monsters by their Animus Mastery and their Echo Warden (bestiary keys).
+ */
+export type HolderList = Metric | 'title' | 'animus' | 'echo'
+export const HOLDER_LISTS: HolderList[] = [...METRICS, 'title', 'animus', 'echo']
+
+export function holderKey(list: HolderList, key: string): string {
+  return `${list}/${key}`
 }
 
 export function normalizeName(name: string): string {

@@ -9,6 +9,7 @@ const sub = (id: number, origin: [number, number, number] | null, runs: number[]
   origin,
   runs,
   monsters: [],
+  size: null,
 })
 
 describe('areas', () => {

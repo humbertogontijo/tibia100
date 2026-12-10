@@ -1,11 +1,12 @@
-import { useMemo, type ReactNode } from 'react'
+import { Suspense, useMemo, type ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { CHARACTER_PATH } from './OpenCharacter'
 import { MapDialogHost, MapProvider } from './map/MapDialog'
-import { EntryDetailsProvider } from './EntryDetails'
+import { EntryDetailsProvider } from './OpenEntry'
 import { NpcDetailsProvider } from './NpcDetails'
 import { useActiveCharacter, useCharacters } from '../data/characters'
 import { useTheme } from '../data/theme'
+import { useUnsavedChanges } from '../data/storageHealth'
 import { useCatalogState } from '../data/CatalogProvider'
 import { CharacterSwitcher } from './CharacterSwitcher'
 import { MonsterAlarmMenu } from './MonsterAlarmMenu'
@@ -18,6 +19,7 @@ export function Layout() {
   const t = useT()
   const { catalog, error } = useCatalogState()
   const characters = useCharacters()
+  const unsaved = useUnsavedChanges()
   // Observer watches the worlds of your own characters only, not of ones shared with you.
   const own = useMemo(() => characters.filter((c) => c.source.kind !== 'shared'), [characters])
   useSyncSiteCharacters(own)
@@ -76,9 +78,17 @@ export function Layout() {
               <span>{t('layout.catalogError', { error })}</span>
             </div>
           )}
+          {unsaved && (
+            <div className="banner banner-danger mb-20" role="alert">
+              <IconAlert />
+              <span>{t('layout.unsaved')}</span>
+            </div>
+          )}
           <MapProvider>
             <SiteDetails>
-              <Outlet />
+              <Suspense fallback={<PageLoading />}>
+                <Outlet />
+              </Suspense>
               <MapDialogHost />
             </SiteDetails>
           </MapProvider>
@@ -142,5 +152,15 @@ function SiteDetails({ children }: { children: ReactNode }) {
     <EntryDetailsProvider catalog={catalog} character={character}>
       <NpcDetailsProvider world={character?.world.trim() ?? ''}>{children}</NpcDetailsProvider>
     </EntryDetailsProvider>
+  )
+}
+
+/** While a page's chunk loads (first visit to that page). */
+function PageLoading() {
+  const t = useT()
+  return (
+    <p className="muted" role="status">
+      {t('common.loading')}
+    </p>
   )
 }

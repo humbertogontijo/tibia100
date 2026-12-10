@@ -35,7 +35,7 @@ function findAssetsDir(root: string): string | null {
 }
 
 /** Read the client version from the official package's `package.json`, if present above `assetsDir`. */
-export function readClientVersion(assetsDir: string): string | null {
+function readClientVersion(assetsDir: string): string | null {
   let dir = assetsDir
   for (let i = 0; i < 4; i++) {
     const pkg = join(dir, 'package.json')

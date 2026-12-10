@@ -11,14 +11,14 @@ import { useMemo } from 'react'
 import type { AllNotifications } from '@tibia100/tibia-observer'
 import { useObserverLive } from '../observer/useObserver'
 import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
-import { useAreas, type AreasFile, type MapTraveler } from './areas'
+import { findPlace, gridOf, subareaAt, useAreas, type AreasFile, type MapTraveler } from './areas'
 
 export type MapNpcSpot = {
   name: string
   x: number
   y: number
   z: number
-  /** Subarea id; 0 when none. */
+  /** Subarea id; 0 when none. A travelling NPC is in the subarea of his spot too (`travelerSub`). */
   sub: number
   look?: number[]
   /** For travelling NPCs: why they're here ("today", "one of 3 towns"…), and the town. */
@@ -52,17 +52,26 @@ export function yasirSpots(yasir: MapTraveler, texts: string[]): MapTraveler['sp
   return named.length === 1 ? named : yasir.spots
 }
 
+/**
+ * The subarea a traveler's spot is in: the one its tile lies in, else the town's own (Yasir's spots
+ * in Carlin and Ankrahmun lie just outside their city's shape). 0 when neither.
+ */
+export function travelerSub(areas: AreasFile, spot: MapTraveler['spots'][number]): number {
+  const id = subareaAt(gridOf(areas), spot.at[0], spot.at[1])
+  return id || (findPlace(areas, spot.town)?.subarea?.id ?? 0)
+}
+
 function build(areas: AreasFile, weekday: number, yasirTexts: string[] | null): MapNpcSpot[] {
   const list: MapNpcSpot[] = areas.npcs.map(([name, x, y, z, sub, look]) => ({ name, x, y, z, sub, look }))
   for (const t of areas.travelers) {
     const look = t.look ?? undefined
     if (t.name === 'Rashid') {
       const s = t.spots.find((p) => p.day === weekday)
-      if (s) list.push({ name: t.name, x: s.at[0], y: s.at[1], z: s.at[2], sub: 0, look, town: s.town, traveler: 'rashid' })
+      if (s) list.push({ name: t.name, x: s.at[0], y: s.at[1], z: s.at[2], sub: travelerSub(areas, s), look, town: s.town, traveler: 'rashid' })
     } else if (t.name === 'Yasir' && yasirTexts) {
       const spots = yasirSpots(t, yasirTexts)
       for (const s of spots)
-        list.push({ name: t.name, x: s.at[0], y: s.at[1], z: s.at[2], sub: 0, look, town: s.town, traveler: 'yasir', maybe: spots.length })
+        list.push({ name: t.name, x: s.at[0], y: s.at[1], z: s.at[2], sub: travelerSub(areas, s), look, town: s.town, traveler: 'yasir', maybe: spots.length })
     }
   }
   return list

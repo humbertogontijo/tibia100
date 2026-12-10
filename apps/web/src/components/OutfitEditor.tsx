@@ -119,7 +119,7 @@ export function OutfitEditor({
     setQuery('')
     setPasteBox(false)
     setPasteText('')
-  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open]) // eslint-disable-line react-hooks/exhaustive-deps -- resets the editor only as it opens
 
   // Bring the chosen entry into view when the list (re)appears.
   useEffect(() => {

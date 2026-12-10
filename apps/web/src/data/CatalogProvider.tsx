@@ -24,4 +24,9 @@ export function CatalogProvider({ children }: { children: ReactNode }) {
   return <Ctx.Provider value={state}>{children}</Ctx.Provider>
 }
 
+/** A fixed catalog state, for rendering without loading one (the page smoke tests). */
+export function StaticCatalogProvider({ catalog, children }: { catalog: Catalog | null; children: ReactNode }) {
+  return <Ctx.Provider value={{ catalog, error: null }}>{children}</Ctx.Provider>
+}
+
 export const useCatalogState = () => useContext(Ctx)

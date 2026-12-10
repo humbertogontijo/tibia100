@@ -4,7 +4,7 @@ import { animusPct, echoPct, type BestiaryEntry, type Catalog } from '../data/ca
 import type { Character } from '../data/characters'
 import { hasEcho } from '../lib/progress'
 import { gameOrder } from '../lib/gameOrder'
-import { useOpenEntry } from './EntryDetails'
+import { useOpenEntry } from './OpenEntry'
 import { ListBar } from './ListControls'
 import { ListRow } from './ListRow'
 import { EntryArt } from './Slot'

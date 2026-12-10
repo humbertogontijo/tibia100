@@ -109,7 +109,10 @@ export function ScreenshotImport({
     return () => window.removeEventListener('paste', onPaste)
   }, [])
 
-  useEffect(() => () => shots.forEach((s) => URL.revokeObjectURL(s.url)), [])
+  // On unmount, free every screenshot's object URL: the ones added since, not the first render's.
+  const shotsNow = useRef(shots)
+  shotsNow.current = shots
+  useEffect(() => () => shotsNow.current.forEach((s) => URL.revokeObjectURL(s.url)), [])
 
   const current = (key: string, metric: MonsterMetric) => ({
     step: character[metric].includes(key) ? stepOf(character, metric, key) : undefined,

@@ -34,7 +34,7 @@ export function toIsoUtc(dt: Date): string {
   return copy.toISOString().replace(/\.\d{3}Z$/, '+00:00')
 }
 
-export function parseFloorDate(raw: string | null | undefined): string | null {
+function parseFloorDate(raw: string | null | undefined): string | null {
   if (!raw) return null
   return raw.trim()
 }

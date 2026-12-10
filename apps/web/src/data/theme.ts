@@ -5,7 +5,7 @@
  */
 import { useEffect, useSyncExternalStore } from 'react'
 
-export type Theme = 'light' | 'dark'
+type Theme = 'light' | 'dark'
 
 const KEY = 'ttf.theme'
 const listeners = new Set<() => void>()
@@ -26,7 +26,7 @@ function read(): Theme {
 
 let current: Theme | null = null
 
-export function setTheme(next: Theme) {
+function setTheme(next: Theme) {
   current = next
   try {
     localStorage.setItem(KEY, next)

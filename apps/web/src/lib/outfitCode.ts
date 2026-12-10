@@ -9,6 +9,7 @@
  *
  * The client writes the keys sorted (Qt's QJsonObject order), and so does `encodeOutfitCode`.
  */
+import { fromBase64Url } from './base64url'
 
 export type OutfitColors = { head: number; torso: number; legs: number; detail: number }
 
@@ -19,7 +20,7 @@ export type OutfitPreset = {
   summon: { id: number }
 }
 
-export type OutfitClip = { kind: 'colors'; colors: OutfitColors } | { kind: 'preset'; preset: OutfitPreset }
+type OutfitClip = { kind: 'colors'; colors: OutfitColors } | { kind: 'preset'; preset: OutfitPreset }
 
 /** Palette size: 19 columns (greys, then 18 hues) × 7 rows. */
 export const PALETTE_COLUMNS = 19
@@ -190,10 +191,7 @@ function toB64(bytes: number[]): string {
 function fromB64(text: string): Uint8Array {
   const clean = text.replace(/\s+/g, '').replace(/-/g, '+').replace(/_/g, '/').replace(/=+$/, '')
   if (!clean || /[^A-Za-z0-9+/]/.test(clean)) throw new Error('not base64')
-  const s = atob(clean + '='.repeat((4 - (clean.length % 4)) % 4))
-  const out = new Uint8Array(s.length)
-  for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i)
-  return out
+  return fromBase64Url(clean)
 }
 
 // ---- the formats -------------------------------------------------------------------------

@@ -10,7 +10,7 @@ import { assetUrl } from '../lib/paths'
 export type { MonsterStats }
 export { MONSTER_ELEMENTS, type MonsterElement } from '@tibia100/shared/siteData'
 
-export type MonsterStatsMap = Record<string, MonsterStats>
+type MonsterStatsMap = Record<string, MonsterStats>
 
 let pending: Promise<MonsterStatsMap> | null = null
 let loaded: MonsterStatsMap | null = null
@@ -18,7 +18,7 @@ let loaded: MonsterStatsMap | null = null
 /** The stats if already loaded (filters read this; `useMonsterStats` loads them). */
 export const monsterStatsNow = (): MonsterStatsMap | null => loaded
 
-export function loadMonsterStats(): Promise<MonsterStatsMap> {
+function loadMonsterStats(): Promise<MonsterStatsMap> {
   pending ??= fetch(assetUrl('data/monsters.json'), { cache: 'no-cache' })
     .then((res) => {
       if (!res.ok) throw new Error(`monsters.json: HTTP ${res.status}`)

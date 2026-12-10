@@ -14,7 +14,6 @@
   },
   "dependencies": {
     "@tibia100/data": "workspace:*",
-    "@tibia100/kill-stats-scraper": "workspace:*",
     "@tibia100/shared": "workspace:*",
     "@tibia100/subareas": "workspace:*",
     "@tibia100/tibia-bazaar": "workspace:*",

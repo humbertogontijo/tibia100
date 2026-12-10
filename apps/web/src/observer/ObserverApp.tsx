@@ -27,7 +27,7 @@ import { ErrorBanner, message, titleCase, useLoad } from './observerUi'
 import { Rules } from './ObserverRules'
 
 /** Subscribe to "the Observer data changed" (new poll result, synced rules…); returns an unsubscribe. */
-export type ListenForChanges = (fn: () => void) => () => void
+type ListenForChanges = (fn: () => void) => () => void
 
 const Listen = createContext<ListenForChanges | undefined>(undefined)
 

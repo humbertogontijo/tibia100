@@ -15,12 +15,14 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { RaidEntry } from '@tibia100/shared/siteData'
 import { RAID_ON_MS, RAID_SUBAREA_LEAD_MS, worldActivity, type RaidStage, type WorldActivity } from '@tibia100/tibia-observer'
 import { METRIC_SINGULAR, type AnyEntry, type Catalog, type OutfitEntry } from '../data/catalog'
-import type { Character } from '../data/characters'
+import { useCharacters, type Character } from '../data/characters'
+import { useCatalogState } from '../data/CatalogProvider'
 import { activityOffers, miniWorldChange, possibleRaids, raidBroadcasts, raidOf, type Offer, type RelatedEntry } from '../lib/observerLinks'
 import { completeAddons } from '../lib/insights'
-import { useOpenEntry } from '../components/EntryDetails'
+import { useOpenEntry } from '../components/OpenEntry'
 import { EntryArt } from '../components/Slot'
 import { IconBell, IconCheck, IconChevronDown, IconMapPin } from '../components/icons'
+import { Dialog } from '../components/ui'
 import { nextServerSaveMs } from '../lib/monsterChecks'
 import { OfferCount } from '../components/OfferCount'
 import { WhenGroup, type When } from '../components/WhenGroup'
@@ -29,6 +31,7 @@ import { MapLink, PlaceMapLink } from '../components/map/MapDialog'
 import { useObserverLive } from './useObserver'
 import { useNotifications } from '../data/notifications'
 import { raidKey } from '../lib/raidAlarm'
+import type { NotificationEntry } from '../lib/notificationLog'
 import { locale, useT, type MessageKey } from '../i18n'
 
 const STAGE_LABEL: Record<RaidStage, MessageKey> = {
@@ -70,6 +73,21 @@ function useNow(): number {
  */
 type Row = { item: WorldActivity; offers: Offer[]; missing: number; name?: string; guess?: boolean; possible?: RaidEntry[]; location?: string }
 
+/** `item` as `character` sees it: what it offers them, and a raid's name (or that it is a guess). */
+function rowOf(catalog: Catalog, character: Character, item: WorldActivity): Row {
+  const offers = activityOffers(catalog, item, character)
+  const row: Row = { item, offers, missing: offers.filter((o) => !o.owned).length }
+  if (item.kind === 'miniWorldChange') {
+    const location = miniWorldChange(catalog, item)?.location
+    // The board's variant ("portal by the river near Drefia") says more than the change's area.
+    return { ...row, location: item.key.startsWith('board:') && item.detail ? [item.detail, location].filter(Boolean).join(' · ') : location }
+  }
+  if (item.kind !== 'raid') return row
+  const name = raidOf(catalog, item)?.name
+  if (name) return { ...row, name }
+  return { ...row, guess: true, possible: possibleRaids(catalog, item) }
+}
+
 export function WorldNow({
   catalog,
   character,
@@ -102,22 +120,10 @@ export function WorldNow({
     () =>
       [...worldActivity(all, world), ...(extra ?? [])]
         .filter((item) => !kinds || kinds.includes(item.kind))
-        .map((item) => {
-          const offers = activityOffers(catalog, item, character)
-          const row: Row = { item, offers, missing: offers.filter((o) => !o.owned).length }
-          if (item.kind === 'miniWorldChange') {
-            const location = miniWorldChange(catalog, item)?.location
-            // The board's variant ("portal by the river near Drefia") says more than the change's area.
-            return { ...row, location: item.key.startsWith('board:') && item.detail ? [item.detail, location].filter(Boolean).join(' · ') : location }
-          }
-          if (item.kind !== 'raid') return row
-          const name = raidOf(catalog, item)?.name
-          if (name) return { ...row, name }
-          return { ...row, guess: true, possible: possibleRaids(catalog, item) }
-        })
+        .map((item) => rowOf(catalog, character, item))
         // Chances first, then the rest as they came.
         .sort((a, b) => Number(b.missing > 0) - Number(a.missing > 0)),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `kinds?.join()` stands for `kinds`, a new array each render
     [all, world, catalog, character, kinds?.join(), extra],
   )
   // Observer keeps the day's raids; the ones long started go below, as earlier today.
@@ -286,7 +292,7 @@ function Tile({
   const { item, offers, missing, name, guess } = row
   const raid = item.kind === 'raid'
   const label = raid ? name || item.detail || item.title : item.title
-  // A known raid's place goes after its name; before that the place is the title.
+  // A known raid's place goes on the second row (like a mini world change); before that the place is the title.
   const where = raid && name ? item.detail : ''
   return (
     <button
@@ -298,13 +304,19 @@ function Tile({
       <span className="world-now-tile-body">
         <span className="world-now-tile-row">
           {fresh && <span className="world-now-new">{t('notif.new')}</span>}
-          <span className="world-now-tile-title" title={[label, where].filter(Boolean).join(' · ')}>
+          <span className="world-now-tile-title" title={label}>
             {label}
-            {where && <span className="world-now-tile-where"> · {where}</span>}
           </span>
           <OfferCount offers={offers} guess={guess} />
         </span>
-        {raid ? <RaidLine item={item} now={now} sounded={sounded} /> : <OtherLine row={row} />}
+        {raid ? (
+          <>
+            {where && <TileLine cls="world-now-line-text" lead={<IconMapPin />} main={where} />}
+            <RaidLine item={item} now={now} sounded={sounded} />
+          </>
+        ) : (
+          <OtherLine row={row} />
+        )}
       </span>
       <span className="world-now-chev" aria-hidden>
         <IconChevronDown />
@@ -404,12 +416,24 @@ function RaidLine({ item, now, sounded }: { item: WorldActivity; now: number; so
   )
 }
 
-function Panel({ catalog, row: { item, offers, name: raidName, guess, possible }, name }: { catalog: Catalog; row: Row; name: string }) {
+function Panel({
+  catalog,
+  row: { item, offers, name: raidName, guess, possible },
+  name,
+  hideTitle,
+}: {
+  catalog: Catalog
+  row: Row
+  name: string
+  /** The host already shows the raid's name (e.g. `RaidDialog`'s title). */
+  hideTitle?: boolean
+}) {
   const t = useT()
   // A raid's place and times are in its timeline.
   const about = item.kind === 'raid' ? '' : item.detail
   return (
     <div className="world-now-panel">
+      {!hideTitle && raidName && <h4 className="world-now-panel-title">{raidName}</h4>}
       {about && <p className="world-now-about">{about}</p>}
       {guess && <RaidUnknown />}
       {item.kind === 'raid' && item.stage && <RaidTimeline catalog={catalog} item={item} known={!!raidName} />}
@@ -431,6 +455,34 @@ function Panel({ catalog, row: { item, offers, name: raidName, guess, possible }
         <p className="world-now-about muted">{t('world.nothingListedLong')}</p>
       )}
     </div>
+  )
+}
+
+/**
+ * A raid from the notification history, as a dialog: its name on top, then what a raid tile opens
+ * (`Panel`), as Observer reports it now. Once Observer stops reporting it, the history's details.
+ */
+export function RaidDialog({ raid, onClose }: { raid: NotificationEntry; onClose: () => void }) {
+  const t = useT()
+  const { catalog } = useCatalogState()
+  const { all } = useObserverLive()
+  const characters = useCharacters()
+  const now = useNow()
+  const sameWorld = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  // The character whose raid alarm wanted it, else one on its world.
+  const character =
+    characters.find((c) => raid.characters.includes(c.id)) ?? characters.find((c) => c.source.kind !== 'shared' && sameWorld(c.world, raid.world))
+  const item = worldActivity(all, raid.world, now).find((i) => i.kind === 'raid' && !!i.raidId && raidKey(raid.world, i.raidId) === raid.key)
+  const row = catalog && character && item ? rowOf(catalog, character, item) : undefined
+  const where = [raid.area, raid.subarea].filter(Boolean).join(' · ')
+  return (
+    <Dialog open onClose={onClose} title={row?.name || raid.name || where || t('notif.raidOn', { world: raid.world })} subtitle={raid.world} wide>
+      {!item ? (
+        <p className="world-now-about muted">{t('notif.raidGone')}</p>
+      ) : row && catalog && character ? (
+        <Panel catalog={catalog} row={row} name={character.name} hideTitle />
+      ) : null}
+    </Dialog>
   )
 }
 

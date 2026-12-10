@@ -18,7 +18,7 @@ import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import gemModsWiki from '@tibia100/data/tibia-wiki/gemMods'
 import titlesWiki from '@tibia100/data/tibia-wiki/titles'
-import { METRICS, type EntryBase as Base, type GemModEntry, type Metric, type SiteCatalog } from '@tibia100/shared/siteData'
+import { HOLDER_LISTS, METRICS, type EntryBase as Base, type GemModEntry, type Metric, type SiteCatalog } from '@tibia100/shared/siteData'
 import { addNotOnWiki } from '../notOnWiki.ts'
 import { assignGameIds, charmCatalog, questCatalog } from '../gameIds.ts'
 import { REPO_ROOT } from '@tibia100/tibia-bazaar/paths'
@@ -35,10 +35,14 @@ import { tallyAuctions } from './tally.ts'
 import { writeBundle } from './write.ts'
 import { writeWorld } from './world.ts'
 
-/** Busts browser caches of the Parquet files whenever entries *or* their holders change. */
-function bundleVersion(c: Tracked, total: number, window: { from: string | null; to: string | null }) {
+/** Busts browser caches of the Parquet files whenever entries *or* their holders change (titles,
+ * Animus Masteries and Echo Wardens have holder lists too: `HOLDER_LISTS`). */
+function bundleVersion(c: Tracked & Pick<SiteCatalog, 'title'>, total: number, window: { from: string | null; to: string | null }) {
   return createHash('sha256')
     .update(JSON.stringify(Object.values(trackedLists(c)).map((l) => l.map((e) => [e.key, e.holders]))))
+    .update(JSON.stringify(HOLDER_LISTS))
+    .update(JSON.stringify(c.title.map((e) => [e.key, e.holders])))
+    .update(JSON.stringify(c.bestiary.map((e) => [e.animus, e.echo])))
     .update(JSON.stringify([total, window.from, window.to]))
     .digest('hex')
     .slice(0, 12)
@@ -127,7 +131,7 @@ export async function buildSiteData(options: { outDir?: string } = {}) {
   // ---- write --------------------------------------------------------------------------------
   const files = writeBundle(outDir, {
     catalog,
-    lists,
+    lists: { ...lists, title, animus: bestiary, echo: bestiary },
     latestByName: tally.latestByName,
     byAuctionId: tally.byAuctionId,
     holders: tally.holders,

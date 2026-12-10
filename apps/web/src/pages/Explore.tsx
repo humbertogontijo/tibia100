@@ -1,5 +1,5 @@
 import { useSearchParams } from "react-router-dom";
-import { EntryDetailsProvider } from "../components/EntryDetails";
+import { EntryDetailsProvider } from "../components/OpenEntry";
 import { CategoryPanel } from "../components/CategoryPanel";
 import { MonsterExtraPanel } from "../components/MonsterExtraPanel";
 import {

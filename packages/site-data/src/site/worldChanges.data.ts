@@ -13,7 +13,7 @@
  */
 import type { ChangeOffers } from './miniWorldChanges.ts'
 
-export type WorldChangeSource = ChangeOffers & {
+type WorldChangeSource = ChangeOffers & {
   /** The wiki's name for it, less "World Change" ("Awash"). */
   name: string
   wiki: string

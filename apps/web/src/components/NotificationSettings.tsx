@@ -13,7 +13,7 @@ import { shortTimeFmt } from './MonsterCheckerControls'
 import { KindActions, KindStatus } from './KindStatus'
 import { OfferCount } from './OfferCount'
 
-export const LEAD_OPTIONS = [
+const LEAD_OPTIONS = [
   [0, 'tools.lead0'],
   [30, 'tools.lead30'],
   [60, 'tools.lead60'],

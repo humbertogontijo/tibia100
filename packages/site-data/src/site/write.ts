@@ -8,14 +8,14 @@ import {
   BAZAAR_FILES,
   bazaarFileName,
   HOLDERS_ROW_GROUP,
+  HOLDER_LISTS,
   holderKey,
-  METRICS,
   PARQUET_ROW_GROUP,
   type BazaarFile,
   type BazaarSnapshot,
   type EntryBase as Base,
   type HolderFile,
-  type Metric,
+  type HolderList,
   type ParquetFileInfo,
   type SiteCatalog,
 } from '@tibia100/shared/siteData'
@@ -44,7 +44,8 @@ export function writeBundle(
   outDir: string,
   b: {
     catalog: Omit<SiteCatalog, 'files'>
-    lists: Record<Metric, Base[]>
+    /** Each holder list's entries, in the order the holder bitsets index them. */
+    lists: Record<HolderList, Base[]>
     latestByName: Map<string, BazaarSnapshot>
     byAuctionId: Map<number, BazaarSnapshot>
     holders: Holders
@@ -84,9 +85,9 @@ export function writeBundle(
 
     // "Who had it" lists, read when an entry is opened.
     const holders: [string, string][] = []
-    for (const metric of METRICS) {
-      for (const [i, bits] of b.holders.bits[metric]) {
-        holders.push([holderKey(metric, b.lists[metric][i]!.key), JSON.stringify(holderFile(bits, b.holders))])
+    for (const list of HOLDER_LISTS) {
+      for (const [i, bits] of b.holders.bits[list]) {
+        holders.push([holderKey(list, b.lists[list][i]!.key), JSON.stringify(holderFile(bits, b.holders))])
       }
     }
     holders.sort(([x], [y]) => (x < y ? -1 : x > y ? 1 : 0))

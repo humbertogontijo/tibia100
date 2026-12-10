@@ -34,7 +34,7 @@ export function stripWikiMarkup(s: string): string {
     .trim()
 }
 
-export function titleSlug(name: string): string {
+function titleSlug(name: string): string {
   return name.toLowerCase().replace(/[^a-z0-9]/g, '')
 }
 

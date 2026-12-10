@@ -1,33 +1,44 @@
 /**
- * Details for one catalog entry: what it is, how rare it is, and the most recent bazaar characters
- * that had it. A monster that spawns in the world also has its spawn statistics (`MonsterSpawn`).
+ * Details for one catalog entry or title. Every kind fills the same sections (`DetailsSections`) and
+ * `DetailsFrame` lays them out in one order, so the dialogs read alike: what it is, the character's
+ * hold on it, how to get it, the kind's own sections (a monster's spawn statistics), how rare it is,
+ * and the bazaar characters sold with it. The footer updates the character (`EntryEditor`).
  */
-import { createContext, useContext, useDeferredValue, useEffect, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import {
+  animusPct,
+  echoPct,
   entryPopulation,
   holderPct,
+  isMonsterKind,
   isMonsterMetric,
   METRIC_SINGULAR,
   STEP_LABEL,
   STEP_MAX,
+  titlePct,
   type BestiaryEntry,
   type BosstiaryEntry,
   type MonsterMetric,
   type AchievementEntry,
   type AnyEntry,
   type Catalog,
+  type EntryKind,
   type Metric,
   type OutfitEntry,
+  type TitleEntry,
 } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { warmBazaar } from '../data/bazaarFiles'
-import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
+import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderList, type HolderSet } from '../data/holders'
 import { auctionPath } from '../data/lookup'
 import { howToGet } from '../lib/howToGet'
 import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
+import { hasEcho } from '../lib/progress'
+import { ownedTitles, titleName } from '../lib/titles'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
 import { EntryArt, Slot } from './Slot'
+import { EntryBadges } from './EntryControls'
 import { MonsterArt } from './LookSprite'
 import { ITEM_ATLAS_URL, itemCell, useItemAtlas } from '../data/items'
 import { CategoryIcon } from './CategoryIcon'
@@ -35,10 +46,13 @@ import { assetUrl } from '../lib/paths'
 import { MONSTER_ELEMENTS, useMonsterStats, type MonsterElement } from '../data/monsters'
 import { killThresholds } from '../data/characterFile'
 import { asBossClass, BOSS_STEP_POINTS, monsterCharmPoints, monsterEchoPoints } from '@tibia100/shared/completion'
-import { Dialog, StepBar, TierBadge } from './ui'
+import { Dialog, Segmented, StepBar, TierBadge } from './ui'
 import { MonsterMapLink } from './map/MapDialog'
 import { MonsterSpawn } from './MonsterSpawn'
-import { IconInfo } from './icons'
+import { IconEdit } from './icons'
+import { EntryUpdateBar } from './EntryEditor'
+import { applyEdit, type EntryEdit } from '../lib/entryEdit'
+import { entryRow, type EntryProgress } from '../lib/entryRow'
 import { fmt, fmtDate, t, useLang, useT } from '../i18n'
 
 const fmtDay = (d: string) => {
@@ -46,193 +60,471 @@ const fmtDay = (d: string) => {
   return Number.isNaN(ms) ? d : fmtDate(ms, { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' })
 }
 
+/** What the details dialog shows: a catalog list's entry, or a title. */
+export type DetailsEntry = AnyEntry | TitleEntry
+
+/**
+ * A details dialog's content. `DetailsFrame` always shows the sections in this order; a kind leaves
+ * out the ones it has nothing for.
+ */
+type DetailsSections = {
+  /** What it is: its art and the facts that identify it (a monster's is the Cyclopedia page: its
+   * sheet and loot). */
+  sheet: ReactNode
+  /** The viewed character's hold on it, or each compared character's. */
+  status?: ReactNode
+  /** How to get it. */
+  about?: ReactNode
+  /** The kind's own sections, each with its heading (a monster's spawn statistics). */
+  extra?: ReactNode
+  /** How many bazaar characters have it. */
+  rarity?: ReactNode
+  /** The bazaar auctions that had it: one list, or several to switch between (a monster's completed
+   * bestiary entry, Animus Mastery and Echo Warden). */
+  soldWith?: HolderSource[]
+}
+
+/** One "sold with" list: the holder list and key to read, and how many it should hold. */
+type HolderSource = { list: HolderList; key: string; n: number; label?: string }
+
+function DetailsFrame({
+  catalog,
+  title,
+  subtitle,
+  wide,
+  onClose,
+  footer,
+  sections: { sheet, status, about, extra, rarity, soldWith },
+}: {
+  catalog: Catalog
+  title: string
+  subtitle: string
+  wide?: boolean
+  onClose: () => void
+  /** The character's update (its button, or its controls once open). */
+  footer?: ReactNode
+  sections: DetailsSections
+}) {
+  const t = useT()
+  return (
+    <Dialog open wide={wide} onClose={onClose} title={title} subtitle={<span className="capitalize">{subtitle}</span>} footer={footer}>
+      {sheet}
+      {status && <DetailsSection title={t('details.progress')}>{status}</DetailsSection>}
+      {about}
+      {extra}
+      {rarity && <DetailsSection title={t('details.rarity')}>{rarity}</DetailsSection>}
+      {soldWith && soldWith.length > 0 && <SoldWith catalog={catalog} sources={soldWith} onNavigate={onClose} />}
+    </Dialog>
+  )
+}
+
+function DetailsSection({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+  return (
+    <section className="details-section">
+      <h3 className="details-h">
+        {title}
+        {aside && <> {aside}</>}
+      </h3>
+      {children}
+    </section>
+  )
+}
+
 export function EntryDetailsDialog({
   catalog,
   metric,
   entry,
   onClose,
-  owned,
-  ownedStep,
-  ownedKills,
-  owners,
+  character,
+  compare,
   world,
-  spawnFirst,
+  onUpdate,
 }: {
   catalog: Catalog
-  metric: Metric
-  entry: AnyEntry | null
+  metric: EntryKind
+  entry: DetailsEntry | null
   onClose: () => void
-  /** Whether the character being viewed has it (undefined: no character). */
-  owned?: boolean
-  /** Bestiary / bosstiary: the character's step (-1 or undefined: unknown). */
-  ownedStep?: number
-  /** Bestiary / bosstiary: the character's kills, when a file said. */
-  ownedKills?: number
-  /** Comparing: whether each character has it (and its step; -1 unknown). Replaces `owned`. */
-  owners?: EntryOwner[]
+  /** The character whose hold on it is shown (none: nobody's). */
+  character?: Character
+  /** Characters side by side: which of them has it. Replaces `character`. */
+  compare?: Character[]
   /** A world spawn: the world to give today's chance on (none: every world's). */
   world?: string
-  /** The spawn statistics right under the sheet (the spawn chances tool), not after the loot. */
-  spawnFirst?: boolean
+  /** Saves `character` updated from the dialog. Without it (a shared character, comparing) there's
+   * no update button. */
+  onUpdate?: (next: Character) => void
 }) {
   useLang()
+  // While updating, the dialog shows the draft (the sheet's kill bar and corner marks too); its
+  // controls are the footer's. The draft is the edits made, applied to the character as it is now,
+  // so a save made meanwhile (Undo, another tab) isn't overwritten by a stale copy.
+  const [edits, setEdits] = useState<EntryEdit[] | null>(null)
+  const draft = useMemo(
+    () => (edits && character && entry ? edits.reduce((c, e) => applyEdit(catalog, c, metric, entry.key, e), character) : null),
+    [edits, character, catalog, metric, entry],
+  )
   if (!entry) return null
+  const shown = draft ?? character
+  const owners = (compare ?? (shown ? [shown] : [])).map((c) => ownerOf(catalog, c, metric, entry))
+  const onEdit = (e: EntryEdit) => setEdits((es) => es && [...es, e])
+  const ctx: KindContext = {
+    catalog,
+    owners,
+    single: compare ? undefined : owners[0],
+  }
+  const footer =
+    character && onUpdate && !compare ? (
+      draft ? (
+        <EntryUpdateBar
+          kind={metric}
+          entry={entry}
+          sex={draft.sex ?? 'male'}
+          progress={entryProgress(catalog, metric, entry, draft)}
+          onEdit={onEdit}
+          // By what the controls show, so ticking something and back leaves Save off.
+          changed={
+            JSON.stringify(entryProgress(catalog, metric, entry, draft)) !==
+            JSON.stringify(entryProgress(catalog, metric, entry, character))
+          }
+          onSave={() => {
+            onUpdate(draft)
+            setEdits(null)
+          }}
+          onCancel={() => setEdits(null)}
+        />
+      ) : (
+        <button type="button" className="btn btn-primary" onClick={() => setEdits([])}>
+          <IconEdit />
+          {t('details.update', { name: character.name })}
+        </button>
+      )
+    ) : undefined
+  if (metric === 'title') {
+    const e = entry as TitleEntry
+    return (
+      <DetailsFrame
+        catalog={catalog}
+        title={titleName(e, { sex: character?.sex ?? 'male' })}
+        subtitle={t('details.kindTitle')}
+        onClose={onClose}
+        footer={footer}
+        sections={titleSections(ctx, e)}
+      />
+    )
+  }
+  return (
+    <DetailsFrame
+      catalog={catalog}
+      title={entry.name}
+      subtitle={METRIC_SINGULAR[metric]}
+      wide={isMonsterMetric(metric)}
+      onClose={onClose}
+      footer={footer}
+      sections={
+        isMonsterMetric(metric) ? monsterSections(ctx, metric, entry as AnyEntry, world) : itemSections(ctx, metric, entry as AnyEntry)
+      }
+    />
+  )
+}
 
-  const outfitEntry = metric === 'outfit' ? (entry as OutfitEntry) : null
-  // Outfits are ranked by how many have them complete (with their addons).
-  const pct = outfitEntry ? outfitFullPct(catalog, outfitEntry) : holderPct(catalog, metric, entry)
-  const holders = outfitEntry ? outfitCompleteHolders(outfitEntry) : entry.holders
-  const tier = tierOf(pct)
+type KindContext = {
+  catalog: Catalog
+  /** Whose hold on it to show: the viewed character, or the compared ones. */
+  owners: EntryOwner[]
+  /** The viewed character's, when it's one character (not comparing). */
+  single?: EntryOwner
+}
+
+/** Where a character stands on the entry, as the edit controls read it. */
+function entryProgress(catalog: Catalog, kind: EntryKind, entry: DetailsEntry, c: Character): EntryProgress {
+  if (kind === 'title') {
+    const owned = ownedTitles(catalog, c).has(entry.key)
+    return { owned, complete: owned }
+  }
+  return entryRow(catalog, kind, entry as AnyEntry, c)
+}
+
+/** The account it takes, beside the art. */
+const accountTag = (entry: AnyEntry) => (
+  <span key="acct" className="tag">
+    {entry.free ? t('acctType.free') : t('acctType.premium')}
+  </span>
+)
+
+/** Achievements, quests, outfits and mounts. */
+function itemSections({ catalog, owners }: KindContext, metric: Exclude<Metric, MonsterMetric>, entry: AnyEntry): DetailsSections {
   const ach = metric === 'achievement' ? (entry as AchievementEntry) : null
   const outfit = metric === 'outfit' ? (entry as OutfitEntry) : null
-  const odds = oneIn(pct)
-  const monster = isMonsterMetric(metric) ? metric : null
-  const steps = monster ? (entry as BestiaryEntry).steps : undefined
-  const stepTotal = steps?.reduce((a, b) => a + b, 0) ?? 0
-  // Monsters with step counts show their rarity on the last step of the progress panel instead.
-  const reach = monster != null && steps != null && stepTotal > 0
-  // Monsters show where they live and the kills they need in their sheet.
-  const how = monster ? [] : howToGet(catalog, metric, entry)
-  // How many bazaar characters have it (and, comparing, which of the characters do). Monsters
-  // show it under their loot, the rest beside their art.
-  const rarity = (
-    <div className={monster ? 'details-rarity' : 'details-head'}>
-      {!monster && (
-        <div className="details-art">
-          <EntryArt metric={metric} entry={entry} addons={outfit ? completeAddons(outfit) : undefined} />
-        </div>
-      )}
-      <div className="grow min-0">
-        {!reach && (
-          <>
-            <div className="details-stats">
-              <span className={`details-pct tier-${tier}`}>{pct == null ? t('ui.noneSeen') : formatPct(pct)}</span>
-              <TierBadge tier={tier} />
-            </div>
-            <p className="muted small mt-4">
-              {holders == null
-                ? monster
-                  ? monster === 'bosstiary'
-                    ? t('details.noneMastery')
-                    : t('details.noneCompleted')
-                  : t('details.none')
-                : `${t(
-                    monster
-                      ? monster === 'bosstiary'
-                        ? 'details.holdersMastery'
-                        : 'details.holdersCompleted'
-                      : outfit && outfit.addonRule !== 'none'
-                        ? outfit.addonRule === 'one'
-                          ? 'details.holdersOneAddon'
-                          : 'details.holdersBoth'
-                        : 'details.holders',
-                    { n: holders },
-                  )}${odds ? ` · ${odds}` : ''}`}
-            </p>
-          </>
-        )}
-        {entry.since && entry.pop != null && (
-          <p className="muted small">{t('details.since', { n: fmt(entry.pop), date: fmtDay(entry.since) })}</p>
-        )}
-        {outfit && outfit.holders != null && outfit.addonRule !== 'none' && (
-          <p className="muted small">
-            {t('details.addonCounts', { outfit: outfit.holders, a1: outfit.addons[0], a2: outfit.addons[1] })}
-            {outfit.addonRule === 'one' ? ` ${t('details.onlyOne')}` : ` · ${t('details.both', { n: outfit.addons[2] })}`}
-          </p>
-        )}
-        {owners && (
-          <ul className="details-owners">
-            {owners.map((o, i) => (
-              <li key={i} className={ownerComplete(o, monster != null, metric) ? 'has' : undefined}>
-                <span>
-                  {ownerComplete(o, monster != null, metric) ? '✓ ' : o.owned ? '' : '✗ '}
-                  {t(
-                    ownerComplete(o, monster != null, metric)
-                      ? 'details.ownerHas'
-                      : o.owned
-                        ? 'details.ownerStarted'
-                        : 'details.ownerLacks',
-                    { name: o.name },
-                  )}
-                </span>
-                {monster && o.owned &&
-                  (o.step != null && o.step >= 0 ? (
-                    <StepBar metric={monster} step={o.step} />
-                  ) : (
-                    <span className="step-unknown">{t('details.ownerStepUnknown')}</span>
-                  ))}
-              </li>
-            ))}
-          </ul>
-        )}
-        {owned && !monster && (
-          <div className="details-actions">
-            <span className="details-owned-tag">✓ {t('details.hasIt')}</span>
-          </div>
-        )}
-      </div>
-    </div>
-  )
-
-  return (
-    <Dialog
-      open
-      wide={monster != null}
-      onClose={onClose}
-      title={entry.name}
-      subtitle={<span className="capitalize">{METRIC_SINGULAR[metric]}</span>}
-    >
-      {monster && (
-        <MonsterSheet catalog={catalog} metric={monster} entry={entry} owned={owned} ownedStep={ownedStep} ownedKills={ownedKills} />
-      )}
-      {monster && spawnFirst && <MonsterSpawn monsterKey={entry.key} world={world} />}
-      {!monster && rarity}
-
-      {(how.length > 0 || (!monster && entry.free)) && (
-        <section className="details-text details-how">
-          <h3 className="details-h">
-            {t('details.howToGet')}{' '}
-            <span className="tag">{entry.free ? t('acctType.free') : t('acctType.premium')}</span>
-          </h3>
+  const how = howToGet(catalog, metric, entry)
+  // Outfits are ranked by how many have them complete (with their addons).
+  const pct = outfit ? outfitFullPct(catalog, outfit) : holderPct(catalog, metric, entry)
+  const holders = outfit ? outfitCompleteHolders(outfit) : entry.holders
+  const holdersKey =
+    outfit && outfit.addonRule !== 'none'
+      ? outfit.addonRule === 'one'
+        ? 'details.holdersOneAddon'
+        : 'details.holdersBoth'
+      : 'details.holders'
+  const tags = [
+    accountTag(entry),
+    ach?.points != null && (
+      <span key="pts" className="tag">
+        {t('details.points', { n: ach.points })}
+      </span>
+    ),
+    ach?.grade != null && (
+      <span key="grade" className="tag">
+        {t('cat.grade', { n: ach.grade })}
+      </span>
+    ),
+    ach?.secret && (
+      <span key="secret" className="tag">
+        {t('plan.secret')}
+      </span>
+    ),
+  ]
+  return {
+    sheet: (
+      <ItemSheet
+        art={<EntryArt metric={metric} entry={entry} addons={outfit ? completeAddons(outfit) : undefined} />}
+        text={ach?.description}
+        tags={tags}
+      />
+    ),
+    status: owners.length > 0 && <OwnerList kind={metric} owners={owners} outfit={outfit} />,
+    about: (how.length > 0 || ach?.spoiler) && (
+      <DetailsSection title={t('details.howToGet')}>
+        <div className="details-text">
           {how.map((line, i) => (
             <p key={i}>{line}</p>
           ))}
-        </section>
-      )}
-
-      {monster && <MonsterFacts entry={entry} />}
-      {monster && !spawnFirst && <MonsterSpawn monsterKey={entry.key} world={world} />}
-
-      {reach && monster && steps && (
-        <StepReach metric={monster} steps={steps} population={entryPopulation(catalog, monster, entry)} />
-      )}
-      {monster && (!reach || (entry.since && entry.pop != null) || owners) && rarity}
-
-      {ach && (ach.description || ach.spoiler || ach.points != null) && (
-        <div className="details-text">
-          {ach.description && <p>{ach.description}</p>}
-          <p className="muted small">
-            {[
-              ach.points != null ? t('details.points', { n: ach.points }) : null,
-              ach.grade != null ? t('cat.grade', { n: ach.grade }) : null,
-              ach.secret ? t('plan.secret') : null,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-          {ach.spoiler && (
+          {ach?.spoiler && (
             <details className="spoiler">
               <summary>{t('details.spoiler')}</summary>
               <p>{ach.spoiler}</p>
             </details>
           )}
         </div>
-      )}
+      </DetailsSection>
+    ),
+    rarity: (
+      <>
+        <RarityLine pct={pct} holders={holders} holdersKey={holdersKey} noneKey="details.none" />
+        <SinceNote entry={entry} />
+        {outfit && outfit.holders != null && outfit.addonRule !== 'none' && (
+          <p className="muted small">
+            {t('details.addonCounts', { outfit: outfit.holders, a1: outfit.addons[0], a2: outfit.addons[1] })}
+            {outfit.addonRule === 'one' ? ` ${t('details.onlyOne')}` : ` · ${t('details.both', { n: outfit.addons[2] })}`}
+          </p>
+        )}
+      </>
+    ),
+    soldWith: sources([metric, entry.key, entry.holders]),
+  }
+}
 
-      {entry.holders != null && (
-        <HolderList key={`${metric}:${entry.key}`} catalog={catalog} metric={metric} entry={entry} onNavigate={onClose} />
-      )}
-    </Dialog>
+/** The "sold with" lists that have anyone, from [list, key, count, label]. */
+const sources = (...lists: [HolderList, string, number | null | undefined, string?][]): HolderSource[] =>
+  lists.flatMap(([list, key, n, label]) => (n ? [{ list, key, n, label }] : []))
+
+/** Bestiary and bosstiary: the Cyclopedia sheet, then spawns and loot; bestiary monsters also
+ * have their Animus Mastery and Echo Warden. */
+function monsterSections(
+  { catalog, owners, single }: KindContext,
+  metric: MonsterMetric,
+  entry: AnyEntry,
+  world: string | undefined,
+): DetailsSections {
+  const b = metric === 'bestiary' ? (entry as BestiaryEntry) : null
+  const steps = (entry as BestiaryEntry | BosstiaryEntry).steps
+  // Monsters with step counts show their rarity per step.
+  const reach = steps != null && steps.reduce((a, c) => a + c, 0) > 0
+  return {
+    // The Cyclopedia's page: the sheet and the loot.
+    sheet: (
+      <>
+        <MonsterSheet catalog={catalog} metric={metric} entry={entry} owner={single} />
+        <MonsterFacts entry={entry} />
+      </>
+    ),
+    // One character's step, Animus Mastery and Echo Warden are on the sheet (its kill bar and the
+    // art's corner marks); only compared characters get a list.
+    status: single == null && owners.length > 0 && <OwnerList kind={metric} owners={owners} />,
+    extra: <MonsterSpawn monsterKey={entry.key} world={world} />,
+    rarity: (
+      <>
+        {reach ? (
+          <StepReach metric={metric} steps={steps!} population={entryPopulation(catalog, metric, entry)} />
+        ) : (
+          <RarityLine
+            pct={holderPct(catalog, metric, entry)}
+            holders={entry.holders}
+            holdersKey={metric === 'bosstiary' ? 'details.holdersMastery' : 'details.holdersCompleted'}
+            noneKey={metric === 'bosstiary' ? 'details.noneMastery' : 'details.noneCompleted'}
+          />
+        )}
+        <SinceNote entry={entry} />
+        {b && (
+          <RarityLine
+            label={t('details.animus')}
+            pct={animusPct(catalog, b)}
+            holders={b.animus ?? null}
+            holdersKey="details.holders"
+            noneKey="details.none"
+          />
+        )}
+        {b && hasEcho(b) && (
+          <RarityLine
+            label={t('details.echo')}
+            pct={echoPct(catalog, b)}
+            holders={b.echo ?? null}
+            holdersKey="details.holders"
+            noneKey="details.none"
+          />
+        )}
+      </>
+    ),
+    soldWith: sources(
+      [metric, entry.key, entry.holders, t(metric === 'bosstiary' ? 'details.soldMastery' : 'details.soldCompleted')],
+      ['animus', entry.key, b?.animus, t('details.animus')],
+      ['echo', entry.key, b && hasEcho(b) ? b.echo : null, t('details.echo')],
+    ),
+  }
+}
+
+/** Titles: no account flag (the wiki doesn't say), so the sheet tags whether it can be lost. */
+function titleSections({ catalog, owners }: KindContext, entry: TitleEntry): DetailsSections {
+  return {
+    sheet: (
+      <ItemSheet
+        art={<EntryArt metric="title" entry={entry} />}
+        text={entry.description}
+        tags={[
+          <span key="kept" className="tag">
+            {entry.permanent ? t('filter.permanent') : t('plan.canBeLost')}
+          </span>,
+        ]}
+      />
+    ),
+    status: owners.length > 0 && <OwnerList kind="title" owners={owners} />,
+    about: entry.notes && (
+      <DetailsSection title={t('details.howToGet')}>
+        <div className="details-text">
+          <p>{entry.notes}</p>
+        </div>
+      </DetailsSection>
+    ),
+    rarity: (
+      <>
+        <RarityLine pct={titlePct(catalog, entry)} holders={entry.holders} holdersKey="details.holders" noneKey="details.none" />
+        <SinceNote entry={entry} />
+      </>
+    ),
+    soldWith: sources(['title', entry.key, entry.holders]),
+  }
+}
+
+/** The top of an achievement's, quest's, outfit's, mount's or title's details: its art, what it is
+ * and its tags. */
+function ItemSheet({ art, text, tags }: { art: ReactNode; text?: string; tags: ReactNode[] }) {
+  return (
+    <div className="details-head">
+      <div className="details-art">{art}</div>
+      <div className="grow min-0 details-what">
+        {text && <p>{text}</p>}
+        <div className="details-tags">{tags}</div>
+      </div>
+    </div>
+  )
+}
+
+type HoldersKey = 'details.holders' | 'details.holdersMastery' | 'details.holdersCompleted' | 'details.holdersOneAddon' | 'details.holdersBoth'
+type NoneKey = 'details.none' | 'details.noneMastery' | 'details.noneCompleted'
+
+/** One share of bazaar characters: the percent, its tier and how many that is. */
+function RarityLine({
+  label,
+  pct,
+  holders,
+  holdersKey,
+  noneKey,
+}: {
+  label?: string
+  pct: number | null
+  holders: number | null
+  holdersKey: HoldersKey
+  noneKey: NoneKey
+}) {
+  const t = useT()
+  const tier = tierOf(pct)
+  const odds = oneIn(pct)
+  return (
+    <div className="details-rarity-line">
+      {label && <h4 className="small">{label}</h4>}
+      <div className="details-stats">
+        <span className={`details-pct tier-${tier}`}>{pct == null ? t('ui.noneSeen') : formatPct(pct)}</span>
+        <TierBadge tier={tier} />
+      </div>
+      <p className="muted small mt-4">
+        {holders == null ? t(noneKey) : `${t(holdersKey, { n: holders })}${odds ? ` · ${odds}` : ''}`}
+      </p>
+    </div>
+  )
+}
+
+/** Released after the bazaar sample began: its share is out of the characters listed since. */
+function SinceNote({ entry }: { entry: DetailsEntry }) {
+  const t = useT()
+  if (!entry.since || entry.pop == null) return null
+  return <p className="muted small">{t('details.since', { n: fmt(entry.pop), date: fmtDay(entry.since) })}</p>
+}
+
+/** Each character's hold on it: has it, started it (monsters), and a monster's or outfit's parts. */
+function OwnerList({
+  kind,
+  owners,
+  outfit,
+}: {
+  kind: EntryKind
+  owners: EntryOwner[]
+  outfit?: OutfitEntry | null
+}) {
+  const t = useT()
+  const monster = isMonsterKind(kind) ? kind : null
+  return (
+    <ul className="details-owners">
+      {owners.map((o, i) => {
+        const done = ownerComplete(o, kind)
+        const flags: [string, boolean][] = []
+        if (outfit && o.owned && outfit.addonRule !== 'none')
+          flags.push([t('cat.addonN', { n: 1 }), ((o.addons ?? 0) & 1) !== 0], [t('cat.addonN', { n: 2 }), ((o.addons ?? 0) & 2) !== 0])
+        if (o.animus != null) flags.push([t('details.animus'), o.animus])
+        if (o.echo != null) flags.push([t('details.echo'), o.echo])
+        return (
+          <li key={i} className={done ? 'has' : undefined}>
+            <span>
+              {done ? '✓ ' : o.owned ? '' : '✗ '}
+              {t(done ? 'details.ownerHas' : o.owned ? 'details.ownerStarted' : 'details.ownerLacks', { name: o.name })}
+            </span>
+            {monster && o.owned &&
+              (o.step != null && o.step >= 0 ? (
+                <StepBar metric={monster} step={o.step} />
+              ) : (
+                <span className="step-unknown">{t('details.ownerStepUnknown')}</span>
+              ))}
+            {flags.length > 0 && (
+              <span className="details-flags">
+                {flags.map(([label, on]) => (
+                  <span key={label} className={on ? 'on' : 'off'}>
+                    {on ? '✓' : '✗'} {label}
+                  </span>
+                ))}
+              </span>
+            )}
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 
@@ -253,18 +545,36 @@ function matches(row: AuctionRow, q: string): boolean {
 
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ok'; value: T }
 
-/** Every auction that had the entry: paginated, newest first, searchable by name/world/vocation. */
-function HolderList({
-  catalog,
-  metric,
-  entry,
-  onNavigate,
-}: {
-  catalog: Catalog
-  metric: Metric
-  entry: AnyEntry
-  onNavigate: () => void
-}) {
+/** The "sold with" section: its lists, switched between when there are several. */
+function SoldWith({ catalog, sources, onNavigate }: { catalog: Catalog; sources: HolderSource[]; onNavigate: () => void }) {
+  const t = useT()
+  const [picked, setPicked] = useState(0)
+  const source = sources[Math.min(picked, sources.length - 1)]!
+  return (
+    <section className="details-section">
+      <h3 className="details-h">{t('details.soldWith')}</h3>
+      {sources.length > 1 && (
+        <Segmented
+          label={t('details.soldWith')}
+          value={String(sources.indexOf(source))}
+          onChange={(v) => setPicked(Number(v))}
+          options={sources.map((s, i) => ({
+            value: String(i),
+            label: (
+              <>
+                {s.label} <span className="muted">· {fmt(s.n)}</span>
+              </>
+            ),
+          }))}
+        />
+      )}
+      <HolderTable key={`${source.list}:${source.key}`} catalog={catalog} source={source} onNavigate={onNavigate} />
+    </section>
+  )
+}
+
+/** Every auction on one holder list: paginated, newest first, searchable by name/world/vocation. */
+function HolderTable({ catalog, source, onNavigate }: { catalog: Catalog; source: HolderSource; onNavigate: () => void }) {
   const [set, setSet] = useState<Load<HolderSet>>({ status: 'loading' })
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
@@ -276,14 +586,14 @@ function HolderList({
     let live = true
     // The table rows are read right after the set: fetch the table's footer alongside it.
     warmBazaar(catalog, ['auctions'])
-    loadHolderSet(catalog, metric, entry.key).then(
+    loadHolderSet(catalog, source.list, source.key).then(
       (value) => live && setSet({ status: 'ok', value }),
       () => live && setSet({ status: 'error' }),
     )
     return () => {
       live = false
     }
-  }, [catalog, metric, entry.key])
+  }, [catalog, source.list, source.key])
 
   useEffect(() => {
     if (set.status !== 'ok') return
@@ -305,15 +615,13 @@ function HolderList({
     }
   }, [catalog, set, page, q])
 
-  const n = set.status === 'ok' ? set.value.n : (entry.holders ?? 0)
+  const n = set.status === 'ok' ? set.value.n : source.n
   const total = rows.status === 'ok' ? rows.value.total : null
   const pages = total != null ? Math.max(1, Math.ceil(total / PAGE_SIZE)) : 1
 
   return (
-    <section>
-      <h3 className="details-h">
-        {t('details.soldWith')} <span className="muted">· {fmt(n)}</span>
-      </h3>
+    <div className="holder-table">
+      <p className="muted small holder-count">{t('details.soldCount', { n })}</p>
       {n > 5 && (
         <input
           className="input holder-search"
@@ -384,7 +692,7 @@ function HolderList({
           </div>
         </>
       )}
-    </section>
+    </div>
   )
 }
 
@@ -424,121 +732,38 @@ function StepReach({
   )
 }
 
-/** One compared character's hold on an entry (`owned`: listed, so for monsters maybe only started). */
-export type EntryOwner = { name: string; owned: boolean; step?: number }
+/** A character's hold on an entry (`owned`: listed, so for monsters maybe only started). */
+export type EntryOwner = {
+  name: string
+  owned: boolean
+  /** Bestiary / bosstiary: the step (-1: unknown) and the kills, when a file said. */
+  step?: number
+  kills?: number
+  /** Outfits: the addons (bits 1 and 2). */
+  addons?: number
+  /** Bestiary: the Animus Mastery, and the Echo Warden (unset when the monster has none). */
+  animus?: boolean
+  echo?: boolean
+}
 
 /** Has it outright: monsters and bosses only at their last step. */
-function ownerComplete(o: EntryOwner, monster: boolean, metric: Metric): boolean {
-  return o.owned && (!monster || o.step === STEP_MAX[metric as 'bestiary' | 'bosstiary'])
+function ownerComplete(o: EntryOwner, kind: EntryKind): boolean {
+  return o.owned && (!isMonsterKind(kind) || o.step === STEP_MAX[kind])
 }
 
-function ownerOf(c: Character, target: EntryTarget): EntryOwner {
-  const m = target.metric
-  const owned = m === 'outfit' ? target.key in c.outfit : c[m].includes(target.key)
-  const step = owned && isMonsterMetric(m) ? (c.steps?.[m]?.[target.key] ?? -1) : undefined
-  return { name: c.name, owned, step }
-}
-
-/** Something to open in the details dialog: a catalog entry by list and key. */
-export type EntryTarget = { metric: Metric; key: string }
-
-const OpenEntry = createContext<((t: EntryTarget) => void) | null>(null)
-
-/** Opens an entry's details, when the page has an `EntryDetailsProvider` (null otherwise). */
-export const useOpenEntry = () => useContext(OpenEntry)
-
-/**
- * Lets anything under it (plan rows, title lists, showcase badges) open the details dialog, the same
- * one the category lists use, with the character's ownership when there is one. The layout has one
- * for the whole site (the active character); a page with its own character (or two) has its own.
- */
-export function EntryDetailsProvider({
-  catalog,
-  character,
-  compare,
-  children,
-}: {
-  /** Null while it loads: nothing opens until then. */
-  catalog: Catalog | null
-  character?: Character
-  /** Two characters side by side: the dialog says which of them has it. */
-  compare?: Character[]
-  children: ReactNode
-}) {
-  const [target, setTarget] = useState<EntryTarget | null>(null)
-  const entry = target && catalog ? ((catalog.index[target.metric] as Map<string, AnyEntry>).get(target.key) ?? null) : null
-  let owned: boolean | undefined
-  let ownedStep: number | undefined
-  let ownedKills: number | undefined
-  if (target && character) {
-    const o = ownerOf(character, target)
-    owned = o.owned
-    ownedStep = o.step
-    if (isMonsterMetric(target.metric)) ownedKills = character.kills?.[target.metric]?.[target.key]
+function ownerOf(catalog: Catalog, c: Character, kind: EntryKind, entry: DetailsEntry): EntryOwner {
+  const name = c.name
+  const key = entry.key
+  if (kind === 'title') return { name, owned: ownedTitles(catalog, c).has(key) }
+  if (kind === 'outfit') return { name, owned: key in c.outfit, addons: c.outfit[key] }
+  const owned = c[kind].includes(key)
+  if (!isMonsterMetric(kind)) return { name, owned }
+  const o: EntryOwner = { name, owned, step: owned ? (c.steps?.[kind]?.[key] ?? -1) : undefined, kills: c.kills?.[kind]?.[key] }
+  if (kind === 'bestiary') {
+    o.animus = (c.animus ?? []).includes(key)
+    if (hasEcho(entry as BestiaryEntry)) o.echo = (c.echo ?? []).includes(key)
   }
-  const owners = target && compare ? compare.map((c) => ownerOf(c, target)) : undefined
-  return (
-    <OpenEntry.Provider value={setTarget}>
-      {children}
-      {catalog && (
-        <EntryDetailsDialog
-          catalog={catalog}
-          metric={target?.metric ?? 'achievement'}
-          entry={entry}
-          onClose={() => setTarget(null)}
-          owned={owned}
-          ownedStep={ownedStep}
-          ownedKills={ownedKills}
-          owners={owners}
-          world={character?.world}
-        />
-      )}
-    </OpenEntry.Provider>
-  )
-}
-
-/**
- * A small "details" button for a row whose own click does something else (the map's lists pick on
- * the map): opens the entry's details. Nothing outside an `EntryDetailsProvider`.
- */
-export function EntryInfoButton({ target, name }: { target: EntryTarget; name: string }) {
-  const open = useOpenEntry()
-  const t = useT()
-  if (!open) return null
-  return (
-    <button
-      type="button"
-      className="btn btn-ghost btn-icon btn-sm row-info"
-      aria-label={t('details.openFor', { name })}
-      title={t('details.open')}
-      onClick={() => open(target)}
-    >
-      <IconInfo />
-    </button>
-  )
-}
-
-/**
- * Props that make a list row open details on click or Enter, leaving its own buttons, checkboxes
- * and links alone. Nothing when `open` is null.
- */
-export function openRowProps(open: (() => void) | null) {
-  if (!open) return {}
-  const inner = (e: MouseEvent | KeyboardEvent) =>
-    (e.target as HTMLElement).closest('button, input, a, label, summary') != null && e.target !== e.currentTarget
-  return {
-    role: 'button',
-    tabIndex: 0,
-    'data-openable': '',
-    onClick: (e: MouseEvent) => {
-      if (!inner(e)) open()
-    },
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return
-      e.preventDefault()
-      open()
-    },
-  }
+  return o
 }
 
 /** The Cyclopedia's loot rows, most common first, and the TibiaWiki rarities each takes in. */
@@ -617,17 +842,17 @@ function MonsterSheet({
   catalog,
   metric,
   entry,
-  owned,
-  ownedStep,
-  ownedKills,
+  owner,
 }: {
   catalog: Catalog
   metric: MonsterMetric
   entry: AnyEntry
-  owned?: boolean
-  ownedStep?: number
-  ownedKills?: number
+  /** The viewed character's hold on it (none: nobody's, or comparing). */
+  owner?: EntryOwner
 }) {
+  const owned = owner?.owned
+  const ownedStep = owner?.step
+  const ownedKills = owner?.kills
   const t = useT()
   const s = useMonsterStats()?.[entry.key]
   const e = entry as BestiaryEntry | BosstiaryEntry
@@ -660,6 +885,8 @@ function MonsterSheet({
         {/* The look alone: the client's "unlock" banner is for the lists' slots. */}
         <div className="details-art monster-art">
           <MonsterArt metric={metric} entry={entry} still />
+          {/* The bestiary list's corner marks, once unlocked. */}
+          {owner && <EntryBadges entry={entry} progress={owner} />}
         </div>
         <span className="tag">{entry.free ? t('acctType.free') : t('acctType.premium')}</span>
       </div>

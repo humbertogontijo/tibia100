@@ -1,26 +1,24 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { EntryDetailsProvider } from "./EntryDetails";
+import { EntryDetailsProvider } from "./OpenEntry";
+import { useSaveCharacter } from "./EntryEditor";
 import {
   isMonsterMetric,
   STEP_MAX,
   METRIC_LABEL,
   METRICS,
   type Catalog,
-  type MonsterMetric,
   type Metric,
 } from "../data/catalog";
 import {
   setStep,
   stepOf,
-  toggleKey,
   withAchievementUnlocks,
   type Character,
-  type ListMetric,
 } from "../data/characters";
 import { auctionPath } from "../data/lookup";
 import { completionOf, PART_LABEL, TABS, type PartKey } from "../lib/completion";
-import { provenTitles } from "../lib/titles";
+import * as edit from "../lib/entryEdit";
 import { partSources } from "../lib/partSources";
 import { useCountResets, useScoreParts, useStoredChoice } from "../data/prefs";
 import { Showcase } from "./CharacterBits";
@@ -36,7 +34,6 @@ import { OutfitEditor } from "./OutfitEditor";
 import { ExtrasPanel } from "./ExtrasPanel";
 import { QuestsPanel } from "./QuestsPanel";
 import { CharmsPanel } from "./CharmsPanel";
-import { bestiaryStepFromKills, bossStepFromKills, killThresholds } from "../data/characterFile";
 import { Dialog, useToast } from "./ui";
 import { ScreenshotImport } from "./ScreenshotImport";
 import { HuntLogImport } from "./HuntLogImport";
@@ -52,6 +49,9 @@ import { t, tr, useLang } from '../i18n'
  * quests) and the titles proven from those.
  */
 const IMPORT_TABS = new Set<PartKey>(["achievements", "quests", "outfits", "mounts", "titles"]);
+
+/** Nothing to save to (a character shown read-only). */
+const noSave = () => {};
 
 export function CharacterView({
   catalog,
@@ -113,6 +113,7 @@ export function CharacterView({
   };
   const metric = PART_METRIC[part];
   const toast = useToast();
+  const saveWithUndo = useSaveCharacter(onChange ?? noSave);
   const [dialog, setDialog] = useState<"achievements" | "add" | "scan" | "hunt" | null>(null);
   const [lookOpen, setLookOpen] = useState(false);
   // Edits go to a draft that only reaches the saved character on Apply.
@@ -217,70 +218,11 @@ export function CharacterView({
     );
   }
 
-  function toggle(metric: ListMetric, key: string, on: boolean) {
-    // Ticking a monster means it's completed; the step pips lower it.
-    if (isMonsterMetric(metric))
-      commit(setStep(character, metric, key, on ? STEP_MAX[metric] : null));
-    else
-      commit({ ...character, [metric]: toggleKey(character[metric], key, on) });
-  }
-
-  function changeStep(
-    metric: MonsterMetric,
-    key: string,
-    step: number | null,
-  ) {
-    commit(setStep(character, metric, key, step));
-  }
-
-  /** A kill count sets the step it implies (and the monster as started once killed). */
-  function setKills(metric: MonsterMetric, key: string, kills: number | null) {
-    const all = { ...character.kills, [metric]: { ...character.kills?.[metric] } };
-    if (kills == null) delete all[metric]![key];
-    else all[metric]![key] = kills;
-    let next: Character = { ...character, kills: all };
-    const th = killThresholds(catalog, metric, key);
-    if (kills != null && th && (metric === "bosstiary" || kills > 0)) {
-      const step = metric === "bestiary" ? bestiaryStepFromKills(kills, th) : bossStepFromKills(kills, th);
-      next = setStep(next, metric, key, step);
-    }
-    commit(next);
-  }
-
-  function setNote(key: string, note: string) {
-    const notes = { ...character.notes };
-    if (note) notes[`quest:${key}`] = note;
-    else delete notes[`quest:${key}`];
-    commit({ ...character, notes });
-  }
-
-  function toggleList(
-    field: "echo" | "animus" | "questActive" | "unobtainable",
-    key: string,
-    on: boolean,
-  ) {
-    commit({
-      ...character,
-      [field]: toggleKey(character[field] ?? [], key, on),
-    });
-  }
-
-  /** A proven title (see `provenTitles`) is taken off with `titleOff`; the rest are ticks. */
-  function toggleTitle(key: string, on: boolean) {
-    const proven = provenTitles(catalog, character).includes(key);
-    const title = toggleKey(character.title ?? [], key, on && !proven);
-    const titleOff = toggleKey(character.titleOff ?? [], key, !on && proven);
-    const next: Character = { ...character, title };
-    if (titleOff.length) next.titleOff = titleOff;
-    else delete next.titleOff;
-    commit(next);
-  }
-
-  function setOutfit(key: string, addons: number | null) {
-    const outfit = { ...character.outfit };
-    if (addons == null) delete outfit[key];
-    else outfit[key] = addons;
-    commit({ ...character, outfit });
+  /** An update from a details dialog: into the draft while editing (Apply saves it with the rest),
+   * else saved at once with Undo. */
+  function updateFromDetails(next: Character) {
+    if (editing) return commit(next);
+    if (onChange) saveWithUndo(saved, next);
   }
 
   function addKeys(metric: Metric, keys: string[]) {
@@ -315,7 +257,7 @@ export function CharacterView({
     ) : null;
 
   return (
-    <EntryDetailsProvider catalog={catalog} character={character}>
+    <EntryDetailsProvider catalog={catalog} character={character} onUpdate={editable && onChange ? updateFromDetails : null}>
       <div>
         {banner}
         <CharacterHeader
@@ -435,7 +377,7 @@ export function CharacterView({
               catalog={catalog}
               character={character}
               editable={editing}
-              onToggle={toggleTitle}
+              onEdit={(key, e) => commit(edit.applyEdit(catalog, character, "title", key, e))}
             />
           ) : (
             metric && (
@@ -445,16 +387,7 @@ export function CharacterView({
                 metric={metric}
                 character={character}
                 editable={editing}
-                onToggle={(key, on) =>
-                  metric !== "outfit" && toggle(metric, key, on)
-                }
-                onOutfit={setOutfit}
-                onStep={(key, step) =>
-                  isMonsterMetric(metric) && changeStep(metric, key, step)
-                }
-                onExtra={(key, field, on) => toggleList(field, key, on)}
-                onKills={isMonsterMetric(metric) ? (key, kills) => setKills(metric, key, kills) : undefined}
-                onNote={metric === "quest" ? setNote : undefined}
+                onEdit={(key, e) => commit(edit.applyEdit(catalog, character, metric, key, e))}
                 actions={tabActions}
                 scoreGain={scoreGain}
                 store={

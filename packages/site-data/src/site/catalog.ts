@@ -29,13 +29,13 @@ import { howText, outfitHow, raidPlaces, titleCaseQuest, titleLookupKey, wikiPla
 
 /** The entries counted per metric, in `METRICS` order. */
 export type Tracked = Pick<SiteCatalog, Metric>
-export type CatalogEntries = Omit<Tracked, 'quest'> & Pick<SiteCatalog, 'title' | 'storeOutfit' | 'storeMount'>
+type CatalogEntries = Omit<Tracked, 'quest'> & Pick<SiteCatalog, 'title' | 'storeOutfit' | 'storeMount'>
 
 /**
  * Each entry's game version (see `releases.ts`): the wiki's, else its id neighbour's. Entries whose
  * wiki row has no `implemented` are listed in the build output (`noImplemented`).
  */
-export type Versions = {
+type Versions = {
   wikiVersion: Map<Base, string | null>
   noImplemented: Set<Base>
   tag: <T extends Base>(entry: T, version: string | null | undefined, implemented: string | null | undefined) => T

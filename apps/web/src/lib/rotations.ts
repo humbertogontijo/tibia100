@@ -14,7 +14,7 @@ import { lastServerSaveMs, serverParts, serverWallToMs } from './monsterChecks'
 const DAY_MS = 86_400_000
 
 /** Days since 1970-01-01 of the server day: the day of the last server save. */
-export function serverDayNumber(nowMs: number): number {
+function serverDayNumber(nowMs: number): number {
   const { year, month, day } = serverParts(lastServerSaveMs(nowMs))
   return Date.UTC(year, month - 1, day) / DAY_MS
 }
@@ -96,7 +96,7 @@ export function dreamScarOffset(boss: DreamScarBoss, nowMs: number): number {
 const DROME_START_DAY = Date.UTC(2021, 6, 14) / DAY_MS
 const DROME_DAYS = 14
 
-export type DromeRotation = {
+type DromeRotation = {
   /** Counted from the first one, as the wiki does. */
   number: number
   startMs: number

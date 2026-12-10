@@ -1,8 +1,8 @@
-# @tibia100/crystal-map
+# @tibia100/crystal-server
 
-How to get around the Tibia map, as static data built from Crystal Server's world (upstream
-`zimbadev/crystalserver`, the commit `@tibia100/game-ids/spawns` pins):
-`generated/links.json` (`LinksFile`).
+What Crystal Server's world says about the Tibia map (upstream `zimbadev/crystalserver`, at the
+commit pinned in `scripts/crystal.ts`), as static data in `data/crystal-server/`: spawns, NPCs,
+bosses, and how to get around the map, `links.json` (`LinksFile`), described below.
 
 | Kind       | From                                                                        | Count |
 | ---------- | --------------------------------------------------------------------------- | ----: |
@@ -15,7 +15,7 @@ How to get around the Tibia map, as static data built from Crystal Server's worl
 Also included: `doors`, the 10,524 tiles holding a door, which a minimap may draw as wall.
 
 Crystal is a community rebuild of the real map, so the links are evidence, not truth.
-`script` and `travel` come from reading Lua with patterns. `scrapers/subareas` measures each
+`script` and `travel` come from reading Lua with patterns. `packages/subareas` measures each
 kind before using it.
 
 ```sh

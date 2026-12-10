@@ -86,19 +86,19 @@ function singleCellNames($: CheerioAPI, id: string): string[] {
   return names
 }
 
-export function outfitKeysFromHtml(html: string): string[] {
+function outfitKeysFromHtml(html: string): string[] {
   const out: string[] = []
   for (const m of html.matchAll(/\/outfits\/(\d+)_(\d+)\.gif/g)) out.push(`${m[1]}:${m[2]}`)
   return out
 }
 
-export function mountIdsFromHtml(html: string): string[] {
+function mountIdsFromHtml(html: string): string[] {
   const out: string[] = []
   for (const m of html.matchAll(/\/mounts\/(\d+)\.gif/g)) out.push(m[1]!)
   return out
 }
 
-export function objectIdsFromHtml(html: string): string[] {
+function objectIdsFromHtml(html: string): string[] {
   const out: string[] = []
   for (const m of html.matchAll(/\/objects\/(\d+)\.gif/g)) out.push(m[1]!)
   return out

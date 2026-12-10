@@ -13,7 +13,7 @@ const ROMAN = ['', 'I', 'II', 'III', 'IV']
 const GRADES = 4
 
 /** The wiki's vocation groups a character's vocation reads from ("Elite Knight" → Knight). */
-export function modVocations(vocation: string): string[] {
+function modVocations(vocation: string): string[] {
   const v = vocation.toLowerCase()
   if (v.includes('knight')) return ['Knight']
   if (v.includes('paladin')) return ['Paladin']
@@ -37,10 +37,10 @@ export function WorkshopPanel({
   onChange?: (next: Character) => void
 }) {
   const t = useT()
-  const own = modVocations(character.vocation)
+  const own = useMemo(() => modVocations(character.vocation), [character.vocation])
   const [scope, setScope] = useState<Scope>(own.length ? 'mine' : 'all')
   const [query, setQuery] = useState('')
-  const grades = character.gemMods ?? {}
+  const grades = useMemo(() => character.gemMods ?? {}, [character.gemMods])
 
   const groups = useMemo(() => {
     const q = query.trim().toLowerCase()

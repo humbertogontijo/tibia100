@@ -5,9 +5,9 @@
 import { stripWikiMarkup } from './titles'
 
 /** `Mage`: basic mods shared by druids and sorcerers. */
-export type GemModVocation = 'General' | 'Knight' | 'Paladin' | 'Druid' | 'Sorcerer' | 'Mage' | 'Monk'
+type GemModVocation = 'General' | 'Knight' | 'Paladin' | 'Druid' | 'Sorcerer' | 'Mage' | 'Monk'
 
-export type GemModEntry = {
+type GemModEntry = {
   /** Stable key: kind, vocation and name, lowercased alphanumerics. */
   slug: string
   name: string
@@ -30,7 +30,7 @@ const SECTION_VOCATION: Record<string, GemModVocation> = {
   Monks: 'Monk',
 }
 
-export function parseGemMods(kind: GemModEntry['kind'], wikitext: string): GemModEntry[] {
+function parseGemMods(kind: GemModEntry['kind'], wikitext: string): GemModEntry[] {
   const out: GemModEntry[] = []
   const seen = new Set<string>()
   // Split on level-2 headings; each section holds one table.

@@ -4,7 +4,6 @@
  * Each row is a string of coverage levels 0-9, from the top of the digits down to the comma's foot.
  * Generated once; ./barKills reads the numbers by matching against these.
  */
-export const GLYPH_SIZE = 32
 /** Rows from the top of the frame down to the baseline. */
 export const GLYPH_BASELINE = 24
 export const GLYPHS: Record<string, { advance: number; rows: string[] }> = {

@@ -249,7 +249,7 @@ function pixelKind([r, g, b]: [number, number, number]): PixelKind {
  * `fill`: how far along the whole bar is filled (0-1). `segments`: each stage's segment, filled
  * how far (0-1). `complete`: drawn green, the client's sign that every stage is done.
  */
-export type Bar = Rect & { fill: number; segments: number[]; complete: boolean }
+type Bar = Rect & { fill: number; segments: number[]; complete: boolean }
 
 /**
  * The kill bar inside `area`: the rows where most pixels are bar (coloured fill or the dark empty
@@ -343,7 +343,7 @@ export function findBar(img: Pixels, area: Rect): Bar | null {
 const SEGMENT_FULL = 0.85
 
 /** Stages a bar shows done (0-3): segments filled to their end, or followed by a filling one. */
-export function fullSegments(bar: Bar): number {
+function fullSegments(bar: Bar): number {
   if (bar.complete) return 3
   let n = 0
   while (n < 3 && (bar.segments[n]! >= SEGMENT_FULL || (n < 2 && bar.segments[n + 1]! > 0))) n++
@@ -444,7 +444,7 @@ const HEADER_WORDS = /^(Bestiary|Bosstiary|Cyclopedia|Type|to|search|Search|Back
  * button whose light top edge is easy to find. Buttons are the light lines with another of their
  * own length two lengths to the side (132 = 2 x 66): no other line on the page repeats like that.
  */
-export type SpriteGrid = {
+type SpriteGrid = {
   /** Screenshot pixels per client pixel. */
   s: number
   buttons: { slot: number; x0: number; x1: number; y: number }[]

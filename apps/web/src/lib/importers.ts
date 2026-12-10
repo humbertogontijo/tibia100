@@ -86,8 +86,8 @@ export function htmlFromClipboard(data: DataTransfer): string {
 
 // ---- free-text list → catalog keys -------------------------------------------------------
 
-export type ListMatch = { line: string; key: string; name: string; fuzzy: boolean }
-export type ListParseResult = { matches: ListMatch[]; unmatched: string[] }
+type ListMatch = { line: string; key: string; name: string; fuzzy: boolean }
+type ListParseResult = { matches: ListMatch[]; unmatched: string[] }
 
 function levenshtein(a: string, b: string, max: number): number {
   if (Math.abs(a.length - b.length) > max) return max + 1

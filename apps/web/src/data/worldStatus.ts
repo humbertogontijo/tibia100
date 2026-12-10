@@ -43,11 +43,18 @@ function read(): Stored {
 }
 function write(value: Stored) {
   const raw = JSON.stringify(value)
-  cache = { raw, value }
   try {
     localStorage.setItem(KEY, raw)
+    cache = { raw, value }
   } catch {
-    // Kept in memory for this page.
+    // Kept in memory for this page: tie it to what storage still holds, so `read` keeps it.
+    let stored: string | null = null
+    try {
+      stored = localStorage.getItem(KEY)
+    } catch {
+      /* blocked: `read` returns the cache */
+    }
+    cache = { raw: stored, value }
   }
   listeners.forEach((fn) => fn())
 }
@@ -96,7 +103,7 @@ export function useWorldStatus(world: string): WorldStatus | null {
 }
 
 /** The import screen a share link opens (`?ws=`). */
-export const SHARE_PATH = 'today/import'
+const SHARE_PATH = 'today/import'
 
 /**
  * A link that adds `world`'s day (`status`, as read so far today) and its Dream Scar turn (when the
@@ -109,7 +116,7 @@ export function shareLink(world: string, status: WorldStatus | null, dreamScar?:
 }
 
 /** What a share link carries: its world, the day's readings still current, and the Dream Scar turn. */
-export type SharedToday = { world: string; day: WorldStatus | null; dreamScar?: number }
+type SharedToday = { world: string; day: WorldStatus | null; dreamScar?: number }
 
 /** A share link's contents, to preview (nothing is saved); null when it can't be read or brings nothing current. */
 export function readShare(value: string): SharedToday | null {
@@ -122,7 +129,7 @@ export function readShare(value: string): SharedToday | null {
 }
 
 /** What of a share link to add: the guide answers (by world change), the board reading, the Dream Scar turn. */
-export type SharePick = { guide: string[]; board: boolean; dreamScar: boolean }
+type SharePick = { guide: string[]; board: boolean; dreamScar: boolean }
 
 /** Adds the picked parts of a share link to this device. */
 export function applyShare(shared: SharedToday, pick: SharePick): void {

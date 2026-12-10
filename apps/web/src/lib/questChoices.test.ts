@@ -176,8 +176,4 @@ describe('outfits that exclude each other', () => {
     expect(r.have.outfits).toBe(3)
   })
 
-  test('marking the other side out of reach does not take it out twice', () => {
-    const c = { ...character([]), outfit: { brotherhood: 0 }, unobtainable: ['nightmare'] }
-    expect(completionOf(cat, c, ['outfits']).max.outfits).toBe(2)
-  })
 })

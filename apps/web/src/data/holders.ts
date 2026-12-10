@@ -6,22 +6,15 @@
  * page of results only reads the table pages it touches.
  */
 import type { Group } from '@tibia100/shared/parquetTable'
-import { holderKey, type AuctionRow, type HolderFile } from '@tibia100/shared/siteData'
+import { holderKey, type AuctionRow, type HolderFile, type HolderList } from '@tibia100/shared/siteData'
 import { checkedTable } from './bazaarFiles'
-import type { Catalog, Metric } from './catalog'
+import type { Catalog } from './catalog'
+import { fromBase64Url } from '../lib/base64url'
 
-export type { AuctionRow }
+export type { AuctionRow, HolderList }
 
 /** All auctions that had an entry, newest first: inline rows or table indices. */
 export type HolderSet = { n: number; rows: AuctionRow[] } | { n: number; indices: Int32Array }
-
-function decodeBase64Url(s: string): Uint8Array {
-  const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4)
-  const bin = atob(b64)
-  const out = new Uint8Array(bin.length)
-  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i)
-  return out
-}
 
 function decode(file: HolderFile): HolderSet {
   if (file.rows) return { n: file.n, rows: file.rows }
@@ -33,7 +26,7 @@ function decode(file: HolderFile): HolderSet {
       indices[k] = acc
     })
   } else if (file.b) {
-    const bytes = decodeBase64Url(file.b)
+    const bytes = fromBase64Url(file.b)
     let k = 0
     for (let byte = 0; byte < bytes.length && k < file.n; byte++) {
       const v = bytes[byte]!
@@ -46,12 +39,12 @@ function decode(file: HolderFile): HolderSet {
 
 const setCache = new Map<string, Promise<HolderSet>>()
 
-export function loadHolderSet(catalog: Catalog, metric: Metric, key: string): Promise<HolderSet> {
-  const id = `${catalog.version}/${metric}/${key}`
+export function loadHolderSet(catalog: Catalog, list: HolderList, key: string): Promise<HolderSet> {
+  const id = `${catalog.version}/${list}/${key}`
   let p = setCache.get(id)
   if (!p) {
     p = checkedTable(catalog, 'holders')
-      .then((table) => table.lookup('key', holderKey(metric, key), ['holders']))
+      .then((table) => table.lookup('key', holderKey(list, key), ['holders']))
       .then((hit) => (hit ? decode(JSON.parse(hit.values.holders as string) as HolderFile) : { n: 0, rows: [] }))
     p.catch(() => setCache.delete(id))
     setCache.set(id, p)
@@ -76,7 +69,7 @@ function groupAt(groups: readonly Group[], row: number): Group | undefined {
 const TABLE_COLUMNS = ['auction_id', 'name', 'level', 'vocation', 'world', 'date'] as const
 
 /** Table rows for these indices, in the same order: per row group, the pages between its first and last index. */
-export async function rowsAt(catalog: Catalog, indices: ArrayLike<number>): Promise<AuctionRow[]> {
+async function rowsAt(catalog: Catalog, indices: ArrayLike<number>): Promise<AuctionRow[]> {
   const table = await checkedTable(catalog, 'auctions')
   const groups = await table.groups()
   const byGroup = new Map<number, { lo: number; hi: number }>()

@@ -3,8 +3,11 @@ import { titlePct, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { ownedTitles, titleName } from '../lib/titles'
 import { EntryArt } from './Slot'
-import { CheckButton, RarityCell } from './ui'
+import { RarityCell } from './ui'
+import { EntryCheck } from './EntryControls'
+import type { EntryEdit } from '../lib/entryEdit'
 import { ListRow } from './ListRow'
+import { useOpenEntry } from './OpenEntry'
 import { labels, tr, useT } from '../i18n'
 import { ListBar } from './ListControls'
 import { rarityFilter, useListView, type ListSort } from './useListView'
@@ -45,14 +48,16 @@ export function TitlesPanel({
   catalog,
   character,
   editable = false,
-  onToggle,
+  onEdit,
 }: {
   catalog: Catalog
   character?: Character
   editable?: boolean
-  onToggle?: (key: string, on: boolean) => void
+  /** While editing: one change to the character's hold on a title (see `applyEdit`). */
+  onEdit?: (key: string, e: EntryEdit) => void
 }) {
   const t = useT()
+  const openEntry = useOpenEntry()
   const owned = useMemo(() => (character ? ownedTitles(catalog, character) : new Set<string>()), [catalog, character])
   const sex = { sex: character?.sex ?? 'male' }
 
@@ -148,7 +153,7 @@ export function TitlesPanel({
           <ListRow
             key={r.key}
             rank={ranked ? i + 1 : undefined}
-            lead={character && editable ? <CheckButton on={r.on} label={r.name} onToggle={() => onToggle?.(r.key, !r.on)} /> : undefined}
+            lead={character && editable && onEdit ? <EntryCheck name={r.name} progress={{ owned: r.on }} onEdit={(e) => onEdit(r.key, e)} /> : undefined}
             art={<EntryArt metric="title" entry={r} />}
             pct={r.pct}
             rated
@@ -164,7 +169,7 @@ export function TitlesPanel({
             )}
             meta={r.text || undefined}
             right={<RarityCell pct={r.pct} />}
-            onOpen={null}
+            onOpen={openEntry && (() => openEntry({ metric: 'title', key: r.key }))}
           />
         ))}
         {!list.items.length && <li className="plan-row muted">{t('filter.nothingMatches')}</li>}

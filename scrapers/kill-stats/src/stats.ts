@@ -45,7 +45,7 @@ export type BossStats = {
 }
 
 /** `hazard` stops where fewer gaps than this are left to count from. */
-export const MIN_AT_RISK = 20
+const MIN_AT_RISK = 20
 
 export function bossStats(gaps: number[]): BossStats {
   const g = [...gaps].sort((a, b) => a - b)

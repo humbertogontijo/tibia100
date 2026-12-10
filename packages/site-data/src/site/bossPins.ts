@@ -22,7 +22,7 @@ export type CrystalPoint = [number, number, number, CrystalKind, ...unknown[]]
 export type WikiPoint = [number, number, number, WikiKind, ...unknown[]]
 
 /** How far (tiles, any floor) a Crystal spawn or raid may be from the place the wiki names. */
-export const NEAR_PLACE = 300
+const NEAR_PLACE = 300
 
 const TIERS: CrystalKind[][] = [['lever'], ['spawn', 'raid'], ['room', 'script']]
 const CHECKED: ReadonlySet<CrystalKind> = new Set(['spawn', 'raid'])
@@ -30,7 +30,7 @@ const CHECKED: ReadonlySet<CrystalKind> = new Set(['spawn', 'raid'])
 const far = (a: readonly unknown[], b: readonly unknown[]) => Math.max(Math.abs((a[0] as number) - (b[0] as number)), Math.abs((a[1] as number) - (b[1] as number)))
 const pin = (p: readonly unknown[]): BossPin => [p[0] as number, p[1] as number, p[2] as number]
 
-export type BossPinsResult = { pins: BossPin[]; dropped: CrystalPoint[] }
+type BossPinsResult = { pins: BossPin[]; dropped: CrystalPoint[] }
 
 export function bossPins(crystal: CrystalPoint[], wiki: WikiPoint[]): BossPinsResult {
   const spots = wiki.filter((p) => p[3] !== 'place')

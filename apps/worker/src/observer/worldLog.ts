@@ -18,20 +18,20 @@ import { berlinDate, serverSaveAt } from '@tibia100/tibiadata'
 
 export type WorldLogEnv = { OBSERVER_DB?: D1Database }
 
-export type LogKind = 'event' | 'raid' | 'mwc'
+type LogKind = 'event' | 'raid' | 'mwc'
 
 /** One fact: an event that is on, one raid (all its stages) or one mini world change. */
-export type LogFact = { kind: LogKind; world: string; id: string; data: unknown }
+type LogFact = { kind: LogKind; world: string; id: string; data: unknown }
 
-export type LogEntry = { day: string; kind: LogKind; world: string; id: string; data: unknown; firstSeen: string; lastSeen: string }
+type LogEntry = { day: string; kind: LogKind; world: string; id: string; data: unknown; firstSeen: string; lastSeen: string }
 
 const DAY = 24 * 3_600_000
 /** How often a fact that didn't change gets its `last_seen` moved on. */
 export const TOUCH_MS = 10 * 60_000
 /** The most days one read returns. */
-export const MAX_RANGE_DAYS = 62
+const MAX_RANGE_DAYS = 62
 /** Rows older than this go (each day's first tick). */
-export const KEEP_DAYS = 400
+const KEEP_DAYS = 400
 
 /** The server day `now` falls in: from one server save to the next, named by its first. */
 export function serverDay(now: Date): string {
@@ -215,11 +215,11 @@ export const EVENT_FRESH_MS = 25 * 60_000
 /** How long this isolate reuses a read of today's log. */
 const SHARED_TTL_MS = 30_000
 /** The most worlds one shared answer covers. */
-export const MAX_WORLDS = 20
+const MAX_WORLDS = 20
 
 type Obj = Record<string, unknown>
 /** Today's world facts as Observer would list them, each marked `shared: true`. */
-export type SharedNotifications = { events: Obj[]; raidAnnouncements: Obj[]; miniWorldChanges: Obj[] }
+type SharedNotifications = { events: Obj[]; raidAnnouncements: Obj[]; miniWorldChanges: Obj[] }
 
 /** `A,B,C` → the valid world names, at most MAX_WORLDS. */
 export const parseWorlds = (raw: string | null) =>

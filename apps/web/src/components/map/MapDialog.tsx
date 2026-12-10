@@ -20,7 +20,7 @@ type Shown = { state: MapState; opened: number }
 const MapShown = createContext<{ shown: Shown | null; set: (f: (s: Shown | null) => Shown | null) => void } | null>(null)
 
 /** Opens the map dialog on a target; null outside a `MapProvider`. */
-export const useOpenMap = () => useContext(OpenMap)
+const useOpenMap = () => useContext(OpenMap)
 
 export function MapProvider({ children }: { children: ReactNode }) {
   const [shown, setShown] = useState<Shown | null>(null)

@@ -1,11 +1,11 @@
 const SPOILER_SECTION_HEAD = /^\{\{\s*Spoiler Section\s*\|/i
 
 /** Converts common TibiaWiki/HTML bits in plain text segments (not link labels). */
-export function normalizeWikiTooltipText(s: string): string {
+function normalizeWikiTooltipText(s: string): string {
   return s.replace(/<br\s*\/?>/gi, '\n')
 }
 
-export type WikiSpoilerSegment =
+type WikiSpoilerSegment =
   | { type: 'text'; text: string }
   | { type: 'link'; page: string; label: string }
 

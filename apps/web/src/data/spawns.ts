@@ -11,7 +11,7 @@ export type { BossPin, SpawnSquare, SpawnsFile }
 
 let pending: Promise<SpawnsFile> | null = null
 
-export function loadSpawns(): Promise<SpawnsFile> {
+function loadSpawns(): Promise<SpawnsFile> {
   pending ??= fetch(assetUrl('data/spawns.json'), { cache: 'no-cache' }).then((res) => {
     if (!res.ok) throw new Error(`spawns.json: HTTP ${res.status}`)
     return res.json() as Promise<SpawnsFile>

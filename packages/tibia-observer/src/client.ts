@@ -39,13 +39,16 @@ type Params<K extends ObserverEndpointKey> = ObserverEndpointContracts[K] extend
 type Query<K extends ObserverEndpointKey> = ObserverEndpointContracts[K] extends { query: infer Q } ? Q : never
 type Body<K extends ObserverEndpointKey> = ObserverEndpointContracts[K] extends { request: infer R } ? R : never
 
+/** What the client needs of `fetch`: a call. (Runtimes add members, e.g. Bun's `preconnect`.) */
+export type FetchLike = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
 export type CallOptions<K extends ObserverEndpointKey> = {
   bearerToken?: string
   pathParams?: Params<K>
   query?: Query<K>
   body?: Body<K>
   timeoutMs?: number
-  fetchImpl?: typeof fetch
+  fetchImpl?: FetchLike
 }
 
 export function observerUrl(path: string, pathParams?: Record<string, string>, query?: Record<string, unknown>): string {
@@ -105,7 +108,7 @@ export function normalizeAppToken(value: string): string {
 
 export async function loginWithAppToken(
   appToken: string,
-  options: { additionalTokens?: string[]; fetchImpl?: typeof fetch } = {},
+  options: { additionalTokens?: string[]; fetchImpl?: FetchLike } = {},
 ): Promise<LoginResult> {
   const body: LoginAccessTokenData = {
     clientVersion: OBSERVER_CLIENT_VERSION,

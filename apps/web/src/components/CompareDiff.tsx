@@ -1,7 +1,7 @@
 /** What two characters (or a character and a bazaar snapshot) have and lack, side by side. */
 import { useMemo, useState } from 'react'
 import { CompletionRadar } from './Completion'
-import { openRowProps, useOpenEntry } from './EntryDetails'
+import { openRowProps, useOpenEntry } from './OpenEntry'
 import { RarityCell, Segmented } from './ui'
 import { EntryArt, Slot } from './Slot'
 import {
@@ -387,7 +387,7 @@ function Column({
               <div
                 key={entry.key}
                 className={`entry readonly tier-${tier}${metric === 'outfit' ? ' cmp-outfit' : ''}`}
-                {...openRowProps(openEntry && base !== 'title' ? () => openEntry({ metric: base, key: entry.key }) : null)}
+                {...openRowProps(openEntry && (() => openEntry({ metric: base, key: entry.key })))}
               >
                 <div className="title min-0">
                   <span className="cmp-art">

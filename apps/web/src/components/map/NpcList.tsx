@@ -25,6 +25,8 @@ export function NpcList({
   areas,
   selected,
   picked,
+  tradersOpen,
+  onToggleTraders,
   viewport,
   onPickSubarea,
   onSelectSubarea,
@@ -37,6 +39,9 @@ export function NpcList({
   /** The subarea selected on the map (0: none), and the NPC picked (its index in `npcs`). */
   selected: number
   picked: number | null
+  /** Whether the Travelling traders group is open (mutually exclusive with `selected`). */
+  tradersOpen: boolean
+  onToggleTraders: () => void
   viewport: TileBox | null
   /** A row was clicked (selects it, or clears it when selected). */
   onPickSubarea: (id: number) => void
@@ -54,12 +59,12 @@ export function NpcList({
   const [typed, setTyped] = useState<{ for: number | null; text: string } | null>(null)
   const own = typed?.for === picked ? typed : null
   const query = own ? own.text : pickedName
-  /** NPC indexes by subarea; the travellers (no subarea) apart. */
+  /** NPC indexes by subarea (a traveller is in his town's subarea too); the travellers apart. */
   const { bySub, travelers } = useMemo(() => {
     const bySub = new Map<number, number[]>()
     const travelers: number[] = []
     npcs.forEach((n, i) => {
-      if (n.traveler) return travelers.push(i)
+      if (n.traveler) travelers.push(i)
       if (!n.sub) return
       const list = bySub.get(n.sub) ?? []
       list.push(i)
@@ -160,9 +165,10 @@ export function NpcList({
     )
   }
 
-  // The travelling traders, as a row of their own (when the box is empty or names one of them).
-  const shownTraders = travelers.filter((i) => !q || npcs[i]!.name.toLowerCase().includes(q))
-  const tradersOpen = picked != null && !!npcs[picked]?.traveler
+  // The travelling traders, as an expandable row of their own (filtered only by what was typed, so
+  // picking one trader keeps the others listed right beside him).
+  const typedQ = own ? own.text.trim().toLowerCase() : ''
+  const shownTraders = travelers.filter((i) => !typedQ || npcs[i]!.name.toLowerCase().includes(typedQ))
   const traders = shownTraders.length
     ? {
         row: {
@@ -177,10 +183,10 @@ export function NpcList({
             .join(' — '),
           preview: <LookStrip looks={[...new Map(shownTraders.map((i) => [npcs[i]!.name, i])).values()].filter((i) => npcs[i]!.look).map(lookOf)} />,
         },
-        // Like a subarea: open while a trader is picked (and no subarea selected), picking the
-        // first one when clicked.
+        // Virtual group: toggling opens or closes its list without preselecting a trader. Opening
+        // it clears any selected subarea so only one group is open at a time.
         open: tradersOpen,
-        onPick: () => (tradersOpen ? onClearNpc() : onPickNpc(shownTraders[0]!)),
+        onPick: onToggleTraders,
         body: <ul className="map-monsters">{shownTraders.map((i) => npcButton(i, npcs[i]!.town))}</ul>,
       }
     : null

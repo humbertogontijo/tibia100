@@ -2,7 +2,7 @@ const DEFAULT_TIBIA_WIKI_API_BASE = 'https://tibiawiki.dev/api'
 const DEFAULT_FETCH_TIMEOUT_MS = 300_000
 const MAX_RATE_LIMIT_RETRIES = 6
 
-export type TibiaWikiExpandResource =
+type TibiaWikiExpandResource =
   | 'achievements'
   | 'outfits'
   | 'mounts'
@@ -19,7 +19,7 @@ export type TibiaWikiRawSources = {
   updates: unknown
 }
 
-export function tibiaWikiApiBase(): string {
+function tibiaWikiApiBase(): string {
   const raw = process.env.TIBIA_WIKI_API_BASE?.trim()
   return (raw && raw.replace(/\/$/, '')) || DEFAULT_TIBIA_WIKI_API_BASE
 }

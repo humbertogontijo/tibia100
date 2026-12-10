@@ -6,12 +6,12 @@
  * subarea lists name it (inverse document frequency).
  */
 
-export type Spawn = { name: string; i: number }
-export type Box = [number, number, number, number]
-export type Candidate = { sub: number; creatures: string[]; box: Box }
-export type Match = { sub: number; pocket: number; i: number; share: number; spawns: number }
+type Spawn = { name: string; i: number }
+type Box = [number, number, number, number]
+type Candidate = { sub: number; creatures: string[]; box: Box }
+type Match = { sub: number; pocket: number; i: number; share: number; spawns: number }
 
-export type FingerprintOptions = {
+type FingerprintOptions = {
   /** Least weighted share of a pocket's spawns that must be on the subarea's list. */
   minShare: number
   /** Least spawns of listed creatures a pocket needs. */

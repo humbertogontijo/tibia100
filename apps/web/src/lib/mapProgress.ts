@@ -53,7 +53,7 @@ export function mapProgress(catalog: Catalog, c: Character): MapProgress {
 }
 
 /** What a subarea still holds for the character: charm points, and rough hours for one trip finishing them. */
-export type SubareaHunt = { gain: number; hours: number }
+type SubareaHunt = { gain: number; hours: number }
 
 /**
  * Per subarea with something left (its surface spawns): the charm points its unfinished monsters

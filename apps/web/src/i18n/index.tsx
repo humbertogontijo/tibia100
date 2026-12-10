@@ -8,8 +8,6 @@
  */
 import { Fragment, useSyncExternalStore, type ReactNode } from 'react'
 import { en, type Messages } from './en'
-import { es } from './es'
-import { pt } from './pt'
 
 export type Lang = 'en' | 'es' | 'pt'
 export type MessageKey = keyof typeof en
@@ -21,7 +19,32 @@ export const LANGS: { code: Lang; label: string; short: string; locale: string }
   { code: 'pt', label: 'Português (Brasil)', short: 'PT', locale: 'pt-BR' },
 ]
 
-const DICTS: Record<Lang, Messages> = { en, es, pt }
+/** English is built in; the others load when picked (see `loadLang`). */
+const DICTS: Partial<Record<Lang, Messages>> = { en }
+const LOADERS: Record<Exclude<Lang, 'en'>, () => Promise<Messages>> = {
+  es: () => import('./es').then((m) => m.es),
+  pt: () => import('./pt').then((m) => m.pt),
+}
+const loading = new Map<Lang, Promise<void>>()
+
+/** Fetch `lang`'s messages once. Until they arrive, `t` answers in English. */
+function loadLang(lang: Lang): Promise<void> {
+  if (DICTS[lang]) return Promise.resolve()
+  let p = loading.get(lang)
+  if (!p) {
+    p = LOADERS[lang as Exclude<Lang, 'en'>]().then(
+      (dict) => {
+        DICTS[lang] = dict
+      },
+      (err: unknown) => {
+        loading.delete(lang)
+        throw err
+      },
+    )
+    loading.set(lang, p)
+  }
+  return p
+}
 const KEY = 'tibia100.lang'
 const listeners = new Set<() => void>()
 
@@ -40,8 +63,29 @@ function detect(): Lang {
   return 'en'
 }
 
-let current: Lang = detect()
+/** The language shown: switched only once its messages are loaded. */
+let current: Lang = 'en'
+/** The language last asked for (a slow load doesn't override a later pick). */
+let wanted: Lang = 'en'
+
+/** Show `lang` as soon as its messages are here; English stays if they can't load. */
+function apply(lang: Lang): Promise<void> {
+  wanted = lang
+  return loadLang(lang).then(
+    () => {
+      if (wanted !== lang || current === lang) return
+      current = lang
+      syncDocument()
+      for (const l of listeners) l()
+    },
+    () => {},
+  )
+}
+
 syncDocument()
+
+/** The saved language's messages; `main.tsx` waits for them so the first paint isn't in English. */
+export const langReady: Promise<void> = apply(detect())
 
 function syncDocument() {
   if (typeof document !== 'undefined') document.documentElement.lang = locale()
@@ -54,24 +98,19 @@ export function locale(lang: Lang = current): string {
 }
 
 export function setLang(next: Lang) {
-  if (next === current) return
-  current = next
+  if (next === wanted) return
   try {
     localStorage.setItem(KEY, next)
   } catch {
     // Not saved; it still applies until the page reloads.
   }
-  syncDocument()
-  for (const l of listeners) l()
+  void apply(next)
 }
 
 function subscribe(l: () => void) {
   listeners.add(l)
   const onStorage = (e: StorageEvent) => {
-    if (e.key !== KEY) return
-    current = detect()
-    syncDocument()
-    l()
+    if (e.key === KEY) void apply(detect())
   }
   window.addEventListener('storage', onStorage)
   return () => {
@@ -103,7 +142,7 @@ function fill(s: string, vars?: Vars): string {
 }
 
 function message(key: MessageKey, vars?: Vars): string {
-  const raw = pick(DICTS[current][key] ?? en[key], vars)
+  const raw = pick(DICTS[current]?.[key] ?? en[key], vars)
   // Missing during hot reload (or a bad cast): show the key rather than crashing the tree.
   return fill(raw ?? String(key), vars)
 }

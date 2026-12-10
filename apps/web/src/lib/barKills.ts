@@ -63,7 +63,7 @@ function coverage(g: Glyph, ox: number, oy: number, k: number, px: number, py: n
 }
 
 /** How brightly white text stands out at each pixel around the bar, 0–1. */
-export function textInk(img: Pixels, bar: Rect): { ink: Float32Array; x0: number; y0: number; w: number; h: number } {
+function textInk(img: Pixels, bar: Rect): { ink: Float32Array; x0: number; y0: number; w: number; h: number } {
   const x0 = Math.max(0, bar.x0)
   const x1 = Math.min(img.width - 1, bar.x1)
   const y0 = Math.max(0, bar.y0 - 2)
@@ -112,7 +112,7 @@ export function textInk(img: Pixels, bar: Rect): { ink: Float32Array; x0: number
 /** `1234` → `1,234`, as the client groups it. */
 const grouped = (digits: string) => digits.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
 
-export type KillsRead = { kills: number; error: number }
+type KillsRead = { kills: number; error: number }
 
 /**
  * Candidate counts for the number centred on `bar`, best first. `error` is the mean squared

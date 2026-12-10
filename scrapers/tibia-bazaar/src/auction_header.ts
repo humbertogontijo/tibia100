@@ -3,7 +3,7 @@ import type { Element } from 'domhandler'
 import { parseTibiaBazaarDateTime, sanitizeHtmlString } from './datetime.ts'
 import { parseHeaderPartsFromText } from './history_list_parts.ts'
 
-export type ParsedAuctionHeader = {
+type ParsedAuctionHeader = {
   auction_id: number
   character_name: string
   world: string

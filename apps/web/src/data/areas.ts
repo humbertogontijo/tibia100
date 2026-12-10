@@ -13,7 +13,7 @@ export type { AreasFile, MapArea, MapNpc, MapSubarea, MapTile, MapTraveler, Suba
 
 let pending: Promise<AreasFile> | null = null
 
-export function loadAreas(): Promise<AreasFile> {
+function loadAreas(): Promise<AreasFile> {
   pending ??= fetch(assetUrl('data/areas.json'), { cache: 'no-cache' }).then((res) => {
     if (!res.ok) throw new Error(`areas.json: HTTP ${res.status}`)
     return res.json() as Promise<AreasFile>
@@ -40,7 +40,7 @@ export function useAreas(): AreasFile | null {
 }
 
 /** Which subarea covers each surface tile. */
-export type SubareaGrid = {
+type SubareaGrid = {
   x: number
   y: number
   width: number
@@ -132,7 +132,7 @@ export const areaNameOf = (areas: AreasFile, areaId: number): string => lookupsO
 export const anchorOf = (areas: AreasFile, id: number): MapTile | null => lookupsOf(areas).anchor.get(id) ?? null
 
 /** Tiles a subarea covers. */
-export function tilesOf(s: MapSubarea): number {
+function tilesOf(s: MapSubarea): number {
   let n = 0
   for (let i = 2; i < s.runs.length; i += 3) n += s.runs[i]!
   return n

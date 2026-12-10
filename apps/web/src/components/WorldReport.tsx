@@ -433,19 +433,45 @@ export function MiniWorldChanges({ catalog, character }: { catalog: Catalog; cha
 /** A Today card's last row: what was read today (`children`, when anything was) and the button to read it. */
 export function ReadFoot({ character, kind, children }: { character: Character; kind: ReadKind; children?: ReactNode }) {
   const t = useT()
+  const [confirmClear, setConfirmClear] = useState(false)
   const world = character.world.trim()
   const status = useWorldStatus(world)
   if (!world) return null
   const has = kind === 'guide' ? !!status && Object.keys(status.guide).length > 0 : !!status?.board
+  const clearLabel = t(kind === 'guide' ? 'wr.clearGuide' : 'wr.clearBoard', { world })
   return (
     <div className="read-foot">
       <span className="world-now-note muted grow">{children}</span>
       {has && (
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => clearWorldStatus(world, kind)} title={t(kind === 'guide' ? 'wr.clearGuide' : 'wr.clearBoard', { world })}>
+        <button type="button" className="btn btn-sm btn-ghost" onClick={() => setConfirmClear(true)} title={clearLabel}>
           <IconX /> {t('wr.clear')}
         </button>
       )}
       <WorldReportButton character={character} kind={kind} />
+      <Dialog
+        open={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        title={t('wr.clear')}
+        footer={
+          <>
+            <button type="button" className="btn btn-ghost" onClick={() => setConfirmClear(false)}>
+              {t('common.cancel')}
+            </button>
+            <button
+              type="button"
+              className="btn btn-danger"
+              onClick={() => {
+                clearWorldStatus(world, kind)
+                setConfirmClear(false)
+              }}
+            >
+              {t('wr.clear')}
+            </button>
+          </>
+        }
+      >
+        <p className="m-0">{clearLabel}</p>
+      </Dialog>
     </div>
   )
 }

@@ -60,7 +60,7 @@ export type ListFilter<T> =
   /** Free text (e.g. an item a monster drops); off when empty. */
   | { kind: 'text'; label: string; match: (x: T, v: string) => boolean; placeholder?: string; hint?: string }
 
-export type ListViewConfig<T, S extends string> = {
+type ListViewConfig<T, S extends string> = {
   /** Where the sort is remembered (e.g. "char.titles"). */
   scope: string
   /** In the order they're offered; the first `primary` are buttons, the rest under "More". */

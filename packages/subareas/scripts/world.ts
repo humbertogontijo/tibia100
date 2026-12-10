@@ -22,7 +22,7 @@ import { CHANGE, WALK, WALL, type World } from '../src/grow'
 
 const DATA_CACHE = join(import.meta.dir, '..', '..', '..', 'data', 'tibiamaps')
 const LOCAL_CACHE = join(import.meta.dir, '..', '.cache', 'tibiamaps')
-export const CACHE = existsSync(join(DATA_CACHE, 'bounds.json')) ? DATA_CACHE : LOCAL_CACHE
+const CACHE = existsSync(join(DATA_CACHE, 'bounds.json')) ? DATA_CACHE : LOCAL_CACHE
 
 type Bounds = MapBounds
 

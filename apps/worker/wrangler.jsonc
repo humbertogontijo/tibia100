@@ -13,6 +13,10 @@
     // Comma-separated exact origins; any http://localhost:* / 127.0.0.1:* origin is allowed too.
     "ALLOWED_ORIGINS": "https://humbertogontijo.github.io"
   },
+  // Requests per client IP per minute, everything but /health. A site visit polls Observer once a
+  // minute and reads a few shared answers; this only stops scripts hammering D1 or Observer.
+  // `namespace_id` is any number unique to this account's rate limiters.
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
   "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
   // Observer's database. Schema in migrations/ (`wrangler d1 migrations apply tibia100-observer --remote`).
   "d1_databases": [{ "binding": "OBSERVER_DB", "database_name": "tibia100-observer", "database_id": "b5f0ce8c-037c-439d-86cb-64ce98484663", "migrations_dir": "migrations" }],

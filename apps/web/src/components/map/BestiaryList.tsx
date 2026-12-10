@@ -102,7 +102,7 @@ export function BestiaryList({
       if (!names.has(s.name) && names.add(s.name))
         list.push({ id: `s:${s.id}`, label: s.name, kind: 'subarea', sub: s.id, hint: areaNameOf(areas, s.area), tag: t('map.subarea') })
     return list.sort((a, b) => a.label.localeCompare(b.label))
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `nameOf` is new each render and reads only `catalog`
   }, [withMonsters, catalog, areas, t])
 
   // The search box and the picked monster narrow the list first; then the sort and the switches.
@@ -117,7 +117,7 @@ export function BestiaryList({
           areaNameOf(areas, s.area).toLowerCase().includes(q) ||
           s.monsters.some(([k]) => nameOf(k).toLowerCase().includes(q)),
       )
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `nameOf` is new each render and reads only `catalog`
   }, [withMonsters, filterText, active, areas, catalog])
   // With a character: points left, and the trip's time (subareas with nothing left go last).
   const nothingLeft = { when: (s: MapSubarea) => !hunts?.has(s.id), compare: byName }

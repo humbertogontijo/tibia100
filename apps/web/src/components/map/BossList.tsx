@@ -4,7 +4,7 @@
  * it); picking it again shows every boss again. Pins: `spawns.json`'s `bosses` (see the site data's
  * `bossPins`).
  */
-import { EntryInfoButton } from '../EntryDetails'
+import { EntryInfoButton } from '../OpenEntry'
 import { useMemo, type ReactNode } from 'react'
 import type { BosstiaryEntry, Catalog } from '../../data/catalog'
 import { inBox, type TileBox } from '../../data/areas'

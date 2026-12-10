@@ -25,7 +25,7 @@ export async function fetchNewestAuctionId(http: TibiaHttp): Promise<number> {
 
 const PAGED_ENDPOINT = 'https://www.tibia.com/websiteservices/handle_charactertrades.php'
 
-export function headerAndDetailsToFact(
+function headerAndDetailsToFact(
   header: NonNullable<ReturnType<typeof parseAuctionHeaderFromHtml>>,
   details: ParsedDetails,
   /** Metrics whose lists may be partial (a later page failed to load). */
@@ -131,7 +131,7 @@ function isCancelledPage(html: string): boolean {
  * - `running` — still open; ask again on a later run
  * - `dead`    — tibia.com shows its "internal error" page (unused id, or an auction it no longer serves)
  */
-export type AuctionOutcome =
+type AuctionOutcome =
   | { kind: 'fact'; fact: AuctionFact }
   | { kind: 'running'; end: Date | null }
   | { kind: 'dead' }
@@ -167,7 +167,7 @@ export async function fetchAuctionById(
  * What refilling a stored fact turned up: the upgraded fact, or why the page can't supply one
  * (`running` would mean the stored fact was wrong about the auction having ended).
  */
-export type RefillOutcome =
+type RefillOutcome =
   | { kind: 'fact'; fact: AuctionFact }
   | { kind: 'running' }
   | { kind: 'dead' }

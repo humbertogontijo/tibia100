@@ -35,7 +35,7 @@ export function SpawnPlaces({
 }) {
   const t = useT()
   const [all, setAll] = useState(false)
-  const squares = spawns.monsters[monster] ?? []
+  const squares = useMemo(() => spawns.monsters[monster] ?? [], [spawns, monster])
   const floors = useMemo(() => floorsOf(squares).sort((a, b) => a.z - b.z), [squares])
   const named = useMemo(
     () => areas.subareas.flatMap((s) => (labelOf(s) ? [{ name: s.name, at: labelOf(s)! }] : [])),

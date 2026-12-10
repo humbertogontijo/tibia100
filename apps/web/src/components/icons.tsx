@@ -94,12 +94,6 @@ export const IconSliders = () => (
     <circle cx="17" cy="18" r="2" />
   </Svg>
 )
-export const IconWrench = () => (
-  <Svg>
-    <path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 5.3-5.3a4 4 0 0 1-5-5L7 4.4" />
-    <path d="M3 21l6-6" />
-  </Svg>
-)
 export const IconImage = () => (
   <Svg>
     <rect x="3" y="4" width="18" height="16" rx="2" />
@@ -190,7 +184,7 @@ export const IconEcho = () => (
     <path d="M8 8a5.7 5.7 0 0 0 0 8M16 8a5.7 5.7 0 0 1 0 8M5 5a9.9 9.9 0 0 0 0 14M19 5a9.9 9.9 0 0 1 0 14" />
   </Svg>
 )
-export const IconSkull = () => (
+const IconSkull = () => (
   <Svg>
     <path d="M12 3a8 8 0 0 0-5 14.2V20h10v-2.8A8 8 0 0 0 12 3Z" />
     <circle cx="9" cy="11" r="1.5" />
@@ -203,27 +197,8 @@ export const IconShirt = () => (
     <path d="M8 3 3 6l2 5 2-1v11h10V10l2 1 2-5-5-3a4 4 0 0 1-8 0Z" />
   </Svg>
 )
-export const IconMount = () => (
-  <Svg>
-    <path d="M6 4v8a6 6 0 0 0 12 0V4" />
-    <path d="M6 7h2M6 11h2M16 7h2M16 11h2" />
-  </Svg>
-)
-/** A crown: titles. */
-export const IconCrown = () => (
-  <Svg>
-    <path d="M3 8l4 4 5-7 5 7 4-4-2 11H5L3 8Z" />
-  </Svg>
-)
-/** A scroll: quest lines. */
-export const IconScroll = () => (
-  <Svg>
-    <path d="M8 21h11a2 2 0 0 0 2-2v-1H10v1a2 2 0 0 1-4 0V5a2 2 0 0 0-2-2h12a2 2 0 0 1 2 2v13" />
-    <path d="M4 3a2 2 0 0 0-2 2v2h4M10 8h5M10 12h5" />
-  </Svg>
-)
 /** A paw print: the bestiary. */
-export const IconPaw = () => (
+const IconPaw = () => (
   <Svg>
     <circle cx="11" cy="4" r="2" />
     <circle cx="18" cy="8" r="2" />

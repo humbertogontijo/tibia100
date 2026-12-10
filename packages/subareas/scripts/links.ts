@@ -1,5 +1,5 @@
 /**
- * Crystal Server's ways around the map (`@tibia100/crystal-map/links`) as growth links: each kind
+ * Crystal Server's ways around the map (`@tibia100/data/crystal-server/links`) as growth links: each kind
  * on request, its ends snapped to walkable tiles; and its door tiles made walkable.
  */
 import linksFile from '@tibia100/data/crystal-server/links'
@@ -32,4 +32,4 @@ export function openDoors(world: World): number {
   return n
 }
 
-export const LINK_KINDS = file.kinds
+const LINK_KINDS = file.kinds

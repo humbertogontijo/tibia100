@@ -4,12 +4,14 @@
  * characters whose progress its items show. Like characters, they live only in this browser (localStorage); a share link
  * carries one in the URL fragment for someone else to save a copy.
  */
-import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
+import { deflateSync, strFromU8, strToU8 } from 'fflate'
+import { fromBase64Url, inflateCapped, toBase64Url } from '../lib/base64url'
 import { useSyncExternalStore } from 'react'
 import { STEP_MAX, isMonsterMetric, type Catalog, type Metric } from './catalog'
 import { hasComplete, stepOf, type Character } from './characters'
 import { ownedTitles } from '../lib/titles'
 import { appUrl } from '../lib/paths'
+import { reportSave } from './storageHealth'
 
 export type CollectionKind = Metric | 'title'
 export type CollectionItem = { kind: CollectionKind; key: string }
@@ -81,13 +83,23 @@ function read(): Collection[] {
 
 function write(next: Collection[]) {
   const raw = JSON.stringify(next)
+  let saved = true
   try {
     localStorage.setItem(KEY, raw)
   } catch {
-    /* quota / private mode: keep in memory for this session */
+    saved = false
   }
-  snapshotRaw = raw
+  // Unsaved: keep `next` in memory for this page (see `write` in ./characters).
+  if (saved) snapshotRaw = raw
+  else {
+    try {
+      snapshotRaw = localStorage.getItem(KEY)
+    } catch {
+      snapshotRaw = null
+    }
+  }
   snapshot = next
+  reportSave(KEY, saved)
   listeners.forEach((l) => l())
 }
 
@@ -165,21 +177,10 @@ const LONG = Object.fromEntries(Object.entries(SHORT).map(([k, v]) => [v, k])) a
 
 type Payload = { v: number; n: string; d?: string; s: [string, string[]][] }
 
-function toB64Url(bytes: Uint8Array): string {
-  let bin = ''
-  for (const b of bytes) bin += String.fromCharCode(b)
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-function fromB64Url(s: string): Uint8Array {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'))
-  return Uint8Array.from(bin, (ch) => ch.charCodeAt(0))
-}
-
 export function encodeCollection(c: Collection): string {
   const payload: Payload = { v: VERSION, n: c.name, s: c.sections.map((s) => [s.name, s.items.map((i) => `${SHORT[i.kind]}:${i.key}`)]) }
   if (c.description) payload.d = c.description
-  return toB64Url(deflateSync(strToU8(JSON.stringify(payload)), { level: 9 }))
+  return toBase64Url(deflateSync(strToU8(JSON.stringify(payload)), { level: 9 }))
 }
 
 export function collectionLink(c: Collection): string {
@@ -189,7 +190,7 @@ export function collectionLink(c: Collection): string {
 /** A shared collection from a link's fragment, not yet saved (no id). */
 export function decodeCollection(fragment: string): Omit<Collection, 'id' | 'updatedAt'> | null {
   try {
-    const p = JSON.parse(strFromU8(inflateSync(fromB64Url(fragment.replace(/^#/, ''))))) as Payload
+    const p = JSON.parse(strFromU8(inflateCapped(fromBase64Url(fragment.replace(/^#/, ''))))) as Payload
     if (p.v !== VERSION || typeof p.n !== 'string' || !Array.isArray(p.s)) return null
     return {
       name: p.n,

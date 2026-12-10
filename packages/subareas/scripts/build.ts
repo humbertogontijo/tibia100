@@ -8,7 +8,7 @@
  *
  * Writes `generated/subareas.json` (`SubareasFile`): each subarea's walkable tiles per floor, what
  * its shape rests on (`basis`), and Crystal Server's spawns counted in the subarea they stand in
- * (the same spawn file and commit as `@tibia100/game-ids/spawns`).
+ * (the same spawn file and commit as `@tibia100/data/crystal-server/spawns`).
  *
  * Usage: `bun run build` (after `bun run fetch`).
  */
@@ -151,7 +151,7 @@ for (const [sk, bySub] of sqCounts) {
 const out: SubareasFile = {
   source: {
     map: (mapdata.source as { map: string }).map,
-    floors: 'tibiamaps/tibia-map-data + local client minimap; teleports and doors from @tibia100/crystal-map',
+    floors: 'tibiamaps/tibia-map-data + local client minimap; teleports and doors from @tibia100/crystal-server',
     wiki: 'tibia.fandom.com',
     spawns: spawnsFile.source as string,
   },

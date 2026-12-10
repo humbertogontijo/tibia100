@@ -48,7 +48,7 @@ export function ownedSet(c: Character, metric: Metric): Set<string> {
   return new Set(metric === 'outfit' ? Object.keys(c.outfit) : c[metric])
 }
 
-export function ownedEntries(catalog: Catalog, c: Character, metric: Metric): Owned[] {
+function ownedEntries(catalog: Catalog, c: Character, metric: Metric): Owned[] {
   if (metric === 'outfit') {
     return Object.entries(c.outfit).flatMap(([key, addons]) => {
       const entry = catalog.index.outfit.get(key)

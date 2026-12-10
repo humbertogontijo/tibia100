@@ -13,4 +13,6 @@ TypeScript than the rest.
 - Every workspace has a `typecheck` script and, when it has tests, a `test` script (`bun test src`).
 - The root `bun run typecheck` / `bun run test` run them all (`bun run --filter '*'`); CI runs those,
   so a new workspace is covered by adding the scripts.
+- The root `bun run lint` runs ESLint over the repo (`eslint.config.mjs`), and CI runs it too. A rule
+  switched off on a line says why, after `--` on the same line or in a comment just above.
 - One TypeScript version across the repo.

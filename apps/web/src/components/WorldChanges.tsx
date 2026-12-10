@@ -33,9 +33,8 @@ function useRows(catalog: Catalog, character: Character | null): Row[] {
   )
 }
 
-/** A world change's tile: today's guide answer when someone read it, else its place. */
+/** A world change's tile: its place, and today's guide answer when expanded. */
 function useTiles(rows: Row[], said: Record<string, GuideReport>): PlainTile[] {
-  const t = useT()
   return useMemo(
     () =>
       rows.map(({ change, offers }) => {
@@ -43,24 +42,17 @@ function useTiles(rows: Row[], said: Record<string, GuideReport>): PlainTile[] {
         return {
           key: change.key,
           title: change.name,
-          line: g ? `“${g.says[0]}”` : change.location,
-          pin: !g,
+          line: change.location,
+          pin: true,
           offers,
-          about: (
-            <>
-              <p className="world-now-about">
-                {[change.location, change.keyword ? t('wc.ask', { keyword: change.keyword }) : t('wc.noGuide')].join(' · ')}
-              </p>
-              {g && (
-                <p className="world-now-about">
-                  <GuideSaid report={g} />
-                </p>
-              )}
-            </>
+          about: g && (
+            <p className="world-now-about">
+              <GuideSaid report={g} />
+            </p>
           ),
         }
       }),
-    [rows, said, t],
+    [rows, said],
   )
 }
 

@@ -1,6 +1,6 @@
 /**
  * How to get around Crystal Server's world map, as static data: `generated/links.json`
- * (`LinksFile`), from the same commit as `@tibia100/game-ids/spawns`.
+ * (`LinksFile`), from the same commit as `@tibia100/data/crystal-server/spawns`.
  *
  * - `floor`: stairs, ramps and holes (items.xml `floorchange`), with the engine's destinations.
  * - `ladder`: ladders and rope spots, up one floor and one tile south.

@@ -84,7 +84,7 @@ export function miniWorldChange(catalog: Catalog, item: Pick<WorldActivity, 'tex
 /** Everything `item` is a chance at, missing first (then most interesting first), with ownership. */
 export function activityOffers(
   catalog: Catalog,
-  item: Pick<WorldActivity, 'text' | 'topic' | 'kind'> & Partial<Pick<WorldActivity, 'area' | 'message'>>,
+  item: Pick<WorldActivity, 'text' | 'topic' | 'kind'> & Partial<Pick<WorldActivity, 'area' | 'subarea' | 'message'>>,
   character?: Character,
 ): Offer[] {
   const out = new Map<string, Offer>()
@@ -139,7 +139,7 @@ export function raidLabel(catalog: Catalog, item: Pick<WorldActivity, 'title' | 
  * Whether a raid can happen at `nowMs`: always, unless it belongs to an event; then only while that
  * event is on, and never for one the catalog doesn't list (a past anniversary).
  */
-export function raidInSeason(catalog: Catalog, raid: Pick<RaidEntry, 'event'>, nowMs: number): boolean {
+function raidInSeason(catalog: Catalog, raid: Pick<RaidEntry, 'event'>, nowMs: number): boolean {
   if (!raid.event) return true
   const event = raid.event.key ? catalog.event.find((e) => e.key === raid.event!.key) : undefined
   return !!event && eventRuns(event, nowMs).run != null
@@ -174,7 +174,7 @@ function raidEntries(catalog: Catalog, raids: RaidEntry[]): RelatedEntry[] {
  * where the wiki lists none there, the monsters whose wiki location says they raid there and the
  * Nemesis bosses (rare raid and random spawns) that live there.
  */
-export function raidCandidates(catalog: Catalog, raid: { area?: string; subarea?: string; message?: string }): RelatedEntry[] {
+function raidCandidates(catalog: Catalog, raid: { area?: string; subarea?: string; message?: string }): RelatedEntry[] {
   const known = raidOf(catalog, raid)
   if (known) return raidEntries(catalog, [known])
   const wiki = possibleRaids(catalog, raid)

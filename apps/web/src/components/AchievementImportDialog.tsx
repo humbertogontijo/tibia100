@@ -20,7 +20,7 @@ import {
 const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform)
 const MOD = isMac ? '⌘' : 'Ctrl'
 
-export function tibiaEditUrl(name: string): string {
+function tibiaEditUrl(name: string): string {
   return `https://www.tibia.com/account/?subtopic=accountmanagement&page=changecharacterinformation&name=${encodeURIComponent(
     name,
   ).replace(/%20/g, '+')}`

@@ -8,7 +8,8 @@
  * charm's stage, a store item's mark). Entries we can't place (`foreign`) travel as they came. `added` stamps are left
  * out: a link is a snapshot.
  */
-import { deflateSync, inflateSync, strFromU8, strToU8 } from 'fflate'
+import { deflateSync, strFromU8, strToU8 } from 'fflate'
+import { fromBase64Url, inflateCapped, toBase64Url } from './base64url'
 import {
   SECTIONS,
   fromCharacterFile,
@@ -88,17 +89,6 @@ function unpack(section: Section, p: Packed): FileEntry | null {
   return e
 }
 
-function toB64Url(bytes: Uint8Array): string {
-  let bin = ''
-  for (const b of bytes) bin += String.fromCharCode(b)
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
-}
-
-function fromB64Url(s: string): Uint8Array {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/'))
-  return Uint8Array.from(bin, (c) => c.charCodeAt(0))
-}
-
 /** File fields a link writes in short form, or leaves out (a link is a snapshot, not a record). */
 const SHORTENED = new Set([
   'version', 'exported_at', 'ids', 'sections', 'id', 'source', 'createdAt', 'updatedAt',
@@ -128,13 +118,24 @@ export function shareLink(c: Character): string {
     if (entries.length) payload[SHORT[section]] = entries
   }
   const packed = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 })
-  return `${appUrl('snapshot/local')}#${toB64Url(packed)}`
+  return `${appUrl('snapshot/local')}#${toBase64Url(packed)}`
+}
+
+/**
+ * A link's `d`: the file fields it carries as they are. Only the ones `shareLink` puts there: the
+ * rest (format, ids, sections, the short fields) are the link's own and can't be overridden.
+ */
+function extraFields(d: unknown): Partial<CharacterFile> {
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return {}
+  const out: Record<string, unknown> = {}
+  for (const [k, v] of Object.entries(d)) if (!SHORTENED.has(k) && v != null) out[k] = v
+  return out as Partial<CharacterFile>
 }
 
 /** A share link's payload as a character file (game ids unknown: the link carries keys). */
 export function shareToFile(fragment: string): CharacterFile | null {
   try {
-    const p = JSON.parse(strFromU8(inflateSync(fromB64Url(fragment.replace(/^#/, ''))))) as Payload
+    const p = JSON.parse(strFromU8(inflateCapped(fromBase64Url(fragment.replace(/^#/, ''))))) as Payload
     if (p.v !== VERSION || typeof p.n !== 'string') return null
     const sections: CharacterFile['sections'] = {}
     for (const section of SECTIONS) {
@@ -146,7 +147,7 @@ export function shareToFile(fragment: string): CharacterFile | null {
       version: 1,
       exported_at: new Date().toISOString(),
       ids: 'game',
-      ...(p.d && typeof p.d === 'object' && !Array.isArray(p.d) ? (p.d as Partial<CharacterFile>) : {}),
+      ...extraFields(p.d),
       name: p.n,
       world: typeof p.w === 'string' ? p.w : '',
       vocation: typeof p.c === 'string' ? p.c : '',

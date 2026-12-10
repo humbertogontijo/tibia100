@@ -12,7 +12,7 @@ import { METRIC_LABEL, type Metric } from '../data/catalog'
 import { assetUrl } from '../lib/paths'
 import { useT } from '../i18n'
 
-export type IconCategory = Metric | 'title' | 'animus' | 'echo'
+type IconCategory = Metric | 'title' | 'animus' | 'echo'
 
 const PART_NAME = { title: 'part.titles', animus: 'part.animus', echo: 'part.echo' } as const
 

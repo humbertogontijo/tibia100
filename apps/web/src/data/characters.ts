@@ -7,6 +7,7 @@ import { useSyncExternalStore } from 'react'
 import { isMonsterMetric, METRICS, STEP_MAX, type Catalog, type MonsterMetric, type Metric } from './catalog'
 import { outfitSides, questChoices, wornSide } from '../lib/questChoices'
 import { coerceLook, type CharacterLook } from '../lib/outfitLook'
+import { reportSave } from './storageHealth'
 import { fromCharacterFile, isCharacterFile, toCharacterFile, type CharacterFile } from './characterFile'
 
 export type Sex = 'male' | 'female'
@@ -53,9 +54,6 @@ export type Character = {
   promoted?: boolean
   /** The store's Charm Expansion: every unlocked charm can be assigned at once. */
   charmExpansion?: boolean
-  /** Outfits the player marked as out of reach (retired, or the other side of a quest): left
-   * out of the score's outfit maximum and the planner. */
-  unobtainable?: string[]
   /** Title keys (see `Catalog.title`). Older records lack it. */
   title?: string[]
   /** Titles the data proves (see `provenTitles`) that the player says the character doesn't have. */
@@ -156,13 +154,18 @@ function read(): Character[] {
 
 function write(next: Character[]) {
   const raw = JSON.stringify(next.map((c) => toCharacterFile(c, catalogForFiles)))
+  let saved = true
   try {
     localStorage.setItem(KEY, raw)
   } catch {
-    /* quota / private mode: keep in memory for this session */
+    saved = false
   }
-  snapshotRaw = raw
+  // Unsaved (storage full or blocked): keep `next` in memory for this page. `read` compares the
+  // stored text with `snapshotRaw`, so tie the snapshot to what storage still holds; another tab
+  // changing it then wins, as it would anyway.
+  snapshotRaw = saved ? raw : safeGet(KEY)
   snapshot = next.length ? next : EMPTY
+  reportSave(KEY, saved)
   for (const l of listeners) l()
 }
 
@@ -202,16 +205,11 @@ export function useCharacters(): Character[] {
   return useSyncExternalStore(subscribe, read, () => EMPTY)
 }
 
-export function useCharacter(id: string | undefined): Character | undefined {
-  const all = useCharacters()
-  return id ? all.find((c) => c.id === id) : undefined
-}
-
 export function getCharacters(): Character[] {
   return read()
 }
 
-export function getCharacter(id: string): Character | undefined {
+function getCharacter(id: string): Character | undefined {
   return read().find((c) => c.id === id)
 }
 
@@ -259,7 +257,7 @@ function subscribeActive(fn: () => void) {
 }
 
 /** The selected character's id ('' for none), as stored: it may name one since deleted. */
-export function useActiveCharacterId(): string {
+function useActiveCharacterId(): string {
   return useSyncExternalStore(subscribeActive, readActiveId, () => '')
 }
 
@@ -344,13 +342,6 @@ export function newCharacter(init: Partial<Character> & { name: string }): Chara
   }
 }
 
-/** Achievement points: the sum over the character's achievements (as tibia.com counts them). */
-export function achievementPoints(c: Character, catalog: Catalog): number {
-  let n = 0
-  for (const k of c.achievement) n += catalog.index.achievement.get(k)?.points ?? 0
-  return n
-}
-
 /** A bestiary / bosstiary key's step, or undefined when unknown. */
 export function stepOf(c: Character, metric: MonsterMetric, key: string): number | undefined {
   return c.steps?.[metric]?.[key]
@@ -369,18 +360,6 @@ export function setStep(c: Character, metric: MonsterMetric, key: string, step: 
   if (step == null) delete steps[key]
   else steps[key] = Math.max(0, Math.min(STEP_MAX[metric], step))
   return { ...c, [metric]: toggleKey(c[metric], key, step != null), steps: { ...c.steps, [metric]: steps } }
-}
-
-/** Counted the way the bazaar statistics count (bestiary / bosstiary: completed only). */
-export function ownedCount(c: Character, metric: Metric, catalog?: Catalog): number {
-  if (isMonsterMetric(metric)) {
-    return c[metric].filter((k) => stepOf(c, metric, k) === STEP_MAX[metric] && (!catalog || catalog.index[metric].has(k)))
-      .length
-  }
-  const keys = metric === 'outfit' ? Object.keys(c.outfit) : c[metric]
-  if (!catalog) return keys.length
-  const index = catalog.index[metric]
-  return keys.filter((k) => index.has(k)).length
 }
 
 export function toggleKey(list: string[], key: string, on?: boolean): string[] {
@@ -509,7 +488,6 @@ function coerce(v: unknown): Character | null {
     ...(numMap(o.subquest, 2) ? { subquest: Object.fromEntries(Object.entries(numMap(o.subquest, 2)!).filter(([, n]) => n > 0)) } : {}),
     ...(o.promoted === true ? { promoted: true } : {}),
     ...(o.charmExpansion === true ? { charmExpansion: true } : {}),
-    ...(strList(o.unobtainable).length ? { unobtainable: strList(o.unobtainable) } : {}),
     ...(o.notes && typeof o.notes === 'object' && Object.keys(o.notes).length ? { notes: o.notes as Character['notes'] } : {}),
     ...(o.foreign && typeof o.foreign === 'object' && Object.keys(o.foreign).length
       ? { foreign: o.foreign as Character['foreign'] }

@@ -1,6 +1,7 @@
 # 2. Package boundaries
 
-Date: 2026-12-08 · Status: accepted
+Date: 2026-12-08 · Status: accepted, amended by [0006](0006-shared-sources-in-packages.md) (`game-ids` and
+`bazaar-data` have since become `scrapers/*` writing into `data/`, and `packages/site-data`)
 
 ## Context
 

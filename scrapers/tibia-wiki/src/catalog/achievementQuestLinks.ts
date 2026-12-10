@@ -12,7 +12,7 @@ import type {
   QuestCatalogEntry,
 } from '../types'
 
-export type AchievementQuestLinkMaps = {
+type AchievementQuestLinkMaps = {
   achievementIdToQuestSlugs: ReadonlyMap<string, readonly string[]>
   questSlugToAchievementIds: ReadonlyMap<string, readonly string[]>
 }
@@ -31,7 +31,7 @@ function pushMapList(map: Map<string, string[]>, key: string, value: string) {
 }
 
 /** Lowercased quest page title / alias → canonical wiki quest slug. */
-export function buildQuestPageTitleIndex(
+function buildQuestPageTitleIndex(
   catalog: Pick<PublicWikiCatalog, 'quests'>,
 ): Map<string, string> {
   const m = new Map<string, string>()
@@ -47,7 +47,7 @@ export function buildQuestPageTitleIndex(
   return m
 }
 
-export function resolveQuestSlugFromWikiPageTitle(
+function resolveQuestSlugFromWikiPageTitle(
   pageTitle: string,
   questPageIndex: Map<string, string>,
   catalog: Pick<PublicWikiCatalog, 'quests'>,
@@ -132,11 +132,11 @@ export function categoryFromLinkedQuests(
   return fallback
 }
 
-export function observerTitleForQuest(entry: QuestCatalogEntry): string {
+function observerTitleForQuest(entry: QuestCatalogEntry): string {
   return decodeHtmlEntities(entry.name).trim()
 }
 
-export function observerTitleForQuestSlug(
+function observerTitleForQuestSlug(
   slug: string,
   catalog: Pick<PublicWikiCatalog, 'quests'>,
 ): string | null {

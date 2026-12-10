@@ -19,14 +19,14 @@ import { normalizeLookup, STEP_MAX, type Catalog, type MonsterMetric } from '../
 import { setStep, stepOf, type Character } from '../data/characters'
 import { bestiaryStepFromKills, bossStepFromKills, killThresholds, minKillsAt } from '../data/characterFile'
 
-export type HuntSession = {
+type HuntSession = {
   /** As the game wrote them ("2026-12-08, 14:02:11"); together they identify the session. */
   from: string
   to: string
   kills: { name: string; count: number }[]
 }
 
-export type HuntParse = { ok: true; session: HuntSession } | { ok: false; error: 'noSession' | 'noKills' }
+type HuntParse = { ok: true; session: HuntSession } | { ok: false; error: 'noSession' | 'noKills' }
 
 const SESSION = /from\s+(\d{4}-\d{2}-\d{2},\s*\d{2}:\d{2}(?::\d{2})?)\s+to\s+(\d{4}-\d{2}-\d{2},\s*\d{2}:\d{2}(?::\d{2})?)/i
 const KILL = /^\s*(\d[\d,.]*)x\s+(.+?)\s*$/i
@@ -71,7 +71,7 @@ export type HuntGain = {
   stepUp: boolean
 }
 
-export type HuntPlan = { gains: HuntGain[]; unknown: { name: string; count: number }[] }
+type HuntPlan = { gains: HuntGain[]; unknown: { name: string; count: number }[] }
 
 /** What the session adds to the character, monster by monster (bestiary first, then bosses). */
 export function planHunt(catalog: Catalog, c: Character, s: HuntSession): HuntPlan {

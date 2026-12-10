@@ -22,7 +22,7 @@ export function exportAs(c: Character, format: TransferFormat, catalog: Catalog 
   return { text: JSON.stringify(file, null, 1), fileName: characterFileName(c.name) }
 }
 
-export type TransferRead =
+type TransferRead =
   | { kind: 'auction'; auctionId: number }
   | { kind: 'link'; character: Character }
   /** One of our character files: the whole character, its own id and details. */

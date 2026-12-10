@@ -7,7 +7,7 @@ import { useEffect, useSyncExternalStore } from 'react'
 import type { AllNotifications, ObserverState } from '@tibia100/tibia-observer'
 import { observerSend as pageSend, onObserverChange } from './engine'
 
-export type ObserverLive = {
+type ObserverLive = {
   /** Linked and the session works. */
   linked: boolean
   /**

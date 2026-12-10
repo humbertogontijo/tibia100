@@ -27,7 +27,7 @@ export type EventRow = {
   last: Run | null
 }
 
-export type EventCalendar = {
+type EventCalendar = {
   /** On now: by Observer, or by the wiki's dates. */
   now: EventRow[]
   /** Not on, soonest first. */
@@ -113,7 +113,7 @@ const fromDayNum = (n: number): ServerDate => {
 }
 const DAY_MS = 24 * 3600_000
 
-export type CalendarDay = { date: ServerDate; inMonth: boolean; today: boolean }
+type CalendarDay = { date: ServerDate; inMonth: boolean; today: boolean }
 
 /** One week's piece of a run: columns `from`..`to` (0 = Monday), on row `lane`. */
 export type CalendarBar = {
@@ -133,10 +133,10 @@ export type CalendarBar = {
   observer?: EventNotification
 }
 
-export type CalendarWeek = { days: CalendarDay[]; bars: CalendarBar[]; lanes: number }
+type CalendarWeek = { days: CalendarDay[]; bars: CalendarBar[]; lanes: number }
 
 /** An event Observer reported on a server day (the world log). */
-export type SeenEvent = { day: ServerDate; event: EventNotification }
+type SeenEvent = { day: ServerDate; event: EventNotification }
 
 function monthDays(year: number, month: number) {
   const first = dayNum({ year, month, day: 1 })

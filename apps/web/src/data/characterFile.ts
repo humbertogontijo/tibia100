@@ -178,7 +178,7 @@ function lookupFor(catalog: Catalog): Lookup {
 const seenNames = new Map<string, string>()
 
 /** The quest a tracked quest line consists of, when it is exactly one. */
-export function singleQuestOf(catalog: Catalog, lineKey: string): string | undefined {
+function singleQuestOf(catalog: Catalog, lineKey: string): string | undefined {
   const line = catalog.extraIndex.questLine.get(lineKey)
   return line?.tracked && line.quests.length === 1 ? line.quests[0] : undefined
 }
@@ -196,6 +196,20 @@ export function bestiaryStepFromKills(kills: number, t: readonly [number, number
 /** Bosstiary step (0 killed, 1 Prowess, 2 Expertise, 3 Mastery) from kills. */
 export function bossStepFromKills(kills: number, t: readonly [number, number, number]): number {
   return kills >= t[2] ? 3 : kills >= t[1] ? 2 : kills >= t[0] ? 1 : 0
+}
+
+/**
+ * The fewest kills a step takes, the inverse of `bestiaryStepFromKills` / `bossStepFromKills`
+ * (bestiary step 1 and a listed boss: one kill). Null when there's nothing to fill: the catalog
+ * doesn't know the thresholds, or the step needs no kills.
+ */
+export function minKillsForStep(catalog: Catalog | null, metric: MonsterMetric, key: string, step: number): number | null {
+  if (metric === 'bestiary' && step === 1) return 1
+  if (metric === 'bestiary' && step === 0) return null
+  const t = thresholds(catalog, metric, key)
+  if (!t) return null
+  if (metric === 'bestiary') return t[step - 2] ?? null
+  return step === 0 ? 1 : (t[step - 1] ?? null)
 }
 
 /** Kills to reach a monster's first, second and final stage (bestiary) or Prowess, Expertise and
@@ -330,7 +344,7 @@ export function isCharacterFile(v: unknown): v is CharacterFile {
 }
 
 /** What a file holds, as `Character` fields (no id / name / dates: the caller decides those). */
-export type FileData = Pick<Character, 'achievement' | 'bestiary' | 'bosstiary' | 'quest' | 'mount' | 'outfit'> &
+type FileData = Pick<Character, 'achievement' | 'bestiary' | 'bosstiary' | 'quest' | 'mount' | 'outfit'> &
   Required<
     Pick<
       Character,
@@ -339,7 +353,7 @@ export type FileData = Pick<Character, 'achievement' | 'bestiary' | 'bosstiary' 
     >
   >
 
-export type FileRead = {
+type FileRead = {
   data: FileData
   /** The character details written on the file. */
   details: Partial<Character>

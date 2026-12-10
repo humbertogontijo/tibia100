@@ -34,7 +34,7 @@ export function countBeyondOneSide(catalog: Catalog, owned: Iterable<string>, fr
   return out
 }
 
-export type ChoiceBlock = {
+type ChoiceBlock = {
   quest: string
   resets: number
   /** Names of the achievements the character has from this choice (the side they took). */
@@ -157,7 +157,7 @@ export function wornSide(choice: OutfitChoice, outfit: Record<string, number>): 
 /** An outfit the character can't have: the quest side they took gives another outfit instead. */
 export type OutfitBlock = { quest: string; taken: string[] }
 
-export type OutfitExclusions = {
+type OutfitExclusions = {
   /** Outfits on a side the character didn't take, by key: never theirs, quest reset or not. */
   blocked: Map<string, OutfitBlock>
   /** Before taking a side: each side's outfit, with the names of the outfits it rules out. */
@@ -205,16 +205,4 @@ export function outfitExclusions(
     reduce += Math.max(0, sizes.reduce((a, b) => a + b, 0) - Math.max(Math.max(...sizes), done))
   }
   return { blocked, open, reduce }
-}
-
-/** Outfits that are one side of a choice (see `outfitExclusions`): the score handles them itself. */
-export function sideOutfits(catalog: Catalog): Set<string> {
-  const out = new Set<string>()
-  for (const ch of outfitSides(catalog, [], 'male').concat(outfitSides(catalog, [], 'female'))) {
-    const keysOf = ch.sides.map((s) => s.outfits.map((o) => o.key))
-    keysOf.forEach((keys, i) => {
-      for (const k of keys) if (!keysOf.some((other, j) => j !== i && other.includes(k))) out.add(k)
-    })
-  }
-  return out
 }

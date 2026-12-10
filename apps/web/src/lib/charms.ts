@@ -17,18 +17,18 @@ import { charmPointsOf } from './progress'
 
 export const STAGES = 3
 /** Minor Charm Echoes a major charm gives at each stage it reaches. */
-export const ECHOES_PER_MAJOR_STAGE = [50, 100, 200] as const
-export const PROMOTION_ECHOES = 100
+const ECHOES_PER_MAJOR_STAGE = [50, 100, 200] as const
+const PROMOTION_ECHOES = 100
 
 /** What reaching `stage` (0-3) costs in total: the sum of the stages up to it. */
-export function costTo(charm: CharmEntry, stage: number): number {
+function costTo(charm: CharmEntry, stage: number): number {
   let n = 0
   for (let i = 0; i < Math.min(stage, charm.costs.length); i++) n += charm.costs[i]!
   return n
 }
 
 /** Minor Charm Echoes a major charm at `stage` has given. */
-export function echoesFrom(stage: number): number {
+function echoesFrom(stage: number): number {
   let n = 0
   for (let i = 0; i < Math.min(stage, STAGES); i++) n += ECHOES_PER_MAJOR_STAGE[i]!
   return n
@@ -36,7 +36,7 @@ export function echoesFrom(stage: number): number {
 
 export type Pool = { earned: number; spent: number; available: number; max: number }
 
-export type CharmBudget = {
+type CharmBudget = {
   /** Charm points (major charms). `max`: everything the catalog's monsters and Echo Wardens give. */
   points: Pool
   /** Minor Charm Echoes (minor charms). `max`: every major charm at stage III, plus promotion. */
