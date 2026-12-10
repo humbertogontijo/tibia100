@@ -1,13 +1,15 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { CharacterCard, RareTile } from '../components/CharacterBits'
+import { CharacterCard, CharacterSummary, RareTile } from '../components/CharacterBits'
+import { CharacterLink } from '../components/OpenCharacter'
 import { Radar, type RadarShares } from '../components/Completion'
 import { IconArrowRight, IconPlus, IconSearch } from '../components/icons'
 import { UpdateDigestList } from '../components/UpdateDigest'
 import { holderPct, type AnyEntry, type Catalog, type Metric } from '../data/catalog'
+import type { Character } from '../data/characters'
 import { useCatalogState } from '../data/CatalogProvider'
 import { ObserverPromo } from '../observer/ObserverPromo'
-import { BriefPreview, useBriefCharacters } from './Brief'
+import { BriefToday, useBriefCharacter, useBriefCharacters } from './Brief'
 import { formatCompletion, maxParts, PART_LABEL, PART_UNIT, PARTS, type PartKey } from '../lib/completion'
 import type { Owned } from '../lib/insights'
 import { fmt, labels, tr, useT } from '../i18n'
@@ -59,6 +61,10 @@ function Welcome() {
   const max = catalog ? (avg?.max ?? maxParts(catalog)) : null
   // Your own characters, most recently updated first: the way back into their lists.
   const mine = useBriefCharacters()
+  // The one you last opened (its page or Today) leads, with its day beside it; else the newest.
+  const selected = useBriefCharacter()
+  const lead = selected ?? mine[0]
+  const rest = mine.filter((c) => c !== lead)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -99,15 +105,16 @@ function Welcome() {
               </Link>
             </span>
           </div>
-          <div className="char-grid">
-            {mine.slice(0, HOME_CHARACTERS).map((c) => (
-              <CharacterCard key={c.id} catalog={catalog} character={c} />
-            ))}
-          </div>
+          {lead && <HomeCharacter catalog={catalog} character={lead} />}
+          {rest.length > 0 && (
+            <div className="char-grid">
+              {rest.slice(0, HOME_CHARACTERS - 1).map((c) => (
+                <CharacterCard key={c.id} catalog={catalog} character={c} />
+              ))}
+            </div>
+          )}
         </section>
       )}
-
-      {catalog && <BriefPreview catalog={catalog} />}
 
       <section className="card completion" aria-label={t('home.howComplete')}>
         <div className="completion-main">
@@ -206,6 +213,18 @@ function Welcome() {
           </div>
         </section>
       )}
+    </div>
+  )
+}
+
+/** Your leading character on the landing page: its card and, beside it, its day (see `BriefToday`). */
+function HomeCharacter({ catalog, character }: { catalog: Catalog | null; character: Character }) {
+  return (
+    <div className="card home-char">
+      <CharacterLink id={character.id} className="char-card home-char-main">
+        <CharacterSummary catalog={catalog} character={character} />
+      </CharacterLink>
+      {catalog && <BriefToday catalog={catalog} character={character} />}
     </div>
   )
 }

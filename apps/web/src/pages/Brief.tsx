@@ -8,7 +8,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { reportFor, trainingEstimate, worldActivity, type CharacterData, type OfflineTrainingData, type WorldActivity } from '@tibia100/tibia-observer'
-import { Avatar } from '../components/CharacterBits'
 import { CharacterHeader } from '../components/CharacterHeader'
 import { EntryDetailsProvider } from '../components/EntryDetails'
 import { BoostedHistoryLink } from '../components/BoostedHistory'
@@ -19,7 +18,7 @@ import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../comp
 import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useActiveCharacter, useCharacters, type Character } from '../data/characters'
-import { CHARACTER_PATH } from '../components/OpenCharacter'
+import { CHARACTER_PATH, CharacterLink } from '../components/OpenCharacter'
 import { raidLabel } from '../lib/observerLinks'
 import { readActivityLog } from '../observer/engine'
 import { ObserverHint } from '../observer/ObserverPromo'
@@ -41,7 +40,7 @@ export function useBriefCharacters(): Character[] {
 }
 
 /** The selected character, when it is one of yours (a brief is for your own). */
-function useBriefCharacter(): Character | null {
+export function useBriefCharacter(): Character | null {
   const active = useActiveCharacter()
   return active && active.source.kind !== 'shared' ? active : null
 }
@@ -105,27 +104,21 @@ export function useBriefSummary(character: Character): BriefSummary {
   return { linked: live.linked, world, now, watched, onObserver, training, trainingShared }
 }
 
-/** The landing page's look at today: the summary for your character, and a way in. */
-export function BriefPreview({ catalog }: { catalog: Catalog }) {
-  const character = useBriefCharacter()
-  if (!character) return null
-  return <Preview catalog={catalog} character={character} />
-}
-
-function Preview({ catalog, character }: { catalog: Catalog; character: Character }) {
+/**
+ * The landing page's look at today for one of your characters: the date, its daily reward and
+ * what's on its world now. The character's name and look sit beside it (see `HomeCharacter`).
+ */
+export function BriefToday({ catalog, character }: { catalog: Catalog; character: Character }) {
   const t = useT()
   const s = useBriefSummary(character)
   const today = fmtDate(new Date().toISOString(), { weekday: 'long', month: 'long', day: 'numeric' })
   return (
-    <Link to="/today" className="card brief-preview">
-      <Avatar catalog={catalog} character={character} />
+    <CharacterLink id={character.id} to="/today" className="home-char-today">
       <span className="grow">
         <span className="brief-eyebrow">
           <IconSun /> {t('brief.title')} · {today}
         </span>
-        <b className="brief-preview-name">
-          {s.world ? t('brief.previewTitle', { name: character.name, world: s.world }) : character.name}
-        </b>
+        {s.world && <span className="muted small">{s.world}</span>}
         {s.onObserver ? (
           <DailyReward collected={s.onObserver.isDailyRewardCollected} />
         ) : (
@@ -144,9 +137,9 @@ function Preview({ catalog, character }: { catalog: Catalog; character: Characte
         )}
       </span>
       <span className="brief-preview-go">
-        <span className="hide-mobile">{t('brief.open')}</span> <IconArrowRight />
+        {t('brief.open')} <IconArrowRight />
       </span>
-    </Link>
+    </CharacterLink>
   )
 }
 

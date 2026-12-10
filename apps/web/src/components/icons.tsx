@@ -1,4 +1,5 @@
-import type { SVGProps } from 'react'
+import type { ReactElement, SVGProps } from 'react'
+import type { Axis } from '../lib/completion'
 
 function Svg(props: SVGProps<SVGSVGElement>) {
   return (
@@ -199,6 +200,26 @@ export const IconScroll = () => (
     <path d="M4 3a2 2 0 0 0-2 2v2h4M10 8h5M10 12h5" />
   </Svg>
 )
+/** A paw print: the bestiary. */
+export const IconPaw = () => (
+  <Svg>
+    <circle cx="11" cy="4" r="2" />
+    <circle cx="18" cy="8" r="2" />
+    <circle cx="20" cy="16" r="2" />
+    <path d="M9 10a5 5 0 0 1 5 5v3.5a3.5 3.5 0 0 1-6.84 1.05Q6.52 17.48 4.46 16.84A3.5 3.5 0 0 1 5.5 10Z" />
+  </Svg>
+)
+/** Each score area's icon, for places too narrow for its name (see `AXIS_LABEL`). */
+const AXIS_ICONS: Record<Axis, () => ReactElement> = {
+  bestiary: IconPaw,
+  bosses: IconSkull,
+  feats: IconTrophy,
+  collection: IconShirt,
+}
+export function AxisIcon({ axis }: { axis: Axis }) {
+  const Icon = AXIS_ICONS[axis]
+  return <Icon />
+}
 export const IconSun = () => (
   <Svg>
     <circle cx="12" cy="12" r="4" />

@@ -119,8 +119,6 @@ export type TibiaProfile = {
 export const PROFILE_MAX_AGE_MS = 6 * 3600_000
 
 const KEY = 'ttf.characters.v3'
-/** Before character files: the `Character` records themselves. Read once to migrate, then left. */
-const LEGACY_KEY = 'ttf.characters.v2'
 
 const EMPTY: Character[] = []
 let snapshot: Character[] = EMPTY
@@ -145,24 +143,7 @@ function decodeStored(raw: string): Character[] {
 }
 
 function read(): Character[] {
-  let raw = safeGet(KEY)
-  if (raw == null) {
-    const legacy = safeGet(LEGACY_KEY)
-    if (legacy != null && legacy !== snapshotRaw) {
-      // First run with character files: convert the old records once.
-      try {
-        const list = coerceList(JSON.parse(legacy))
-        snapshotRaw = legacy
-        snapshot = list.length ? list : EMPTY
-        if (list.length) write(list)
-      } catch {
-        snapshotRaw = legacy
-        snapshot = EMPTY
-      }
-      return snapshot
-    }
-    if (legacy != null) return snapshot
-  }
+  const raw = safeGet(KEY)
   if (raw === snapshotRaw) return snapshot
   snapshotRaw = raw
   try {

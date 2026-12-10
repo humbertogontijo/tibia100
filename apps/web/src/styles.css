@@ -4031,13 +4031,20 @@ button.slot-badge[aria-pressed='false']:hover {
 }
 
 .char-card .mini-stat {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
   padding: var(--space-2) var(--space-2);
   min-width: 0;
 }
+/* Each area by its icon (its name is the tooltip and the screen reader's). */
 .char-card .mini-stat .l {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  display: inline-flex;
+}
+.char-card .mini-stat .l svg {
+  width: 16px;
+  height: 16px;
 }
 
 .prose {
@@ -7031,7 +7038,7 @@ button.showcase-badge {
 .brief-daily.done {
   color: var(--ok);
 }
-.brief-preview .brief-daily {
+.home-char-today .brief-daily {
   margin-top: var(--space-0-5);
   font-size: var(--fs-sm);
 }
@@ -7129,29 +7136,51 @@ button.showcase-badge {
   }
 }
 
-/* Daily brief preview on the landing page. */
-.brief-preview {
+/* Landing page: your leading character, its card beside its day. */
+.home-char {
+  display: grid;
+  grid-template-columns: minmax(290px, 380px) minmax(0, 1fr);
+  overflow: hidden;
+  transition: border-color var(--dur);
+}
+.home-char:has(a:hover) {
+  border-color: var(--border-strong);
+}
+.home-char-main {
+  border-right: 1px solid var(--border);
+}
+.home-char .home-char-main:hover {
+  transform: none;
+  background: var(--surface-2);
+}
+.home-char-today {
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  margin-bottom: var(--space-5);
-  padding: var(--space-4) var(--space-5);
+  padding: var(--space-5);
   color: inherit;
   text-decoration: none;
+  background: radial-gradient(80% 180% at 0% 0%, var(--accent-soft), transparent 60%);
+}
+.home-char-today:hover {
+  color: inherit;
   background:
     radial-gradient(80% 180% at 0% 0%, var(--accent-soft), transparent 60%),
-    var(--surface);
-  transition: border-color var(--dur);
+    var(--surface-2);
 }
-.brief-preview:hover {
-  border-color: var(--accent);
-}
-.brief-preview > .grow {
+.home-char-today > .grow {
   display: grid;
-  gap: var(--space-0-5);
+  gap: var(--space-1);
+  min-width: 0;
 }
-.brief-preview-name {
-  font-size: var(--fs-lg);
+@media (max-width: 719px) {
+  .home-char {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .home-char-main {
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
 }
 .brief-preview-now {
   display: flex;

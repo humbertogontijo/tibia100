@@ -177,7 +177,6 @@ export const en = {
   'brief.noCharacters': "Add one of your characters to get a daily look at its world.",
   'brief.pickOwn': "Select one of your characters in the account menu to see its day.",
   'brief.sub': "How your character's world is going today: today's boosts, what's on and any raid.",
-  'brief.previewTitle': "Today on {world} for {name}",
   'brief.previewUnlinked': "Link Tibia Observer to see raids and world changes here.",
   'brief.raidsOn': "Raids on {world}",
   'brief.noRaid': "No raid on {world} right now. When one starts, it shows up here with what it brings.",

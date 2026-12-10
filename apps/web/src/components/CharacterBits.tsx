@@ -8,7 +8,7 @@ import { rarestOwned, type Owned } from '../lib/insights'
 import { formatPct, tierOf } from '../lib/rarity'
 import { defaultLook, lookForSex, type CharacterLook } from '../lib/outfitLook'
 import { LookSprite } from './LookSprite'
-import { IconEdit, IconShirt } from './icons'
+import { AxisIcon, IconEdit, IconShirt } from './icons'
 import { ScoreBadge } from './Completion'
 import { useOpenEntry } from './EntryDetails'
 import { CheckButton, Dialog, Sprite } from './ui'
@@ -64,12 +64,21 @@ export function characterMeta(c: Character): string[] {
 }
 
 export function CharacterCard({ catalog, character }: { catalog: Catalog | null; character: Character }) {
+  return (
+    <CharacterLink id={character.id} className="card char-card">
+      <CharacterSummary catalog={catalog} character={character} />
+    </CharacterLink>
+  )
+}
+
+/** A character card's body: look, name and details, the score, and how far along each area is. */
+export function CharacterSummary({ catalog, character }: { catalog: Catalog | null; character: Character }) {
   const [parts] = useScoreParts()
   const [resets] = useCountResets()
   useLang()
   const completion = catalog ? completionOf(catalog, character, parts, resets) : null
   return (
-    <CharacterLink id={character.id} className="card char-card">
+    <>
       <div className="head">
         <Avatar catalog={catalog} character={character} />
         <div className="grow">
@@ -85,19 +94,20 @@ export function CharacterCard({ catalog, character }: { catalog: Catalog | null;
             {AXES.map((a) => {
               const f = axisShare(completion, a)
               return f == null ? null : (
-                <div className="mini-stat" key={a}>
-                  <div className="v">{Math.floor(100 * f)}%</div>
-                  <div className="l">{AXIS_LABEL[a]}</div>
+                <div className="mini-stat" key={a} title={AXIS_LABEL[a]}>
+                  <span className={`l axis-${a}`} aria-hidden>
+                    <AxisIcon axis={a} />
+                  </span>
+                  <span className="v">{Math.floor(100 * f)}%</span>
+                  <span className="sr-only">{AXIS_LABEL[a]}</span>
                 </div>
               )
             })}
           </div>
         </>
       )}
-      {completion && completion.ratio === 0 && (
-        <span className="muted small">{t('card.fillIn')}</span>
-      )}
-    </CharacterLink>
+      {completion && completion.ratio === 0 && <span className="muted small">{t('card.fillIn')}</span>}
+    </>
   )
 }
 

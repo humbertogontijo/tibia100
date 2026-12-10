@@ -176,7 +176,6 @@ export const es: Messages = {
   'brief.noCharacters': "Añade uno de tus personajes para ver cada día cómo va su mundo.",
   'brief.pickOwn': "Elige uno de tus personajes en el menú de la cuenta para ver su día.",
   'brief.sub': "Cómo va hoy el mundo de tu personaje: los boosts de hoy, qué pasa ahora y cualquier raid.",
-  'brief.previewTitle': "Hoy en {world} para {name}",
   'brief.previewUnlinked': "Vincula Tibia Observer para ver raids y cambios del mundo aquí.",
   'brief.raidsOn': "Raids en {world}",
   'brief.noRaid': "No hay raid en {world} ahora. Cuando empiece una, aparece aquí con lo que trae.",
