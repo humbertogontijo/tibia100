@@ -183,6 +183,25 @@ export const RAID_ON_MS = 60 * 60_000
  */
 export const RAID_SUBAREA_LEAD_MS = 15 * 60_000
 
+/**
+ * When the next raid stage Observer will report is due, in ms (null when none is): a known raid's
+ * subarea {@link RAID_SUBAREA_LEAD_MS} before its start (to the second, on every raid seen), then its
+ * start. A new raid's first announcement can come any time, so it isn't here.
+ */
+export function nextRaidStageMs(all: Partial<AllNotifications> | null | undefined, now = Date.now()): number | null {
+  const byId = new Map<string, RaidAnnouncementNotification[]>()
+  for (const r of arr(all?.raidAnnouncements)) byId.set(String(r.raidId), [...(byId.get(String(r.raidId)) ?? []), r])
+  let next: number | null = null
+  for (const stages of byId.values()) {
+    const start = Math.max(...stages.map((r) => Date.parse(r.startDate)).filter(Number.isFinite))
+    if (!Number.isFinite(start) || stages.some((r) => r.category === 'raidStarted')) continue
+    const sub = start - RAID_SUBAREA_LEAD_MS
+    const due = !stages.some((r) => r.subareaName) && sub > now ? sub : start > now ? start : null
+    if (due != null && (next == null || due < next)) next = due
+  }
+  return next
+}
+
 const sameWorld = (a: string | null | undefined, b: string) => (a ?? '').trim().toLowerCase() === b.trim().toLowerCase()
 
 /**

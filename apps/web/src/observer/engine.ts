@@ -22,6 +22,7 @@ import {
   ruleLimits,
   trainingCharacters,
   watchedWorlds,
+  nextRaidStageMs,
   worldActivity,
   type AccountData,
   type AllNotifications,
@@ -53,6 +54,11 @@ const REFRESH_EVERY_MS = 12 * 60 * 60_000
 const RESYNC_AFTER_MS = 30 * 60_000
 /** How often the polling tab asks Observer what is active. */
 const POLL_EVERY_MS = 60_000
+/**
+ * A known raid's next stage is due at a known second (see `nextRaidStageMs`): poll this long after
+ * it as well, so it shows (and sounds) then rather than up to a minute later.
+ */
+const STAGE_GRACE_MS = 3_000
 
 type Session = { bearerToken: string; linkedAt: string; refreshedAt: string; expired: boolean }
 type Cache = { accounts: AccountData[]; settings: UserSettings | null; limits: DynamicClientSettings | null }
@@ -354,6 +360,7 @@ function poll(): Promise<void> {
     }
   })().finally(() => {
     polling = null
+    planStagePoll()
   })
   return polling
 }
@@ -361,6 +368,24 @@ function poll(): Promise<void> {
 // ---- the polling tab -------------------------------------------------------------------------
 
 let timer: number | null = null
+let stageTimer: number | null = null
+
+/**
+ * In the polling tab: poll just after the next raid stage Observer will report. Re-planned after
+ * each poll. Timers in a background tab may run late, but the raid alarm keeps the tab playing
+ * audio, which browsers don't throttle.
+ */
+function planStagePoll() {
+  if (timer == null) return
+  if (stageTimer != null) window.clearTimeout(stageTimer)
+  stageTimer = null
+  const due = nextRaidStageMs(store.get().live?.all)
+  if (due == null) return
+  stageTimer = window.setTimeout(() => {
+    stageTimer = null
+    void poll()
+  }, Math.max(0, due - Date.now()) + STAGE_GRACE_MS)
+}
 
 /** Runs in the one tab holding the poll lock: poll every minute, re-login twice a day. */
 function tick() {
@@ -380,8 +405,9 @@ export function startObserver() {
   if (started || typeof window === 'undefined') return
   started = true
   const lead = () => {
-    tick()
     timer = window.setInterval(tick, 30_000)
+    tick()
+    planStagePoll()
   }
   if (navigator.locks?.request) {
     // Held until this tab closes; then the next waiting tab takes over.

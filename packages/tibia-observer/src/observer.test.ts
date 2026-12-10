@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'bun:test'
 import { observerCall, observerUrl, normalizeAppToken, ObserverHttpError, parseExploredAreas } from './client'
-import { desktopItems, worldActivity } from './notifications'
+import { desktopItems, nextRaidStageMs, worldActivity } from './notifications'
 import { normalizeUserSettings, ruleNameProblem } from './rules'
 import type { AllNotifications } from './types'
 
@@ -184,5 +184,23 @@ describe('worldActivity', () => {
       detail: 'Edron · Edron Surroundings',
       message: "Orshabaal's minions are working on his return",
     })
+  })
+})
+
+describe('nextRaidStageMs', () => {
+  const raid = (raidId: string, category: string, subareaName: string | null, startDate = '2026-12-10T14:40:27Z') =>
+    ({ raidId, category, announcementDate: '', startDate, worldName: 'Antica', areaName: 'Venore', subareaName, ruleIds: [] })
+  const all = (...r: unknown[]) => ({ raidAnnouncements: r }) as unknown as AllNotifications
+  const at = (iso: string) => Date.parse(iso)
+
+  it('is the subarea, 15 minutes before the start, then the start', () => {
+    expect(nextRaidStageMs(all(raid('1', 'areaRevealed', null)), at('2026-12-10T13:41:00Z'))).toBe(at('2026-12-10T14:25:27Z'))
+    expect(nextRaidStageMs(all(raid('1', 'subareaRevealed', 'Swamp')), at('2026-12-10T14:26:00Z'))).toBe(at('2026-12-10T14:40:27Z'))
+  })
+
+  it('takes the soonest raid, and none once they started', () => {
+    const r = all(raid('1', 'areaRevealed', null), raid('2', 'subareaRevealed', 'Ghostlands', '2026-12-10T14:08:00Z'))
+    expect(nextRaidStageMs(r, at('2026-12-10T14:00:00Z'))).toBe(at('2026-12-10T14:08:00Z'))
+    expect(nextRaidStageMs(all(raid('1', 'raidStarted', 'Swamp')), at('2026-12-10T14:41:00Z'))).toBeNull()
   })
 })

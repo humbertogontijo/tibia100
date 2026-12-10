@@ -44,6 +44,8 @@ const KINDS: [WorldActivity['kind'], MessageKey][] = [
   ['event', 'world.events'],
 ]
 const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
+/** To the second: Observer's raid times are, and so are the game's broadcasts. */
+const timeSec = (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' })
 
 /** "in 23 min", "12 min ago", "3 hr ago" (`narrow`: "in 23m", "12m ago"). */
 export function relTime(ms: number, now: number, style: 'short' | 'narrow' = 'short'): string {
@@ -385,7 +387,8 @@ function RaidTimeline({ catalog, item, known }: { catalog: Catalog; item: WorldA
   const t = useT()
   const start = item.start ? Date.parse(item.start) : NaN
   const hasStart = Number.isFinite(start)
-  const at = (ms: number, guess = false) => `${guess ? '~' : ''}${time(new Date(ms).toISOString())}`
+  // Observer's times to the second; "likely over" is a guess, so to the minute.
+  const at = (ms: number, guess = false) => `${guess ? '~' : ''}${timeSec(ms)}`
   const order: RaidStage[] = ['area', 'subarea', 'started', 'over']
   const current = order.indexOf(item.stage!)
   const state = (stage: RaidStage): Moment['state'] => {
@@ -397,7 +400,7 @@ function RaidTimeline({ catalog, item, known }: { catalog: Catalog; item: WorldA
   const moments: Moment[] = [
     {
       key: 'area',
-      at: item.revealed?.area ? time(item.revealed.area) : '',
+      at: item.revealed?.area ? timeSec(Date.parse(item.revealed.area)) : '',
       label: t('world.stageArea'),
       detail: item.area,
       state: state('area'),
@@ -418,7 +421,7 @@ function RaidTimeline({ catalog, item, known }: { catalog: Catalog; item: WorldA
     },
     ...later.map((quote, i): Moment => ({ key: `then-${i}`, at: t('world.broadcastLater'), quote, state: state('started') })),
     ...(hasStart
-      ? [{ key: 'over', at: at(start + RAID_ON_MS, true), label: t('world.stageOver'), state: state('over') } satisfies Moment]
+      ? [{ key: 'over', at: `~${time(new Date(start + RAID_ON_MS).toISOString())}`, label: t('world.stageOver'), state: state('over') } satisfies Moment]
       : []),
   ]
   return (
