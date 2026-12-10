@@ -224,7 +224,7 @@ function CompareSlot({
       aria-current={localRef(c.id) === slotRef || undefined}
       onClick={() => onPick(localRef(c.id))}
     >
-      <Avatar catalog={catalog} character={c} small />
+      <Avatar catalog={catalog} character={c} />
       <span className="grow min-0">
         <span className="switcher-name">{c.name}</span>
         <span className="muted small switcher-meta">
@@ -459,7 +459,7 @@ function BazaarResult({
       aria-current={active || undefined}
       onClick={onPick}
     >
-      <Avatar catalog={catalog} character={character} small />
+      <Avatar catalog={catalog} character={character} />
       <span className="grow min-0">
         <span className="switcher-name">{match.name}</span>
         <span className="muted small switcher-meta">

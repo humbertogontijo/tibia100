@@ -105,20 +105,24 @@ export function LookSprite({
   useEffect(() => {
     const canvas = ref.current
     if (still || !canvas || !loaded || !drawLook(canvas, look, loaded, frame)) return
-    if (shifts.has(shapeKey)) return
-    shifts.set(shapeKey, centreShift(canvas))
-    rendered((n) => n + 1)
-  }, [look, loaded, frame]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!shifts.has(shapeKey)) shifts.set(shapeKey, centreShift(canvas))
+    // Sprites of one shape mount together, and the first to measure sets the shift for all of them.
+    // Any that rendered before that (still unshifted, in the bottom-right corner) must render again.
+    if ((shifts.get(shapeKey) ?? null) !== shift) rendered((n) => n + 1)
+  }, [look, loaded, frame, shift]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const picKey = still ? `${shapeKey}|${colorKey(look.colors)}|${look.mounted ? colorKey(look.mountColors) : ''}` : ''
   const pic = still ? (pictures.get(picKey) ?? null) : null
   useEffect(() => {
-    if (!still || !loaded?.outfit || pictures.has(picKey)) return
-    const canvas = document.createElement('canvas')
-    drawLook(canvas, look, loaded)
-    pictures.set(picKey, { src: canvas.toDataURL(), size: canvas.width, shift: centreShift(canvas) })
-    rendered((n) => n + 1)
-  }, [picKey, loaded]) // eslint-disable-line react-hooks/exhaustive-deps
+    if (!still || !loaded?.outfit) return
+    if (!pictures.has(picKey)) {
+      const canvas = document.createElement('canvas')
+      drawLook(canvas, look, loaded)
+      pictures.set(picKey, { src: canvas.toDataURL(), size: canvas.width, shift: centreShift(canvas) })
+    }
+    // As above: a sprite that rendered before its shape's picture was made has none yet, so render again.
+    if (!pic) rendered((n) => n + 1)
+  }, [picKey, loaded, pic]) // eslint-disable-line react-hooks/exhaustive-deps
 
   if (still) {
     if (pic)

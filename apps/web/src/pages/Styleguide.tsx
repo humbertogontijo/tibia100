@@ -552,9 +552,8 @@ export function StyleguidePage() {
               <span className="pct">38%</span>
             </div>
           </Demo>
-          <Demo title="Avatar" code=".avatar · .avatar-sm · .avatar-lg" note="64px holds one look at its own pixels; large is 128px with the look doubled; small shows the middle of a full-size look, never a shrunken one.">
+          <Demo title="Avatar" code=".avatar · .avatar-lg" note="64px holds one look at its own pixels; large is 128px with the look doubled.">
             <div className="row gap-12">
-              <span className="avatar avatar-sm">T</span>
               <span className="avatar">T</span>
               <span className="avatar avatar-lg">T</span>
             </div>

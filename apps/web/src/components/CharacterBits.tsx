@@ -20,13 +20,11 @@ export function Avatar({
   catalog,
   character,
   large,
-  small,
   onCustomize,
 }: {
   catalog: Catalog | null
   character: Character
   large?: boolean
-  small?: boolean
   /** Makes the avatar a button that opens the outfit editor. */
   onCustomize?: () => void
 }) {
@@ -35,7 +33,7 @@ export function Avatar({
     if (character.look) look = { ...character.look, outfit: lookForSex(catalog, character.look.outfit, character.sex) }
     else look = defaultLook(catalog, character)
   }
-  const className = large ? 'avatar avatar-lg' : small ? 'avatar avatar-sm' : 'avatar'
+  const className = large ? 'avatar avatar-lg' : 'avatar'
   const art = look ? (
     <LookSprite look={look} alt={character.name} />
   ) : (

@@ -195,7 +195,7 @@ export function CollectionsPage() {
                       aria-pressed={charFilter === c.id}
                       onClick={() => setParams({ char: c.id }, { replace: true })}
                     >
-                      <Avatar catalog={catalog} character={c} small />
+                      <Avatar catalog={catalog} character={c} />
                       {c.name} <span className="count">{countFor(c.id)}</span>
                     </button>
                   ))}
@@ -268,7 +268,7 @@ function CollectionCard({ catalog, collection, character }: { catalog: Catalog; 
       <div className="coll-card-foot">
         {character ? (
           <span className="coll-card-who">
-            <Avatar catalog={catalog} character={character} small />
+            <Avatar catalog={catalog} character={character} />
             <span className="small">{character.name}</span>
           </span>
         ) : (
@@ -798,7 +798,7 @@ function LinkedCharacter({
     )
   return (
     <label className={`coll-linked${character ? '' : ' unlinked'}`}>
-      {character ? <Avatar catalog={catalog} character={character} small /> : <span className="avatar avatar-sm" />}
+      {character ? <Avatar catalog={catalog} character={character} /> : <span className="avatar" />}
       <span className="coll-linked-text">
         <span className="muted small">{character ? t('coll.trackingFor') : t('coll.linkPrompt')}</span>
         <select value={character?.id ?? ''} onChange={(e) => e.target.value && onPick(e.target.value)} aria-label={t('coll.linkPrompt')}>

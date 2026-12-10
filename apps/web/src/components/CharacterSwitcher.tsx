@@ -66,9 +66,9 @@ export function CharacterSwitcher() {
           >
             <span className="account-face">
               {active ? (
-                <Avatar catalog={catalog} character={active} small />
+                <Avatar catalog={catalog} character={active} />
               ) : (
-                <span className="avatar avatar-sm">
+                <span className="avatar">
                   <IconUser />
                 </span>
               )}
@@ -96,7 +96,7 @@ export function CharacterSwitcher() {
                 className={`switcher-item${!active ? ' active' : ''}`}
                 onClick={() => setActiveCharacter('')}
               >
-                <span className="avatar avatar-sm switcher-none">
+                <span className="avatar switcher-none">
                   <IconUser />
                 </span>
                 <span className="grow min-0">
@@ -148,7 +148,7 @@ function SwitcherItem({ character, ratio, active }: { character: Character; rati
       className={`switcher-item${active ? ' active' : ''}`}
       onClick={() => setActiveCharacter(character.id)}
     >
-      <Avatar catalog={catalog} character={character} small />
+      <Avatar catalog={catalog} character={character} />
       <span className="grow min-0">
         <span className="switcher-name">{character.name}</span>
         <span className="muted small switcher-meta">{characterMeta(character).join(' · ') || t('acct.noDetails')}</span>

@@ -324,7 +324,7 @@ function WatchCard({ watch, busy, onSync }: { watch: WatchStatus; busy: boolean;
                     const c = byName.get(name.trim().toLowerCase())
                     return (
                       <li key={name}>
-                        {c ? <Avatar catalog={catalog} character={c} small /> : <span className="avatar avatar-sm" />}
+                        {c ? <Avatar catalog={catalog} character={c} /> : <span className="avatar" />}
                         <span className="small">{name}</span>
                       </li>
                     )
