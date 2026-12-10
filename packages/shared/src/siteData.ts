@@ -444,7 +444,7 @@ export type BossPin = [number, number, number]
 
 /**
  * How a boss that spawns in the world respawns, from the days between its kills on every world
- * over a year of kill statistics (`@tibia100/kill-stats`).
+ * over a year of kill statistics (`scrapers/kill-stats`).
  */
 export type SpawnRespawn = {
   /** Gaps between kills observed. */

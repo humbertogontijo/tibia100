@@ -1,13 +1,13 @@
 import { Database } from 'bun:sqlite'
 import { readFileSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test'
-import worker from './worker'
+import worker from '../index'
 import { EVENT_FRESH_MS, factsOf, forgetShared, forgetWritten, mergeShared, parseRange, parseWorlds, readLog, record, serverDay, sharedToday, TOUCH_MS } from './worldLog'
 
 /** Enough of D1 for the world log, on bun's SQLite with the real migration. */
 function memoryD1() {
   const db = new Database(':memory:')
-  db.exec(readFileSync(`${import.meta.dir}/../migrations/0001_world_log.sql`, 'utf8'))
+  db.exec(readFileSync(`${import.meta.dir}/../../migrations/0001_world_log.sql`, 'utf8'))
   let writes = 0
   const prepare = (sql: string) => {
     const make = (args: unknown[]) => ({
@@ -88,7 +88,7 @@ test('server day: from one server save to the next', () => {
 describe('record and read', () => {
   test('a fact is written once, again when it changes, touched at most every TOUCH_MS', async () => {
     const { d1, writes } = memoryD1()
-    const env = { WORLD_LOG: d1 }
+    const env = { OBSERVER_DB: d1 }
     const facts = factsOf('/Account/allNotifications', ALL)
     expect(await record(env, facts, NOW)).toBe(3)
     expect(await record(env, facts, new Date(NOW.getTime() + 60_000))).toBe(0)
@@ -108,7 +108,7 @@ describe('record and read', () => {
 
   test('another world reads the events only', async () => {
     const { d1 } = memoryD1()
-    const env = { WORLD_LOG: d1 }
+    const env = { OBSERVER_DB: d1 }
     await record(env, factsOf('/Account/allNotifications', ALL), NOW)
     expect((await readLog(env, '2026-12-01', '2026-12-31', 'Antica')).map((e) => e.kind)).toEqual(['event'])
     expect((await readLog(env, '2026-12-01', '2026-12-31', null)).map((e) => e.kind)).toEqual(['event'])
@@ -152,7 +152,7 @@ describe('merging the log into an answer', () => {
 
   test("today's log: events still on, and the asked worlds' raids and changes", async () => {
     const { d1 } = memoryD1()
-    const env = { WORLD_LOG: d1 }
+    const env = { OBSERVER_DB: d1 }
     await record(env, factsOf('/Account/allNotifications', ALL), NOW)
     const later = new Date(NOW.getTime() + 60_000)
     const s = await sharedToday(env, ['Deslumbra'], later)
@@ -177,7 +177,7 @@ describe('through the proxy', () => {
 
   test("an account's answer: logged as Observer sent it, merged with what others saw", async () => {
     const { d1, rows } = memoryD1()
-    const env = { WORLD_LOG: d1, SERVER_SAVE: {} as KVNamespace }
+    const env = { OBSERVER_DB: d1, SERVER_SAVE: {} as KVNamespace }
     const now = new Date()
     // Another player's poll saw a raid on Deslumbra (a region this account never explored).
     const other = { ...RAID('areaRevealed', now.toISOString()), raidId: 90, areaName: 'Thais', startDate: new Date(now.getTime() + 3_600_000).toISOString() }
@@ -208,7 +208,7 @@ describe('through the proxy', () => {
 
   test('the shared answer and the log, without an account, from any origin', async () => {
     const { d1 } = memoryD1()
-    const env = { WORLD_LOG: d1, SERVER_SAVE: {} as KVNamespace }
+    const env = { OBSERVER_DB: d1, SERVER_SAVE: {} as KVNamespace }
     await record(env, factsOf('/Account/allNotifications', ALL), new Date())
     const res = await worker.fetch(new Request('https://w/api/v1.0/Shared/allNotifications?worlds=Deslumbra'), env)
     expect(res.headers.get('access-control-allow-origin')).toBe('*')

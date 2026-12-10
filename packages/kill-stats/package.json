@@ -1,10 +1,10 @@
 {
-  "name": "@tibia100/tibiadata",
+  "name": "@tibia100/kill-stats",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/watch.ts"
+    ".": "./src/index.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

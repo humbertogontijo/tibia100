@@ -1,6 +1,6 @@
 /**
  * Boot times from the server-save watcher: the Tibia100 Worker's cron records them around each
- * server save (apps/observer-proxy/src/serverSave.ts) and serves the current cycle.
+ * server save (apps/worker/src/serverSave) and serves the current cycle.
  */
 import { useEffect, useState } from 'react'
 import { lastServerSaveMs, nextServerSaveMs, type ServerSaveData } from '../lib/monsterChecks'

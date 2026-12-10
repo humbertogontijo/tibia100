@@ -1,0 +1,24 @@
+{
+  // Tibia100's Worker (src/index.ts), two parts:
+  //  - Observer (src/observer): /api/v1.0/* proxy so the site (GitHub Pages) can call observer.tibia.com,
+  //    which sends no CORS headers, and the world log kept from its answers (D1 below), served at
+  //    /api/v1.0/Shared/* and merged into /Account/allNotifications
+  //  - Server save (src/serverSave): /server-save/* boot times, recorded by the cron below (KV below)
+  "name": "tibia100",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    // Comma-separated exact origins; any http://localhost:* / 127.0.0.1:* origin is allowed too.
+    "ALLOWED_ORIGINS": "https://humbertogontijo.github.io"
+  },
+  "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
+  // Observer's database. Schema in migrations/ (`wrangler d1 migrations apply tibia100-observer --remote`).
+  "d1_databases": [{ "binding": "OBSERVER_DB", "database_name": "tibia100-observer", "database_id": "b5f0ce8c-037c-439d-86cb-64ce98484663", "migrations_dir": "migrations" }],
+  "triggers": {
+    // Every minute 07:00–10:59 UTC: covers server save (08:00Z in summer, 09:00Z in winter) from
+    // a few minutes before to the watch deadline. The handler skips minutes outside the window.
+    "crons": ["* 7-10 * * *"]
+  }
+}

@@ -20,6 +20,7 @@ import {
   type ServerSaveCycle,
   type WorldDetail,
 } from '@tibia100/tibiadata'
+import { json } from '../http'
 
 const MIN = 60_000
 /** Start watching this long before SS. */
@@ -29,12 +30,9 @@ export const SETTLE_MS = 15 * MIN
 /** Stop watching this long after SS, whatever is still offline. */
 export const DEADLINE_MS = 90 * MIN
 /**
- * World-detail reads per tick. The Worker allows 50 subrequests per invocation; the list and the
- * boosted pair take 3, and spawn kills pause while this is busy ({@link serverSaveBusy}).
+ * World-detail reads per tick. The Worker allows 50 subrequests per invocation; the list takes one.
  */
 export const DETAIL_BUDGET = 40
-/** From the watch window's start until this long after SS, spawn kills leave the subrequests to this. */
-export const BUSY_MS = 30 * MIN
 const HISTORY_DAYS = 90
 const DAY = 24 * 3_600_000
 
@@ -55,13 +53,6 @@ export function currentDate(now: Date): string {
   const today = berlinDate(now)
   if (now.getTime() >= serverSaveAt(today).getTime() - LEAD_MS) return today
   return berlinDate(new Date(serverSaveAt(today).getTime() - DAY))
-}
-
-/** Whether server save needs the tick's subrequests at `now`. */
-export function serverSaveBusy(now: Date): boolean {
-  const ss = serverSaveAt(berlinDate(now)).getTime()
-  const t = now.getTime()
-  return t >= ss - LEAD_MS && t <= ss + BUSY_MS
 }
 
 export async function readCycle(env: ServerSaveEnv, date: string): Promise<ServerSaveCycle | null> {
@@ -116,4 +107,22 @@ export async function tick(
   const failed = details.filter((d) => d.status === 'rejected').length
   const checked = checks.length ? `; ${checks.length} world pages read${failed ? ` (${failed} failed)` : ''}` : ''
   return `${date}: ${booted.length ? `booted ${booted.join(', ')}; ` : ''}${offline} offline${checked}${cycle.complete ? ', complete' : ''}`
+}
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Public, read-only: any origin may read boot times. */
+export async function serveServerSave(request: Request, url: URL, env: ServerSaveEnv): Promise<Response> {
+  const headers = { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=30' }
+  if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'access-control-allow-methods': 'GET' } })
+  if (request.method !== 'GET') return json(405, { error: 'GET only' }, headers)
+  const name = url.pathname.slice('/server-save/'.length)
+  let date: string
+  if (name === 'latest') date = currentDate(new Date())
+  else if (DATE.test(name)) date = name
+  else return json(404, { error: 'unknown path' }, headers)
+  let cycle = await readCycle(env, date)
+  // Before today's first tick wrote anything, `latest` is still yesterday's cycle.
+  if (!cycle && name === 'latest') cycle = await readCycle(env, new Date(Date.parse(`${date}T12:00:00Z`) - 86_400_000).toISOString().slice(0, 10))
+  return cycle ? json(200, cycle, headers) : json(404, { error: 'no cycle recorded' }, headers)
 }

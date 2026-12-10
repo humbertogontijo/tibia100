@@ -31,11 +31,11 @@ test('chances from the build alone', () => {
   expect(chances.find((c) => c.key === 'the-old-whopper')).toMatchObject({ lastKill: null, chance: 0.1, phase: 'unknown' })
 })
 
-test('newer kills from the Worker count when it has every day since the build', () => {
-  const worker = { date: '2026-12-09', from: '2026-12-01', kills: { Dharalion: '2026-12-09' } }
-  const d = worldChances(file, 'Antica', '2026-12-09', worker, keyOf).chances.find((c) => c.key === 'dharalion')!
+test('newer kills read since the build count when it has every day since the build', () => {
+  const recent = { date: '2026-12-09', from: '2026-12-01', kills: { Dharalion: '2026-12-09' } }
+  const d = worldChances(file, 'Antica', '2026-12-09', recent, keyOf).chances.find((c) => c.key === 'dharalion')!
   expect(d).toMatchObject({ lastKill: '2026-12-08', daysSince: 1, chance: 0, phase: 'early' })
-  // A gap in the Worker's days (12-07 and 12-08 missing after a 12-06 build): the build's dates
+  // A gap in the days read (12-07 and 12-08 missing after a 12-06 build): the build's dates
   // stand, and the chance accounts for the days not seen.
   const older = { ...file, asOf: '2026-12-06', lastKill: { Antica: { dharalion: 3 } } }
   const g = worldChances(older, 'Antica', '2026-12-08', { date: '2026-12-09', from: '2026-12-09', kills: { Dharalion: '2026-12-09' } }, keyOf)
@@ -57,7 +57,7 @@ test('gapShares: the share of gaps of each length', () => {
 })
 
 test('acrossWorlds: the boss on every world the build has', () => {
-  const all = acrossWorlds(file, 'dharalion', '2026-12-08')
+  const all = acrossWorlds(file, 'dharalion', '2026-12-08', ['Antica'])
   expect(all).toHaveLength(1)
   expect(all[0]).toMatchObject({ world: 'Antica', chance: { chance: 0.5, daysSince: 6 } })
 })

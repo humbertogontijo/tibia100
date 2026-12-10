@@ -3,6 +3,7 @@
  * (live, best-effort).
  */
 import { normalizeName, type BazaarSnapshot } from '@tibia100/shared/siteData'
+import { fetchCharacter, type TibiaDataCharacter } from '@tibia100/tibiadata'
 import { checkedTable, warmBazaar } from './bazaarFiles'
 import type { Catalog, Metric } from './catalog'
 import { newCharacter, type Character, type Sex } from './characters'
@@ -138,47 +139,9 @@ export function auctionPath(auctionId: number): string {
   return `/snapshot/auction#${auctionId}`
 }
 
-export type TibiaDataCharacter = {
-  name: string
-  world: string
-  vocation: string
-  level: number
-  sex: Sex
-  achievementPoints: number | null
-  /** How many titles the character has unlocked (tibia.com shows the count, not which ones). */
-  unlockedTitles: number | null
-}
+export type { TibiaDataCharacter }
 
-/** Public profile from TibiaData (api.tibiadata.com). Throws on network/API failure; null when the name doesn't exist. */
-export async function findOnTibia(name: string): Promise<TibiaDataCharacter | null> {
-  const res = await fetch(`https://api.tibiadata.com/v5/character/${encodeURIComponent(name.trim())}`, {
-    signal: AbortSignal.timeout(8000),
-  })
-  // v5 answers an unknown name with HTTP 404 + `information.status.error` 20001.
-  if (res.status === 404) return null
-  if (!res.ok) throw new Error(`TibiaData HTTP ${res.status}`)
-  const body = (await res.json()) as {
-    character?: {
-      character?: {
-        name?: string
-        world?: string
-        vocation?: string
-        level?: number
-        sex?: string
-        achievement_points?: number
-        unlocked_titles?: number
-      }
-    }
-  }
-  const c = body.character?.character
-  if (!c?.name) return null
-  return {
-    name: c.name,
-    world: c.world ?? '',
-    vocation: c.vocation ?? '',
-    level: c.level ?? 0,
-    sex: c.sex === 'female' ? 'female' : 'male',
-    achievementPoints: c.achievement_points ?? null,
-    unlockedTitles: typeof c.unlocked_titles === 'number' ? c.unlocked_titles : null,
-  }
+/** Public profile from TibiaData. Throws on network/API failure; null when the name doesn't exist. */
+export function findOnTibia(name: string): Promise<TibiaDataCharacter | null> {
+  return fetchCharacter(name, (url) => fetch(url, { signal: AbortSignal.timeout(8000) }))
 }

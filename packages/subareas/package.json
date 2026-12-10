@@ -16,6 +16,7 @@
   "dependencies": {
     "@tibia100/crystal-server": "workspace:*",
     "@tibia100/data": "workspace:*",
+    "@tibia100/tibiamaps": "workspace:*",
     "fast-png": "^8.0.0"
   },
   "devDependencies": {

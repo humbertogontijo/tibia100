@@ -3,8 +3,9 @@
  * sessionStorage per day so navigating around doesn't refetch.
  */
 import { useEffect, useState } from 'react'
+import { fetchBoosted, type Boosted } from '@tibia100/tibiadata'
 
-export type Boosted = { creature: string | null; boss: string | null }
+export type { Boosted }
 
 const KEY = 'tibia100.boosted'
 
@@ -15,24 +16,6 @@ function dayKey(now = new Date()): string {
 }
 
 let pending: Promise<Boosted> | null = null
-
-async function fetchBoosted(): Promise<Boosted> {
-  const get = async (url: string) => {
-    const res = await fetch(url)
-    if (!res.ok) throw new Error(`HTTP ${res.status}`)
-    return (await res.json()) as Record<string, unknown>
-  }
-  const [monsters, bosses] = await Promise.allSettled([
-    get('https://api.tibiadata.com/v4/creatures'),
-    get('https://api.tibiadata.com/v4/boostablebosses'),
-  ])
-  const nameOf = (r: PromiseSettledResult<Record<string, unknown>>, list: string) => {
-    if (r.status !== 'fulfilled') return null
-    const boosted = (r.value[list] as { boosted?: { name?: unknown } } | undefined)?.boosted
-    return typeof boosted?.name === 'string' && boosted.name ? boosted.name : null
-  }
-  return { creature: nameOf(monsters, 'creatures'), boss: nameOf(bosses, 'boostable_bosses') }
-}
 
 export function loadBoosted(): Promise<Boosted> {
   try {

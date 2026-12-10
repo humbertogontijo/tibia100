@@ -13,8 +13,7 @@
  * empty before server save, the watcher also reads `GET /v5/world/<name>`, whose `status` is the
  * world's real state ({@link observeWorld}).
  */
-
-export const TIBIADATA_WORLDS_URL = 'https://api.tibiadata.com/v5/worlds'
+import { TIBIADATA_WORLDS_URL } from './source'
 
 /** Worlds seen offline earlier than this before server save are ignored (clock skew, early flips). */
 export const OFFLINE_LEAD_MS = 5 * 60 * 1000
@@ -36,8 +35,6 @@ export type WorldSnapshot = {
 
 /** One world read from `GET /v5/world/<name>`. */
 export type WorldDetail = { name: string; observedAt: string; status: WorldStatus; playersOnline: number }
-
-export const tibiadataWorldUrl = (name: string) => `https://api.tibiadata.com/v5/world/${encodeURIComponent(name)}`
 
 export type WorldBoot = {
   /** First observation of this world offline in the cycle. */

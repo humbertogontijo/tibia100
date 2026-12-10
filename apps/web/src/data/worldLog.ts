@@ -1,6 +1,6 @@
 /**
  * The world log's days: events, raids and mini world changes Observer reported to anyone's poll
- * through the Worker (`/api/v1.0/Shared/allNotificationsLog`, apps/observer-proxy/src/worldLog.ts),
+ * through the Worker (`/api/v1.0/Shared/allNotificationsLog`, apps/worker/src/observer/worldLog.ts),
  * for the days past (the calendar). Today's reach the site merged into Observer's answer (see the
  * engine), not from here.
  */

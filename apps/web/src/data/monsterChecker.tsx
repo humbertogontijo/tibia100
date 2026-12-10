@@ -8,6 +8,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { useCatalogState } from './CatalogProvider'
 import { useActiveCharacter, useCharacters } from './characters'
 import { useServerSave } from './serverSave'
+import { useWorlds } from './worlds'
 import { AlarmScheduler, unlockAudio, type AlarmSettings } from '../lib/alarm'
 import { useAudioLocked, useNotifications } from './notifications'
 import {
@@ -140,7 +141,7 @@ export function MonsterCheckerProvider({ children }: { children: ReactNode }) {
     () => [...new Set(characters.map((c) => c.world.trim()).filter(Boolean))].sort(),
     [characters],
   )
-  const allWorlds = useMemo(() => Object.keys(saveData?.worlds ?? {}).sort(), [saveData])
+  const allWorlds = useWorlds()
   const charWorld = activeCharacter?.world.trim() ?? ''
   const worldLocked = Boolean(charWorld)
   const world = charWorld || pickWorld(prefs.world, myWorlds, allWorlds)

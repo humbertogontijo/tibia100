@@ -9,6 +9,7 @@ import { acrossWorlds, forecast, gapShares, type SpawnChance } from '../lib/spaw
 import type { Catalog, MonsterMetric } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { killThresholds } from '../data/characterFile'
+import { useWorlds } from '../data/worlds'
 import { fmt, fmtDate, useT } from '../i18n'
 import { Dialog, StepBar } from './ui'
 
@@ -227,7 +228,8 @@ function GapChart({ c }: { c: SpawnChance }) {
 /** How many worlds killed it in the year, and where it's likeliest today. */
 function Worlds({ keyName, world, today, file }: { keyName: string; world: string; today: string; file: SpawnChancesFile }) {
   const t = useT()
-  const all = useMemo(() => acrossWorlds(file, keyName, today), [file, keyName, today])
+  const worlds = useWorlds()
+  const all = useMemo(() => acrossWorlds(file, keyName, today, worlds), [file, keyName, today, worlds])
   const killed = all.filter((w) => w.chance.lastKill != null).length
   const best = all
     .filter((w) => w.world !== world && w.chance.lastKill != null)

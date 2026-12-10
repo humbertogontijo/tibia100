@@ -6,7 +6,6 @@ import { normalizeLookup, STEP_LABEL, type Catalog } from '../data/catalog'
 import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
 import { bestiaryPlan, bossPlan } from '../lib/planner'
-import { BoostedHistoryLink } from './BoostedHistory'
 import { MonsterArt } from './LookSprite'
 import { MonsterMapLink } from './map/MapDialog'
 import { useT } from '../i18n'
@@ -17,12 +16,9 @@ export { formatHours } from '../lib/planner'
 export function BoostedToday({
   catalog,
   character,
-  historyLink = true,
 }: {
   catalog: Catalog
   character?: Character
-  /** The "Boosted history" link under the cards; off where the page puts it elsewhere. */
-  historyLink?: boolean
 }) {
   const fetched = useBoosted()
   const t = useT()
@@ -79,7 +75,6 @@ export function BoostedToday({
           </div>
         </div>
       )}
-      {historyLink && <BoostedHistoryLink catalog={catalog} className="linkish small boosted-history-link" />}
     </section>
   )
 }

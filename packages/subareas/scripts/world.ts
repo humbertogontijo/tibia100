@@ -17,22 +17,22 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSy
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { decode } from 'fast-png'
+import { fetchBounds, floorImageUrl, type MapBounds } from '@tibia100/tibiamaps'
 import { CHANGE, WALK, WALL, type World } from '../src/grow'
 
-const BASE = 'https://tibiamaps.github.io/tibia-map-data'
 const DATA_CACHE = join(import.meta.dir, '..', '..', '..', 'data', 'tibiamaps')
 const LOCAL_CACHE = join(import.meta.dir, '..', '.cache', 'tibiamaps')
 export const CACHE = existsSync(join(DATA_CACHE, 'bounds.json')) ? DATA_CACHE : LOCAL_CACHE
 
-type Bounds = { xMin: number; yMin: number; width: number; height: number; floorIDs: string[] }
+type Bounds = MapBounds
 
 async function download() {
   mkdirSync(CACHE, { recursive: true })
-  const bounds = (await (await fetch(`${BASE}/bounds.json`)).json()) as Bounds
+  const bounds = await fetchBounds()
   writeFileSync(join(CACHE, 'bounds.json'), JSON.stringify(bounds))
   for (const id of bounds.floorIDs) {
-    for (const kind of ['map', 'path']) {
-      const res = await fetch(`${BASE}/floor-${id}-${kind}.png`)
+    for (const kind of ['map', 'path'] as const) {
+      const res = await fetch(floorImageUrl(id, kind))
       if (!res.ok) throw new Error(`floor-${id}-${kind}.png: HTTP ${res.status}`)
       writeFileSync(join(CACHE, `floor-${id}-${kind}.png`), new Uint8Array(await res.arrayBuffer()))
     }

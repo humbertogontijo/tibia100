@@ -1,12 +1,11 @@
 /**
  * Boss respawns and each world's last kills as of the build (`spawn-chances.json`, from the kill
- * statistics; see the data pipeline's `site/write.ts`), and the days since from the Worker
- * (`/spawns/kills/<World>`, apps/observer-proxy/src/spawnKills.ts). Loaded by the spawn chances tool only.
+ * statistics; see the data pipeline's `site/write.ts`), and the days since, read by this browser from
+ * the kill statistics and kept in localStorage (`@tibia100/kill-stats`). Loaded by the spawn chances tool only.
  */
 import { useEffect, useState } from 'react'
 import { assetUrl } from '../lib/paths'
-import { WORKER_URL } from '../lib/worker'
-import type { WorkerKills } from '../lib/spawnChances'
+import { catchUp, RECHECK_MS, tibiamapsSource, type RecentKills, type SavedKills } from '@tibia100/kill-stats'
 import type { SpawnChancesFile } from '@tibia100/shared/siteData'
 
 /** Where the tool keeps its world and sort, and the Tools tab it was last on. */
@@ -41,22 +40,62 @@ export function useSpawnChances(): { file: SpawnChancesFile | null; failed: bool
   return state
 }
 
-/** The Worker's kills for `world`; null until loaded, and when it can't be reached (the build's
- * data is used alone then). */
-export function useWorkerKills(world: string): WorkerKills | null {
-  const [kills, setKills] = useState<{ world: string; data: WorkerKills } | null>(null)
+const KILLS_KEY = 'tibia100.spawnKills.v1'
+const source = tibiamapsSource()
+
+function readSaved(): Record<string, SavedKills> {
+  try {
+    return (JSON.parse(localStorage.getItem(KILLS_KEY) ?? '{}') as Record<string, SavedKills>) ?? {}
+  } catch {
+    return {}
+  }
+}
+
+function save(world: string, kills: SavedKills) {
+  try {
+    localStorage.setItem(KILLS_KEY, JSON.stringify({ ...readSaved(), [world]: kills }))
+  } catch {
+    /* storage full or blocked: read again next time */
+  }
+}
+
+/** One catch-up per world at a time in this tab (remounts share it). */
+const inFlight = new Map<string, Promise<SavedKills>>()
+
+/**
+ * `world`'s kills since the build: what this browser saved at once, then brought up to the newest
+ * day (`catchUp`), and looked at again every half hour while open. Null before the first read
+ * and while the statistics can't be reached (the build's data is used alone then).
+ */
+export function useRecentKills(world: string, file: SpawnChancesFile | null): RecentKills | null {
+  const [kills, setKills] = useState<{ world: string; data: RecentKills } | null>(null)
   useEffect(() => {
-    if (!world) return
+    if (!world || !file) return
     let live = true
-    fetch(`${WORKER_URL}/spawns/kills/${encodeURIComponent(world)}`)
-      .then((res) => (res.ok ? (res.json() as Promise<WorkerKills>) : null))
-      .then(
-        (data) => live && data && setKills({ world, data }),
+    const tracked = (race: string) => {
+      const key = file.races[race]
+      return !!key && !!file.monsters[key]
+    }
+    const saved = readSaved()[world]
+    if (saved) setKills({ world, data: saved })
+    const read = () => {
+      let job = inFlight.get(world)
+      if (!job) {
+        job = catchUp(readSaved()[world] ?? null, world, file.asOf, tracked, source)
+        inFlight.set(world, job)
+        void job.then((data) => save(world, data), () => {}).finally(() => inFlight.delete(world))
+      }
+      job.then(
+        (data) => live && setKills({ world, data }),
         () => {},
       )
+    }
+    read()
+    const id = window.setInterval(read, RECHECK_MS)
     return () => {
       live = false
+      window.clearInterval(id)
     }
-  }, [world])
+  }, [world, file])
   return kills?.world === world ? kills.data : null
 }

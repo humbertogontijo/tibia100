@@ -12,7 +12,6 @@ import { Link } from 'react-router-dom'
 import { reportFor, trainingEstimate, worldActivity, type CharacterData, type OfflineTrainingData, type WorldActivity } from '@tibia100/tibia-observer'
 import { CharacterHeader } from '../components/CharacterHeader'
 import { EntryDetailsProvider } from '../components/EntryDetails'
-import { BoostedHistoryLink } from '../components/BoostedHistory'
 import { BoostedToday } from '../components/Planner'
 import { EventCalendarLink, EventsToday } from '../components/EventCalendar'
 import { Traders } from '../components/map/Traders'
@@ -174,11 +173,8 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
       <div className="brief">
         {onObserver && <StatusStrip c={onObserver} training={training} trainingShared={trainingShared} />}
 
-      <BriefSection
-        title={t('boosted.today')}
-        aside={<BoostedHistoryLink catalog={catalog} />}
-      >
-        <BoostedToday catalog={catalog} character={character} historyLink={false} />
+      <BriefSection title={t('boosted.today')}>
+        <BoostedToday catalog={catalog} character={character} />
       </BriefSection>
 
       <BriefSection title={t('map.tradersTitle')}>

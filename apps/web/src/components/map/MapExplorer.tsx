@@ -40,10 +40,9 @@ import { useObserverLive } from '../../observer/useObserver'
 import { raidLabel } from '../../lib/observerLinks'
 import { assetUrl } from '../../lib/paths'
 import { useT } from '../../i18n'
+import { floorImageUrl, MAP_BOUNDS } from '@tibia100/tibiamaps'
 
-const TILES = 'https://tibiamaps.github.io/tibia-map-data'
-/** TibiaMaps' `bounds.json`: the floor images' top-left tile and size (1 px per tile). */
-const BOUNDS = { xMin: 31744, yMin: 30976, width: 2560, height: 2048 }
+const BOUNDS = MAP_BOUNDS
 export { GROUND } from './floors'
 const MIN_SCALE = 0.2
 /** The closest zoom: a tile is 16 px (half a game tile), so even a small subarea can fill the map. */
@@ -65,7 +64,6 @@ const FOCUS_SCALE = 2
 const FIT_MARGIN = 0.8
 /** A press that moves less than this (px) is a click. */
 const CLICK_SLOP = 5
-const floorName = (z: number) => String(z).padStart(2, '0')
 
 /**
  * What the map shows, as the page's URL keeps it: `c` monster key, `z` floor (null: not given, the
@@ -727,7 +725,7 @@ function MapView({
   // The floors above and below, so changing floor shows the next image straight away.
   useEffect(() => {
     const id = setTimeout(() => {
-      for (const n of [z - 1, z + 1]) if (n >= 0 && n <= 15) new Image().src = `${TILES}/floor-${floorName(n)}-map.png`
+      for (const n of [z - 1, z + 1]) if (n >= 0 && n <= 15) new Image().src = floorImageUrl(n, 'map')
     }, 1500)
     return () => clearTimeout(id)
   }, [z])
@@ -752,7 +750,7 @@ function MapView({
     >
       <div className="map-layer" style={{ transform: `translate(${view.x}px, ${view.y}px) scale(${view.s})` }}>
         <img
-          src={`${TILES}/floor-${floorName(z)}-map.png`}
+          src={floorImageUrl(z, 'map')}
           width={BOUNDS.width}
           height={BOUNDS.height}
           alt={t('map.floorAlt', { z })}

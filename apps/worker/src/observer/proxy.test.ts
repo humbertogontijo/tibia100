@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
-import worker, { isAllowedOrigin, isAllowedRoute } from './worker'
+import worker from '../index'
+import { isAllowedOrigin, isAllowedRoute } from './proxy'
 
 const env = { ALLOWED_ORIGINS: 'https://humbertogontijo.github.io', SERVER_SAVE: {} as KVNamespace }
 

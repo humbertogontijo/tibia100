@@ -96,7 +96,7 @@ function wikiMonsters(): Map<string, { key: string; name: string }> {
 
 /**
  * `spawn-chances.json`: how world-spawning monsters respawn and when each world last killed them (the
- * kill statistics, `@tibia100/kill-stats`), by catalog key. Lazy-loaded by the spawn chances tool. A race the
+ * kill statistics, `scrapers/kill-stats`), by catalog key. Lazy-loaded by the spawn chances tool. A race the
  * wiki lists (bosstiary or bestiary) takes its key; the statistics name races in the game's plural
  * ("midnight panthers"), so an "s" or "es" ending matches too. Other races (no wiki page) keep their
  * own name.

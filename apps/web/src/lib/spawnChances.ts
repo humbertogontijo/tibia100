@@ -3,18 +3,15 @@
  * between kills on every world, `spawn-chances.json`) and the day the world last killed it.
  *
  * Days: the kill statistics file of day D counts the kills of the day before, so a boss in file D
- * was killed on D − 1. The site bakes in the last kills as of its build; the Worker records the days
- * since (`/spawns/kills/<World>`), and is used when it has every day since the build.
+ * was killed on D − 1. The site bakes in the last kills as of its build; the browser reads the days
+ * since (`@tibia100/kill-stats`), used when it has every day since the build.
  */
 import type { SpawnChancesFile, SpawnRespawn } from '@tibia100/shared/siteData'
+import type { RecentKills } from '@tibia100/kill-stats'
 
 const DAY = 86_400_000
 const dayNo = (d: string) => Math.round(Date.parse(`${d}T00:00:00Z`) / DAY)
 const dateOf = (n: number) => new Date(n * DAY).toISOString().slice(0, 10)
-
-/** What the Worker has for one world: the last file day recorded, the first of its unbroken run,
- * and boss name → file day of its last kill. */
-export type WorkerKills = { date: string | null; from: string | null; kills: Record<string, string> }
 
 export type SpawnChance = {
   key: string
@@ -41,13 +38,13 @@ export function chanceOn(r: SpawnRespawn, known: number, n: number): number {
 
 /**
  * Every world-spawning monster on `world` for the server day `today` (`YYYY-MM-DD`). `keyOf` turns a
- * kill-statistics race name (the Worker's) into a catalog key.
+ * kill-statistics race name (as `recent` has them) into a catalog key.
  */
 export function worldChances(
   file: SpawnChancesFile,
   world: string,
   today: string,
-  worker: WorkerKills | null,
+  recent: RecentKills | null,
   keyOf: (name: string) => string | undefined,
 ): { chances: SpawnChance[]; asOf: string } {
   const built = file.lastKill[world] ?? {}
@@ -55,9 +52,9 @@ export function worldChances(
   const last = new Map<string, number>()
   for (const [key, ago] of Object.entries(built)) last.set(key, dayNo(file.asOf) - ago)
   let upTo = dayNo(file.asOf)
-  if (worker?.date && worker.from && dayNo(worker.from) <= upTo + 1 && dayNo(worker.date) > upTo) {
-    upTo = dayNo(worker.date)
-    for (const [name, date] of Object.entries(worker.kills)) {
+  if (recent?.date && recent.from && dayNo(recent.from) <= upTo + 1 && dayNo(recent.date) > upTo) {
+    upTo = dayNo(recent.date)
+    for (const [name, date] of Object.entries(recent.kills)) {
       const key = keyOf(name)
       if (key && file.monsters[key]) last.set(key, Math.max(last.get(key) ?? 0, dayNo(date)))
     }
@@ -88,14 +85,14 @@ function chanceFor(key: string, respawn: SpawnRespawn, at: number | undefined, u
   }
 }
 
-/** One boss on every world, from the build's kills alone (the Worker is asked for one world only). */
-export function acrossWorlds(file: SpawnChancesFile, key: string, today: string): { world: string; chance: SpawnChance }[] {
+/** One boss on each of `worlds` (the current ones), from the build's kills alone (the days since are read for one world only). */
+export function acrossWorlds(file: SpawnChancesFile, key: string, today: string, worlds: readonly string[]): { world: string; chance: SpawnChance }[] {
   const respawn = file.monsters[key]
   if (!respawn) return []
   const upTo = dayNo(file.asOf)
   const next = dayNo(today) + 1
-  return Object.entries(file.lastKill).map(([world, kills]) => {
-    const ago = kills[key]
+  return worlds.map((world) => {
+    const ago = file.lastKill[world]?.[key]
     return { world, chance: chanceFor(key, respawn, ago == null ? undefined : upTo - ago, upTo, next) }
   })
 }

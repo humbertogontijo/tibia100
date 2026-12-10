@@ -7,6 +7,7 @@ import { METRIC_LABEL, METRICS, type Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { warmBazaar } from '../data/bazaarFiles'
 import { localRef } from '../data/lookedUp'
+import { useWorlds } from '../data/worlds'
 import { newCharacter, saveCharacter, useCharacters, type Sex } from '../data/characters'
 import {
   findAuction,
@@ -40,6 +41,7 @@ type Status<T> = { state: 'idle' | 'loading' } | { state: 'found'; value: T } | 
 export function AddCharacterPage() {
   const [params, setParams] = useSearchParams()
   const { catalog } = useCatalogState()
+  const worlds = useWorlds()
   // A search is likely: have the name and snapshot files' footers ready, so it starts at the data.
   useEffect(() => {
     if (catalog) warmBazaar(catalog, ['names', 'auctions'])
@@ -285,7 +287,7 @@ export function AddCharacterPage() {
                   id="f-world"
                   value={form.world}
                   onChange={(world) => setForm({ ...form, world })}
-                  options={catalog?.worlds ?? []}
+                  options={worlds}
                   placeholder={t('add.worldPh')}
                 />
               </div>

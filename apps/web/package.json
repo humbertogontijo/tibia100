@@ -11,7 +11,10 @@
     "test": "bun test src"
   },
   "dependencies": {
+    "@tibia100/kill-stats": "workspace:*",
     "@tibia100/shared": "workspace:*",
+    "@tibia100/tibiadata": "workspace:*",
+    "@tibia100/tibiamaps": "workspace:*",
     "@tibia100/tibia-observer": "workspace:*",
     "fflate": "^0.8.2",
     "react": "^19.2.0",

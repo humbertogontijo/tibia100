@@ -12,7 +12,6 @@
     "./tibia-client/staticdata": "./tibia-client/staticdata.json",
     "./tibia-client/mapdata": "./tibia-client/mapdata.json",
     "./kill-stats/bosses": "./kill-stats/bosses.json",
-    "./kill-stats/boss-names": "./kill-stats/boss-names.json",
     "./tibia-wiki/achievements": "./tibia-wiki/v1/achievements.ts",
     "./tibia-wiki/bestiary": "./tibia-wiki/v1/bestiary.ts",
     "./tibia-wiki/bosstiary": "./tibia-wiki/v1/bosstiary.ts",

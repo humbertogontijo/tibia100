@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import type { WorldDetail, WorldSnapshot } from '@tibia100/tibiadata'
-import { currentDate, serverSaveBusy, tick, watchDate, type ServerSaveEnv } from './serverSave'
-import worker from './worker'
+import { currentDate, tick, watchDate, type ServerSaveEnv } from './serverSave'
+import worker from '../index'
 
 function memoryEnv() {
   const data = new Map<string, string>()
@@ -44,12 +44,6 @@ describe('window', () => {
     expect(watchDate(at('08:55'))).toBe('2026-12-07')
     expect(watchDate(at('10:30'))).toBe('2026-12-07')
     expect(watchDate(at('10:31'))).toBeNull()
-  })
-  test('spawn kills pause from the window start to 30 min after SS', () => {
-    expect(serverSaveBusy(at('08:54'))).toBe(false)
-    expect(serverSaveBusy(at('08:55'))).toBe(true)
-    expect(serverSaveBusy(at('09:30'))).toBe(true)
-    expect(serverSaveBusy(at('09:31'))).toBe(false)
   })
   test('latest is yesterday until the window opens', () => {
     expect(currentDate(at('08:00'))).toBe('2026-12-06')

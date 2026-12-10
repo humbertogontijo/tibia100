@@ -1,5 +1,5 @@
 /**
- * `generated/bosses.json` (and `boss-names.json`): how each world-spawning creature respawns, and the day each world last killed
+ * `data/kill-stats/bosses.json`: how each world-spawning creature respawns, and the day each world last killed
  * it, from the last year of github.com/tibiamaps/tibia-kill-stats (see `src/stats.ts`). Any creature the statistics count,
  * bosstiary or not (a rare bestiary creature such as Midnight Panther is a world spawn too); the site matches them to the wiki.
  *
@@ -11,13 +11,11 @@
  */
 import { existsSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { parseTibiamapsDay, TIBIAMAPS_REPO as REPO } from '@tibia100/kill-stats'
 import { bossStats, daysBetween, gapsOf, isWorldSpawn, type BossStats } from '../src/stats'
 
-const REPO = 'https://github.com/tibiamaps/tibia-kill-stats.git'
 const CACHE = process.env.KILL_STATS_REPO ?? join(import.meta.dir, '..', '.cache', 'tibia-kill-stats.git')
 const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'kill-stats', 'bosses.json')
-/** The names alone, for the Worker that records new kills each day (`apps/observer-proxy`). */
-const NAMES_OUT = join(import.meta.dir, '..', '..', '..', 'data', 'kill-stats', 'boss-names.json')
 const YEAR = 365
 
 export type BossesFile = {
@@ -59,7 +57,6 @@ const from = files.map((f) => f.slice(-15, -5)).reduce((a, b) => (a < b ? a : b)
 const kills = new Map<string, Map<string, Map<string, number>>>()
 const days = new Map<string, string[]>()
 
-type Entry = { race: string; last_day_killed: number }
 const proc = Bun.spawn(['git', `--git-dir=${CACHE}`, 'cat-file', '--batch'], { stdin: 'pipe', stdout: 'pipe' })
 for (const f of files) proc.stdin.write(`HEAD:${f}\n`)
 proc.stdin.end()
@@ -83,25 +80,20 @@ for (const f of files) {
   await fill(nl + 1 + size + 1)
   const body = text.decode(buf.subarray(nl + 1, nl + 1 + size))
   buf = buf.slice(nl + 2 + size)
-  let stats: { world?: string; entries?: Entry[] } | undefined
+  let parsed: ReturnType<typeof parseTibiamapsDay>
   try {
-    stats = (JSON.parse(body) as { killstatistics?: typeof stats }).killstatistics
+    parsed = parseTibiamapsDay(JSON.parse(body))
   } catch {
     continue
   }
-  if (!stats?.world || !stats.entries) continue
+  if (!parsed) continue
   const date = f.slice(-15, -5)
-  const world = stats.world
+  const world = parsed.world
   days.set(world, [...(days.get(world) ?? []), date])
   let byDate = kills.get(world)
   if (!byDate) kills.set(world, (byDate = new Map()))
-  for (const e of stats.entries) {
-    if (e.last_day_killed > 0) {
-      let day = byDate.get(date)
-      if (!day) byDate.set(date, (day = new Map()))
-      day.set(e.race, e.last_day_killed)
-    }
-  }
+  const races = Object.entries(parsed.kills)
+  if (races.length) byDate.set(date, new Map(races))
 }
 await proc.exited
 
@@ -139,5 +131,4 @@ const sortedLast = Object.fromEntries(Object.keys(lastKill).sort().map((w) => [w
 
 const out: BossesFile = { source: `tibiamaps/tibia-kill-stats@${sha}`, from, to, bosses, lastKill: sortedLast }
 writeFileSync(OUT, `${JSON.stringify(out)}\n`)
-writeFileSync(NAMES_OUT, `${JSON.stringify(Object.keys(bosses))}\n`)
 console.log(`${Object.keys(bosses).length} world-spawning bosses, ${Object.keys(sortedLast).length} worlds, ${from} → ${to}`)

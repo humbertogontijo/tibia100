@@ -1,14 +1,15 @@
 /**
  * Spawn chances: every boss and rare monster that spawns in the world, with the chance it is killed today on the
- * picked world, when it was last killed there and how often it usually comes back (see
- * `lib/spawnChances.ts`). With a character on that world, its bosstiary progress too.
+ * picked world and when it was last killed there (see `lib/spawnChances.ts`). The statistics
+ * dialog has how often it usually comes back. With a character on that world, its bosstiary progress too.
  *
  * A sortable list, as everywhere else on the site: the player picks what to go for.
  */
 import { useEffect, useMemo, useState } from 'react'
 import type { Catalog } from '../data/catalog'
 import { hasComplete, useCharacters, type Character } from '../data/characters'
-import { LIST_SCOPE, PREFS_KEY, useSpawnChances, useWorkerKills } from '../data/spawnChances'
+import { LIST_SCOPE, PREFS_KEY, useSpawnChances, useRecentKills } from '../data/spawnChances'
+import { useWorlds } from '../data/worlds'
 import { worldChances, type SpawnChance } from '../lib/spawnChances'
 import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
 import { ListBar } from './ListControls'
@@ -16,9 +17,9 @@ import { useListView } from './useListView'
 import { MonsterArt } from './LookSprite'
 import { SpawnChanceDialog, monsterMetric, pct, progressOf } from './SpawnChanceDialog'
 import { StepBar } from './ui'
-import { fmt, fmtDate, useT } from '../i18n'
+import { fmtDate, useT } from '../i18n'
 
-type Sort = 'chance' | 'since' | 'respawn' | 'name'
+type Sort = 'chance' | 'since' | 'name'
 /** The world picked (the sort is kept with every other list's, by `useListView`). */
 type Prefs = { world: string }
 
@@ -62,10 +63,10 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
     })
 
   const myWorlds = useMemo(() => [...new Set(characters.map((c) => c.world.trim()).filter(Boolean))].sort(), [characters])
-  const allWorlds = useMemo(() => Object.keys(file?.lastKill ?? {}).sort(), [file])
+  const allWorlds = useWorlds()
   const charWorld = character?.world.trim() ?? ''
   const world = charWorld || prefs.world || myWorlds.find((w) => allWorlds.includes(w)) || allWorlds[0] || ''
-  const worker = useWorkerKills(world)
+  const recent = useRecentKills(world, file)
 
   // The server day rolls over at server save; re-render then.
   const [now, setNow] = useState(() => Date.now())
@@ -75,7 +76,7 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
   }, [])
   const today = serverDay(now)
 
-  const result = useMemo(() => (file && world ? worldChances(file, world, today, worker, (race) => file.races[race]) : null), [file, world, today, worker])
+  const result = useMemo(() => (file && world ? worldChances(file, world, today, recent, (race) => file.races[race]) : null), [file, world, today, recent])
 
   const name = (c: SpawnChance) => file?.names[c.key] ?? c.key
   const byName = (a: SpawnChance, b: SpawnChance) => name(a).localeCompare(name(b))
@@ -84,12 +85,11 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
     sorts: {
       chance: { label: t('spawnCh.sortChance'), dir: 'desc', compare: (a, b) => a.chance - b.chance },
       since: { label: t('spawnCh.sortSince'), dir: 'desc', compare: (a, b) => (a.daysSince ?? Infinity) - (b.daysSince ?? Infinity) },
-      respawn: { label: t('spawnCh.sortRespawn'), dir: 'asc', compare: (a, b) => a.respawn.window[1] - b.respawn.window[1] },
       name: { label: t('spawnCh.sortName'), dir: 'asc', compare: byName },
     },
     defaultSort: 'chance',
     // Every sort is a button, so there is no "More" dropdown.
-    primary: 4,
+    primary: 3,
     tieBreak: byName,
     search: name,
     filters: {
@@ -160,7 +160,6 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
             <th>{t('spawnCh.monster')}</th>
             <th className="num">{t('spawnCh.chance')}</th>
             <th>{t('spawnCh.lastKill')}</th>
-            <th>{t('spawnCh.respawn')}</th>
             {character && <th>{t('ui.progress')}</th>}
           </tr>
         </thead>
@@ -169,7 +168,6 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
             // A bosstiary monster has its bosstiary sprite; a rare bestiary one its bestiary sprite.
             const boss = catalog.index.bosstiary.get(c.key)
             const entry = boss ?? catalog.index.bestiary.get(c.key)
-            const [lo, mid, hi] = c.respawn.window
             return (
               <tr key={c.key} className={`spawn-${c.phase} spawn-row`} onClick={() => setOpenKey(c.key)}>
                 <td>
@@ -189,9 +187,6 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
                 <td className="small">
                   {sinceText(c)}
                   {c.phase === 'late' && <span className="muted"> · {t('spawnCh.late')}</span>}
-                </td>
-                <td className="small muted" title={t('spawnCh.respawnHint', { n: fmt(c.respawn.n) })}>
-                  {lo === hi ? t('spawnCh.every', { n: mid }) : t('spawnCh.everyRange', { lo, hi, mid })}
                 </td>
                 {character && (
                   <td className="spawn-progress-cell">

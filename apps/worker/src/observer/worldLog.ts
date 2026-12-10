@@ -10,13 +10,13 @@
  * account's rules (`ruleIds`) or anything else about who asked. The facts come from Observer's
  * answer, not from the caller, so nobody can write to the log.
  *
- * D1 (`WORLD_LOG`) keeps one row per fact per server day. A row is written when it is new, when
+ * D1 (`OBSERVER_DB`, the `tibia100-observer` database) keeps one row per fact per server day. A row is written when it is new, when
  * what Observer says about it changed, or (for `last_seen`) at most every {@link TOUCH_MS}; this
  * isolate also remembers what it wrote, so the minute-by-minute polls of every user cost nothing.
  */
 import { berlinDate, serverSaveAt } from '@tibia100/tibiadata'
 
-export type WorldLogEnv = { WORLD_LOG?: D1Database }
+export type WorldLogEnv = { OBSERVER_DB?: D1Database }
 
 export type LogKind = 'event' | 'raid' | 'mwc'
 
@@ -130,7 +130,7 @@ WHERE data <> excluded.data OR excluded.last_seen - last_seen >= ${TOUCH_MS}`
 
 /** Keeps `facts`, seen at `now`. Returns how many it sent to D1. */
 export async function record(env: WorldLogEnv, facts: LogFact[], now: Date): Promise<number> {
-  const db = env.WORLD_LOG
+  const db = env.OBSERVER_DB
   if (!db || !facts.length) return 0
   const day = serverDay(now)
   const at = now.getTime()
@@ -167,7 +167,7 @@ type Row = { day: string; kind: LogKind; world: string; id: string; data: string
  * rows only, not every world's.
  */
 export async function readLog(env: WorldLogEnv, from: string, to: string, world: string | null): Promise<LogEntry[]> {
-  const db = env.WORLD_LOG
+  const db = env.OBSERVER_DB
   if (!db) return []
   const read = (w: string) =>
     db.prepare('SELECT day, kind, world, id, data, first_seen, last_seen FROM world_log WHERE world = ?1 AND day BETWEEN ?2 AND ?3').bind(w, from, to).all<Row>()
@@ -188,9 +188,9 @@ export async function readLog(env: WorldLogEnv, from: string, to: string, world:
 
 /** Drops rows older than KEEP_DAYS. */
 export async function prune(env: WorldLogEnv, now: Date): Promise<string> {
-  if (!env.WORLD_LOG) return 'no database'
+  if (!env.OBSERVER_DB) return 'no database'
   const before = new Date(now.getTime() - KEEP_DAYS * DAY).toISOString().slice(0, 10)
-  const res = await env.WORLD_LOG.prepare('DELETE FROM world_log WHERE day < ?1').bind(before).run()
+  const res = await env.OBSERVER_DB.prepare('DELETE FROM world_log WHERE day < ?1').bind(before).run()
   return `pruned ${res.meta.changes ?? 0} rows before ${before}`
 }
 
@@ -251,7 +251,7 @@ function todaySlice(db: D1Database, day: string, world: string, nowMs: number): 
 /** What the log has for today: every event still on, and the raids and mini world changes of `worlds`. */
 export async function sharedToday(env: WorldLogEnv, worlds: string[], now: Date): Promise<SharedNotifications> {
   const out: SharedNotifications = { events: [], raidAnnouncements: [], miniWorldChanges: [] }
-  const db = env.WORLD_LOG
+  const db = env.OBSERVER_DB
   if (!db) return out
   const day = serverDay(now)
   const slices = await Promise.all(['', ...new Set(worlds)].map((w) => todaySlice(db, day, w, now.getTime())))
