@@ -632,9 +632,8 @@ export const en = {
   'details.levelVoc': 'Level {level} {vocation}',
   'details.range': '{from}–{to} of {n}',
   'details.rangeMatches': '{from}–{to} of {n} matches',
-  'details.newer': 'Newer',
-  'details.older': 'Older',
-  'details.newestFirst': "Newest listing first.",
+  'details.prev': 'Previous',
+  'details.next': 'Next',
   'details.progressAmong': 'Progress among {n} bazaar characters',
 
   // ---- sharing

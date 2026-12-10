@@ -631,9 +631,8 @@ export const pt: Messages = {
   'details.levelVoc': 'Level {level} {vocation}',
   'details.range': '{from}–{to} de {n}',
   'details.rangeMatches': '{from}–{to} de {n} resultados',
-  'details.newer': 'Mais novos',
-  'details.older': 'Mais antigos',
-  'details.newestFirst': "Listagens mais recentes primeiro.",
+  'details.prev': 'Anterior',
+  'details.next': 'Próximo',
   'details.progressAmong': 'Progresso entre {n} personagens do bazaar',
 
   // ---- sharing

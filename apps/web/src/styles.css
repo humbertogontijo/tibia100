@@ -1638,22 +1638,27 @@ button.rare-tile:hover {
   color: var(--ok);
 }
 .step-reach {
+  /* One set of columns for every step (rows are subgrids), so labels, bars, shares and chips line
+     up whatever their widths. */
   display: grid;
-  gap: var(--space-2);
+  grid-template-columns: auto auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: var(--space-2) var(--space-2-5);
   margin-top: var(--space-4);
   padding: var(--space-4);
   border-radius: var(--radius);
   background: var(--surface-2);
 }
 .step-reach h4 {
+  grid-column: 1 / -1;
   color: var(--text-2);
   font-weight: var(--fw-semibold);
 }
 .step-reach-row {
+  grid-column: 1 / -1;
   display: grid;
-  grid-template-columns: auto 80px 1fr auto;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--space-2-5);
   font-size: var(--fs-sm);
 }
 .step-reach-row .lbl {
@@ -1669,19 +1674,25 @@ button.rare-tile:hover {
   display: block;
   height: 100%;
   border-radius: inherit;
-  background: var(--accent);
 }
-.step-reach-row.done .bar span {
-  background: var(--ok);
+/* Each step is as rare as the share that reached it: its bar, share and chip take that rarity's
+   colour. */
+.step-reach-row .bar span {
+  background: var(--tier);
 }
-/* One width for the figures, so every bar ends at the same place. */
+.step-reach-row .pct {
+  font-weight: var(--fw-semibold);
+  color: var(--tier);
+}
 .step-reach-row .num {
-  min-width: 96px;
   text-align: right;
 }
+.step-reach-row .badge {
+  justify-self: start;
+}
 @media (max-width: 559px) {
-  .step-reach-row {
-    grid-template-columns: auto 1fr auto;
+  .step-reach {
+    grid-template-columns: auto minmax(0, 1fr) auto auto;
   }
   .step-reach-row .bar {
     display: none;
@@ -5569,34 +5580,36 @@ button.showcase-badge {
 }
 
 /* Monster / boss details: the top laid out like the game's Cyclopedia (EntryDetails.tsx
-   MonsterSheet). Picture | kills per stage, difficulty, points, combat numbers | damage per element;
-   locations along the bottom. */
+   MonsterSheet). Picture (account tag under it, where the client has "Track Kills") | kill bar over
+   traits beside combat numbers | damage per element over the Locations box. */
 .monster-sheet {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) minmax(0, 210px);
-  grid-template-areas:
-    'art main sens'
-    'places places places';
-  gap: var(--space-3) var(--space-4);
+  grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas: 'left main side';
+  gap: var(--space-4);
   padding: var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-2);
 }
+.monster-left {
+  grid-area: left;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+}
 .monster-art {
-  grid-area: art;
   background: var(--surface);
 }
 .monster-main {
   grid-area: main;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-2-5);
   min-width: 0;
 }
 .kill-stages {
-  align-self: stretch;
   display: grid;
   gap: var(--space-1);
 }
@@ -5643,19 +5656,30 @@ button.showcase-badge {
 .kill-stages.done .kill-seg.on {
   background: var(--ok);
 }
-.monster-meta,
-.monster-points {
+/* Traits beside combat numbers, split by a rule, as the client's two small columns. */
+.monster-cols {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.monster-traits {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2-5);
+  display: grid;
+  align-content: start;
+  gap: var(--space-1);
   font-size: var(--fs-xs);
+  color: var(--text-2);
+}
+.monster-traits li {
+  /* No flex-wrap: the icon stays beside its text, and long text wraps within its own line. */
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
 }
 .monster-stars {
-  display: inline-flex;
   gap: var(--space-0-5);
   color: color-mix(in srgb, var(--text) 22%, transparent);
   font-size: var(--fs-sm);
@@ -5664,46 +5688,52 @@ button.showcase-badge {
 .monster-stars .on {
   color: var(--warn);
 }
-.monster-points li {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  color: var(--text-2);
-}
 .monster-stats {
-  align-self: stretch;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(76px, 1fr));
-  gap: var(--space-1) var(--space-3);
-  margin: 0;
-  padding-top: var(--space-2);
-  border-top: 1px solid var(--border);
-}
-.monster-stats dt {
-  font-size: var(--fs-2xs);
-  color: var(--muted);
-}
-.monster-stats dd {
-  margin: 0;
-  font-size: var(--fs-sm);
-  font-weight: var(--fw-semibold);
-}
-.sens {
-  grid-area: sens;
-  list-style: none;
-  margin: 0;
-  padding: 0 0 0 var(--space-4);
-  border-left: 1px solid var(--border);
   display: grid;
   align-content: start;
   gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border);
   font-size: var(--fs-xs);
+}
+.monster-stats > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.monster-stats dt {
+  color: var(--muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.monster-stats dd {
+  margin: 0;
+  font-weight: var(--fw-semibold);
+}
+.monster-side {
+  grid-area: side;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  min-width: 0;
+}
+/* Damage per element: a 3 × 3 grid of name and value over a bar. */
+.sens {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-1-5) var(--space-2);
+  font-size: var(--fs-2xs);
 }
 .sens-row {
   display: grid;
-  grid-template-columns: 62px minmax(0, 1fr) 40px;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: var(--space-1-5);
+  gap: var(--space-0-5) var(--space-1);
 }
 .sens-name {
   color: var(--text-2);
@@ -5712,8 +5742,10 @@ button.showcase-badge {
   white-space: nowrap;
 }
 .sens-bar {
+  grid-column: 1 / -1;
+  grid-row: 2;
   display: block;
-  height: 6px;
+  height: 5px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-xs);
   background: var(--surface);
@@ -5749,33 +5781,42 @@ button.showcase-badge {
   color: var(--muted);
 }
 .monster-places {
-  grid-area: places;
   display: grid;
   gap: var(--space-1);
-  padding-top: var(--space-2-5);
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-xs);
   color: var(--text-2);
+}
+.monster-places-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
 }
 .monster-places-h {
   font-weight: var(--fw-semibold);
   color: var(--text);
 }
+/* The client's Locations text box: a few lines, then it scrolls. */
+.monster-places-box {
+  display: grid;
+  gap: var(--space-1);
+  max-height: 64px;
+  overflow-y: auto;
+  padding: var(--space-1) var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+}
 .details-rarity {
   margin-top: var(--space-4);
 }
-@media (max-width: 559px) {
+/* Once the dialog narrows, the elements and Locations go under the rest. */
+@media (max-width: 719px) {
   .monster-sheet {
     grid-template-columns: auto minmax(0, 1fr);
     grid-template-areas:
-      'art main'
-      'sens sens'
-      'places places';
-  }
-  .sens {
-    padding: var(--space-2-5) 0 0;
-    border-left: 0;
-    border-top: 1px solid var(--border);
+      'left main'
+      'side side';
   }
 }
 

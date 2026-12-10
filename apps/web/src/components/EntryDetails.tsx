@@ -75,91 +75,103 @@ export function EntryDetailsDialog({
   const monster = isMonsterMetric(metric) ? metric : null
   const steps = monster ? (entry as BestiaryEntry).steps : undefined
   const stepTotal = steps?.reduce((a, b) => a + b, 0) ?? 0
+  // Monsters with step counts show their rarity on the last step of the progress panel instead.
+  const reach = monster != null && steps != null && stepTotal > 0
   // Monsters show where they live and the kills they need in their sheet.
   const how = monster ? [] : howToGet(catalog, metric, entry)
+  // How many bazaar characters have it (and, comparing, which of the characters do). Monsters
+  // show it under their loot, the rest beside their art.
+  const rarity = (
+    <div className={monster ? 'details-rarity' : 'details-head'}>
+      {!monster && (
+        <div className="details-art">
+          <EntryArt metric={metric} entry={entry} addons={outfit ? completeAddons(outfit) : undefined} />
+        </div>
+      )}
+      <div className="grow min-0">
+        {!reach && (
+          <>
+            <div className="details-stats">
+              <span className={`details-pct tier-${tier}`}>{pct == null ? t('ui.noneSeen') : formatPct(pct)}</span>
+              <TierBadge tier={tier} />
+            </div>
+            <p className="muted small mt-4">
+              {holders == null
+                ? monster
+                  ? monster === 'bosstiary'
+                    ? t('details.noneMastery')
+                    : t('details.noneCompleted')
+                  : t('details.none')
+                : `${t(
+                    monster
+                      ? monster === 'bosstiary'
+                        ? 'details.holdersMastery'
+                        : 'details.holdersCompleted'
+                      : outfit && outfit.addonRule !== 'none'
+                        ? outfit.addonRule === 'one'
+                          ? 'details.holdersOneAddon'
+                          : 'details.holdersBoth'
+                        : 'details.holders',
+                    { n: holders },
+                  )}${odds ? ` · ${odds}` : ''}`}
+            </p>
+          </>
+        )}
+        {entry.since && entry.pop != null && (
+          <p className="muted small">{t('details.since', { n: fmt(entry.pop), date: fmtDay(entry.since) })}</p>
+        )}
+        {outfit && outfit.holders != null && outfit.addonRule !== 'none' && (
+          <p className="muted small">
+            {t('details.addonCounts', { outfit: outfit.holders, a1: outfit.addons[0], a2: outfit.addons[1] })}
+            {outfit.addonRule === 'one' ? ` ${t('details.onlyOne')}` : ` · ${t('details.both', { n: outfit.addons[2] })}`}
+          </p>
+        )}
+        {owners && (
+          <ul className="details-owners">
+            {owners.map((o, i) => (
+              <li key={i} className={ownerComplete(o, monster != null, metric) ? 'has' : undefined}>
+                <span>
+                  {ownerComplete(o, monster != null, metric) ? '✓ ' : o.owned ? '' : '✗ '}
+                  {t(
+                    ownerComplete(o, monster != null, metric)
+                      ? 'details.ownerHas'
+                      : o.owned
+                        ? 'details.ownerStarted'
+                        : 'details.ownerLacks',
+                    { name: o.name },
+                  )}
+                </span>
+                {monster && o.owned &&
+                  (o.step != null && o.step >= 0 ? (
+                    <StepBar metric={monster} step={o.step} />
+                  ) : (
+                    <span className="step-unknown">{t('details.ownerStepUnknown')}</span>
+                  ))}
+              </li>
+            ))}
+          </ul>
+        )}
+        {owned && !monster && (
+          <div className="details-actions">
+            <span className="details-owned-tag">✓ {t('details.hasIt')}</span>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 
   return (
     <Dialog
       open
+      wide={monster != null}
       onClose={onClose}
       title={entry.name}
       subtitle={<span className="capitalize">{METRIC_SINGULAR[metric]}</span>}
     >
       {monster && <MonsterSheet catalog={catalog} metric={monster} entry={entry} owned={owned} ownedStep={ownedStep} />}
-      <div className={monster ? 'details-rarity' : 'details-head'}>
-        {!monster && (
-          <div className="details-art">
-            <EntryArt metric={metric} entry={entry} addons={outfit ? completeAddons(outfit) : undefined} />
-          </div>
-        )}
-        <div className="grow min-0">
-          <div className="details-stats">
-            <span className={`details-pct tier-${tier}`}>{pct == null ? t('ui.noneSeen') : formatPct(pct)}</span>
-            <TierBadge tier={tier} />
-          </div>
-          <p className="muted small mt-4">
-            {holders == null
-              ? monster
-                ? monster === 'bosstiary'
-                  ? t('details.noneMastery')
-                  : t('details.noneCompleted')
-                : t('details.none')
-              : `${t(
-                  monster
-                    ? monster === 'bosstiary'
-                      ? 'details.holdersMastery'
-                      : 'details.holdersCompleted'
-                    : outfit && outfit.addonRule !== 'none'
-                      ? outfit.addonRule === 'one'
-                        ? 'details.holdersOneAddon'
-                        : 'details.holdersBoth'
-                      : 'details.holders',
-                  { n: holders },
-                )}${odds ? ` · ${odds}` : ''}`}
-          </p>
-          {entry.since && entry.pop != null && (
-            <p className="muted small">{t('details.since', { n: fmt(entry.pop), date: fmtDay(entry.since) })}</p>
-          )}
-          {outfit && outfit.holders != null && outfit.addonRule !== 'none' && (
-            <p className="muted small">
-              {t('details.addonCounts', { outfit: outfit.holders, a1: outfit.addons[0], a2: outfit.addons[1] })}
-              {outfit.addonRule === 'one' ? ` ${t('details.onlyOne')}` : ` · ${t('details.both', { n: outfit.addons[2] })}`}
-            </p>
-          )}
-          {owners && (
-            <ul className="details-owners">
-              {owners.map((o, i) => (
-                <li key={i} className={ownerComplete(o, monster != null, metric) ? 'has' : undefined}>
-                  <span>
-                    {ownerComplete(o, monster != null, metric) ? '✓ ' : o.owned ? '' : '✗ '}
-                    {t(
-                      ownerComplete(o, monster != null, metric)
-                        ? 'details.ownerHas'
-                        : o.owned
-                          ? 'details.ownerStarted'
-                          : 'details.ownerLacks',
-                      { name: o.name },
-                    )}
-                  </span>
-                  {monster && o.owned &&
-                    (o.step != null && o.step >= 0 ? (
-                      <StepBar metric={monster} step={o.step} />
-                    ) : (
-                      <span className="step-unknown">{t('details.ownerStepUnknown')}</span>
-                    ))}
-                </li>
-              ))}
-            </ul>
-          )}
-          {owned && !monster && (
-            <div className="details-actions">
-              <span className="details-owned-tag">✓ {t('details.hasIt')}</span>
-            </div>
-          )}
-        </div>
-      </div>
+      {!monster && rarity}
 
-      {(how.length > 0 || entry.free) && (
+      {(how.length > 0 || (!monster && entry.free)) && (
         <section className="details-text details-how">
           <h3 className="details-h">
             {t('details.howToGet')}{' '}
@@ -173,9 +185,10 @@ export function EntryDetailsDialog({
 
       {monster && <MonsterFacts entry={entry} />}
 
-      {monster && steps && stepTotal > 0 && (
+      {reach && monster && steps && (
         <StepReach metric={monster} steps={steps} population={entryPopulation(catalog, monster, entry)} />
       )}
+      {monster && (!reach || (entry.since && entry.pop != null) || owners) && rarity}
 
       {ach && (ach.description || ach.spoiler || ach.points != null) && (
         <div className="details-text">
@@ -323,17 +336,14 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
             {pages > 1 && (
               <span className="holder-pager-btns">
                 <button type="button" className="btn btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>
-                  {t('details.newer')}
+                  {t('details.prev')}
                 </button>
                 <button type="button" className="btn btn-sm" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
-                  {t('details.older')}
+                  {t('details.next')}
                 </button>
               </span>
             )}
           </div>
-          <p className="muted small mt-6">
-            {t('details.newestFirst')}
-          </p>
         </>
       )}
     </section>
@@ -341,7 +351,15 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
 }
 
 /** How far bazaar characters got with a monster: for each step, the share that reached it. */
-function StepReach({ metric, steps, population }: { metric: MonsterMetric; steps: number[]; population: number }) {
+function StepReach({
+  metric,
+  steps,
+  population,
+}: {
+  metric: MonsterMetric
+  steps: number[]
+  population: number
+}) {
   const rows = Array.from({ length: STEP_MAX[metric] }, (_, i) => i + 1).map((s) => {
     const n = steps.slice(s).reduce((a, b) => a + b, 0)
     return { s, n, pct: population ? (100 * n) / population : 0 }
@@ -352,15 +370,16 @@ function StepReach({ metric, steps, population }: { metric: MonsterMetric; steps
     <div className="step-reach">
       <h4 className="small">{t('details.progressAmong', { n: population })}</h4>
       {rows.map(({ s, n, pct }) => (
-        <div key={s} className={`step-reach-row${s === STEP_MAX[metric] ? ' done' : ''}`}>
+        <div key={s} className={`step-reach-row tier-${tierOf(pct)}`}>
           <StepBar metric={metric} step={s} showLabel={false} />
           <span className="lbl">{STEP_LABEL[metric][s]}</span>
           <span className="bar">
             <span style={{ width: `${(100 * pct) / top}%` }} />
           </span>
           <span className="num small">
-            {formatPct(pct)} <span className="muted">· {fmt(n)}</span>
+            <span className="pct">{formatPct(pct)}</span> <span className="muted">· {fmt(n)}</span>
           </span>
+          <TierBadge tier={tierOf(pct)} />
         </div>
       ))}
     </div>
@@ -564,86 +583,95 @@ function MonsterSheet({
   if (s?.speed != null) stats.push([t('monster.statSpeed'), fmt(s.speed)])
   if (s?.armor != null) stats.push([t('monster.statArmor'), fmt(s.armor)])
   if (s?.mitigation != null) stats.push([t('monster.statMitigation'), `${s.mitigation}%`])
+  const hasPlaces = (e.loc?.length ?? 0) > 0 || (e.raid?.length ?? 0) > 0
   return (
     <div className="monster-sheet">
-      <div className="details-art monster-art">
-        <EntryArt metric={metric} entry={entry} />
+      <div className="monster-left">
+        <div className="details-art monster-art">
+          <EntryArt metric={metric} entry={entry} />
+        </div>
+        <span className="tag">{entry.free ? t('acctType.free') : t('acctType.premium')}</span>
       </div>
 
       <div className="monster-main">
         <KillStages catalog={catalog} metric={metric} entryKey={entry.key} step={step} status={status} done={step === STEP_MAX[metric]} />
-        <ul className="monster-meta">
-          {stars != null && (
-            <li className="monster-stars" title={t('monster.difficulty', { d: b!.difficulty! })} aria-label={t('monster.difficulty', { d: b!.difficulty! })}>
-              {Array.from({ length: 5 }, (_, i) => (
-                <span key={i} className={i < stars ? 'on' : undefined} aria-hidden>
-                  ★
-                </span>
-              ))}
-            </li>
-          )}
-          {bossClass && (
-            <li className="tag">
-              <img className="category-icon" src={assetUrl(`images/icon-bosstiary-${bossClass.toLowerCase()}.png`)} alt="" draggable={false} />
-              {bossClass}
-            </li>
-          )}
-          {e.class && !bossClass && <li className="muted">{e.class}</li>}
-          {occurrence && <li className="tag tag-warn">{occurrence}</li>}
-          <li className="tag">{entry.free ? t('acctType.free') : t('acctType.premium')}</li>
-        </ul>
-        <ul className="monster-points">
-          {b && (
-            <li title={t('monster.charmTip')}>
-              <CategoryIcon category="bestiary" />
-              {t('monster.charm', { n: monsterCharmPoints(b) })}
-            </li>
-          )}
-          {b &&
-            (b.noEcho ? (
-              <li className="muted">{t('monster.noEcho')}</li>
-            ) : (
-              <li>
-                <CategoryIcon category="echo" />
-                {t('monster.echo', { n: monsterEchoPoints(b) })}
+        <div className="monster-cols">
+          <ul className="monster-traits">
+            {stars != null && (
+              <li className="monster-stars" title={t('monster.difficulty', { d: b!.difficulty! })} aria-label={t('monster.difficulty', { d: b!.difficulty! })}>
+                {Array.from({ length: 5 }, (_, i) => (
+                  <span key={i} className={i < stars ? 'on' : undefined} aria-hidden>
+                    ★
+                  </span>
+                ))}
               </li>
-            ))}
-          {bossClass && (
-            <li>
-              <CategoryIcon category="bosstiary" />
-              {t('monster.bossPoints', { n: BOSS_STEP_POINTS[bossClass][3] })}
-            </li>
-          )}
-        </ul>
-        {stats.length > 0 && (
-          <dl className="monster-stats">
-            {stats.map(([k, v]) => (
-              <div key={k}>
-                <dt>{k}</dt>
-                <dd className="num">{v}</dd>
-              </div>
-            ))}
-          </dl>
-        )}
-        <MonsterMapLink monster={entry.key} />
-      </div>
-
-      {s?.res && <Sensitivities res={s.res} />}
-
-      {((e.loc?.length ?? 0) > 0 || (e.raid?.length ?? 0) > 0) && (
-        <div className="monster-places">
-          {e.loc && e.loc.length > 0 && (
-            <p>
-              <span className="monster-places-h">{t('monster.locations')}</span> {e.loc.join(', ')}
-            </p>
-          )}
-          {e.raid && e.raid.length > 0 && (
-            <p>
-              <span className="monster-places-h">{t('monster.raids')}</span> {e.raid.join(', ')}
-            </p>
+            )}
+            {bossClass && (
+              <li>
+                <img className="category-icon" src={assetUrl(`images/icon-bosstiary-${bossClass.toLowerCase()}.png`)} alt="" draggable={false} />
+                <b>{bossClass}</b>
+              </li>
+            )}
+            {(e.class && !bossClass) || occurrence ? (
+              <li>
+                {e.class && !bossClass && <span>{e.class}</span>}
+                {occurrence && <span className="tag tag-warn">{occurrence}</span>}
+              </li>
+            ) : null}
+            {b && (
+              <li title={t('monster.charmTip')}>
+                <CategoryIcon category="bestiary" />
+                {t('monster.charm', { n: monsterCharmPoints(b) })}
+              </li>
+            )}
+            {b &&
+              (b.noEcho ? (
+                <li className="muted">{t('monster.noEcho')}</li>
+              ) : (
+                <li>
+                  <CategoryIcon category="echo" />
+                  {t('monster.echo', { n: monsterEchoPoints(b) })}
+                </li>
+              ))}
+            {bossClass && (
+              <li>
+                <CategoryIcon category="bosstiary" />
+                {t('monster.bossPoints', { n: BOSS_STEP_POINTS[bossClass][3] })}
+              </li>
+            )}
+          </ul>
+          {stats.length > 0 && (
+            <dl className="monster-stats">
+              {stats.map(([k, v]) => (
+                <div key={k}>
+                  <dt>{k}</dt>
+                  <dd className="num">{v}</dd>
+                </div>
+              ))}
+            </dl>
           )}
         </div>
-      )}
+      </div>
+
+      <div className="monster-side">
+        {s?.res && <Sensitivities res={s.res} />}
+        <div className="monster-places">
+          <div className="monster-places-head">
+            {hasPlaces && <span className="monster-places-h">{t('monster.locations')}</span>}
+            <MonsterMapLink monster={entry.key} />
+          </div>
+          {hasPlaces && (
+            <div className="monster-places-box">
+              {e.loc && e.loc.length > 0 && <p>{e.loc.join(', ')}</p>}
+              {e.raid && e.raid.length > 0 && (
+                <p>
+                  <span className="monster-places-h">{t('monster.raids')}</span> {e.raid.join(', ')}
+                </p>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
