@@ -100,7 +100,8 @@ export function tallyAuctions(
   const echoCount = new Array<number>(bestiary.length).fill(0)
   /** Earliest listing day of an auction with an Echo Warden killed: where the data starts to show. */
   let echoFirstKill: { day: string; auction: number } | null = null
-  const countSample: number[][] = []
+  /** Per auction that kept every detail section, its counts in `SAMPLE_PARTS` order (see `scores.ts`). */
+  const scoreRows: number[][] = []
   const worlds = new Set<string>()
   let minEnd: string | null = null
   let maxEnd: string | null = null
@@ -282,7 +283,7 @@ export function tallyAuctions(
         outfit.forEach((o, i) => {
           if (outfitComplete(outfitAddons.get(i) ?? null, o.addonRule, o.default)) p.outfits++
         })
-        countSample.push(SAMPLE_PARTS.map((k) => p[k]))
+        scoreRows.push(SAMPLE_PARTS.map((k) => p[k]))
       }
     }
     for (const [metric, list, set] of lists) {
@@ -348,7 +349,7 @@ export function tallyAuctions(
     populationByDay,
     counts,
     pointCounts,
-    countSample,
+    scoreRows,
     title: { population: titlePopulation, byDay: titlePopulationByDay },
     animus: { population: animusPopulation, byDay: animusPopulationByDay, count: animusCount },
     echo: { population: echoPopulation, byDay: echoPopulationByDay, count: echoCount, firstKill: echoFirstKill as { day: string; auction: number } | null },

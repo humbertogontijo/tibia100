@@ -17,8 +17,10 @@ re-mapped every auction on every run (~2 min), and the site shipped them as ~8,7
   `auctions/<day>.parquet` holds only what the scrape returned; `derived/<day>.parquet` the catalog
   mapping of the same rows. A derived file records its mapping version and the hash of its auctions
   file and is re-derived when either changes, so a mapping change never rewrites scraped data.
-- **Serving.** The site build writes `auctions.parquet`, `names.parquet` and `holders.parquet`
-  (shapes in `packages/shared/src/siteData.ts`) and the browser reads them by HTTP Range
+- **Serving.** The site build writes `auctions.parquet`, `names.parquet`, `holders.parquet` and
+  `scores.parquet` (one row of percentile thresholds per combination of counted categories, so a
+  score is ranked against every eligible auction rather than a sample shipped in `catalog.json`;
+  shapes in `packages/shared/src/siteData.ts`) and the browser reads them by HTTP Range
   (`packages/shared/src/parquetTable.ts`), never whole. They are written with hyparquet-writer, not
   DuckDB, which writes no page index and no row group under 2,048 rows.
 - **Layout for lookups.** Sorted by the lookup key; row groups of 2,048 rows whose key column keeps

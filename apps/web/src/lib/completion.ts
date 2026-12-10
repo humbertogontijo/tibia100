@@ -13,7 +13,6 @@ import {
   AXES,
   AXIS_PARTS,
   COMPLETION_PARTS,
-  SAMPLE_PARTS,
   bossMaxPoints,
   bossPointsAt,
   completionPercent,
@@ -27,10 +26,11 @@ import {
   type PartKey,
   type ScorePart,
 } from '@tibia100/shared/completion'
+import { maxParts as sharedMaxParts } from '@tibia100/shared/scoreMax'
 import { STEP_MAX, type Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
 import { fmt, labels } from '../i18n'
-import { countBeyondOneSide, outfitExclusions, pointsBeyondOneSide, resetOnlyCount, resetOnlyPoints, sideOutfits } from './questChoices'
+import { countBeyondOneSide, outfitExclusions, pointsBeyondOneSide, resetOnlyPoints, sideOutfits } from './questChoices'
 import { bestiaryDone, bossStep, hasEcho, outfitDone } from './progress'
 import { ownedTitles } from './titles'
 
@@ -98,7 +98,6 @@ export const AXIS_LABEL: Record<Axis, string> = labels({
   collection: 'axis.collection',
 })
 
-const maxCache = new Map<string, WeakMap<Catalog, CompletionParts>>()
 const echoCache = new WeakMap<Catalog, number>()
 
 /** Every Echo Warden bonus there is. */
@@ -111,32 +110,9 @@ export function maxEchoPoints(catalog: Catalog): number {
   return n
 }
 
-/**
- * Everything there is in each category, counted as the score counts it. Quests where the player
- * picks a side (see `questChoices`) count one side unless `resets`: the others need a paid quest
- * reset. `free`: only what a free account can get; titles have no such flag, so none counts.
- */
+/** Everything there is in each category, counted as the score counts it (see `scoreMax.ts`). */
 export function maxParts(catalog: Catalog, resets = false, free = false): CompletionParts {
-  const id = `${resets}:${free}`
-  let byCatalog = maxCache.get(id)
-  if (!byCatalog) maxCache.set(id, (byCatalog = new WeakMap()))
-  let max = byCatalog.get(catalog)
-  if (max) return max
-  const n = <T extends { free?: true }>(list: T[], ok: (e: T) => boolean = () => true) =>
-    list.filter((e) => ok(e) && (!free || e.free)).length
-  max = {
-    achievements: n(catalog.achievement) - (resets ? 0 : resetOnlyCount(catalog, free)),
-    charm: n(catalog.bestiary),
-    boss: n(catalog.bosstiary),
-    animus: n(catalog.bestiary),
-    echo: n(catalog.bestiary, hasEcho),
-    outfits: n(catalog.outfit),
-    mounts: n(catalog.mount),
-    quests: n(catalog.quest),
-    titles: free ? 0 : catalog.title.length,
-  }
-  byCatalog.set(catalog, max)
-  return max
+  return sharedMaxParts(catalog, resets, free)
 }
 
 /** A category's points (charm, boss or achievement points), shown next to its count. */
@@ -201,9 +177,6 @@ export type Completion = {
   entryPointsMax: number
   /** Every charm point earned, Echo Wardens included (titles go by this). */
   charmPoints: number
-  /** Share of bazaar characters (0..100) with a lower score over the same categories, Echo Wardens
-   * left out on both sides (auctions don't show them). Null without data. */
-  percentile: number | null
 }
 
 /** A tibia.com profile this recent is trusted over the summed list (it refreshes every 6 h). */
@@ -357,7 +330,6 @@ export function completionOf(
     entryPoints,
     entryPointsMax: maxPoints.charm,
     charmPoints: entryPoints + echoPoints,
-    percentile: scorePercentile(catalog, have, counted, resets),
   }
 }
 
@@ -374,26 +346,6 @@ export function pointMaxima(catalog: Catalog): { charm: number; echo: number; bo
   for (const a of catalog.achievement) p.achievements += a.points ?? 0
   pointCache.set(catalog, p)
   return p
-}
-
-/**
- * Where the character's score falls among bazaar characters' over `parts`. Echo Wardens are left
- * out on both sides (auctions don't show them).
- */
-function scorePercentile(catalog: Catalog, have: CompletionParts, parts: PartKey[], resets: boolean): number | null {
-  const sample = catalog.countSample
-  const ks = parts.filter((k) => k !== 'echo')
-  if (!sample?.length || !ks.length) return null
-  const max = maxParts(catalog, resets)
-  const score = completionRatio(have, max, ks)
-  if (score <= 0) return null
-  let below = 0
-  for (const row of sample) {
-    const p = { ...have, echo: 0 }
-    SAMPLE_PARTS.forEach((k, i) => (p[k] = row[i] ?? 0))
-    if (completionRatio(p, max, ks) < score) below++
-  }
-  return Math.round((100 * below) / sample.length)
 }
 
 /** How complete one category is (0..1). */

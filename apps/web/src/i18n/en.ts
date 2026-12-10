@@ -947,7 +947,7 @@ export const en = {
   'home.howComplete': 'How complete is your character?',
   'home.avgChar': 'The average character on the Char Bazaar',
   'home.avg': 'Char Bazaar average',
-  'home.avgSub': 'Tibia completed by the average character sold on the Char Bazaar (a sample of {n}). Where does yours land?',
+  'home.avgSub': 'Tibia completed by the average character sold on the Char Bazaar (all {n} with full details). Where does yours land?',
   'home.intro': 'See how complete your character is, and get a plan for the points still out there.',
   'home.charName': 'Character name',
   'home.yourName': "Your character's name",

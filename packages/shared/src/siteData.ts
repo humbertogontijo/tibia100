@@ -23,6 +23,7 @@
  * rows whose footer statistics say which group holds a key, small pages with an offset index so
  * one row costs one page per column read.
  */
+import type { PartKey } from './completion'
 import type { EventWindow } from './events'
 
 // ---- categories --------------------------------------------------------------------------------
@@ -272,14 +273,11 @@ export type SiteCatalog = {
   /** Achievement points (sum over earned achievements) at percentiles 0..100. */
   pointsDistribution: number[]
   /**
-   * What each category counts (`SAMPLE_PARTS` order, see `completion.ts`) for auctions that kept
-   * every detail section: finished entries, as the score counts them. The site scores these over
-   * the categories a visitor counts to place a character among them. At most `COUNT_SAMPLE_MAX`
-   * rows, spread evenly over the eligible auctions.
+   * The average bazaar character over every auction that kept every detail section: per category
+   * (`SAMPLE_PARTS`, see `completion.ts`), the mean of each one's capped share of `maxParts`
+   * (no quest resets, see `scoreMax.ts`). `n`: how many auctions.
    */
-  countSample: number[][]
-  /** Eligible auctions `countSample` was drawn from. */
-  countSampleOf: number
+  scoreAverage: { n: number; shares: Partial<Record<PartKey, number>> }
   title: TitleEntry[]
   titlePopulation: number
   /** Auctions that recorded bestiary details, the base of each bestiary entry's `animus` count. */
@@ -300,9 +298,9 @@ export type SiteCatalog = {
   raid: RaidEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
-// ---- auctions.parquet, names.parquet, holders.parquet ---------------------------------------------
+// ---- auctions.parquet, names.parquet, holders.parquet, scores.parquet ---------------------------
 
-export const BAZAAR_FILES = ['auctions', 'names', 'holders'] as const
+export const BAZAAR_FILES = ['auctions', 'names', 'holders', 'scores'] as const
 export type BazaarFile = (typeof BAZAAR_FILES)[number]
 
 /**
@@ -332,6 +330,12 @@ export const AUCTIONS_COLUMNS = ['auction_id', 'name', 'level', 'vocation', 'wor
 export const NAMES_COLUMNS = ['name', 'row'] as const
 /** `holders.parquet`, sorted by `key` (`holderKey`): `holders` is a `HolderFile` as JSON. */
 export const HOLDERS_COLUMNS = ['key', 'holders'] as const
+/**
+ * `scores.parquet`, sorted by `key` (`scoreTableKey`, one per combination of counted categories and
+ * quest resets): `thresholds` is the JSON array `percentileThresholds` gives over every eligible
+ * auction's score, for `percentileAt` (see `scoreTable.ts`).
+ */
+export const SCORES_COLUMNS = ['key', 'thresholds'] as const
 
 export function holderKey(metric: Metric, key: string): string {
   return `${metric}/${key}`

@@ -33,26 +33,20 @@ const PART_BLURB: Record<PartKey, string> = labels({
 /**
  * The average Char Bazaar character, category by category: what the landing page draws in place
  * of a character. Always all categories: a player's own choice of what counts is for their
- * characters (and so are quest resets). Null when the data file has no score sample.
+ * characters (and so are quest resets). Null when the data file has no average.
  */
 function useBazaarAverage(catalog: Catalog | null) {
   return useMemo(() => {
-    const sample = catalog?.countSample
-    if (!catalog || !sample?.length) return null
-    const max = maxParts(catalog)
-    // The sample has no Echo Warden column yet (see `SAMPLE_PARTS`): the average leaves it out.
-    const sum = Object.fromEntries(SAMPLE_PARTS.map((k) => [k, 0])) as Record<PartKey, number>
-    for (const row of sample)
-      SAMPLE_PARTS.forEach((k, i) => {
-        if (max[k] > 0) sum[k] += Math.min(1, (row[i] ?? 0) / max[k])
-      })
+    const avg = catalog?.scoreAverage
+    if (!catalog || !avg?.n) return null
+    // The average has no Echo Warden column (auctions don't show them, see `SAMPLE_PARTS`).
     const shares = Object.fromEntries(
-      PARTS.map((k) => [k, SAMPLE_PARTS.includes(k) ? sum[k] / sample.length : null]),
+      PARTS.map((k) => [k, SAMPLE_PARTS.includes(k) ? (avg.shares[k] ?? 0) : null]),
     ) as RadarShares
     // Each category to a whole percent, then the average of those.
     const pcts = SAMPLE_PARTS.map((k) => Math.round((shares[k] ?? 0) * 100))
     const ratio = Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) / 100
-    return { share: shares, shares, ratio, size: sample.length, max }
+    return { share: shares, shares, ratio, size: avg.n, max: maxParts(catalog) }
   }, [catalog])
 }
 

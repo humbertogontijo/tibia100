@@ -1,13 +1,5 @@
 /** Compact encodings for the bundle's files. */
 
-/** Most rows in the score sample (`countSample`). */
-export const COUNT_SAMPLE_MAX = 10_000
-
-/** At most `max` rows, evenly spaced (deterministic, so an unchanged input builds the same file). */
-export function evenSample<T>(rows: T[], max: number): T[] {
-  if (rows.length <= max) return rows
-  return Array.from({ length: max }, (_, i) => rows[Math.floor((i * rows.length) / max)]!)
-}
 /** Holder files list at most this many auctions inline; more are table indices. */
 export const INLINE_MAX = 200
 

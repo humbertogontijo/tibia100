@@ -56,6 +56,9 @@ Echo Wardens out, which auctions don't show.
      first, which powers the read-only `/snapshot/auction#<id>` page
    - `names.parquet`: character name → its latest snapshot, which powers "find my character"
    - `holders.parquet`: which auctions had each entry
+   - `scores.parquet`: percentile thresholds per combination of counted categories, over every
+     eligible auction, for "ahead of N% of characters" (the home page's average character is in
+     `catalog.json`, also over all of them)
 
    The site never downloads these whole: it reads a few byte ranges per lookup (HTTP Range;
    [`packages/shared/src/parquetTable.ts`](packages/shared/src/parquetTable.ts)). Each is sorted by

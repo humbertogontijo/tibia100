@@ -24,7 +24,8 @@ import { assignGameIds, charmCatalog, questCatalog } from '../gameIds.ts'
 import { REPO_ROOT } from '@tibia100/tibia-bazaar/paths'
 import { ECHO_WARDEN_RELEASE } from '../releases.ts'
 import { indexCatalog, questLines, sortByName, trackedLists, versions, wikiEntries, type Tracked } from './catalog.ts'
-import { COUNT_SAMPLE_MAX, evenSample, quantiles } from './encode.ts'
+import { quantiles } from './encode.ts'
+import { scoreAverage, scoreTable } from './scores.ts'
 import { siteEvents } from './events.ts'
 import { siteMiniWorldChanges } from './miniWorldChanges.ts'
 import { siteRaids } from './raids.ts'
@@ -99,8 +100,7 @@ export async function buildSiteData(options: { outDir?: string } = {}) {
     population: tally.population,
     distribution: Object.fromEntries(METRICS.map((m) => [m, quantiles(tally.counts[m])])) as Record<Metric, number[]>,
     pointsDistribution: quantiles(tally.pointCounts),
-    countSample: evenSample(tally.countSample, COUNT_SAMPLE_MAX),
-    countSampleOf: tally.countSample.length,
+    scoreAverage: scoreAverage({ achievement, bestiary, bosstiary, outfit, mount, quest, title }, tally.scoreRows),
     title,
     titlePopulation: tally.title.population,
     animusPopulation: tally.animus.population,
@@ -131,6 +131,7 @@ export async function buildSiteData(options: { outDir?: string } = {}) {
     latestByName: tally.latestByName,
     byAuctionId: tally.byAuctionId,
     holders: tally.holders,
+    scores: scoreTable({ achievement, bestiary, bosstiary, outfit, mount, quest, title }, tally.scoreRows),
   })
 
   return {

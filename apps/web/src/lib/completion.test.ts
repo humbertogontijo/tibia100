@@ -3,7 +3,10 @@ import type { Catalog } from '../data/catalog'
 import { testCatalog } from '../data/catalog.fixtures'
 import type { Character } from '../data/characters'
 import { charmBudget } from './charms'
-import { completionOf, maxParts } from './completion'
+import { completionRatio } from '@tibia100/shared/completion'
+import { percentileThresholds, sampleParts, scoreTableKeys } from '@tibia100/shared/scoreTable'
+import { scorePercentile } from '../data/scores'
+import { completionOf, maxParts, type Completion } from './completion'
 import { bestiaryPlan, bossPlan, huntingAreas, titlePlan, outfitPlan } from './planner'
 import { ownedTitles, provenTitles, titleName } from './titles'
 
@@ -44,15 +47,24 @@ function catalog(): Catalog {
       { key: 'gut', name: 'Gut', type: 'Minor', costs: [100, 150, 225] },
     ],
     population: { achievement: 100, bestiary: 100, bosstiary: 100, quest: 100, outfit: 100, mount: 100 },
-    // Counts per category, in SAMPLE_PARTS order (achievements, charm, boss, animus, outfits, mounts, quests, titles).
-    countSample: [
-      [0, 0, 0, 0, 0, 0, 0, 0],
-      [0, 1, 1, 0, 0, 0, 0, 0],
-      [0, 2, 2, 0, 0, 0, 0, 0],
-      [0, 3, 0, 0, 0, 0, 0, 0],
-    ],
   }
   return testCatalog(raw)
+}
+
+// Bazaar characters' counts per category, in SAMPLE_PARTS order (achievements, charm, boss, animus,
+// outfits, mounts, quests, titles), and the percentile table the site data build makes of them.
+const sample = [
+  [0, 0, 0, 0, 0, 0, 0, 0],
+  [0, 1, 1, 0, 0, 0, 0, 0],
+  [0, 2, 2, 0, 0, 0, 0, 0],
+  [0, 3, 0, 0, 0, 0, 0, 0],
+]
+function percentile(cat: Catalog, c: Completion): Promise<number | null> {
+  return scorePercentile(cat, c, async (_, key) => {
+    const k = scoreTableKeys().find((x) => x.key === key)!
+    const max = maxParts(cat, k.resets)
+    return percentileThresholds(sample.map((r) => completionRatio(sampleParts(r), max, k.parts)).sort((a, b) => a - b))
+  })
 }
 
 function character(patch: Partial<Character> = {}): Character {
@@ -93,7 +105,7 @@ describe('completion', () => {
     })
   })
 
-  test('only completed bestiary entries and mastered bosses count; points sit beside them', () => {
+  test('only completed bestiary entries and mastered bosses count; points sit beside them', async () => {
     const c = character({
       bestiary: ['rat', 'wolf'],
       bosstiary: ['zug', 'ferumbras'],
@@ -116,7 +128,7 @@ describe('completion', () => {
     expect(r.ratio).toBe(0.15)
     expect(r.exact).toBeCloseTo((1 / 2 + 1 / 3 + 1 / 3 + 1 / 5) / 9, 9)
     // Echo Wardens left out on both sides: 12.9% beats the empty sample, 10.4% and 12.5%.
-    expect(r.percentile).toBe(75)
+    expect(await percentile(cat, r)).toBe(75)
   })
 
   test('collection parts: quests, complete outfits, mounts, animus', () => {
@@ -127,14 +139,14 @@ describe('completion', () => {
     expect(r.counts).toMatchObject({ outfits: 3, outfitsComplete: 1, animus: 2 })
   })
 
-  test('left-out categories drop out of the average and the percentile', () => {
+  test('left-out categories drop out of the average and the percentile', async () => {
     const c = character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } }, bosstiary: ['zug'] })
     const withBoss = completionOf(cat, { ...c, steps: { bestiary: { rat: 4 }, bosstiary: { zug: 3 } } }, ['charm', 'boss'])
     expect(withBoss.parts).toEqual(['charm', 'boss'])
     // 33% and 50%: 41.5, rounded to 42.
     expect(withBoss.ratio).toBe(0.42)
     // Only the bestiary: 1 creature beats the one sample with none.
-    expect(completionOf(cat, c, ['charm']).percentile).toBe(25)
+    expect(await percentile(cat, completionOf(cat, c, ['charm']))).toBe(25)
     // An empty selection counts everything.
     expect(completionOf(cat, c, []).parts.length).toBe(9)
   })
@@ -147,7 +159,7 @@ describe('completion', () => {
     expect(completionOf(cat, c, ['quests', 'achievements', 'titles']).ratio).toBe(0.4)
   })
 
-  test('Echo Wardens are their own category', () => {
+  test('Echo Wardens are their own category', async () => {
     const c = character({ bestiary: ['rat'], steps: { bestiary: { rat: 4 } }, echo: ['wolf'] })
     const all = completionOf(cat, c)
     expect([all.have.charm, all.max.charm, all.have.echo, all.max.echo]).toEqual([1, 3, 1, 3])
@@ -157,7 +169,7 @@ describe('completion', () => {
     // The sample has no Echo Warden column, so counting only them leaves nothing to compare.
     const echoOnly = completionOf(cat, c, ['echo'])
     expect(echoOnly.parts).toEqual(['echo'])
-    expect(echoOnly.percentile).toBeNull()
+    expect(await percentile(cat, echoOnly)).toBeNull()
   })
 
   test('outfit plan lists what each outfit still needs', () => {

@@ -15,6 +15,7 @@ import {
   type SiteCatalog,
   type TitleEntry,
 } from '@tibia100/shared/siteData'
+import { entryWikiName, nameIndex, normalizeLookup } from '@tibia100/shared/scoreMax'
 import { labels, t } from '../i18n'
 import { assetUrl } from '../lib/paths'
 
@@ -84,33 +85,9 @@ export type Catalog = SiteCatalog & {
   byName: { [M in Metric]: Map<string, string> }
 }
 
-/** Compact form for name matching. Keeps parenthetical letters so "Butterfly (Blue)" ≠ "Butterfly". */
-export function normalizeLookup(s: string): string {
-  return s.toLowerCase().replace(/[^a-z0-9]/g, '')
-}
-
-/** Wiki title when the catalog `name` is the in-game label without "(…)". */
-export function entryWikiName(entry: { name: string; wiki?: string }): string {
-  return entry.wiki ?? entry.name
-}
+export { entryWikiName, normalizeLookup }
 
 const byKey = <T extends { key: string }>(list: T[]) => new Map(list.map((e) => [e.key, e]))
-
-/** Name → key for one list: each entry's wiki title, and its bare name when no other entry shares it. */
-function nameIndex(entries: AnyEntry[]): Map<string, string> {
-  const out = new Map<string, string>()
-  const bareCount = new Map<string, number>()
-  for (const e of entries) {
-    out.set(normalizeLookup(entryWikiName(e)), e.key)
-    const bare = normalizeLookup(e.name)
-    bareCount.set(bare, (bareCount.get(bare) ?? 0) + 1)
-  }
-  for (const e of entries) {
-    const bare = normalizeLookup(e.name)
-    if (bareCount.get(bare) === 1) out.set(bare, e.key)
-  }
-  return out
-}
 
 /** `catalog.json` → the app's `Catalog`: the same data with its lookup indexes. */
 export function indexCatalog(raw: SiteCatalog): Catalog {

@@ -8,90 +8,17 @@
  *
  * @see TibiaWiki's quest reset page
  */
-import { normalizeLookup, type Catalog } from '../data/catalog'
+import { QUEST_CHOICE_SPECS, questChoices, resetOnlyCount, type QuestChoice } from '@tibia100/shared/scoreMax'
+import type { Catalog } from '../data/catalog'
 import { outfitDone } from './progress'
 
-type ChoiceSpec = {
-  /** Stable id: what a character's `resetPicks` is keyed by. */
-  id: string
-  quest: string
-  /** Resets needed to have every side. */
-  resets: number
-  /** Each side: the achievement names it gives. */
-  sides: string[][]
-}
-
-export const QUEST_CHOICE_SPECS: ChoiceSpec[] = [
-  { id: 'jack', quest: 'Jack to the Future Quest', resets: 1, sides: [['Truth Be Told'], ["You Don't Know Jack"]] },
-  { id: 'djinn', quest: 'The Djinn War Quest', resets: 1, sides: [['Efreet Ally'], ['Marid Ally']] },
-  { id: 'secret_service', quest: 'Secret Service Quest', resets: 2, sides: [['Top AVIN Agent'], ['Top CGB Agent'], ['Top TBI Agent']] },
-  {
-    id: 'dreamers_challenge',
-    quest: "Dreamer's Challenge Quest",
-    resets: 1,
-    sides: [
-      ['Nightmare Knight', 'Nightmare Walker', 'Lord Protector'],
-      ['Bone Brother', 'Skull and Bones', 'Dread Lord'],
-    ],
-  },
-  // In Service of Yalahar has two separate choices: who you followed, and which addon you took.
-  {
-    id: 'yalahar_follower',
-    quest: 'In Service of Yalahar Quest',
-    resets: 2,
-    sides: [['Follower of Azerus'], ['Follower of Palimuth'], ['Turncoat']],
-  },
-  { id: 'yalahar_addon', quest: 'In Service of Yalahar Quest', resets: 1, sides: [['Yalahari of Power'], ['Yalahari of Wisdom']] },
-]
-
-export type QuestChoice = {
-  id: string
-  quest: string
-  resets: number
-  /** Achievement keys per side (names the catalog doesn't know are left out). */
-  sides: string[][]
-  /** Achievement points per side. */
-  points: number[]
-}
-
-const cache = new WeakMap<Catalog, QuestChoice[]>()
-
-/** The choices, in the catalog's achievement keys. */
-export function questChoices(catalog: Catalog): QuestChoice[] {
-  let out = cache.get(catalog)
-  if (out) return out
-  out = []
-  for (const spec of QUEST_CHOICE_SPECS) {
-    const sides = spec.sides.map((names) =>
-      names.map((n) => catalog.byName.achievement?.get(normalizeLookup(n))).filter((k): k is string => k != null),
-    )
-    if (sides.filter((s) => s.length).length < 2) continue
-    const points = sides.map((s) => s.reduce((n, k) => n + (catalog.index.achievement.get(k)?.points ?? 0), 0))
-    out.push({ id: spec.id, quest: spec.quest, resets: spec.resets, sides, points })
-  }
-  cache.set(catalog, out)
-  return out
-}
+export { QUEST_CHOICE_SPECS, questChoices, resetOnlyCount, type QuestChoice }
 
 /** Points no character can have without a reset: every side but the best one, summed over choices. */
 export function resetOnlyPoints(catalog: Catalog): number {
   let n = 0
   for (const ch of questChoices(catalog)) n += ch.points.reduce((a, b) => a + b, 0) - Math.max(...ch.points)
   return n
-}
-
-/**
- * Achievements no character can have without a reset: every side but the largest one, summed over
- * choices. `free`: only those a free account can get.
- */
-export function resetOnlyCount(catalog: Catalog, free = false): number {
-  const n = (keys: string[]) => (free ? keys.filter((k) => catalog.index.achievement.get(k)?.free).length : keys.length)
-  let out = 0
-  for (const ch of questChoices(catalog)) {
-    const sizes = ch.sides.map(n)
-    out += sizes.reduce((a, b) => a + b, 0) - Math.max(...sizes)
-  }
-  return out
 }
 
 /** Achievements a character holds beyond one side of each choice (they took sides after a reset). */

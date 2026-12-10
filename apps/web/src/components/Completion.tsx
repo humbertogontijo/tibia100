@@ -19,6 +19,7 @@ import {
   type ScorePart,
 } from '../lib/completion'
 import { completionRatio } from '@tibia100/shared/completion'
+import { useScorePercentile } from '../data/scores'
 import type { PartSource, SourceStatus } from '../lib/partSources'
 import { IconAlert, IconCheck, IconChevronDown, IconInfo, IconSliders } from './icons'
 import { fmt, labels, t, tr, useLang } from '../i18n'
@@ -303,6 +304,7 @@ export function CompletionCard({
   const live = parts.filter((k) => completion.max[k] > 0).length
   const needs = sources ? parts.filter((k) => sources[k].status === 'todo').length : 0
   const [choosing, setChoosing] = useState(false)
+  const percentile = useScorePercentile(completion)
   useLang()
   const toggle = choosing ? onToggle : undefined
   if (compact)
@@ -392,10 +394,10 @@ export function CompletionCard({
           </div>
           <div className="completion-sub">
             {t('card.averageOf', { n: live })}
-            {completion.percentile != null && (
+            {percentile != null && (
               <>
                 {' · '}
-                {tr('card.aheadOf', { pct: <b>{fmt(completion.percentile)}%</b> })}
+                {tr('card.aheadOf', { pct: <b>{fmt(percentile)}%</b> })}
               </>
             )}
           </div>

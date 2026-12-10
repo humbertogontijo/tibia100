@@ -946,7 +946,7 @@ export const es: Messages = {
   'home.howComplete': '¿Cuánto has completado con tu personaje?',
   'home.avgChar': 'El personaje promedio del Char Bazaar',
   'home.avg': 'Promedio del Char Bazaar',
-  'home.avgSub': 'Tibia completado por el personaje promedio vendido en el Char Bazaar (una muestra de {n}). ¿Dónde queda el tuyo?',
+  'home.avgSub': 'Tibia completado por el personaje promedio vendido en el Char Bazaar (los {n} con todos los detalles). ¿Dónde queda el tuyo?',
   'home.intro': 'Mira cuánto has completado con tu personaje y obtén un plan para los puntos que aún te faltan.',
   'home.charName': 'Nombre del personaje',
   'home.yourName': 'El nombre de tu personaje',

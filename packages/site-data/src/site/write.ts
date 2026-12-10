@@ -1,5 +1,5 @@
 /**
- * Write the bazaar half of the bundle: the auctions, names and holders Parquet files, and the
+ * Write the bazaar half of the bundle: the auctions, names, holders and scores Parquet files, and the
  * catalog. The map's files are `world.ts`.
  */
 import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
@@ -48,6 +48,7 @@ export function writeBundle(
     latestByName: Map<string, BazaarSnapshot>
     byAuctionId: Map<number, BazaarSnapshot>
     holders: Holders
+    scores: { key: number; thresholds: number[] }[]
   },
 ): Record<BazaarFile, ParquetFileInfo> {
   const { version } = b.catalog
@@ -92,6 +93,12 @@ export function writeBundle(
     files.holders = writeSiteParquet(join(stage, bazaarFileName('holders')), version, HOLDERS_ROW_GROUP, [
       { name: 'key', data: holders.map(([k]) => k), type: 'STRING', key: true },
       { name: 'holders', data: holders.map(([, h]) => h), type: 'STRING' },
+    ])
+
+    // Percentile thresholds, one row per combination of counted categories (see `scoreTable.ts`).
+    files.scores = writeSiteParquet(join(stage, bazaarFileName('scores')), version, PARQUET_ROW_GROUP, [
+      { name: 'key', data: b.scores.map((r) => r.key), type: 'INT32', key: true },
+      { name: 'thresholds', data: b.scores.map((r) => JSON.stringify(r.thresholds)), type: 'STRING' },
     ])
 
     writeFileSync(join(stage, 'catalog.json'), JSON.stringify({ ...b.catalog, files } satisfies SiteCatalog))
