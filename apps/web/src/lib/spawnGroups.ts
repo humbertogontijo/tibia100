@@ -55,11 +55,11 @@ export function spawnGroups(
   type Sq = { x: number; y: number; sub: number; n: number; by: Map<string, number> }
   const squares = new Map<string, Sq>()
   for (const [key, list] of Object.entries(spawns.spawns))
-    for (const [x, y, sz, n] of list) {
+    for (const [x, y, sz, n, sub] of list) {
       if (sz !== z) continue
       const k = `${x},${y}`
       let sq = squares.get(k)
-      if (!sq) squares.set(k, (sq = { x, y, sub: subAt(x + cell / 2, y + cell / 2), n: 0, by: new Map() }))
+      if (!sq) squares.set(k, (sq = { x, y, sub: sub ?? subAt(x + cell / 2, y + cell / 2), n: 0, by: new Map() }))
       sq.n += n
       sq.by.set(key, (sq.by.get(key) ?? 0) + n)
     }

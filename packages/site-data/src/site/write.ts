@@ -57,10 +57,16 @@ function creatureStatsFile(): CreaturesFile {
  */
 function spawnsFile(): SpawnsFile {
   const known = new Set([...bestiaryWiki, ...bosstiaryWiki].map((c) => creatureKey(c.name)))
+  const sqSubs = ((grownSubareas as unknown as SubareasFile).squares ?? {}) as Record<string, number>
   const spawns: SpawnsFile['spawns'] = {}
   for (const [name, squares] of Object.entries(crystalSpawns.spawns)) {
     const key = creatureKey(name)
-    if (known.has(key)) spawns[key] = [...(spawns[key] ?? []), ...(squares as SpawnSquare[])]
+    if (!known.has(key)) continue
+    const tagged = (squares as SpawnSquare[]).map(([x, y, z, n]): SpawnSquare => {
+      const sub = sqSubs[`${x},${y},${z}`]
+      return sub ? [x, y, z, n, sub] : [x, y, z, n]
+    })
+    spawns[key] = [...(spawns[key] ?? []), ...tagged]
   }
   return { source: crystalSpawns.source, cell: crystalSpawns.cell, spawns }
 }

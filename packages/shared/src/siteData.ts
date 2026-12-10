@@ -392,8 +392,9 @@ export type CreatureStats = {
  * `catalog.json`, which every page loads. */
 export type CreaturesFile = Record<string, CreatureStats>
 
-/** `[x, y, z, count]`: `count` spawns in the `cell`-wide square whose top-left tile is x, y. */
-export type SpawnSquare = [number, number, number, number]
+/** `[x, y, z, count, sub?]`: `count` spawns in the `cell`-wide square whose top-left tile is x, y;
+ * `sub` is its grown per-floor subarea id when known (0 / omitted: none). */
+export type SpawnSquare = [number, number, number, number, number?]
 /** `spawns.json`: where each creature spawns (world map spawns counted per `cell`-sized
  * square), by catalog key. */
 export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]> }

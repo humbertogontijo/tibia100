@@ -39,6 +39,11 @@ describe('spawnGroups', () => {
     expect(groups.map((g) => g.sub)).toEqual([1, 2])
   })
 
+  test('uses per-square subarea when present instead of surface lookup', () => {
+    const groups = spawnGroups(file({ stag: [[0, 0, 5, 1, 521], [16, 0, 5, 1, 522]] }), 5, () => 522)
+    expect(groups.map((g) => g.sub)).toEqual([521, 522])
+  })
+
   test('splits a long run at the span', () => {
     const run = Array.from({ length: 10 }, (_, i) => [i * 16, 0, 7, 1] as [number, number, number, number])
     const groups = spawnGroups(file({ rat: run }), 7, () => 0, { span: 96, reach: 1 })

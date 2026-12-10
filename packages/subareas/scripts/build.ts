@@ -119,7 +119,9 @@ for (let i = 0; i < label.length; i++) {
 }
 
 // Spawns, from the same Crystal Server commit as game-ids' spawns.json.
+const cell = spawnsFile.cell as number
 const spawns = new Map<number, Map<string, number>>()
+const sqCounts = new Map<string, Map<number, number>>()
 const total = placements.length
 let placed = 0
 for (const p of placements) {
@@ -130,6 +132,20 @@ for (const p of placements) {
   const names = spawns.get(sub) ?? new Map<string, number>()
   names.set(p.name, (names.get(p.name) ?? 0) + 1)
   spawns.set(sub, names)
+  const sk = `${p.x - (p.x % cell)},${p.y - (p.y % cell)},${p.z}`
+  const bySub = sqCounts.get(sk) ?? new Map<number, number>()
+  bySub.set(sub, (bySub.get(sub) ?? 0) + 1)
+  sqCounts.set(sk, bySub)
+}
+
+const squares: Record<string, number> = {}
+for (const [sk, bySub] of sqCounts) {
+  let best = 0
+  let bestN = -1
+  for (const [sub, n] of bySub) {
+    if (n > bestN || (n === bestN && sub < best)) [best, bestN] = [sub, n]
+  }
+  if (best) squares[sk] = best
 }
 
 const out: SubareasFile = {
@@ -149,6 +165,7 @@ const out: SubareasFile = {
         return [s.id, { basis: basis.get(s.id)!, tiles: [...f.values()].reduce((a, b) => a + b, 0), floors: byFloor, creatures }]
       }),
   ),
+  squares,
 }
 writeFileSync(OUT, JSON.stringify(out) + '\n')
 const count = (b: Basis) => Object.values(out.subareas).filter((s) => s.basis === b).length
