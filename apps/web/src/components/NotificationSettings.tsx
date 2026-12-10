@@ -9,9 +9,9 @@ import { useNotifications, type CharacterRaids, type NotificationKind } from '..
 import { RAID_ALARM_MODES, type RaidAlarmMode } from '../lib/raidAlarm'
 import { useT, type MessageKey } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
-import { AlarmStatus, shortTimeFmt } from './CreatureCheckerControls'
+import { shortTimeFmt } from './CreatureCheckerControls'
+import { KindActions, KindStatus } from './KindStatus'
 import { OfferCount } from './OfferCount'
-import { PauseButton } from './PauseButton'
 
 export const LEAD_OPTIONS = [
   [0, 'tools.lead0'],
@@ -20,7 +20,7 @@ export const LEAD_OPTIONS = [
   [120, 'tools.lead120'],
 ] as const
 
-const RAID_MODE_LABEL: Record<RaidAlarmMode, MessageKey> = {
+export const RAID_MODE_LABEL: Record<RaidAlarmMode, MessageKey> = {
   off: 'tools.raidOff',
   missing: 'notif.raidMissing',
   all: 'tools.raidAll',
@@ -90,8 +90,9 @@ export function CreatureNotifications() {
           <h3 className="section-title">{t('notif.creatureTitle')}</h3>
           <span className="tag tag-outline">{t('notif.global')}</span>
         </div>
-        <AlarmStatus />
+        <KindActions kind="creature" count={c.alarmCount} onClear={c.allAlarmsOff} />
       </div>
+      <KindStatus kind="creature" count={c.alarmCount} paused={c.paused} />
       <SoundFields kind="creature" />
       <p className="field-hint m-0">
         {c.paused
@@ -119,21 +120,9 @@ export function RaidNotifications() {
           <h3 className="section-title">{t('notif.raidTitle')}</h3>
           <span className="tag tag-outline">{t('notif.perChar')}</span>
         </div>
-        <div className="row gap-8 items-center">
-          <span className={`alarm-status ${n.raidAlarmOn ? 'alarm-live' : 'muted'}`} role="status">
-            {n.raidAlarmOn ? (
-              <>
-                <span className="live-dot" aria-hidden /> {t('notif.raidOnFor', { n: on })}
-              </>
-            ) : n.raidPaused ? (
-              t('notif.paused')
-            ) : (
-              t('tools.off')
-            )}
-          </span>
-          {n.raidWatching && <PauseButton kind="raid" />}
-        </div>
+        <KindActions kind="raid" count={n.raidWatching ? on : 0} onClear={n.clearRaidAlarms} />
       </div>
+      <KindStatus kind="raid" count={n.raidWatching ? on : 0} paused={n.raidPaused} />
       <SoundFields kind="raid" />
       <ObserverHint id="checker-raids">{t('tools.raidLink')}</ObserverHint>
       {n.raids.length === 0 ? (

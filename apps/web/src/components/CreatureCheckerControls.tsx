@@ -1,6 +1,6 @@
 /**
  * The creature checker's controls, shared by the Tools page and the top bar's alarm menu: the
- * server boot (world, boot time, Bewitched) and the alarm's status. They read and write the
+ * server boot (world, boot time, Bewitched). They read and write the
  * site-wide settings in `data/creatureChecker`; the alarm's sound is a notification setting
  * (`NotificationSettings`).
  */
@@ -8,7 +8,6 @@ import { formatBootTime, lastServerSaveMs, parseBootTime, type ScheduledCheck } 
 import { useCreatureChecker } from '../data/creatureChecker'
 import { locale, useT } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
-import { PauseButton } from './PauseButton'
 
 export const timeFmt = {
   format: (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
@@ -28,36 +27,6 @@ export function countdown(ms: number): string {
 /** The ones with the bell on first (what you're waiting on), then the soonest. */
 export function orderChecks(checks: ScheduledCheck[], alarms: ReadonlySet<string>): ScheduledCheck[] {
   return [...checks].sort((a, b) => Number(alarms.has(b.check.id)) - Number(alarms.has(a.check.id)) || a.nextMs - b.nextMs)
-}
-
-/** How many alarms are on, a button to turn them all off, and whether they are paused. */
-export function AlarmStatus() {
-  const c = useCreatureChecker()
-  const t = useT()
-  return (
-    // Fixed height (a small button's) so nothing shifts when the button comes and goes.
-    <div className="row gap-8 alarm-head-status">
-      <span className={`alarm-status ${c.alarmOn ? 'alarm-live' : 'muted'}`} role="status">
-        {c.alarmOn ? (
-          <>
-            <span className="live-dot" aria-hidden /> {t('tools.onFor', { n: c.alarmCount })}
-          </>
-        ) : c.paused ? (
-          t('notif.paused')
-        ) : (
-          t('tools.off')
-        )}
-      </span>
-      {c.alarmCount > 0 && (
-        <>
-          <button type="button" className="btn btn-sm btn-ghost" onClick={c.allAlarmsOff}>
-            {t('tools.allOff')}
-          </button>
-          <PauseButton kind="creature" />
-        </>
-      )}
-    </div>
-  )
 }
 
 /** The server boot the checks count from: the world, the boot time, and Bewitched. */

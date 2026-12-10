@@ -135,6 +135,8 @@ export type NotificationsState = {
   setSound: (kind: NotificationKind, patch: Partial<AlarmSettings>) => void
   setCreatureLead: (seconds: number) => void
   setRaidAlarm: (characterId: string, mode: RaidAlarmMode) => void
+  /** Turn every character's raid alarm off. */
+  clearRaidAlarms: () => void
   setPaused: (kind: NotificationKind, paused: boolean) => void
   /** Observer is linked: raids can sound. */
   observerLinked: boolean
@@ -227,6 +229,13 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
         }
       })
   }, [characters, catalog, live.all, prefs.raids, watchedWorlds, minute])
+  const clearRaidAlarms = useCallback(() => {
+    change((p) => {
+      const next = { ...p.raids }
+      for (const r of raids) next[r.character.id] = 'off'
+      return { ...p, raids: next }
+    })
+  }, [change, raids])
 
   const raidWatching = live.linked && raids.some((r) => r.mode !== 'off')
   const raidPaused = raidWatching && prefs.paused.raid
@@ -266,6 +275,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
     setSound,
     setCreatureLead,
     setRaidAlarm,
+    clearRaidAlarms,
     setPaused,
     observerLinked: live.linked,
     raids,

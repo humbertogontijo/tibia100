@@ -10,15 +10,16 @@ import { useNotifications } from '../data/notifications'
 import { useT } from '../i18n'
 import { useDismiss } from './ui'
 import { IconBell, IconBellOff } from './icons'
-import { AlarmStatus, countdown, orderChecks, timeFmt } from './CreatureCheckerControls'
-import { PauseButton } from './PauseButton'
+import { countdown, orderChecks, timeFmt } from './CreatureCheckerControls'
+import { KindActions, KindStatus } from './KindStatus'
+import { RAID_MODE_LABEL } from './NotificationSettings'
 
 export function CreatureAlarmMenu() {
   const c = useCreatureChecker()
   const n = useNotifications()
   const t = useT()
   const locked = c.locked || n.raidLocked
-  const raidChars = n.raids.filter((r) => r.mode !== 'off').length
+  const raidsOn = n.raids.filter((r) => r.mode !== 'off')
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const panelId = useId()
@@ -49,51 +50,72 @@ export function CreatureAlarmMenu() {
         {c.alarmCount > 1 && <span className="alarm-count num">{c.alarmCount}</span>}
       </button>
       {open && (
-        <div className="alarm-pop" id={panelId} role="dialog" aria-label={t('alarms.title')}>
-          <div className="alarm-pop-head">
-            <b>{t('alarms.title')}</b>
-            <AlarmStatus />
-          </div>
-          {active.length > 0 ? (
-            <ul className="alarm-list num">
-              {active.map(({ check, nextMs }) => (
-                <li key={check.id} className="alarmed">
-                  <span className="grow min-0">
-                    <span className="alarm-check-name">{check.name}</span>
-                    <span className="muted small alarm-check-next">{t('tools.nextAt', { time: timeFmt.format(nextMs) })}</span>
-                  </span>
-                  <span className="alarm-check-count">{countdown(nextMs - c.now)}</span>
-                  <button
-                    type="button"
-                    className="btn btn-icon btn-sm bell-btn bell-on"
-                    aria-pressed={true}
-                    aria-label={t('tools.alarmFor', { name: check.name })}
-                    title={t('tools.bellOff')}
-                    onClick={() => c.toggleAlarm(check.id)}
-                  >
-                    <IconBell />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <p className="muted small m-0">
-              {t('alarms.empty')}
-            </p>
-          )}
-          {n.raidWatching && (
-            <div className="row gap-8 items-center">
-              <span className="small grow min-0">
-                {n.raidAlarmOn ? (
-                  <>
-                    <span className="live-dot" aria-hidden /> {t('alarms.raidOn', { n: raidChars })}
-                  </>
-                ) : (
-                  t('notif.paused')
-                )}
-              </span>
-              <PauseButton kind="raid" />
+        <div className="alarm-pop" id={panelId} role="dialog" aria-label={t('notif.title')}>
+          <b className="alarm-pop-title">{t('notif.title')}</b>
+          <section className="alarm-pop-section" aria-label={t('notif.creatureTitle')}>
+            <div className="alarm-pop-head">
+              <h4 className="alarm-pop-sub">{t('notif.creatureTitle')}</h4>
+              <KindActions kind="creature" count={c.alarmCount} onClear={c.allAlarmsOff} />
             </div>
+            <KindStatus kind="creature" count={c.alarmCount} paused={c.paused} />
+            {active.length > 0 ? (
+              <ul className="alarm-list num">
+                {active.map(({ check, nextMs }) => (
+                  <li key={check.id} className="alarmed">
+                    <span className="grow min-0">
+                      <span className="alarm-check-name">{check.name}</span>
+                      <span className="muted small alarm-check-next">{t('tools.nextAt', { time: timeFmt.format(nextMs) })}</span>
+                    </span>
+                    <span className="alarm-check-count">{countdown(nextMs - c.now)}</span>
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-sm bell-btn bell-on"
+                      aria-pressed={true}
+                      aria-label={t('tools.alarmFor', { name: check.name })}
+                      title={t('tools.bellOff')}
+                      onClick={() => c.toggleAlarm(check.id)}
+                    >
+                      <IconBell />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="muted small m-0">
+                {t('alarms.empty')}
+              </p>
+            )}
+          </section>
+          {n.raidWatching && (
+            <section className="alarm-pop-section" aria-label={t('notif.raidTitle')}>
+              <div className="alarm-pop-head">
+                <h4 className="alarm-pop-sub">{t('notif.raidTitle')}</h4>
+                <KindActions kind="raid" count={raidsOn.length} onClear={n.clearRaidAlarms} />
+              </div>
+              <KindStatus kind="raid" count={raidsOn.length} paused={n.raidPaused} />
+              <ul className="alarm-list num">
+                {raidsOn.map((r) => (
+                  <li key={r.character.id} className="alarmed">
+                    <span className="grow min-0">
+                      <span className="alarm-check-name">{r.character.name}</span>
+                      <span className="muted small alarm-check-next">
+                        {r.world} · {t(RAID_MODE_LABEL[r.mode])}
+                      </span>
+                    </span>
+                    <button
+                      type="button"
+                      className="btn btn-icon btn-sm bell-btn bell-on"
+                      aria-pressed={true}
+                      aria-label={t('tools.alarmFor', { name: r.character.name })}
+                      title={t('tools.bellOff')}
+                      onClick={() => n.setRaidAlarm(r.character.id, 'off')}
+                    >
+                      <IconBell />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
           {locked && (
             <p className="field-hint m-0">

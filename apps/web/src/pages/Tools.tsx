@@ -15,7 +15,8 @@ import { mapStateFrom, mapStateParams } from '../components/map/mapLinks'
 import { IconBell, IconBellOff } from '../components/icons'
 import { SpawnChances } from '../components/SpawnChances'
 import { CreatureArt } from '../components/LookSprite'
-import { AlarmStatus, countdown, orderChecks, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/CreatureCheckerControls'
+import { countdown, orderChecks, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/CreatureCheckerControls'
+import { KindActions, KindStatus } from '../components/KindStatus'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCreatureChecker } from '../data/creatureChecker'
 import type { Catalog } from '../data/catalog'
@@ -132,8 +133,9 @@ function CreatureChecker() {
         <section className="card card-pad stack gap-12">
           <div className="checker-alarm-head">
             <h2 className="section-title">{t('tools.alarm')}</h2>
-            <AlarmStatus />
+            <KindActions kind="creature" count={c.alarmCount} onClear={c.allAlarmsOff} />
           </div>
+          <KindStatus kind="creature" count={c.alarmCount} paused={c.paused} />
           <p className="field-hint m-0">
             {c.paused ? t('notif.creaturePaused') : !c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}
           </p>
