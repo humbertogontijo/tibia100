@@ -16,6 +16,12 @@ function local(path: string) {
   return { fetchRange, requests }
 }
 
+/** Deterministic text that doesn't compress much. */
+const noise = (seed: number, words: number) =>
+  Array.from({ length: words }, (_, k) => (Math.imul(seed + 1, 2654435761) ^ Math.imul(k + 1, 40503)) >>> 0)
+    .map((n) => n.toString(36))
+    .join('')
+
 describe('site Parquet files', () => {
   const n = 5000
   // Newest first, like auctions.parquet: ids descending.
@@ -28,7 +34,8 @@ describe('site Parquet files', () => {
       const path = join(dir, 'auctions.parquet')
       const info = writeSiteParquet(path, 'v1', 2048, [
         { name: 'auction_id', data: ids, type: 'INT32', key: true },
-        { name: 'snapshot', data: ids.map((id) => JSON.stringify({ i: id, pad: 'x'.repeat(200 + (id % 50)) })), type: 'STRING' },
+        // Bitset-like text that compresses about as poorly as a real snapshot.
+        { name: 'snapshot', data: ids.map((id) => JSON.stringify({ i: id, a: noise(id, 40) })), type: 'STRING' },
       ])
       const { fetchRange, requests } = local(path)
       const table = new ParquetTable(fetchRange, info)

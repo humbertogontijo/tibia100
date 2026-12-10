@@ -10,7 +10,8 @@ import type { ParquetFileInfo } from '@tibia100/shared/siteData'
 
 /** Uncompressed bytes per page: smaller pages read less per row but grow each offset index. */
 const PAGE_SIZE = 8192
-const ZSTD_LEVEL = 19
+/** Level 19 took ~37 s of a ~80 s build for files ~3% smaller; 9 is a fraction of that. */
+const ZSTD_LEVEL = 9
 
 export type SiteColumn = { name: string; data: unknown[]; type: 'INT32' | 'STRING'; key?: boolean }
 

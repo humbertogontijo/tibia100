@@ -19,10 +19,16 @@ function readFlag(argv: string[], name: string): string | undefined {
 
 /**
  * Build the stale stages of the site data (see `lock.ts`). `--force` builds every stage; `--stage
- * world|bazaar` builds only that one (if stale, or always with `--force`).
+ * world|bazaar` builds only that one (if stale, or always with `--force`). `--fingerprint` prints
+ * the stages' input fingerprints as one cache key and builds nothing (the workflows' cache key).
  */
 async function main(argv: string[]): Promise<number> {
   const args = argv.slice(2)
+  if (args.includes('--fingerprint')) {
+    const fps = stageFingerprints()
+    console.log(SITE_DATA_STAGES.map((s) => `${s}-${fps[s].slice(0, 16)}`).join('-'))
+    return 0
+  }
   const outDir = readFlag(args, '--out') ?? DEFAULT_SITE_OUT
   const force = args.includes('--force')
   const only = readFlag(args, '--stage') as SiteDataStage | undefined

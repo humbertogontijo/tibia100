@@ -111,7 +111,23 @@ function walk(path: string, out: string[]): void {
   }
 }
 
-/** Fingerprint of every input file's path, size and mtime. */
+/** Content hashes by path, kept while a file's size and mtime stay the same (one process). */
+const contentHashes = new Map<string, { size: number; mtimeMs: number; hash: string }>()
+
+function contentHash(path: string): string {
+  const s = statSync(path)
+  const known = contentHashes.get(path)
+  if (known && known.size === s.size && known.mtimeMs === s.mtimeMs) return known.hash
+  const hash = createHash('sha1').update(readFileSync(path)).digest('hex')
+  contentHashes.set(path, { size: s.size, mtimeMs: s.mtimeMs, hash })
+  return hash
+}
+
+/**
+ * Fingerprint of every input file's path and contents. Contents, not mtimes: a fresh checkout (CI)
+ * gives every file a new mtime, and a bundle restored from the Actions cache must still count as
+ * built from the same inputs.
+ */
 export function siteDataFingerprint(inputs: StageInputs, root = REPO_ROOT): string {
   const files: string[] = []
   for (const p of inputs.include) walk(p, files)
@@ -120,8 +136,7 @@ export function siteDataFingerprint(inputs: StageInputs, root = REPO_ROOT): stri
   for (const f of [...new Set(files)].sort()) {
     if (skip.has(f)) continue
     try {
-      const s = statSync(f)
-      h.update(`${relative(root, f)}\0${s.size}\0${Math.floor(s.mtimeMs)}\n`)
+      h.update(`${relative(root, f)}\0${contentHash(f)}\n`)
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code !== 'ENOENT') throw e
     }

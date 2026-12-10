@@ -27,7 +27,18 @@ jobs:
         run: bun run typecheck
       - name: Test every workspace
         run: bun run test
-      - name: Build site data
+      # The bundle from the last build with these exact inputs, else the newest one: site:data then
+      # rebuilds only the stages whose input fingerprint changed (see packages/site-data/src/site/lock.ts).
+      - name: Site data cache key
+        id: site-data
+        run: echo "key=site-data-$(bun packages/site-data/src/cli.ts --fingerprint)" >> "$GITHUB_OUTPUT"
+      - name: Restore site data
+        uses: actions/cache@v4
+        with:
+          path: apps/web/public/data
+          key: ${{ steps.site-data.outputs.key }}
+          restore-keys: site-data-
+      - name: Build site data (stale stages only)
         run: bun run site:data
       - name: Build web
         run: bun run --cwd apps/web build
