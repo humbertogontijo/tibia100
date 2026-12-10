@@ -4,14 +4,16 @@ Date: 2026-12-10 · Status: accepted
 
 ## Context
 
-The bazaar's auctions were JSON lines in `main` (every daily sync grew the history), the site build
+The bazaar's auctions were JSON lines in `main` (every sync grew the history), the site build
 re-mapped every auction on every run (~2 min), and the site shipped them as ~8,700 JSON shards
 (`bazaar/`, `auctions/`, `holders/`).
 
 ## Decision
 
 - **Storage.** Auctions live on the orphan `data` branch (last 7 commits kept, see
-  `scripts/data-branch.sh`), mounted at `data/tibia-bazaar`, one Parquet file per end date:
+  `scripts/data-branch.sh`), mounted at `data/tibia-bazaar`. The sync runs locally only (tibia.com
+  answers GitHub's runners with 429s); `bun run data:push` commits it and starts the Pages deploy.
+  One Parquet file per end date:
   `auctions/<day>.parquet` holds only what the scrape returned; `derived/<day>.parquet` the catalog
   mapping of the same rows. A derived file records its mapping version and the hash of its auctions
   file and is re-derived when either changes, so a mapping change never rewrites scraped data.

@@ -26,7 +26,7 @@ Commands:
                     the sync fetches them again after they end; until then they count in stats).
   derive            Rewrite the derived file (catalog ids, keys, progress) of every day whose file is
                     missing or out of date (wiki catalog, derive code or auctions file changed). The site
-                    build does this too; the sync workflow runs it so the data branch stays current.
+                    build does this too.
   rebuild-stats     Rebuild rarity stats from local facts only
   repair            Clean facts written by the old caption parser and store achievement titles on
                     facts that only have ids (offline, idempotent; --dry-run)
@@ -39,7 +39,7 @@ Sync options:
   --recheck-dead     ask again for ids recorded as dead
   --no-refill        skip the refill phase and go straight to the scan
   --refill-minutes N stop the refill phase after N minutes and go on to the scan (default: no
-                     limit). CI sets it: a fact schema bump can queue every stored auction
+                     limit). A fact schema bump can queue every stored auction for days
   --max-minutes N    stop both phases after N minutes in total and save (default: no limit)
 `)
 }

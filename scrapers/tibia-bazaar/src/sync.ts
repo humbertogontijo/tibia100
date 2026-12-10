@@ -46,12 +46,12 @@ export type SyncOptions = {
   /** Refill incomplete facts before scanning (default true). */
   refill?: boolean
   /** Time the refill phase may take per run, so the scan still gets its turn (default: until every
-   * fact is refilled). CI sets it: a fact schema bump (Echo Wardens, schema 4) can queue every stored
-   * fact, about two days of requests, and capped the daily job still scans new auctions and works
-   * through the backlog over several runs, newest first. */
+   * fact is refilled). A fact schema bump (Echo Wardens, schema 4) can queue every stored fact, days
+   * of requests; capped, each run still scans new auctions and works through the backlog over
+   * several runs, newest first. */
   refillMinutes?: number | null
   /** Time the whole run may take; both phases stop asking then and save (default: no limit).
-   * CI sets it below the job's timeout so the data still gets committed. */
+   * Stopping saves everything fetched so far. */
   maxMinutes?: number | null
 }
 

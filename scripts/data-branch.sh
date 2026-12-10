@@ -5,7 +5,7 @@
 #
 #   scripts/data-branch.sh pull [--discard]   set up data/tibia-bazaar, or reset it to origin/data
 #   scripts/data-branch.sh push MESSAGE       commit data/tibia-bazaar, keep the last KEEP commits,
-#                                             force-push to origin/data
+#                                             force-push to origin/data, start the Pages deploy
 set -euo pipefail
 
 KEEP=7
@@ -86,6 +86,17 @@ push() {
     git -C "$DIR" push --quiet origin "HEAD:refs/heads/$BRANCH"
   fi
   echo "data/tibia-bazaar: pushed $(git -C "$DIR" log -1 --format='%h %s')"
+  deploy
+}
+
+# A push to the data branch triggers no workflow (the branch has none): the site, built from main
+# with this data, is redeployed by starting the Pages workflow on main.
+deploy() {
+  if command -v gh >/dev/null && gh workflow run pages.yml --ref main >/dev/null 2>&1; then
+    echo "Pages deploy started: gh run list --workflow pages.yml --limit 1"
+  else
+    echo "Couldn't start the Pages deploy (gh missing or not logged in); run: gh workflow run pages.yml --ref main" >&2
+  fi
 }
 
 case "${1:-}" in

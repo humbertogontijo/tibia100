@@ -43,10 +43,10 @@ Echo Wardens out, which auctions don't show.
 
 1. `bazaar:sync` (run locally; tibia.com blocks CI runners) asks tibia.com for every auction id from
    the newest down to an epoch, keeps finished auctions as canonical facts (see
-   `packages/bazaar-data/src/canon.ts` for key formats) and records the rest so they are never asked
+   `scrapers/tibia-bazaar/src/canon.ts` for key formats) and records the rest so they are never asked
    for again. Details and speed limits: [`scrapers/tibia-bazaar/README.md`](scrapers/tibia-bazaar/README.md#sync).
-   The daily workflow commits to the `data` branch with `bun run data:push "message"`; do the same
-   after a local sync (run `bun run data:pull` first so the push builds on the latest day).
+   Only run locally: `bun run data:pull` first, then the sync, then `bun run data:push "message"`,
+   which commits to the `data` branch and starts the Pages deploy.
 2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`. Every file's shape is
    defined once, in [`packages/shared/src/siteData.ts`](packages/shared/src/siteData.ts), which
    both the builder and the site import:
