@@ -1,5 +1,17 @@
 import { describe, expect, it } from 'bun:test'
-import { berlinDate, isSettled, newCycle, observe, parseWorldsResponse, serverSaveAt, type WorldSnapshot } from './watch'
+import {
+  berlinDate,
+  detailCandidates,
+  isSettled,
+  LOW_POP,
+  newCycle,
+  observe,
+  observeWorld,
+  parseWorldResponse,
+  parseWorldsResponse,
+  serverSaveAt,
+  type WorldSnapshot,
+} from './watch'
 
 const snap = (observedAt: string, worlds: [string, 'online' | 'offline', number?][]): WorldSnapshot => ({
   observedAt,
@@ -38,6 +50,10 @@ describe('observe', () => {
       lastOfflineAt: '2026-12-04T09:06:00Z',
       bootedAt: '2026-12-04T09:07:00Z',
       playersAtBoot: 12,
+      playersBefore: 900,
+      bootSource: 'list',
+      detailOfflineAt: null,
+      checkedAt: null,
     })
   })
 
@@ -51,6 +67,54 @@ describe('observe', () => {
     const cycle = newCycle('2026-12-04', new Date('2026-12-04T08:00:00Z'))
     observe(cycle, snap('2026-12-04T08:30:00Z', [['Bona', 'offline']]))
     expect(cycle.worlds.Bona).toBeUndefined()
+  })
+})
+
+const detail = (name: string, observedAt: string, status: 'online' | 'offline', playersOnline = 0) => ({ name, observedAt, status, playersOnline })
+
+describe('detailCandidates', () => {
+  it('picks offline, not-booted, nearly empty worlds, least recently checked first', () => {
+    const cycle = newCycle('2026-12-04', new Date('2026-12-04T08:57:00Z'))
+    observe(cycle, snap('2026-12-04T08:58:00Z', [['Busy', 'online', LOW_POP], ['A', 'online', 30], ['B', 'online', 5], ['Up', 'online', 5]]))
+    observe(cycle, snap('2026-12-04T09:01:00Z', [['Busy', 'offline'], ['A', 'offline'], ['B', 'offline'], ['Empty', 'offline'], ['Up', 'online', 5]]))
+    expect(detailCandidates(cycle, 10)).toEqual(['Empty', 'B', 'A'])
+    observeWorld(cycle, detail('Empty', '2026-12-04T09:01:00Z', 'offline'))
+    expect(detailCandidates(cycle, 2)).toEqual(['B', 'A'])
+  })
+})
+
+describe('observeWorld', () => {
+  it('needs the page to have read offline after SS before its online counts', () => {
+    const cycle = newCycle('2026-12-04', new Date('2026-12-04T08:57:00Z'))
+    observe(cycle, snap('2026-12-04T09:01:00Z', [['A', 'offline']]))
+    expect(observeWorld(cycle, detail('A', '2026-12-04T09:02:00Z', 'online'))).toBe(false)
+    expect(cycle.worlds.A!.bootedAt).toBeNull()
+    expect(observeWorld(cycle, detail('A', '2026-12-04T09:03:00Z', 'offline'))).toBe(false)
+    expect(observeWorld(cycle, detail('A', '2026-12-04T09:06:00Z', 'online', 2))).toBe(true)
+    expect(cycle.worlds.A).toMatchObject({ lastOfflineAt: '2026-12-04T09:03:00Z', bootedAt: '2026-12-04T09:06:00Z', playersAtBoot: 2, bootSource: 'world' })
+  })
+
+  it('drops a list offline from before SS when the page says online', () => {
+    const cycle = newCycle('2026-12-04', new Date('2026-12-04T08:55:00Z'))
+    observe(cycle, snap('2026-12-04T08:56:00Z', [['E', 'offline']]))
+    observeWorld(cycle, detail('E', '2026-12-04T08:56:30Z', 'online'))
+    expect(cycle.worlds.E).toMatchObject({ offlineAt: null, lastOfflineAt: null, bootedAt: null })
+  })
+
+  it('ignores worlds already booted or never seen', () => {
+    const cycle = newCycle('2026-12-04', new Date('2026-12-04T08:57:00Z'))
+    expect(observeWorld(cycle, detail('Nope', '2026-12-04T09:06:00Z', 'online'))).toBe(false)
+  })
+})
+
+describe('parseWorldResponse', () => {
+  it('reads TibiaData v5 /world/<name>', () => {
+    expect(
+      parseWorldResponse({
+        world: { name: 'Escura', status: 'online', players_online: 0 },
+        information: { timestamp: '2026-12-10T13:11:41Z' },
+      }),
+    ).toEqual({ name: 'Escura', observedAt: '2026-12-10T13:11:41.000Z', status: 'online', playersOnline: 0 })
   })
 })
 

@@ -7,12 +7,20 @@
  *
  * Observation times come from TibiaData's `information.timestamp` (when it scraped tibia.com),
  * so a boot is known to have happened in (`lastOfflineAt`, `bootedAt`].
+ *
+ * The list's `status` reads "offline" for a world that is up with nobody logged in, so an empty
+ * world would only count as booted once its first player logs in. For worlds that were nearly
+ * empty before server save, the watcher also reads `GET /v5/world/<name>`, whose `status` is the
+ * world's real state ({@link observeWorld}).
  */
 
 export const TIBIADATA_WORLDS_URL = 'https://api.tibiadata.com/v5/worlds'
 
 /** Worlds seen offline earlier than this before server save are ignored (clock skew, early flips). */
 export const OFFLINE_LEAD_MS = 5 * 60 * 1000
+
+/** Worlds with fewer players than this before server save get world-detail checks: the list may keep them offline after boot. */
+export const LOW_POP = 50
 
 /** Hour (local) of the daily server save. */
 const SERVER_SAVE_HOUR = 10
@@ -26,6 +34,11 @@ export type WorldSnapshot = {
   worlds: { name: string; status: WorldStatus; playersOnline: number }[]
 }
 
+/** One world read from `GET /v5/world/<name>`. */
+export type WorldDetail = { name: string; observedAt: string; status: WorldStatus; playersOnline: number }
+
+export const tibiadataWorldUrl = (name: string) => `https://api.tibiadata.com/v5/world/${encodeURIComponent(name)}`
+
 export type WorldBoot = {
   /** First observation of this world offline in the cycle. */
   offlineAt: string | null
@@ -34,6 +47,14 @@ export type WorldBoot = {
   /** First observation online after being offline (upper bound of the boot). */
   bootedAt: string | null
   playersAtBoot: number | null
+  /** Players last seen online before the world went down; null if never seen online. */
+  playersBefore: number | null
+  /** Which endpoint saw the boot: the world list, or the world's own page. */
+  bootSource: 'list' | 'world' | null
+  /** First world-detail read offline at or after SS: proof the detail endpoint saw it down. */
+  detailOfflineAt: string | null
+  /** Last world-detail read, to rotate checks fairly. */
+  checkedAt: string | null
 }
 
 export type ServerSaveCycle = {
@@ -94,6 +115,19 @@ export function parseWorldsResponse(raw: unknown): WorldSnapshot {
   return { observedAt, worlds }
 }
 
+export function parseWorldResponse(raw: unknown): WorldDetail {
+  const body = raw as {
+    world?: { name?: unknown; status?: unknown; players_online?: unknown }
+    information?: { timestamp?: unknown }
+  }
+  const w = body?.world
+  if (!w || typeof w.name !== 'string' || !w.name) throw new Error('[server-save] response has no world')
+  const ts = body.information?.timestamp
+  const observedAt = typeof ts === 'string' && !Number.isNaN(Date.parse(ts)) ? new Date(ts).toISOString() : new Date().toISOString()
+  const status: WorldStatus = w.status === 'online' || w.status === 'offline' ? w.status : 'unknown'
+  return { name: w.name, observedAt, status, playersOnline: typeof w.players_online === 'number' ? w.players_online : 0 }
+}
+
 export function newCycle(date: string, startedAt: Date): ServerSaveCycle {
   return {
     date,
@@ -118,18 +152,69 @@ export function observe(cycle: ServerSaveCycle, snap: WorldSnapshot): string[] {
       lastOfflineAt: null,
       bootedAt: null,
       playersAtBoot: null,
+      playersBefore: null,
+      bootSource: null,
+      detailOfflineAt: null,
+      checkedAt: null,
     })
     if (rec.bootedAt) continue
+    if (w.status === 'online' && !rec.offlineAt) rec.playersBefore = w.playersOnline
     if (w.status === 'offline') {
       rec.offlineAt ??= snap.observedAt
       rec.lastOfflineAt = snap.observedAt
     } else if (w.status === 'online' && rec.offlineAt) {
       rec.bootedAt = snap.observedAt
       rec.playersAtBoot = w.playersOnline
+      rec.bootSource = 'list'
       booted.push(w.name)
     }
   }
   return booted
+}
+
+/**
+ * Worlds to read from the world-detail endpoint this tick, at most `budget`: those the list still
+ * shows offline (not booted) that were nearly empty before SS, least recently checked first.
+ * Busy worlds are left to the list: their players are back the minute they boot.
+ */
+export function detailCandidates(cycle: ServerSaveCycle, budget: number): string[] {
+  return Object.entries(cycle.worlds)
+    .filter(([, r]) => r.offlineAt && !r.bootedAt && (r.playersBefore ?? 0) < LOW_POP)
+    .sort(([, a], [, b]) => (a.checkedAt ?? '').localeCompare(b.checkedAt ?? '') || (a.playersBefore ?? 0) - (b.playersBefore ?? 0))
+    .slice(0, budget)
+    .map(([name]) => name)
+}
+
+/**
+ * Fold one world-detail read into the cycle. Returns true if it saw the boot.
+ *
+ * Online before SS means the list's "offline" was only an empty world: that reading is dropped.
+ * Online after SS counts as the boot only if this endpoint saw the world offline earlier in the
+ * cycle; otherwise the list decides, as before.
+ */
+export function observeWorld(cycle: ServerSaveCycle, d: WorldDetail): boolean {
+  const rec = cycle.worlds[d.name]
+  if (!rec || rec.bootedAt) return false
+  const prevCheck = rec.checkedAt
+  rec.checkedAt = d.observedAt
+  const afterSave = Date.parse(d.observedAt) >= Date.parse(cycle.serverSaveAt)
+  if (d.status === 'offline') {
+    if (afterSave) rec.detailOfflineAt ??= d.observedAt
+    return false
+  }
+  if (d.status !== 'online') return false
+  if (!afterSave) {
+    rec.offlineAt = null
+    rec.lastOfflineAt = null
+    return false
+  }
+  if (!rec.detailOfflineAt) return false
+  // Every detail read since detailOfflineAt was offline, so the previous one bounds the boot.
+  rec.lastOfflineAt = prevCheck
+  rec.bootedAt = d.observedAt
+  rec.playersAtBoot = d.playersOnline
+  rec.bootSource = 'world'
+  return true
 }
 
 /**

@@ -13,7 +13,7 @@
 import { OBSERVER_API_VERSION, OBSERVER_ENDPOINTS } from '@tibia100/tibia-observer'
 import { readHistory, recordBoosted } from './boosted'
 import { readKills, recordSpawnKills, worldKills } from './spawnKills'
-import { currentDate, readCycle, tick, type ServerSaveEnv } from './serverSave'
+import { currentDate, readCycle, serverSaveBusy, tick, type ServerSaveEnv } from './serverSave'
 
 const UPSTREAM = 'https://observer.tibia.com'
 const PREFIX = `/api/v${OBSERVER_API_VERSION}`
@@ -98,9 +98,9 @@ export default {
         (msg) => console.log(`[${tag}] ${msg}`),
         (err: unknown) => console.error(`[${tag}] ${err instanceof Error ? err.message : String(err)}`),
       )
-    ctx.waitUntil(
-      Promise.all([log('server-save', tick(env)), log('boosted', recordBoosted(env)), log('spawn-kills', recordSpawnKills(env))]),
-    )
+    // Around server save the world-detail checks need most of the 50 subrequests; spawn kills can wait.
+    const spawnKills = serverSaveBusy(new Date()) ? Promise.resolve('paused for server save') : recordSpawnKills(env)
+    ctx.waitUntil(Promise.all([log('server-save', tick(env)), log('boosted', recordBoosted(env)), log('spawn-kills', spawnKills)]))
   },
 
   async fetch(request: Request, env: Env): Promise<Response> {

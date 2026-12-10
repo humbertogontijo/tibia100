@@ -8,12 +8,17 @@
 import {
   TIBIADATA_WORLDS_URL,
   berlinDate,
+  detailCandidates,
   isSettled,
   newCycle,
   observe,
+  observeWorld,
+  parseWorldResponse,
   parseWorldsResponse,
   serverSaveAt,
+  tibiadataWorldUrl,
   type ServerSaveCycle,
+  type WorldDetail,
 } from '@tibia100/tibiadata'
 
 const MIN = 60_000
@@ -23,6 +28,13 @@ export const LEAD_MS = 5 * MIN
 export const SETTLE_MS = 15 * MIN
 /** Stop watching this long after SS, whatever is still offline. */
 export const DEADLINE_MS = 90 * MIN
+/**
+ * World-detail reads per tick. The Worker allows 50 subrequests per invocation; the list and the
+ * boosted pair take 3, and spawn kills pause while this is busy ({@link serverSaveBusy}).
+ */
+export const DETAIL_BUDGET = 40
+/** From the watch window's start until this long after SS, spawn kills leave the subrequests to this. */
+export const BUSY_MS = 30 * MIN
 const HISTORY_DAYS = 90
 const DAY = 24 * 3_600_000
 
@@ -45,6 +57,13 @@ export function currentDate(now: Date): string {
   return berlinDate(new Date(serverSaveAt(today).getTime() - DAY))
 }
 
+/** Whether server save needs the tick's subrequests at `now`. */
+export function serverSaveBusy(now: Date): boolean {
+  const ss = serverSaveAt(berlinDate(now)).getTime()
+  const t = now.getTime()
+  return t >= ss - LEAD_MS && t <= ss + BUSY_MS
+}
+
 export async function readCycle(env: ServerSaveEnv, date: string): Promise<ServerSaveCycle | null> {
   return env.SERVER_SAVE.get<ServerSaveCycle>(key(date), 'json')
 }
@@ -58,11 +77,25 @@ async function fetchSnapshot() {
   return parseWorldsResponse(await res.json())
 }
 
+async function fetchWorld(name: string): Promise<WorldDetail> {
+  const res = await fetch(tibiadataWorldUrl(name), {
+    headers: { accept: 'application/json', 'user-agent': 'Tibia100 server-save watcher' },
+    signal: AbortSignal.timeout(20_000),
+  })
+  if (!res.ok) throw new Error(`TibiaData HTTP ${res.status}`)
+  return parseWorldResponse(await res.json())
+}
+
 /**
  * One cron tick: fold the latest TibiaData snapshot into today's cycle. Writes KV only when
  * TibiaData has a new snapshot (it refreshes about once a minute) or the cycle completes.
  */
-export async function tick(env: ServerSaveEnv, now = new Date(), snapshot = fetchSnapshot): Promise<string> {
+export async function tick(
+  env: ServerSaveEnv,
+  now = new Date(),
+  snapshot = fetchSnapshot,
+  world: (name: string) => Promise<WorldDetail> = fetchWorld,
+): Promise<string> {
   const date = watchDate(now)
   if (!date) return 'outside window'
   const prior = await readCycle(env, date)
@@ -71,10 +104,16 @@ export async function tick(env: ServerSaveEnv, now = new Date(), snapshot = fetc
   const before = cycle.updatedAt
   const snap = await snapshot()
   const booted = observe(cycle, snap)
+  // Nearly empty worlds read offline in the list until a player logs in: ask their own page.
+  const checks = detailCandidates(cycle, DETAIL_BUDGET)
+  const details = await Promise.allSettled(checks.map(world))
+  for (const d of details) if (d.status === 'fulfilled' && observeWorld(cycle, d.value)) booted.push(d.value.name)
   const pastDeadline = now.getTime() >= Date.parse(cycle.serverSaveAt) + DEADLINE_MS - MIN
   if (isSettled(cycle, now, SETTLE_MS) || pastDeadline) cycle.complete = true
-  if (prior && cycle.updatedAt === before && !cycle.complete) return `${date} no new snapshot`
+  if (prior && cycle.updatedAt === before && checks.length === 0 && !cycle.complete) return `${date} no new snapshot`
   await env.SERVER_SAVE.put(key(date), JSON.stringify(cycle), { expirationTtl: HISTORY_DAYS * 24 * 3600 })
   const offline = Object.values(cycle.worlds).filter((r) => r.offlineAt && !r.bootedAt).length
-  return `${date}: ${booted.length ? `booted ${booted.join(', ')}; ` : ''}${offline} offline${cycle.complete ? ', complete' : ''}`
+  const failed = details.filter((d) => d.status === 'rejected').length
+  const checked = checks.length ? `; ${checks.length} world pages read${failed ? ` (${failed} failed)` : ''}` : ''
+  return `${date}: ${booted.length ? `booted ${booted.join(', ')}; ` : ''}${offline} offline${checked}${cycle.complete ? ', complete' : ''}`
 }
