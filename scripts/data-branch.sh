@@ -1,0 +1,98 @@
+#!/usr/bin/env bash
+# The bazaar data lives on the `data` branch, checked out at data/tibia-bazaar as a git worktree
+# (see data/tibia-bazaar/README.md). That branch keeps only its last KEEP commits, so the repository
+# doesn't grow with every day's data.
+#
+#   scripts/data-branch.sh pull [--discard]   set up data/tibia-bazaar, or reset it to origin/data
+#   scripts/data-branch.sh push MESSAGE       commit data/tibia-bazaar, keep the last KEEP commits,
+#                                             force-push to origin/data
+set -euo pipefail
+
+KEEP=7
+ROOT="$(git rev-parse --show-toplevel)"
+DIR="$ROOT/data/tibia-bazaar"
+BRANCH=data
+
+pull() {
+  local discard=${1:-}
+  git -C "$ROOT" fetch --quiet origin "$BRANCH"
+  if [ ! -e "$DIR/.git" ]; then
+    if [ -e "$DIR" ] && [ -n "$(ls -A "$DIR")" ]; then
+      echo "$DIR exists and isn't a worktree of the $BRANCH branch; move it away first." >&2
+      exit 1
+    fi
+    git -C "$ROOT" worktree add --quiet -B "$BRANCH" "$DIR" "origin/$BRANCH"
+    echo "data/tibia-bazaar: checked out origin/$BRANCH"
+    return
+  fi
+  # History is rewritten on every push, so commit ids never match origin's: take origin's state,
+  # unless this checkout holds something origin doesn't. Its last commit is safe when origin has a
+  # commit with the same content (the squash keeps contents, not ids).
+  local head_tree unpushed=0 changes
+  head_tree=$(git -C "$DIR" rev-parse "HEAD^{tree}")
+  # grep without -q reads to the end: stopping early would fail `git log` (SIGPIPE) under pipefail.
+  git -C "$DIR" log --format=%T "origin/$BRANCH" | grep -x "$head_tree" >/dev/null || unpushed=1
+  changes=$(git -C "$DIR" status --porcelain)
+  if [ "$discard" != "--discard" ] && { [ "$unpushed" = 1 ] || [ -n "$changes" ]; }; then
+    if [ "$unpushed" = 1 ]; then echo "data/tibia-bazaar's last commit isn't on origin/$BRANCH." >&2; fi
+    if [ -n "$changes" ]; then echo "data/tibia-bazaar has $(printf '%s\n' "$changes" | grep -c .) changed file(s)." >&2; fi
+    echo "Push them (scripts/data-branch.sh push MESSAGE), or drop them with: scripts/data-branch.sh pull --discard" >&2
+    echo "(Files changed only by a site build re-deriving them are safe to drop: the next build re-derives them again.)" >&2
+    exit 1
+  fi
+  git -C "$DIR" checkout --quiet -B "$BRANCH" "origin/$BRANCH"
+  git -C "$DIR" reset --quiet --hard "origin/$BRANCH"
+  git -C "$DIR" clean --quiet -fd
+  echo "data/tibia-bazaar: at origin/$BRANCH ($(git -C "$DIR" log -1 --format='%h %s'))"
+}
+
+# Rebuild the last KEEP commits on a new root (the oldest kept commit's tree becomes the root), with
+# their messages, authors and dates, and move the branch there. The working tree is unchanged.
+squash() {
+  local count
+  count=$(git -C "$DIR" rev-list --count HEAD)
+  [ "$count" -gt "$KEEP" ] || return 0
+  local parent="" commit
+  for c in $(git -C "$DIR" rev-list --reverse HEAD | tail -n "$KEEP"); do
+    commit=$(
+      export GIT_AUTHOR_NAME GIT_AUTHOR_EMAIL GIT_AUTHOR_DATE GIT_COMMITTER_NAME GIT_COMMITTER_EMAIL GIT_COMMITTER_DATE
+      GIT_AUTHOR_NAME=$(git -C "$DIR" log -1 --format=%an "$c")
+      GIT_AUTHOR_EMAIL=$(git -C "$DIR" log -1 --format=%ae "$c")
+      GIT_AUTHOR_DATE=$(git -C "$DIR" log -1 --format=%aI "$c")
+      GIT_COMMITTER_NAME=$(git -C "$DIR" log -1 --format=%cn "$c")
+      GIT_COMMITTER_EMAIL=$(git -C "$DIR" log -1 --format=%ce "$c")
+      GIT_COMMITTER_DATE=$(git -C "$DIR" log -1 --format=%cI "$c")
+      git -C "$DIR" log -1 --format=%B "$c" | git -C "$DIR" commit-tree "$c^{tree}" ${parent:+-p "$parent"}
+    )
+    parent=$commit
+  done
+  git -C "$DIR" reset --quiet --soft "$parent"
+  echo "data/tibia-bazaar: kept the last $KEEP of $count commits"
+}
+
+push() {
+  local message=${1:?usage: data-branch.sh push MESSAGE}
+  git -C "$DIR" add -A
+  if git -C "$DIR" diff --cached --quiet; then
+    echo "data/tibia-bazaar: nothing to commit"
+  else
+    git -C "$DIR" commit --quiet -m "$message"
+  fi
+  squash
+  # The lease is what this checkout last fetched: a push someone else made since is never overwritten.
+  if git -C "$DIR" rev-parse --verify --quiet "refs/remotes/origin/$BRANCH" >/dev/null; then
+    git -C "$DIR" push --quiet --force-with-lease="$BRANCH:origin/$BRANCH" origin "HEAD:refs/heads/$BRANCH"
+  else
+    git -C "$DIR" push --quiet origin "HEAD:refs/heads/$BRANCH"
+  fi
+  echo "data/tibia-bazaar: pushed $(git -C "$DIR" log -1 --format='%h %s')"
+}
+
+case "${1:-}" in
+  pull) pull "${2:-}" ;;
+  push) push "${2:-}" ;;
+  *)
+    echo "usage: $0 pull [--discard] | push MESSAGE" >&2
+    exit 2
+    ;;
+esac

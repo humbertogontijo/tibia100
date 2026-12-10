@@ -1,6 +1,6 @@
 /**
  * Tibia Observer: link a Tibia account and let Tibia100 watch the worlds your characters play on
- * (mini world changes, raids, events). The full rule editor, alert filters and accounts sit behind
+ * (mini world changes, raids, events). The full rule editor and accounts sit behind
  * "Advanced". Rendered by the site's account page. All
  * Observer traffic goes through `send`, the site's in-page engine (./engine), which keeps the
  * session token.
@@ -14,7 +14,6 @@ import {
   type BridgeSend,
   type CharacterData,
   type DesktopCategory,
-  type DesktopPrefs,
   type ObserverState,
   type WatchStatus,
 } from '@tibia100/tibia-observer'
@@ -24,7 +23,7 @@ import { useCatalogState } from '../data/CatalogProvider'
 import { useCharacters } from '../data/characters'
 import './observer.css'
 import { labels, locale, t, useLang } from '../i18n'
-import { ChipToggles, ErrorBanner, message, titleCase, useLoad } from './observerUi'
+import { ErrorBanner, message, titleCase, useLoad } from './observerUi'
 import { Rules } from './ObserverRules'
 
 /** Subscribe to "the Observer data changed" (new poll result, synced rules…); returns an unsubscribe. */
@@ -49,7 +48,6 @@ const TABS = [
   ['overview', 'obs.tabOverview'],
   ['notifications', 'obs.tabNotifications'],
   ['rules', 'obs.tabRules'],
-  ['alerts', 'obs.tabAlerts'],
   ['accounts', 'obs.tabAccounts'],
 ] as const
 type Tab = (typeof TABS)[number][0]
@@ -109,7 +107,6 @@ export function ObserverApp({ send, listen }: Props) {
       {tab === 'overview' && <Overview send={send} />}
       {tab === 'notifications' && <Notifications send={send} />}
       {tab === 'rules' && <Rules send={send} state={state} onSaved={setState} />}
-      {tab === 'alerts' && <Alerts send={send} state={state} onChange={setState} />}
       {tab === 'accounts' && <Accounts send={send} state={state} onChange={setState} />}
     </>,
   )
@@ -186,8 +183,6 @@ function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: bool
 
 // ---- home (the default view) ---------------------------------------------------------------
 
-const WATCHED: DesktopCategory[] = ['miniWorldChange', 'raid', 'event']
-
 function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverState; onChange: (s: ObserverState) => void }) {
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
@@ -205,36 +200,10 @@ function Home({ send, state, onChange }: { send: BridgeSend; state: ObserverStat
       },
     )
   }
-  const prefs = state.desktop
-  const alertsOn = prefs.enabled && WATCHED.every((c) => prefs.categories[c])
   return (
     <div className="stack gap-16">
       <WatchCard watch={state.watch} busy={busy} onSync={() => run(send({ type: 'syncWatch' }))} />
       <section className="card card-pad stack gap-12">
-        <label className="toggle">
-          <input
-            type="checkbox"
-            checked={alertsOn}
-            disabled={busy}
-            onChange={(e) =>
-              run(
-                send({
-                  type: 'setDesktop',
-                  prefs: {
-                    ...prefs,
-                    enabled: e.target.checked,
-                    categories: { ...prefs.categories, ...Object.fromEntries(WATCHED.map((c) => [c, true])) },
-                  },
-                }),
-              )
-            }
-          />
-          <span>{t('obs.desktopToggle')}</span>
-        </label>
-        <p className="field-hint">
-          {t('obs.desktopSite')}
-        </p>
-        <div className="divider" />
         <label className="toggle">
           <input type="checkbox" checked={state.advanced} disabled={busy} onChange={(e) => run(send({ type: 'setAdvanced', advanced: e.target.checked }))} />
           <span>{t('obs.advanced')}</span>
@@ -509,75 +478,6 @@ function Notifications({
           </div>
         )
       })}
-    </section>
-  )
-}
-
-// ---- desktop alerts ------------------------------------------------------------------------
-
-function Alerts({ send, state, onChange }: { send: BridgeSend; state: ObserverState; onChange: (s: ObserverState) => void }) {
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const prefs = state.desktop
-  const run = (p: Promise<ObserverState | true>) => {
-    setBusy(true)
-    setError(null)
-    p.then(
-      (s) => {
-        if (s !== true) onChange(s)
-        setBusy(false)
-      },
-      (e: unknown) => {
-        setError(message(e))
-        setBusy(false)
-      },
-    )
-  }
-  const update = (patch: Partial<DesktopPrefs>) => run(send({ type: 'setDesktop', prefs: { ...prefs, ...patch } }))
-  return (
-    <section className="card card-pad stack gap-16">
-      <div>
-        <h2 className="section-title">{t('obs.tabAlerts')}</h2>
-        <p className="muted small">
-          {t('obs.alertsSite')}
-        </p>
-      </div>
-      <label className="toggle">
-        <input type="checkbox" checked={prefs.enabled} disabled={busy} onChange={(e) => update({ enabled: e.target.checked })} />
-        <span>{t('obs.showDesktop')}</span>
-      </label>
-      <label className="field field-sm">
-        <span className="field-label">{t('obs.checkEvery')}</span>
-        <select className="select" value={prefs.intervalMin} disabled={busy} onChange={(e) => update({ intervalMin: Number(e.target.value) })}>
-          {[1, 2, 5, 10, 15].map((m) => (
-            <option key={m} value={m}>
-              {m === 1 ? t('obs.minute') : t('obs.minutes', { n: m })}
-            </option>
-          ))}
-        </select>
-      </label>
-      <div className="stack gap-8">
-        <span className="field-label">{t('obs.notifyAbout')}</span>
-        <ChipToggles
-          items={DESKTOP_CATEGORIES.map((c) => ({ id: c, label: CATEGORY_LABEL[c] }))}
-          selected={DESKTOP_CATEGORIES.filter((c) => prefs.categories[c])}
-          onChange={(on) => update({ categories: Object.fromEntries(DESKTOP_CATEGORIES.map((c) => [c, on.includes(c)])) as DesktopPrefs['categories'] })}
-        />
-        <p className="field-hint">{t('obs.filterHint')}</p>
-      </div>
-      <div className="row gap-8 wrap">
-        <button type="button" className="btn btn-sm" disabled={busy} onClick={() => run(send({ type: 'testNotification' }))}>
-          {t('obs.test')}
-        </button>
-        <button type="button" className="btn btn-sm btn-ghost" disabled={busy} onClick={() => run(send({ type: 'pollNow' }))}>
-          {t('obs.checkNow')}
-        </button>
-      </div>
-      <p className="field-hint">
-        {t('obs.lastCheck', { date: fmt(state.lastPoll?.at) })}
-        {state.lastPoll?.error ? ` · ${t('obs.failed', { error: state.lastPoll.error })}` : ''}
-      </p>
-      <ErrorBanner error={error} />
     </section>
   )
 }

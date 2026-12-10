@@ -59,7 +59,7 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
   const flushEvery = options.flushEvery ?? 100
   const maxIds = options.maxIds ?? null
   const unavailable = rangesToSet(state.refill_unavailable)
-  const todo = refillCandidates().filter((f) => !unavailable.has(f.auction_id))
+  const todo = (await refillCandidates()).filter((f) => !unavailable.has(f.auction_id))
 
   const http = new TibiaHttp({ rate: options.rate })
   console.log(
@@ -79,9 +79,9 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
 
   const pending: AuctionFact[] = []
   const counts = { asked: 0, refilled: 0, items_page1: 0, cancelled: 0, unavailable: 0, running: 0, failed: 0 }
-  const saveProgress = () => {
+  const saveProgress = async () => {
     if (pending.length) {
-      writeFacts(pending)
+      await writeFacts(pending)
       pending.length = 0
     }
     // Re-read so a field another command changed meanwhile isn't overwritten with a stale copy.
@@ -124,7 +124,7 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
         console.log(`[refill] auction ${id} failed: ${exc}`)
       }
 
-      if (pending.length >= flushEvery) saveProgress()
+      if (pending.length >= flushEvery) await saveProgress()
       const elapsed = (performance.now() - t0) / 1000
       if (elapsed - lastLog >= 30) {
         lastLog = elapsed
@@ -141,7 +141,7 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
   } finally {
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
-    saveProgress()
+    await saveProgress()
     await http.close()
   }
 
@@ -153,7 +153,7 @@ export async function refill(options: RefillOptions = {}): Promise<RefillResult>
   if (options.rebuildStats === false) return { ...result, population_n: null }
 
   console.log('[refill] rebuilding rarity stats…')
-  const rebuilt = rebuildRarityStats()
+  const rebuilt = await rebuildRarityStats()
   saveState({
     ...loadState(),
     population_n: rebuilt.population_n,

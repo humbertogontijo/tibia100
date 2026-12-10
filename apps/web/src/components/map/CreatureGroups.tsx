@@ -10,7 +10,8 @@ import { mapProgress, type CreatureState, type MapProgress } from '../../lib/map
 import { creatureEchoPoints } from '@tibia100/shared/completion'
 import type { BestiaryEntry } from '../../data/catalog'
 import { CreatureArt } from '../LookSprite'
-import { IconBook, IconEcho } from '../icons'
+import { CategoryIcon } from '../CategoryIcon'
+import { IconEcho } from '../icons'
 import type { ReactNode } from 'react'
 import { fmt, useT } from '../../i18n'
 
@@ -106,9 +107,9 @@ export function stateText(t: ReturnType<typeof useT>, st: CreatureState): string
 }
 
 /**
- * A creature's two status icons: its bestiary (or bosstiary) progress (green finished, amber
- * started, grey not started) and, for creatures with one, its Echo Warden (green defeated). Each
- * says what it means on hover.
+ * A creature's two status icons: its bestiary (or bosstiary) progress, as that category's client icon
+ * (greyed out when not started, with an amber dot when started, a green one when finished), and, for
+ * creatures with one, its Echo Warden (green defeated). Each says what it means on hover.
  */
 export function CreatureStatus({
   progress,
@@ -127,8 +128,8 @@ export function CreatureStatus({
   const warden = t(defeated ? 'map.statusEchoDone' : 'map.statusEcho')
   return (
     <span className="map-status">
-      <span className={`map-status-icon ${st.status}`} title={book} role="img" aria-label={book}>
-        <IconBook />
+      <span className={`map-status-icon category ${st.status}`}>
+        <CategoryIcon category={metric} label={book} />
       </span>
       {echo && (
         <span className={`map-status-icon${defeated ? ' done' : ''}`} title={warden} role="img" aria-label={warden}>

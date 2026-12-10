@@ -4,6 +4,7 @@ import { Layout } from './components/Layout'
 import { ToastProvider } from './components/ui'
 import { CatalogProvider } from './data/CatalogProvider'
 import { CreatureCheckerProvider } from './data/creatureChecker'
+import { NotificationsProvider } from './data/notifications'
 import { routerBasename } from './lib/paths'
 import { AboutPage } from './pages/About'
 import { BriefPage } from './pages/Brief'
@@ -29,36 +30,38 @@ function ScrollToTop() {
 export default function App() {
   return (
     <CatalogProvider>
-      {/* Above the router: the creature alarms keep sounding on every page. */}
-      <CreatureCheckerProvider>
-        <ToastProvider>
-          <BrowserRouter basename={routerBasename()}>
-            <ScrollToTop />
-            <Routes>
-              <Route element={<Layout />}>
-                <Route index element={<HomePage />} />
-                <Route path="add" element={<AddCharacterPage />} />
-                <Route path="character" element={<CharacterPage />} />
-                <Route path="snapshot/local" element={<SharedCharacterPage />} />
-                <Route path="snapshot/auction" element={<SnapshotPage />} />
-                <Route path="today" element={<BriefPage />} />
-                <Route path="compare" element={<ComparePage />} />
-                <Route path="explore" element={<ExplorePage />} />
-                <Route path="collections" element={<CollectionsPage />} />
-                <Route path="collections/shared" element={<SharedCollectionPage />} />
-                <Route path="collections/:id" element={<CollectionPage />} />
-                <Route path="account" element={<AccountPage />} />
-                <Route path="tools" element={<ToolsPage />} />
-                <Route path="tools/:tool" element={<ToolsPage />} />
-                <Route path="about" element={<AboutPage />} />
-                {/* The design system's living reference: not in the nav (see docs/design-system.md). */}
-                <Route path="styleguide" element={<StyleguidePage />} />
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Route>
-            </Routes>
-          </BrowserRouter>
-        </ToastProvider>
-      </CreatureCheckerProvider>
+      {/* Above the router: the raid and creature alarms keep sounding on every page. */}
+      <NotificationsProvider>
+        <CreatureCheckerProvider>
+          <ToastProvider>
+            <BrowserRouter basename={routerBasename()}>
+              <ScrollToTop />
+              <Routes>
+                <Route element={<Layout />}>
+                  <Route index element={<HomePage />} />
+                  <Route path="add" element={<AddCharacterPage />} />
+                  <Route path="character" element={<CharacterPage />} />
+                  <Route path="snapshot/local" element={<SharedCharacterPage />} />
+                  <Route path="snapshot/auction" element={<SnapshotPage />} />
+                  <Route path="today" element={<BriefPage />} />
+                  <Route path="compare" element={<ComparePage />} />
+                  <Route path="explore" element={<ExplorePage />} />
+                  <Route path="collections" element={<CollectionsPage />} />
+                  <Route path="collections/shared" element={<SharedCollectionPage />} />
+                  <Route path="collections/:id" element={<CollectionPage />} />
+                  <Route path="account" element={<AccountPage />} />
+                  <Route path="tools" element={<ToolsPage />} />
+                  <Route path="tools/:tool" element={<ToolsPage />} />
+                  <Route path="about" element={<AboutPage />} />
+                  {/* The design system's living reference: not in the nav (see docs/design-system.md). */}
+                  <Route path="styleguide" element={<StyleguidePage />} />
+                  <Route path="*" element={<Navigate to="/" replace />} />
+                </Route>
+              </Routes>
+            </BrowserRouter>
+          </ToastProvider>
+        </CreatureCheckerProvider>
+      </NotificationsProvider>
     </CatalogProvider>
   )
 }

@@ -18,6 +18,7 @@
     "test": "bun test src"
   },
   "dependencies": {
+    "@duckdb/node-api": "1.4.3-r.1",
     "@tibia100/data": "workspace:*",
     "@tibia100/shared": "workspace:*",
     "@tibia100/tibia-wiki": "workspace:*",

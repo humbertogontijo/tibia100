@@ -11,6 +11,7 @@
     "crystal": "bun run scripts/crystal.ts",
     "npcs": "bun run scripts/npcs.ts",
     "spawns": "bun run scripts/spawns.ts",
+    "bosses": "bun run scripts/bosses.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test src"
   },

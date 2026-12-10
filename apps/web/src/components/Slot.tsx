@@ -46,7 +46,8 @@ export function Slot({
  * Bosstiary, Echo Wardens), outfits and mounts drawn from their looks (see LookSprite) on the
  * "unlock" banner, as the client does for bestiary and bosstiary progress, a leader monster (Echo
  * Warden) killed and an outfit part unlocked. The client has no banner of its own for mounts; they
- * get the outfit's.
+ * get the outfit's. Looks on a banner stand still: no idle animation (a moth flapping, a slime
+ * wobbling), like the banner's other art.
  */
 export function EntryArt({ metric, entry, sex, addons }: { metric: Metric | 'title'; entry: AnyEntry | { key: string; name: string }; sex?: Sex; addons?: number }) {
   switch (metric) {
@@ -60,13 +61,13 @@ export function EntryArt({ metric, entry, sex, addons }: { metric: Metric | 'tit
     case 'bosstiary':
       return (
         <Banner of="unlock">
-          <CreatureArt metric={metric} entry={entry} />
+          <CreatureArt metric={metric} entry={entry} still />
         </Banner>
       )
     case 'outfit':
-      return <Banner of="unlock">{'male' in entry && <OutfitArt outfit={entry as OutfitEntry} sex={sex} addons={addons} />}</Banner>
+      return <Banner of="unlock">{'male' in entry && <OutfitArt outfit={entry as OutfitEntry} sex={sex} addons={addons} still />}</Banner>
     case 'mount':
-      return <Banner of="unlock">{'ids' in entry && <MountArt mount={entry as MountEntry} />}</Banner>
+      return <Banner of="unlock">{'ids' in entry && <MountArt mount={entry as MountEntry} still />}</Banner>
   }
 }
 

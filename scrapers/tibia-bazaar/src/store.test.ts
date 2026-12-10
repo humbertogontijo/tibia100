@@ -2,11 +2,21 @@ import { describe, expect, test } from 'bun:test'
 import type { AuctionFact } from './models.ts'
 import { achievementIdsFromNames } from './canon.ts'
 import { auctionFactToRow, rowToAuctionFact } from './models.ts'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { gzipSync } from 'node:zlib'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { keepEarlierLists, needsRefill, writeFacts } from './store.ts'
+import { readParquet } from './parquet.ts'
+import {
+  ensureDerived,
+  keepEarlierLists,
+  knownAuctionIds,
+  needsRefill,
+  readDerivedAuctions,
+  readPartitionRows,
+  refillCandidates,
+  writeFacts,
+  writePartitionRows,
+} from './store.ts'
 import { repairFact, type RepairReport } from './repair.ts'
 
 const fact = (over: Partial<AuctionFact>): AuctionFact => ({
@@ -148,57 +158,158 @@ describe('achievement titles', () => {
 describe('writeFacts', () => {
   const setup = () => {
     const dir = mkdtempSync(join(tmpdir(), 'facts-'))
-    const path = (day: string) => join(dir, `date=${day}`, 'auctions.jsonl')
-    const ids = (day: string) =>
-      existsSync(path(day))
-        ? readFileSync(path(day), 'utf8')
-            .split('\n')
-            .filter(Boolean)
-            .map((l) => JSON.parse(l) as AuctionFact)
-        : []
+    const path = (day: string) => join(dir, "auctions", `${day}.parquet`)
+    const ids = async (day: string) => (await readPartitionRows(path(day))).map((r) => rowToAuctionFact(r))
     return { dir, path, ids }
   }
 
-  test('a re-fetch filed under the next day (UTC vs CET) replaces the old row', () => {
+  test('a re-fetch filed under the next day (UTC vs CET) replaces the old row', async () => {
     const { dir, path, ids } = setup()
     try {
       const end = '2026-09-27T22:30:00+00:00'
-      writeFacts([fact({ auction_id: 7, auction_end: end, auction_end_date: '2026-09-27', mount_ids: ['1'] }), fact({ auction_id: 8, auction_end_date: '2026-09-27' })], path)
-      writeFacts([fact({ auction_id: 7, auction_end: end, auction_end_date: '2026-09-28', achievement_ids: ['616'], schema: 3 })], path)
-      expect(ids('2026-09-27').map((f) => f.auction_id)).toEqual([8])
-      const [moved] = ids('2026-09-28')
-      expect(moved.auction_id).toBe(7)
-      expect(moved.achievement_ids).toEqual(['616'])
+      await writeFacts([fact({ auction_id: 7, auction_end: end, auction_end_date: '2026-09-27', mount_ids: ['1'] }), fact({ auction_id: 8, auction_end_date: '2026-09-27' })], path)
+      await writeFacts([fact({ auction_id: 7, auction_end: end, auction_end_date: '2026-09-28', achievement_ids: ['616'], schema: 3 })], path)
+      expect((await ids('2026-09-27')).map((f) => f.auction_id)).toEqual([8])
+      const [moved] = await ids('2026-09-28')
+      expect(moved!.auction_id).toBe(7)
+      expect(moved!.achievement_ids).toEqual(['616'])
       // The earlier row is still used for lists the new page blanked.
-      expect(moved.mount_ids).toEqual(['1'])
+      expect(moved!.mount_ids).toEqual(['1'])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  test('a partition left empty by a move is removed; same-day re-fetches replace in place', () => {
+  test('a partition left empty by a move is removed; same-day re-fetches replace in place', async () => {
     const { dir, path, ids } = setup()
     try {
-      writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-27' })], path)
-      writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-28' })], path)
-      expect(existsSync(join(dir, 'date=2026-09-27'))).toBe(false)
-      writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-28', level: 200 })], path)
-      expect(ids('2026-09-28').map((f) => [f.auction_id, f.level])).toEqual([[7, 200]])
+      await writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-27' })], path)
+      await writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-28' })], path)
+      expect(existsSync(path('2026-09-27'))).toBe(false)
+      await writeFacts([fact({ auction_id: 7, auction_end_date: '2026-09-28', level: 200 })], path)
+      expect((await ids('2026-09-28')).map((f) => [f.auction_id, f.level])).toEqual([[7, 200]])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
   })
 
-  test('a legacy gzip partition is read, then replaced by a plain file sorted by auction id', () => {
+  test('rows are sorted by auction id', async () => {
     const { dir, path, ids } = setup()
     try {
       const day = '2026-09-27'
-      mkdirSync(join(dir, `date=${day}`), { recursive: true })
-      const legacy = [9, 3].map((id) => JSON.stringify(fact({ auction_id: id, auction_end_date: day })))
-      writeFileSync(`${path(day)}.gz`, gzipSync(Buffer.from(`${legacy.join('\n')}\n`)))
-      writeFacts([fact({ auction_id: 5, auction_end_date: day })], path)
-      expect(existsSync(`${path(day)}.gz`)).toBe(false)
-      expect(ids(day).map((f) => f.auction_id)).toEqual([3, 5, 9])
+      await writeFacts([9, 3].map((id) => fact({ auction_id: id, auction_end_date: day })), path)
+      await writeFacts([fact({ auction_id: 5, auction_end_date: day })], path)
+      expect((await ids(day)).map((f) => f.auction_id)).toEqual([3, 5, 9])
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('auction files', () => {
+  const rows = [
+    // Schema 5: the page's rows, names as listed.
+    auctionFactToRow(
+      fact({
+        auction_id: 11,
+        auction_end_date: '2026-09-27',
+        achievement_names: ['Sail Away!', 'Not In The Catalog'],
+        quest_names: ['The Djinn War - Efreet Faction'],
+        quest_keys: ['the_djinn_war__efreet_faction'],
+        bestiary_slugs: ['butterfly', 'fish'],
+        bosstiary_slugs: ['abyssador'],
+        schema: 5,
+        details: {
+          auction_start: '2026-09-25T10:00:00+00:00',
+          bestiary: [['Butterfly', 4, 151, 0], ['Butterfly', 3, 19, 0], ['Fish', 2, 16, 0, 1]],
+          bosstiary: [['Abyssador', 3, 172]],
+          titles: ['Aspiring Huntsman'],
+        } as never,
+      }),
+    ),
+    // Older: keys matched at scrape time, no details.
+    auctionFactToRow(fact({ auction_id: 12, auction_end_date: '2026-09-27', achievement_ids: ['616'], bestiary_slugs: ['fish'], schema: 2 })),
+  ]
+
+  test('scraped fields read back exactly as written', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'facts-'))
+    try {
+      const path = join(dir, 'auctions', '2026-09-27.parquet')
+      await writePartitionRows(path, rows)
+      expect(await readPartitionRows(path)).toEqual(rows.map((r) => JSON.parse(JSON.stringify(r))))
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('derived holds the mapped values the site reads', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'facts-'))
+    try {
+      await writePartitionRows(join(dir, 'auctions', '2026-09-27.parquet'), rows)
+      const [a, b] = await readDerivedAuctions(join(dir, 'auctions'))
+      expect(a!.derived.achievement_ids).toBe('616')
+      expect(a!.derived.achievement_unknown).toEqual(['Not In The Catalog'])
+      expect(a!.derived.quest_keys).toBe('the_djinn_war__efreet_faction')
+      expect(a!.derived.day).toBe('2026-09-25')
+      expect(a!.derived.bosstiary_progress).toBe('abyssador')
+      expect(a!.derived.bosstiary_steps).toBe('3')
+      const fish = a!.derived.bestiary_progress!.split(' ').indexOf('fishcreature')
+      expect([a!.derived.bestiary_steps![fish], a!.derived.bestiary_mastery![fish], a!.derived.bestiary_echo![fish]]).toEqual(['2', '0', '1'])
+      expect(a!.derived.bestiary_keys.split(' ')).not.toContain('butterfly')
+      expect(a!.derived.titles).toEqual(['Aspiring Huntsman'])
+      expect(b!.derived.achievement_ids).toBe('616')
+      expect(b!.derived.bestiary_progress).toBeNull()
+      expect(b!.derived.bestiary_echo).toBeNull()
+      expect(b!.derived.bestiary_keys).toBe('fishcreature')
+      expect(b!.derived.day).toBe('2026-09-27')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('derived files follow the mapping version and the auctions file; auctions files are never rewritten', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'facts-'))
+    try {
+      const auctions = join(dir, 'auctions')
+      const path = join(auctions, '2026-09-27.parquet')
+      const derived = join(dir, 'derived', '2026-09-27.parquet')
+      await writePartitionRows(path, rows)
+      expect(await ensureDerived(auctions)).toEqual([])
+      const scraped = readFileSync(path)
+      // Another mapping version made it.
+      const { writeParquet } = await import('./parquet.ts')
+      const { DERIVED_COLUMNS } = await import('./derive.ts')
+      await writeParquet(derived, await readParquet(derived), DERIVED_COLUMNS, { derived_version: 'old' })
+      expect(await ensureDerived(auctions)).toEqual(['2026-09-27'])
+      expect(readFileSync(path).equals(scraped)).toBe(true)
+      // Missing, then made from another version of the auctions file.
+      rmSync(derived)
+      expect(await ensureDerived(auctions)).toEqual(['2026-09-27'])
+      const { RAW_COLUMNS } = await import('./store.ts')
+      await writeParquet(path, (await readParquet(path)).slice(1), RAW_COLUMNS)
+      expect(await ensureDerived(auctions)).toEqual(['2026-09-27'])
+      expect((await readDerivedAuctions(auctions)).map((a) => a.auction_id)).toEqual([12])
+      // A day without an auctions file loses its derived file.
+      rmSync(path)
+      expect(await ensureDerived(auctions)).toEqual([])
+      expect(existsSync(derived)).toBe(false)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('known ids and refill candidates come from the files', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'facts-'))
+    try {
+      await writePartitionRows(join(dir, 'auctions', '2026-09-27.parquet'), [
+        ...rows,
+        auctionFactToRow(fact({ auction_id: 13, auction_end_date: '2026-09-27', live: true })),
+      ])
+      const known = await knownAuctionIds(join(dir, 'auctions'))
+      expect([...known.complete].sort()).toEqual([11, 12])
+      // 12 has no details (schema 2): refill picks it; 11 is complete, 13 still running.
+      expect(known.incomplete).toBe(1)
+      expect((await refillCandidates(join(dir, 'auctions'))).map((f) => f.auction_id)).toEqual([12])
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }

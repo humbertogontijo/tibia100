@@ -10,10 +10,9 @@
 import * as cheerio from 'cheerio'
 import type { CheerioAPI } from 'cheerio'
 import type { Element } from 'domhandler'
-import { achievementIdsFromNames, questKey } from './canon.ts'
-import { resolveBestiaryProgress, resolveBosstiaryProgress } from './creatureResolve.ts'
+import { achievementIdsFromNames, creatureKey, questKey } from './canon.ts'
 import { parseTibiaBazaarDateTime, toIsoUtc } from './datetime.ts'
-import type { AuctionDetails } from './models.ts'
+import type { AuctionDetails, BestiaryRow, BosstiaryRow } from './models.ts'
 
 export type ParsedDetails = {
   achievement_ids: string[]
@@ -21,9 +20,12 @@ export type ParsedDetails = {
   achievement_names: string[]
   /** Achievement titles we could not map to an id (new achievements missing from the wiki). */
   unknown_achievements: string[]
+  /** The bestiary / bosstiary rows' names, lower-cased to letters and digits (not catalog keys). */
   bestiary_slugs: string[]
   bosstiary_slugs: string[]
   quest_keys: string[]
+  /** Completed quest lines as listed (what facts store; `quest_keys` are derived from these). */
+  quest_names: string[]
   item_keys: string[]
   outfit_slugs: string[]
   mount_ids: string[]
@@ -247,28 +249,23 @@ function parseOtherSections($: CheerioAPI): AuctionDetails {
     charms[clean($(name).text())] = [clean($(type!).text()), int($(grade).text()), int($(cost!).text())]
   }
 
-  const bestiaryRows: { name: string; step: number; kills: number; mastery: number; echo?: number }[] = []
+  // Rows as the page lists them, names as shown: matching them to catalog keys (three "Butterfly"
+  // rows, say) is processing's job.
+  const bestiary: BestiaryRow[] = []
   for (const [step, kills, name, mastery, echo] of rowCells($, 'BestiaryProgress')) {
     const s = int($(step!).text())
     if (!name || Number.isNaN(s)) continue
-    bestiaryRows.push({
-      name: clean($(name).text()),
-      step: s,
-      kills: int($(kills!).text()),
-      mastery: mastery ? isYesIcon($, mastery) : 0,
-      // The "Echo Warden" column (killed / not killed); pages without it leave it out.
-      ...(echo ? { echo: isYesIcon($, echo) } : {}),
-    })
+    const row: BestiaryRow = [clean($(name).text()), s, int($(kills!).text()), mastery ? isYesIcon($, mastery) : 0]
+    // The "Echo Warden" column (killed / not killed); pages without it leave it out.
+    bestiary.push(echo ? [...row, isYesIcon($, echo)] : row)
   }
-  const bestiary = resolveBestiaryProgress(bestiaryRows)
 
-  const bosstiaryRows: { name: string; step: number; kills: number }[] = []
+  const bosstiary: BosstiaryRow[] = []
   for (const [step, kills, name] of rowCells($, 'BosstiaryProgress')) {
     const s = int($(step!).text())
     if (!name || Number.isNaN(s)) continue
-    bosstiaryRows.push({ name: clean($(name).text()), step: s, kills: int($(kills!).text()) })
+    bosstiary.push([clean($(name).text()), s, int($(kills!).text())])
   }
-  const bosstiary = resolveBosstiaryProgress(bosstiaryRows)
 
   const gems: string[][] = []
   for (const [gem, ...mods] of rowCells($, 'RevealedGems')) {
@@ -344,13 +341,16 @@ export function parseDetailsHtml(html: string): ParsedDetails {
   }
 
   const details = parseOtherSections($)
+  const questNames = sortedUnique(singleCellNames($, 'CompletedQuestLines'))
+  const rowKeys = (rows: readonly [string, ...number[]][]) => sortedUnique(rows.map((r) => creatureKey(r[0])).filter(Boolean))
   const parsed: ParsedDetails = {
     achievement_ids: resolved.ids,
     achievement_names: sortedUnique(achievementNames),
     unknown_achievements: resolved.unknown,
-    bestiary_slugs: sortedUnique(Object.keys(details.bestiary)),
-    bosstiary_slugs: sortedUnique(Object.keys(details.bosstiary)),
-    quest_keys: sortedUnique(singleCellNames($, 'CompletedQuestLines').map(questKey)),
+    bestiary_slugs: rowKeys(details.bestiary as BestiaryRow[]),
+    bosstiary_slugs: rowKeys(details.bosstiary as BosstiaryRow[]),
+    quest_keys: sortedUnique(questNames.map(questKey).filter(Boolean)),
+    quest_names: questNames,
     item_keys: [],
     outfit_slugs: [],
     mount_ids: [],

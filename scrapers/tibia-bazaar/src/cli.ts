@@ -1,7 +1,7 @@
 #!/usr/bin/env bun
 import { repairAllFacts } from './repair.ts'
 import { rebuildRarityStats } from './stats.ts'
-import { loadState, saveState } from './store.ts'
+import { ensureDerived, loadState, saveState } from './store.ts'
 import { refill } from './refill.ts'
 import { sync } from './sync.ts'
 import { fetchAuctionById } from './fetch.ts'
@@ -21,14 +21,15 @@ Commands:
                     --max-ids, --max-minutes, --flush-every. Never run it alongside sync (same IP,
                     same files).
   fetch ID [ID…]    Fetch these auctions now and store them (replacing what's stored); then run
-                    rebuild-stats / build-site to see them. Doesn't touch the sync state.
+                    rebuild-stats / bun run site:data to see them. Doesn't touch the sync state.
                     --include-running also stores auctions that haven't ended (marked live, so
                     the sync fetches them again after they end; until then they count in stats).
+  derive            Rewrite the derived file (catalog ids, keys, progress) of every day whose file is
+                    missing or out of date (wiki catalog, derive code or auctions file changed). The site
+                    build does this too; the sync workflow runs it so the data branch stays current.
   rebuild-stats     Rebuild rarity stats from local facts only
   repair            Clean facts written by the old caption parser and store achievement titles on
                     facts that only have ids (offline, idempotent; --dry-run)
-  build-site        Write the web app's data bundle (default: apps/web/public/data; --out DIR,
-                    --force). Acquires the build lock and skips if inputs are already up to date.
 
 Sync options:
   --epoch ID         lowest auction id to scan down to (saved; default 1910000)
@@ -114,7 +115,7 @@ async function main(argv: string[]): Promise<number> {
       for (const id of ids) {
         const out = await fetchAuctionById(http, id, { includeRunning })
         if (out.kind === 'fact') {
-          writeFacts([out.fact])
+          await writeFacts([out.fact])
           const f = out.fact
           console.log(
             `[fetch] ${id}: ${f.character_name}${f.live ? ' (live, still running)' : ''} · ${f.achievement_ids.length ? `${f.achievement_ids.length} achievements` : 'no achievements on the page'} · ` +
@@ -131,8 +132,14 @@ async function main(argv: string[]): Promise<number> {
     return failed ? 1 : 0
   }
 
+  if (cmd === 'derive') {
+    const days = await ensureDerived()
+    console.log(days.length ? `[derive] ${days.length} day files updated` : '[derive] every day file is current')
+    return 0
+  }
+
   if (cmd === 'rebuild-stats') {
-    const rebuilt = rebuildRarityStats()
+    const rebuilt = await rebuildRarityStats()
     saveState({
       ...loadState(),
       max_end_date: rebuilt.max_end,
@@ -156,7 +163,7 @@ async function main(argv: string[]): Promise<number> {
 
   if (cmd === 'repair') {
     const dryRun = args.includes('--dry-run')
-    const report = repairAllFacts({ dryRun })
+    const report = await repairAllFacts({ dryRun })
     const unmatched = [...report.unmatchedAchievements.entries()].sort((a, b) => b[1] - a[1])
     console.log(
       JSON.stringify(
@@ -174,7 +181,7 @@ async function main(argv: string[]): Promise<number> {
         2,
       ),
     )
-    if (!dryRun) rebuildRarityStats()
+    if (!dryRun) await rebuildRarityStats()
     return 0
   }
 

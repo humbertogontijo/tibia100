@@ -17,23 +17,13 @@ import bestiary from '@tibia100/data/tibia-wiki/bestiary'
 import bosstiary from '@tibia100/data/tibia-wiki/bosstiary'
 import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { canonical, linkTargets, mapperCoords, pages } from '../src/fetch/wikiPages'
 
-const API = 'https://tibia.fandom.com/api.php'
-const UA = 'tibia100-catalog-builder'
 const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'tibia-wiki', 'subarea-pins.json')
 
 type Sub = { id: number; name: string; alias?: string; area: number }
 const subs = mapdata.subarea as Sub[]
 const areaName = new Map((mapdata.area as { id: number; name: string }[]).map((a) => [a.id, a.name]))
-
-/** "{{Mapper Coords|125.63|125.182|7|...}}" → [32063, 32182, 7]. */
-export function mapperCoords(text: string): [number, number, number][] {
-  const out: [number, number, number][] = []
-  for (const m of text.matchAll(/\{\{\s*Mapper Coords\s*\|\s*(\d+)\.(\d+)\s*\|\s*(\d+)\.(\d+)\s*\|\s*(\d+)/gi)) {
-    out.push([Number(m[1]) * 256 + Number(m[2]), Number(m[3]) * 256 + Number(m[4]), Number(m[5])])
-  }
-  return out
-}
 
 function candidates(s: Sub): string[] {
   const names = [s.name, s.alias].filter((n): n is string => !!n)
@@ -46,41 +36,6 @@ function candidates(s: Sub): string[] {
   return [...out].filter((t) => t.length > 3)
 }
 
-type Page = { title: string; text: string }
-
-/** Pages by requested title (after normalisation and redirects); missing titles are absent. */
-async function pages(titles: string[]): Promise<Map<string, Page>> {
-  const out = new Map<string, Page>()
-  for (let k = 0; k < titles.length; k += 50) {
-    const batch = titles.slice(k, k + 50)
-    const url = `${API}?action=query&prop=revisions&rvprop=content&rvslots=main&redirects=1&format=json&titles=${encodeURIComponent(batch.join('|'))}`
-    const res = await fetch(url, { headers: { 'User-Agent': UA } })
-    if (!res.ok) throw new Error(`wiki: HTTP ${res.status}`)
-    const q = ((await res.json()) as { query: WikiQuery }).query
-    const hop = new Map<string, string>()
-    for (const n of q.normalized ?? []) hop.set(n.from, n.to)
-    for (const r of q.redirects ?? []) hop.set(r.from, r.to)
-    const byTitle = new Map<string, Page>()
-    for (const p of Object.values(q.pages)) {
-      const text = p.revisions?.[0]?.slots.main['*']
-      if (text) byTitle.set(p.title, { title: p.title, text })
-    }
-    for (const t of batch) {
-      let at = t
-      for (let i = 0; i < 3 && hop.has(at); i++) at = hop.get(at)!
-      const p = byTitle.get(at)
-      if (p) out.set(t, p)
-    }
-    await Bun.sleep(300)
-  }
-  return out
-}
-type WikiQuery = {
-  normalized?: { from: string; to: string }[]
-  redirects?: { from: string; to: string }[]
-  pages: Record<string, { title: string; revisions?: { slots: { main: { '*': string } } }[] }>
-}
-
 /** Creature names in a page's `{{CreatureList|…}}` templates. */
 export function creatureList(text: string): string[] {
   const out: string[] = []
@@ -89,33 +44,6 @@ export function creatureList(text: string): string[] {
       const name = part.trim()
       if (name && !name.includes('=')) out.push(name)
     }
-  }
-  return out
-}
-
-/** `[[Target]]` / `[[Target|text]]` link targets in wikitext. */
-export function linkTargets(text: string): string[] {
-  return [...text.matchAll(/\[\[([^\]|#]+)(?:[#|][^\]]*)?\]\]/g)].map((m) => m[1]!.trim())
-}
-
-/** Each title's canonical page title (after normalisation and redirects). */
-async function canonical(titles: string[]): Promise<Map<string, string>> {
-  const out = new Map<string, string>()
-  for (let k = 0; k < titles.length; k += 50) {
-    const batch = titles.slice(k, k + 50)
-    const url = `${API}?action=query&redirects=1&format=json&titles=${encodeURIComponent(batch.join('|'))}`
-    const res = await fetch(url, { headers: { 'User-Agent': UA } })
-    if (!res.ok) throw new Error(`wiki: HTTP ${res.status}`)
-    const q = ((await res.json()) as { query: WikiQuery }).query
-    const hop = new Map<string, string>()
-    for (const n of q.normalized ?? []) hop.set(n.from, n.to)
-    for (const r of q.redirects ?? []) hop.set(r.from, r.to)
-    for (const t of batch) {
-      let at = t
-      for (let i = 0; i < 3 && hop.has(at); i++) at = hop.get(at)!
-      out.set(t, at)
-    }
-    await Bun.sleep(300)
   }
   return out
 }

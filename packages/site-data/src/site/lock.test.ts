@@ -5,12 +5,15 @@ import { join } from 'node:path'
 import {
   acquireBuildLock,
   cleanStaleBuildDirs,
-  isSiteDataFresh,
   LOCK_FILE,
   readLockHolder,
   siteDataFingerprint,
+  type SiteDataStage,
+  type StageInputs,
+  stageFingerprints,
+  staleStages,
   waitUntilUnlocked,
-  writeSiteDataStamp,
+  writeStageStamp,
 } from './lock.ts'
 
 const temps: string[] = []
@@ -24,8 +27,14 @@ afterEach(() => {
   while (temps.length) rmSync(temps.pop()!, { recursive: true, force: true })
 })
 
-describe('siteDataFingerprint & freshness', () => {
-  test('marks bundle fresh when catalog.json and .inputs match, and stale on input change', () => {
+/** Both stages over the same inputs, as the tests need. */
+const both = (include: string[], exclude: string[] = []): Record<SiteDataStage, StageInputs> => ({
+  world: { include },
+  bazaar: { include, exclude },
+})
+
+describe('stage fingerprints & freshness', () => {
+  test('a stage is fresh when its output and stamp match, and stale on input change', () => {
     const root = makeTempDir()
     const inputDir = join(root, 'inputs')
     const outDir = join(root, 'out')
@@ -33,21 +42,49 @@ describe('siteDataFingerprint & freshness', () => {
     mkdirSync(outDir, { recursive: true })
     writeFileSync(join(inputDir, 'a.json'), '{"v":1}')
 
-    const fp1 = siteDataFingerprint([inputDir], root)
-    expect(isSiteDataFresh(outDir, fp1)).toBe(false)
+    const fp1 = stageFingerprints(both([inputDir]), root)
+    expect(staleStages(outDir, fp1)).toEqual(['world', 'bazaar'])
 
-    writeSiteDataStamp(outDir, fp1)
-    // Still false without catalog.json
-    expect(isSiteDataFresh(outDir, fp1)).toBe(false)
+    writeStageStamp(outDir, 'bazaar', fp1.bazaar)
+    // Still stale without the stage's output file.
+    expect(staleStages(outDir, fp1)).toEqual(['world', 'bazaar'])
 
     writeFileSync(join(outDir, 'catalog.json'), '{}')
-    expect(isSiteDataFresh(outDir, fp1)).toBe(true)
+    expect(staleStages(outDir, fp1)).toEqual(['world'])
 
-    // Changing an input file invalidates the fingerprint
+    writeFileSync(join(outDir, 'spawns.json'), '{}')
+    writeStageStamp(outDir, 'world', fp1.world)
+    expect(staleStages(outDir, fp1)).toEqual([])
+
+    // Changing an input file invalidates the fingerprint.
     writeFileSync(join(inputDir, 'a.json'), '{"v":222}')
-    const fp2 = siteDataFingerprint([inputDir], root)
-    expect(fp2).not.toBe(fp1)
-    expect(isSiteDataFresh(outDir, fp2)).toBe(false)
+    const fp2 = stageFingerprints(both([inputDir]), root)
+    expect(fp2.bazaar).not.toBe(fp1.bazaar)
+    expect(staleStages(outDir, fp2)).toEqual(['world', 'bazaar'])
+  })
+
+  test("an excluded file changes only the stage that doesn't exclude it", () => {
+    const root = makeTempDir()
+    const inputDir = join(root, 'inputs')
+    mkdirSync(inputDir, { recursive: true })
+    writeFileSync(join(inputDir, 'shared.ts'), 'export const a = 1')
+    writeFileSync(join(inputDir, 'map.ts'), 'export const b = 1')
+    const inputs = both([inputDir], [join(inputDir, 'map.ts')])
+    const fp1 = stageFingerprints(inputs, root)
+
+    writeFileSync(join(inputDir, 'map.ts'), 'export const b = 22')
+    const fp2 = stageFingerprints(inputs, root)
+    expect(fp2.world).not.toBe(fp1.world)
+    expect(fp2.bazaar).toBe(fp1.bazaar)
+  })
+
+  test('takes single files as inputs', () => {
+    const root = makeTempDir()
+    const file = join(root, 'one.json')
+    writeFileSync(file, '{}')
+    const fp1 = siteDataFingerprint({ include: [file] }, root)
+    writeFileSync(file, '{"changed":true}')
+    expect(siteDataFingerprint({ include: [file] }, root)).not.toBe(fp1)
   })
 
   test('ignores dotfiles and *.test.ts files', () => {
@@ -55,11 +92,11 @@ describe('siteDataFingerprint & freshness', () => {
     const inputDir = join(root, 'inputs')
     mkdirSync(inputDir, { recursive: true })
     writeFileSync(join(inputDir, 'a.ts'), 'export const a = 1')
-    const fp1 = siteDataFingerprint([inputDir], root)
+    const fp1 = siteDataFingerprint({ include: [inputDir] }, root)
 
     writeFileSync(join(inputDir, '.hidden'), 'ignored')
     writeFileSync(join(inputDir, 'a.test.ts'), 'ignored')
-    expect(siteDataFingerprint([inputDir], root)).toBe(fp1)
+    expect(siteDataFingerprint({ include: [inputDir] }, root)).toBe(fp1)
   })
 })
 
@@ -109,7 +146,7 @@ describe('acquireBuildLock & waitUntilUnlocked', () => {
     writeFileSync(join(inputDir, 'data.json'), '{"ok":true}')
 
     const releaseFirst = await acquireBuildLock(outDir, { pollMs: 20 })
-    const fp = siteDataFingerprint([inputDir], root)
+    const fps = stageFingerprints(both([inputDir]), root)
 
     // Simulate a second process waiting on the lock via waitUntilUnlocked
     const waitPromise = waitUntilUnlocked(outDir, { pollMs: 20 })
@@ -117,12 +154,14 @@ describe('acquireBuildLock & waitUntilUnlocked', () => {
 
     // First holder finishes writing bundle + stamp and releases lock
     writeFileSync(join(outDir, 'catalog.json'), '{}')
-    writeSiteDataStamp(outDir, fp)
+    writeFileSync(join(outDir, 'spawns.json'), '{}')
+    writeStageStamp(outDir, 'world', fps.world)
+    writeStageStamp(outDir, 'bazaar', fps.bazaar)
     releaseFirst()
 
     const waited = await waitPromise
     expect(waited).toBe(true)
-    expect(isSiteDataFresh(outDir, siteDataFingerprint([inputDir], root))).toBe(true)
+    expect(staleStages(outDir, stageFingerprints(both([inputDir]), root))).toEqual([])
   })
 
   test('reclaims a stale lock left by a dead PID', async () => {

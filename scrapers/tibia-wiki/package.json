@@ -21,7 +21,8 @@
     "subarea-pins": "bun run scripts/subarea-pins.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test src",
-    "raids": "bun run scripts/raids.ts"
+    "raids": "bun run scripts/raids.ts",
+    "boss-positions": "bun run scripts/boss-positions.ts"
   },
   "devDependencies": {
     "@types/bun": "^1.3.13",

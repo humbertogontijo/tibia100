@@ -41,12 +41,18 @@ MANIFEST = WEB / "scripts/generated/cip-rcc.json"
 FLAG_ZLIB, FLAG_DIR, FLAG_ZSTD = 1, 2, 4
 
 # Icons cut out of bigger client images: output path -> (RCC source, crop box (left, top, right,
-# bottom), whether to clear the backdrop around the figure).
-DERIVED: dict[str, tuple[str, tuple[int, int, int, int], bool]] = {
-    # The horse off the hunting-task shop's mount banner (the client has no small mount icon).
-    "images/derived/icon-mount.png": ("images/taskboard/backdrop_huntingtaskpoint_shop_Mount.png", (14, 4, 32, 22), True),
+# bottom), the backdrop to clear around the figure: "grey", "corner" or None to keep the crop).
+DERIVED: dict[str, tuple[str, tuple[int, int, int, int], str | None]] = {
+    # The hat and the horse off the hunting-task shop's outfit and mount banners (the client has no
+    # small mount icon, and its outfit one is the character panel's, shared with mounts).
+    "images/derived/icon-outfit.png": ("images/taskboard/backdrop_huntingtaskpoint_shop_outfit.png", (14, 4, 32, 22), "grey"),
+    "images/derived/icon-mount.png": ("images/taskboard/backdrop_huntingtaskpoint_shop_Mount.png", (14, 4, 32, 22), "grey"),
     # The "!" quest flag the client shows over NPCs (cell 18 of its 11px strip).
-    "images/derived/icon-quest.png": ("images/creatures/hud/flags/quests.png", (198, 0, 209, 11), False),
+    "images/derived/icon-quest.png": ("images/creatures/hud/flags/quests.png", (198, 0, 209, 11), None),
+    # The Cyclopedia's corner marks without their orange corner: the soul core (Animus Mastery
+    # unlocked) and the charm star (the creature's Echo Warden, "leader", killed).
+    "images/derived/icon-animus.png": ("images/indicator_soulcore.png", (0, 0, 11, 11), "corner"),
+    "images/derived/icon-echo.png": ("images/indicator_charmpoints.png", (10, 0, 20, 11), "corner"),
 }
 
 
@@ -119,10 +125,11 @@ def keep_patterns() -> list[str]:
     return [l.lstrip("/") for l in lines if l]
 
 
-def derive(source: bytes, box: tuple[int, int, int, int], clear: bool) -> bytes:
-    """`box` out of `source` (a PNG). With `clear`, the banner backdrop around the figure goes
-    transparent: from the edges in, every greyish (unsaturated, not black) pixel, so the figure's
-    black outline and everything inside it stay. Trimmed to what's left."""
+def derive(source: bytes, box: tuple[int, int, int, int], clear: str | None) -> bytes:
+    """`box` out of `source` (a PNG). With `clear`, the backdrop around the figure goes transparent,
+    from the edges in: for "grey" (a banner) every greyish (unsaturated, not black) pixel, so the
+    figure's black outline and everything inside it stay; for "corner" (the Cyclopedia's corner
+    marks) the corner's orange and brown, its highlights, frame and black edge included. Trimmed to what's left."""
     import colorsys
     import io
 
@@ -135,7 +142,9 @@ def derive(source: bytes, box: tuple[int, int, int, int], clear: bool) -> bytes:
 
         def backdrop(x: int, y: int) -> bool:
             r, g, b, a = px[x, y]
-            _, sat, val = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            hue, sat, val = colorsys.rgb_to_hsv(r / 255, g / 255, b / 255)
+            if clear == "corner":
+                return a == 0 or val < 0.1 or (0.03 < hue < 0.17 and sat > 0.1)
             return a == 0 or (sat < 0.45 and val > 0.1)
 
         todo = [(x, y) for x in range(w) for y in (0, h - 1)] + [(x, y) for y in range(h) for x in (0, w - 1)]

@@ -5,9 +5,9 @@
 import { useEffect, useState } from 'react'
 import { assetUrl } from '../lib/paths'
 
-import type { SpawnSquare, SpawnsFile } from '@tibia100/shared/siteData'
+import type { BossPin, SpawnSquare, SpawnsFile } from '@tibia100/shared/siteData'
 
-export type { SpawnSquare, SpawnsFile }
+export type { BossPin, SpawnSquare, SpawnsFile }
 
 let pending: Promise<SpawnsFile> | null = null
 
@@ -56,4 +56,13 @@ export function busiestSquare(squares: SpawnSquare[], z: number, cell: number): 
     if (n > bestN) [best, bestN] = [s, n]
   }
   return best
+}
+
+/** A boss's pins on floor `z`, else (none there) on the floor with the most, for centring on it. */
+export function bossFloor(pins: BossPin[], z: number): number | null {
+  if (!pins.length) return null
+  if (pins.some((p) => p[2] === z)) return z
+  const by = new Map<number, number>()
+  for (const p of pins) by.set(p[2], (by.get(p[2]) ?? 0) + 1)
+  return [...by].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]![0]
 }

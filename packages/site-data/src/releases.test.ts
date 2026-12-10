@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { auctionStartDay, countSince, fillVersionsById, versionDates, versionLine } from './releases.ts'
+import { countSince, fillVersionsById, versionDates, versionLine } from './releases.ts'
 
 const UPDATES = [
   { version: '15.30.a30dad', date: '2026-07-13', name: 'Summer Update 2026' },
@@ -52,13 +52,6 @@ describe('fillVersionsById', () => {
         { id: 25, version: '' },
       ]),
     ).toEqual(['15.40', '15.30', '15.30', null, null, '15.30'])
-  })
-})
-
-describe('auctionStartDay', () => {
-  test('the auction start when known, else its end', () => {
-    expect(auctionStartDay({ auction_end_date: '2026-12-03', details: { auction_start: '2026-11-29T10:00:00+00:00' } as never })).toBe('2026-11-29')
-    expect(auctionStartDay({ auction_end_date: '2026-12-03' })).toBe('2026-12-03')
   })
 })
 

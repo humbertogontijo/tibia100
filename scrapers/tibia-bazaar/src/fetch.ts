@@ -9,7 +9,8 @@ import {
   type ParsedDetails,
 } from './details_html.ts'
 import type { TibiaHttp } from './http_client.ts'
-import type { AuctionDetails, AuctionFact } from './models.ts'
+import { resolveBestiaryProgress } from './creatureResolve.ts'
+import type { AuctionFact, BestiaryProgress, BestiaryRow } from './models.ts'
 import { FACT_SCHEMA, utcIsoNow } from './models.ts'
 import { auctionDetailUrl, NEWEST_AUCTIONS_URL, PAST_TRADES_URL, TIBIA_SITE_ROOT } from './urls.ts'
 
@@ -57,6 +58,7 @@ export function headerAndDetailsToFact(
     bestiary_slugs: details.bestiary_slugs,
     bosstiary_slugs: details.bosstiary_slugs,
     quest_keys: details.quest_keys,
+    quest_names: details.quest_names,
     item_keys: details.item_keys,
     outfit_slugs: details.outfit_slugs,
     mount_ids: details.mount_ids,
@@ -216,15 +218,19 @@ export async function refillAuction(http: TibiaHttp, prev: AuctionFact): Promise
 /**
  * Schema 3 → 4 needs only the bestiary's Echo Warden column, which is on the auction page itself:
  * keep everything the stored fact has and take the bestiary rows from the page. Rows the page
- * resolves to the same creatures keep their stored values plus the page's echo flag.
+ * resolves to the same creatures keep their stored values plus the page's echo flag. The stored
+ * bestiary is keyed (as schema 3 and 4 store it), so the page's rows are matched to those keys
+ * here, and the fact stays schema 4.
  */
 function withEchoWardens(prev: AuctionFact, details: ParsedDetails): AuctionFact {
-  const stored = prev.details!.bestiary
-  const page = details.details.bestiary
-  const bestiary: AuctionDetails['bestiary'] = {}
+  const stored = prev.details!.bestiary as Record<string, BestiaryProgress>
+  const page = resolveBestiaryProgress(
+    (details.details.bestiary as BestiaryRow[]).map(([name, step, kills, mastery, echo]) => ({ name, step, kills, mastery, echo })),
+  )
+  const bestiary: Record<string, BestiaryProgress> = {}
   for (const [key, v] of Object.entries(stored)) {
     const echo = page[key]?.[3]
     bestiary[key] = echo == null ? v : [v[0], v[1], v[2], echo]
   }
-  return { ...prev, schema: FACT_SCHEMA, details: { ...prev.details!, bestiary } }
+  return { ...prev, schema: 4, details: { ...prev.details!, bestiary } }
 }

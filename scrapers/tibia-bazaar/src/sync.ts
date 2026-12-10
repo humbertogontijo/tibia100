@@ -100,13 +100,13 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
           deadline: Math.min(deadline, minutes(options.refillMinutes)),
           rebuildStats: false,
         })
-  if (refilled?.stopped) return finishEarly(refilled)
+  if (refilled?.stopped) return await finishEarly(refilled)
 
   // Loaded after the refill, which saves its own progress to the state.
   const state: BazaarState = loadState()
   if (options.epoch != null) state.epoch = options.epoch
 
-  const { complete: known, incomplete } = knownAuctionIds()
+  const { complete: known, incomplete } = await knownAuctionIds()
   const cancelled = rangesToSet(state.cancelled)
   const dead = rangesToSet(state.dead)
   const nowS = () => Date.now() / 1000
@@ -140,9 +140,9 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
 
   const pending: AuctionFact[] = []
   const counts = { asked: 0, facts: 0, cancelled: 0, dead: 0, running: 0, failed: 0 }
-  const saveProgress = () => {
+  const saveProgress = async () => {
     if (pending.length) {
-      writeFacts(pending)
+      await writeFacts(pending)
       pending.length = 0
     }
     state.cancelled = setToRanges(cancelled)
@@ -190,7 +190,7 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
         console.log(`[scan] id=${id} failed: ${exc}`)
       }
 
-      if (pending.length >= flushEvery) saveProgress()
+      if (pending.length >= flushEvery) await saveProgress()
       const elapsed = (performance.now() - t0) / 1000
       if (elapsed - lastLog >= 30) {
         lastLog = elapsed
@@ -207,12 +207,12 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
   } finally {
     process.off('SIGINT', onSignal)
     process.off('SIGTERM', onSignal)
-    saveProgress()
+    await saveProgress()
     await http.close()
   }
 
   console.log('[scan] rebuilding rarity stats…')
-  const rebuilt = rebuildRarityStats()
+  const rebuilt = await rebuildRarityStats()
   state.population_n = rebuilt.population_n
   state.min_end_date = rebuilt.min_end
   state.max_end_date = rebuilt.max_end
@@ -231,9 +231,9 @@ export async function sync(options: SyncOptions = {}): Promise<SyncResult> {
 }
 
 /** Stopped during the refill phase: rebuild stats for what was refilled and skip the scan. */
-function finishEarly(refilled: RefillResult): SyncResult {
+async function finishEarly(refilled: RefillResult): Promise<SyncResult> {
   console.log('[scan] skipped (stopped during refill) · rebuilding rarity stats…')
-  const rebuilt = rebuildRarityStats()
+  const rebuilt = await rebuildRarityStats()
   const state = loadState()
   state.population_n = rebuilt.population_n
   state.min_end_date = rebuilt.min_end

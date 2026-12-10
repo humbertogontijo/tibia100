@@ -28,7 +28,7 @@ Echo Wardens out, which auctions don't show.
 |------|------|
 | [`apps/web`](apps/web) | React + Vite SPA |
 | [`packages/bazaar-data`](packages/bazaar-data) | Scrapes finished Char Bazaar auctions → facts → site data |
-| [`data/auctions`](data/auctions) | One JSON line per finished auction (committed, append-only) |
+| `data/tibia-bazaar` | Finished auctions as Parquet, one file per end date (`auctions/` as scraped, `derived/` with the catalog ids worked out), plus sync state and rarity stats. Lives on the `data` branch (only its last 7 commits are kept), mounted here as a git worktree: `bun run data:pull` |
 | [`scrapers/tibia-wiki`](scrapers/tibia-wiki) | TibiaWiki catalog (names, descriptions, classes, creature rarity, titles from the Cyclopedia page) |
 | [`apps/observer-proxy`](apps/observer-proxy) | Cloudflare Worker that forwards the site's Observer calls to observer.tibia.com (which sends no CORS headers). Allowlisted endpoints and origins only; stores nothing. `bun run --cwd apps/observer-proxy deploy` (needs `wrangler login`). Also records server-save boot times on a cron (KV) and serves them at `/server-save/latest`, and each world's kills of world-spawning creatures since the kill-stats build at `/spawns/kills/<World>`. The site reads its URL from `VITE_WORKER_URL` |
 | [`packages/shared`](packages/shared) | What the pipeline and the site both need: the site data contract (`siteData.ts`), the score rules (`completion.ts`), creature slugs and event windows |
@@ -44,17 +44,24 @@ Echo Wardens out, which auctions don't show.
 1. `bazaar:sync` (run locally; tibia.com blocks CI runners) asks tibia.com for every auction id from
    the newest down to an epoch, keeps finished auctions as canonical facts (see
    `packages/bazaar-data/src/canon.ts` for key formats) and records the rest so they are never asked
-   for again. Details and speed limits: [`packages/bazaar-data/README.md`](packages/bazaar-data/README.md#sync).
+   for again. Details and speed limits: [`scrapers/tibia-bazaar/README.md`](scrapers/tibia-bazaar/README.md#sync).
+   The daily workflow commits to the `data` branch with `bun run data:push "message"`; do the same
+   after a local sync (run `bun run data:pull` first so the push builds on the latest day).
 2. `site:data` joins facts with the wiki catalog into `apps/web/public/data/`. Every file's shape is
    defined once, in [`packages/shared/src/siteData.ts`](packages/shared/src/siteData.ts), which
    both the builder and the site import:
    - `catalog.json`: every trackable entry with a readable name and holder counts, the titles list,
      and the bazaar distribution of completion points
-   - `bazaar/<xx>.json`: character name → auction id of its latest snapshot (256 shards by name
-     hash), which powers "find my character" one-click import together with `auctions/`
-   - `auctions/<xxx>.json`: every auction snapshot (4096 shards by auction id, ~10 KB gzipped
-     each), which powers the read-only
-     `/snapshot/auction#<id>` page
+   - `auctions.parquet`: every auction snapshot and its row in the "who had it" lists, newest
+     first, which powers the read-only `/snapshot/auction#<id>` page
+   - `names.parquet`: character name → its latest snapshot, which powers "find my character"
+   - `holders.parquet`: which auctions had each entry
+
+   The site never downloads these whole: it reads a few byte ranges per lookup (HTTP Range;
+   [`packages/shared/src/parquetTable.ts`](packages/shared/src/parquetTable.ts)). Each is sorted by
+   its lookup key in row groups of 2,048 rows, whose footer statistics say which group holds a key,
+   with ~8 KB pages and an offset index, so a lookup is the footer (cached), the group's key column
+   with the page index, then one page: about 3 round trips and 25 KB.
 3. Pages builds the SPA with that data baked in.
 
 Character data entry in the app:
@@ -68,12 +75,13 @@ Character data entry in the app:
 
 ```bash
 bun install
+bun run data:pull   # bazaar data from the data branch into data/tibia-bazaar
 bun run dev
 ```
 
 `apps/web/public/data` (git-ignored) is built by `bun run site:data`. The dev server and
 `vite build` rebuild it on their own when anything it comes from changed (`data/`, the wiki
-catalog or `packages/bazaar-data/src`), and the dev server keeps watching those while it runs, so
+catalog or `scrapers/tibia-bazaar/src`), and the dev server keeps watching those while it runs, so
 a `bazaar:sync` in another terminal shows up after a reload it triggers itself. `SITE_DATA=skip`
 turns this off; CI builds the data explicitly.
 

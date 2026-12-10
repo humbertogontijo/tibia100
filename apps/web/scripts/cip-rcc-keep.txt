@@ -7,7 +7,6 @@ images/indicator_charmpoints.png
 
 # Category icons (CategoryIcon); the mount and quest ones are cut out by the script (DERIVED)
 images/icon-character-achievement.png
-images/icon-character-outfitsmounts.png
 images/icon-character-titles.png
 images/skin/classic/icon-bestiarytracker-widget.png
 images/icon-bosstiary-nemesis.png

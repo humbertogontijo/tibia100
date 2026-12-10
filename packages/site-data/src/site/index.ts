@@ -2,21 +2,23 @@
  * Build the web app's static data bundle from auction facts + the TibiaWiki catalog.
  *
  *   <out>/catalog.json       every trackable thing, with readable names and bazaar holder counts
- *   <out>/bazaar/<xx>.json    character name → auction id of its latest snapshot, sharded by name hash
- *   <out>/auctions/<xxx>.json every auction snapshot, sharded by auction id
- *   <out>/holders/…           who had each entry, fetched when one is opened
+ *   <out>/auctions.parquet   every auction: its "who had it" table row and snapshot, newest first
+ *   <out>/names.parquet      character name → row of its latest snapshot
+ *   <out>/holders.parquet    who had each entry, read when one is opened
  *
- * Shards reference catalog entries by **index** (bitsets), so a shard is only valid for the
- * catalog it was built with; both carry the same `version`.
+ * Snapshots and holder sets reference catalog entries by **index** (bitsets), so they are only
+ * valid for the catalog they were built with; the files carry the same `version`. The browser reads
+ * a few byte ranges of them per lookup (`@tibia100/shared/parquetTable`).
  *
  * The stages, in order: the wiki's entries (`catalog.ts`), one pass over the auctions (`tally.ts`),
- * shares and the update digest (`shares.ts`), ids and events, then the files (`write.ts`).
+ * shares and the update digest (`shares.ts`), ids and events, then the files (`write.ts`). The
+ * map's files are a separate stage (`world.ts`, `buildWorldData`).
  */
 import { createHash } from 'node:crypto'
 import { join } from 'node:path'
 import gemModsWiki from '@tibia100/data/tibia-wiki/gemMods'
 import titlesWiki from '@tibia100/data/tibia-wiki/titles'
-import { AUCTION_CHUNK, METRICS, type EntryBase as Base, type GemModEntry, type Metric, type SiteCatalog } from '@tibia100/shared/siteData'
+import { METRICS, type EntryBase as Base, type GemModEntry, type Metric, type SiteCatalog } from '@tibia100/shared/siteData'
 import { addNotOnWiki, draptorOnly } from '../notOnWiki.ts'
 import { assignGameIds, charmCatalog, questCatalog } from '../gameIds.ts'
 import { REPO_ROOT } from '@tibia100/tibia-bazaar/paths'
@@ -26,12 +28,13 @@ import { COUNT_SAMPLE_MAX, evenSample, quantiles } from './encode.ts'
 import { siteEvents } from './events.ts'
 import { siteMiniWorldChanges } from './miniWorldChanges.ts'
 import { siteRaids } from './raids.ts'
-import { loadFacts } from './facts.ts'
+import { loadAuctions } from './facts.ts'
 import { releaseDays, settleHolders, updateDigest } from './shares.ts'
 import { tallyAuctions } from './tally.ts'
 import { writeBundle } from './write.ts'
+import { writeWorld } from './world.ts'
 
-/** Busts browser caches of shards/holder files whenever entries *or* their holders change. */
+/** Busts browser caches of the Parquet files whenever entries *or* their holders change. */
 function bundleVersion(c: Tracked, total: number, window: { from: string | null; to: string | null }) {
   return createHash('sha256')
     .update(JSON.stringify(Object.values(trackedLists(c)).map((l) => l.map((e) => [e.key, e.holders]))))
@@ -44,13 +47,21 @@ function bundleVersion(c: Tracked, total: number, window: { from: string | null;
 const top = <K extends string | number>(counts: Map<K, number>, n = 15) =>
   Object.fromEntries([...counts].sort((a, b) => b[1] - a[1]).slice(0, n))
 
-export function buildSiteData(options: { outDir?: string } = {}) {
+/** The map's files (the `world` stage, see `lock.ts`). */
+export function buildWorldData(options: { outDir?: string } = {}) {
+  const outDir = options.outDir ?? join(REPO_ROOT, 'apps', 'web', 'public', 'data')
+  writeWorld(outDir)
+  return { outDir }
+}
+
+/** The catalog and the bazaar's Parquet files (the `bazaar` stage, see `lock.ts`). */
+export async function buildSiteData(options: { outDir?: string } = {}) {
   const outDir = options.outDir ?? join(REPO_ROOT, 'apps', 'web', 'public', 'data')
 
   // ---- catalog entries from the wiki, quest lines from the bazaar --------------------------
   const v = versions()
   const entries = wikiEntries(v)
-  const facts = loadFacts()
+  const facts = await loadAuctions()
   const { quest, questProof } = questLines(facts, v)
   const c = { ...entries, quest }
   sortByName(c)
@@ -78,13 +89,13 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   const raid = siteRaids({ ...c, event })
 
   const { total } = tally
-  const catalog: SiteCatalog = {
+  const catalog: Omit<SiteCatalog, 'files'> = {
     version,
     updates,
     generatedAt: new Date().toISOString(),
     window: tally.window,
     characters: total,
-    auctions: { total, chunk: AUCTION_CHUNK, chunks: Math.ceil(total / AUCTION_CHUNK) },
+    auctions: { total },
     population: tally.population,
     distribution: Object.fromEntries(METRICS.map((m) => [m, quantiles(tally.counts[m])])) as Record<Metric, number[]>,
     pointsDistribution: quantiles(tally.pointCounts),
@@ -114,7 +125,7 @@ export function buildSiteData(options: { outDir?: string } = {}) {
   }
 
   // ---- write --------------------------------------------------------------------------------
-  const { shardBytes, auctionBytes } = writeBundle(outDir, {
+  const files = writeBundle(outDir, {
     catalog,
     lists,
     latestByName: tally.latestByName,
@@ -128,7 +139,6 @@ export function buildSiteData(options: { outDir?: string } = {}) {
     characters: total,
     names: tally.latestByName.size,
     auctions: tally.byAuctionId.size,
-    auctionKB: Math.round(auctionBytes / 1024),
     population: tally.population,
     entries: Object.fromEntries(METRICS.map((m) => [m, lists[m].length])) as Record<Metric, number>,
     catalogKB: Math.round(JSON.stringify(catalog).length / 1024),
@@ -167,6 +177,6 @@ export function buildSiteData(options: { outDir?: string } = {}) {
       mountIds: top(tally.unmatched.mounts),
       titles: top(tally.unmatched.titles),
     },
-    shardsMB: Math.round(shardBytes / 1024 / 1024),
+    filesKB: Object.fromEntries(Object.entries(files).map(([f, i]) => [f, Math.round(i.bytes / 1024)])),
   }
 }

@@ -14,7 +14,7 @@ import { canBeEchoWarden } from '@tibia100/shared/completion'
 import { creatureDisplayName } from '@tibia100/shared/creatureSlug'
 import { STEP_MAX, type EntryBase as Base, type Metric, type SiteCatalog } from '@tibia100/shared/siteData'
 import { creatureKey, isJunkEntry, questKey } from '@tibia100/tibia-bazaar/canon'
-import type { AuctionFact } from '@tibia100/tibia-bazaar/models'
+import type { DerivedAuction } from '@tibia100/tibia-bazaar/store'
 import { fillVersionsById } from '../releases.ts'
 import {
   ACHIEVEMENT_POINT_FIXES,
@@ -184,10 +184,10 @@ export type QuestProof = { quest: string; holders: number; finished: number }
  * five auctions finished, named from the wiki where a matching "<line> Quest" page exists. With the
  * static proofs (QUEST_PROOFS) by achievement id, checked against the bazaar as the tally goes.
  */
-export function questLines(facts: readonly AuctionFact[], { tag }: Versions) {
+export function questLines(facts: readonly DerivedAuction[], { tag }: Versions) {
   const questCounts = new Map<string, number>()
   for (const f of facts) {
-    for (const q of new Set(f.quest_keys)) {
+    for (const q of new Set(f.derived.quest_keys ? f.derived.quest_keys.split(' ') : [])) {
       if (!isJunkEntry(q)) questCounts.set(q, (questCounts.get(q) ?? 0) + 1)
     }
   }

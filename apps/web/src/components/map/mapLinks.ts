@@ -8,7 +8,7 @@ import { NO_MAP_STATE, type MapState, type MapTab } from './MapExplorer'
 /** What a link asks the map to show: anything left out stays as it opens. */
 export type MapTarget = Partial<MapState>
 
-const TABS: MapTab[] = ['bestiary', 'npcs', 'echo', 'exiva']
+const TABS: MapTab[] = ['bestiary', 'bosses', 'npcs', 'echo', 'exiva']
 /** Where the map lives: the Tools page's map tool. */
 export const MAP_PATH = '/tools/map'
 

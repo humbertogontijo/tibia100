@@ -6,6 +6,7 @@
 import { useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useCreatureChecker } from '../data/creatureChecker'
+import { useNotifications } from '../data/notifications'
 import { useT } from '../i18n'
 import { useDismiss } from './ui'
 import { IconBell, IconBellOff } from './icons'
@@ -13,7 +14,10 @@ import { AlarmStatus, countdown, orderChecks, timeFmt } from './CreatureCheckerC
 
 export function CreatureAlarmMenu() {
   const c = useCreatureChecker()
+  const n = useNotifications()
   const t = useT()
+  const locked = c.locked || n.raidLocked
+  const raidChars = n.raids.filter((r) => r.mode !== 'off').length
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const panelId = useId()
@@ -24,8 +28,8 @@ export function CreatureAlarmMenu() {
   const label = c.alarmOn ? t('alarms.buttonOn', { n: c.alarmCount }) : t('alarms.button')
   const classes = ['btn', 'btn-ghost', 'btn-sm', 'alarm-trigger']
   if (!next) classes.push('btn-icon')
-  if (c.alarmOn || c.raidAlarmOn) classes.push('alarm-trigger-on')
-  if (c.locked) classes.push('alarm-trigger-locked')
+  if (c.alarmOn || n.raidAlarmOn) classes.push('alarm-trigger-on')
+  if (locked) classes.push('alarm-trigger-locked')
 
   return (
     <div className="menu alarm-menu" ref={ref}>
@@ -36,11 +40,11 @@ export function CreatureAlarmMenu() {
         aria-expanded={open}
         aria-controls={panelId}
         aria-label={label}
-        title={c.locked ? `${label} · ${t('tools.hintLocked')}` : label}
+        title={locked ? `${label} · ${t('tools.hintLocked')}` : label}
         onClick={() => setOpen((o) => !o)}
       >
         {next && <span className="alarm-next num">{countdown(next.nextMs - c.now)}</span>}
-        {c.alarmOn || c.raidAlarmOn ? <IconBell /> : <IconBellOff />}
+        {c.alarmOn || n.raidAlarmOn ? <IconBell /> : <IconBellOff />}
         {c.alarmCount > 1 && <span className="alarm-count num">{c.alarmCount}</span>}
       </button>
       {open && (
@@ -76,19 +80,22 @@ export function CreatureAlarmMenu() {
               {t('alarms.empty')}
             </p>
           )}
-          {c.raidAlarmOn && (
+          {n.raidAlarmOn && (
             <p className="small m-0 row gap-8">
               <span className="live-dot" aria-hidden />
-              {t('alarms.raidOn', { world: c.world })}
+              {t('alarms.raidOn', { n: raidChars })}
             </p>
           )}
-          {c.locked && (
+          {locked && (
             <p className="field-hint m-0">
               {t('tools.hintLocked')}
             </p>
           )}
           <Link to="/tools/creature-checker" className="alarm-open" onClick={() => setOpen(false)}>
             {t('alarms.open')}
+          </Link>
+          <Link to="/account#notifications" className="alarm-open" onClick={() => setOpen(false)}>
+            {t('alarms.settings')}
           </Link>
         </div>
       )}

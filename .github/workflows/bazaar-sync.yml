@@ -15,6 +15,13 @@ jobs:
     timeout-minutes: 340
     steps:
       - uses: actions/checkout@v4
+      # The data branch keeps its last 7 commits; the push squashes onto them.
+      - name: Check out bazaar data (data branch)
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data/tibia-bazaar
+          fetch-depth: 7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.11
@@ -23,15 +30,11 @@ jobs:
         env:
           TIBIA_FETCH_PROXY: ${{ secrets.TIBIA_FETCH_PROXY }}
         run: bun run --cwd scrapers/tibia-bazaar src/cli.ts sync --refill-minutes 120 --max-minutes 300
+      - name: Re-derive day files written with an older catalog mapping
+        run: bun run bazaar:derive
       - name: Commit data
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/tibia-bazaar/stats data/tibia-bazaar/manifest.json data/tibia-bazaar/state.json data/tibia-bazaar/auctions || true
-          if git diff --staged --quiet; then
-            echo "No data changes"
-          else
-            n=$(bun -e 'console.log(JSON.parse(await Bun.file("data/tibia-bazaar/state.json").text()).population_n ?? 0)')
-            git commit -m "chore: update bazaar rarity stats (population=${n})"
-            git push
-          fi
+          git -C data/tibia-bazaar config user.name "github-actions[bot]"
+          git -C data/tibia-bazaar config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          n=$(bun -e 'console.log(JSON.parse(await Bun.file("data/tibia-bazaar/state.json").text()).population_n ?? 0)')
+          bash scripts/data-branch.sh push "Update bazaar auctions (population=${n})"

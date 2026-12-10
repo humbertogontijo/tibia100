@@ -2,7 +2,8 @@
  * Events: what's on now and what's coming, with what each one offers the selected character.
  * Our yearly events (TibiaWiki's dates) merged with what Observer reports on (see
  * `lib/eventCalendar`): Observer catches moved events, undated ones and non-yearly ones like
- * double XP; the wiki's dates give what's ahead.
+ * double XP; the wiki's dates give what's ahead. The Today page shows what's on and the next one
+ * (`EventsToday`), with the whole calendar in a dialog (`EventCalendarLink`).
  */
 import { useMemo, useState } from 'react'
 import type { EventEntry } from '@tibia100/shared/siteData'
@@ -15,6 +16,7 @@ import { useObserverLive } from '../observer/useObserver'
 import { ObserverHint } from '../observer/ObserverPromo'
 import { OfferGrid } from '../observer/WorldNow'
 import { IconChevronDown } from './icons'
+import { Dialog } from './ui'
 import { OfferCount } from './OfferCount'
 import { locale, useT } from '../i18n'
 
@@ -46,16 +48,63 @@ function offersOf(catalog: Catalog, row: EventRow, character: Character | null):
 
 const dateFmt = () => new Intl.DateTimeFormat(locale(), { month: 'short', day: 'numeric' })
 
-export function EventCalendar({ catalog, character }: { catalog: Catalog; character: Character | null }) {
-  const t = useT()
+/** The calendar now, and whether Observer is linked (so "not reported" means something). */
+function useEventCalendar(catalog: Catalog) {
   const { all, linked } = useObserverLive()
-  // Day resolution is plenty; recompute when Observer's answer changes.
-  const day = Math.floor(Date.now() / (15 * 60_000))
+  // Quarter-hour resolution is plenty; recompute when Observer's answer changes.
+  const slot = Math.floor(Date.now() / (15 * 60_000))
   const cal = useMemo(
     () => eventCalendar(catalog.event as EventEntry[], all?.events ?? [], Date.now()),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [catalog, all, day],
+    [catalog, all, slot],
   )
+  return { cal, linked }
+}
+
+/** The Today page's look: what's on now, and the next one coming. */
+export function EventsToday({ catalog, character }: { catalog: Catalog; character: Character | null }) {
+  const t = useT()
+  const { cal, linked } = useEventCalendar(catalog)
+  const next = cal.upcoming[0]
+  return (
+    <div className="stack gap-8">
+      {cal.now.length > 0 ? (
+        <ul className="event-list">
+          {cal.now.map((r) => (
+            <EventItem key={r.key} catalog={catalog} row={r} character={character} live={linked} />
+          ))}
+        </ul>
+      ) : (
+        <p className="muted small">{linked ? t('events.noneNow') : t('events.noneNowDates')}</p>
+      )}
+      {next && (
+        <ul className="event-list">
+          <EventItem catalog={catalog} row={next} character={character} live={linked} />
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** "All events": the whole calendar in a dialog. */
+export function EventCalendarLink({ catalog, character, className = 'linkish small' }: { catalog: Catalog; character: Character | null; className?: string }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <>
+      <button type="button" className={className} onClick={() => setOpen(true)}>
+        {t('events.all')}
+      </button>
+      <Dialog open={open} onClose={() => setOpen(false)} title={t('events.title')} wide>
+        <EventCalendar catalog={catalog} character={character} />
+      </Dialog>
+    </>
+  )
+}
+
+export function EventCalendar({ catalog, character }: { catalog: Catalog; character: Character | null }) {
+  const t = useT()
+  const { cal, linked } = useEventCalendar(catalog)
   return (
     <div className="stack gap-16">
       <ObserverHint id="events-live">{t('events.hint')}</ObserverHint>

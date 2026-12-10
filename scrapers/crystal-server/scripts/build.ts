@@ -15,51 +15,18 @@
  *
  * Usage: `bun run build` (keeps a sparse checkout in `.cache/crystalserver`).
  */
-import spawnsFile from '@tibia100/data/crystal-server/spawns'
-import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseItems } from '../src/items'
 import { floorChangeDestination, key, upstairs, type Pos } from '../src/links'
 import { readTiles, type MapItem } from '../src/otbm'
+import { checkout, commit, files as filesOf, repo } from '../src/checkout'
 import { readScript, readStartupTable, readTravel } from '../src/scripts'
 import { KINDS, type Kind, type LinksFile } from '../src/types'
 
-const [repo, commit] = (spawnsFile.source as string).split('@') as [string, string]
-const CACHE = join(import.meta.dir, '..', '.cache', 'crystalserver')
 const OUT = join(import.meta.dir, '..', '..', '..', 'data', 'crystal-server', 'links.json')
-const PATHS = ['data/items/items.xml', 'data/global.lua', 'data-global/scripts', 'data-global/startup', 'data-global/npc', 'data-global/world/world.otbm', 'data-global/world/world-npc.xml']
 
-function git(...args: string[]) {
-  const r = spawnSync('git', args, { cwd: CACHE, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  if (r.status !== 0) throw new Error(`git ${args.join(' ')}: ${r.stderr}`)
-  return r.stdout.trim()
-}
-
-function checkout() {
-  mkdirSync(CACHE, { recursive: true })
-  if (!existsSync(join(CACHE, '.git'))) {
-    git('init', '-q')
-    git('remote', 'add', 'origin', `https://github.com/${repo}.git`)
-  }
-  // Setting the paths first also brings in any added since the last checkout.
-  git('sparse-checkout', 'set', '--no-cone', ...PATHS)
-  if ((spawnSync('git', ['rev-parse', 'HEAD'], { cwd: CACHE, encoding: 'utf8' }).stdout ?? '').trim() === commit) return
-  git('fetch', '-q', '--depth', '1', '--filter=blob:none', 'origin', commit)
-  git('checkout', '-q', commit)
-}
-
-function files(dir: string, out: string[] = []): string[] {
-  for (const f of readdirSync(dir)) {
-    const p = join(dir, f)
-    if (statSync(p).isDirectory()) files(p, out)
-    else if (f.endsWith('.lua')) out.push(p)
-  }
-  return out
-}
-
-checkout()
-const at = (p: string) => join(CACHE, p)
+const at = checkout()
 const items = parseItems(readFileSync(at('data/items/items.xml'), 'utf8'))
 const ropeSpots = new Set(
   [...readFileSync(at('data/global.lua'), 'utf8').matchAll(/^\s*(?:specialR|r)opeSpots\s*=\s*\{([^}]*)\}/gm)].flatMap((m) => m[1]!.split(',').map(Number)),
@@ -108,7 +75,7 @@ for (const [k, f] of flags) {
 // Scripts: ids → destinations.
 const keyed = new Map<number, Pos[]>()
 const registered = new Map<number, Pos[]>()
-for (const f of files(at('data-global/scripts'))) {
+for (const f of filesOf(at('data-global/scripts'), '.lua')) {
   const s = readScript(readFileSync(f, 'utf8'))
   for (const [id, ps] of s.keyed) keyed.set(id, [...(keyed.get(id) ?? []), ...ps])
   // A script that teleports, registers ids and names only a few places: those are where it sends.
@@ -116,7 +83,7 @@ for (const f of files(at('data-global/scripts'))) {
 }
 
 // Ids the startup tables set by position.
-for (const f of files(at('data-global/startup/tables'))) {
+for (const f of filesOf(at('data-global/startup/tables'), '.lua')) {
   for (const [id, ps] of readStartupTable(readFileSync(f, 'utf8'))) {
     for (const from of ps) for (const to of keyed.get(id) ?? registered.get(id) ?? []) link(from, to, 'script')
   }
@@ -143,7 +110,7 @@ for (const block of npcXml.matchAll(/<npc\s+centerx="(\d+)"\s+centery="(\d+)"\s+
     npcAt.set(n[1]!.toLowerCase(), [Number(block[1]) + Number(n[2]), Number(block[2]) + Number(n[3]), Number(n[4])])
   }
 }
-for (const f of files(at('data-global/npc'))) {
+for (const f of filesOf(at('data-global/npc'), '.lua')) {
   const tr = readTravel(readFileSync(f, 'utf8'))
   const from = tr && npcAt.get(tr.name.toLowerCase())
   if (from) for (const to of tr.to) link(from, to, 'travel')

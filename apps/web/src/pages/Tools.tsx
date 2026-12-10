@@ -4,7 +4,7 @@
  * (its state in the URL too, see `components/map/mapLinks.ts`), the charm planner and the Fragment
  * Workshop (changes save straight away; shared characters are read-only). The spawn chances and the
  * creature checker follow the selected character's world (the checker's settings are site-wide, see
- * `data/creatureChecker`). Events lists what's on and coming, with what the character is missing.
+ * `data/creatureChecker`). Events moved to the Today page.
  */
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Navigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
@@ -14,10 +14,8 @@ import { MapExplorer, type MapState } from '../components/map/MapExplorer'
 import { mapStateFrom, mapStateParams } from '../components/map/mapLinks'
 import { IconBell, IconBellOff } from '../components/icons'
 import { SpawnChances } from '../components/SpawnChances'
-import { EventCalendar } from '../components/EventCalendar'
-import { EntryDetailsProvider } from '../components/EntryDetails'
 import { CreatureArt } from '../components/LookSprite'
-import { AlarmSoundSettings, AlarmStatus, countdown, orderChecks, RaidAlarmSettings, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/CreatureCheckerControls'
+import { AlarmStatus, countdown, orderChecks, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/CreatureCheckerControls'
 import { useCatalogState } from '../data/CatalogProvider'
 import { useCreatureChecker } from '../data/creatureChecker'
 import type { Catalog } from '../data/catalog'
@@ -32,7 +30,6 @@ const TOOLS = [
   { id: 'workshop', label: 'workshop.title' },
   { id: 'spawn-chances', label: 'tools.spawnChances' },
   { id: 'creature-checker', label: 'tools.checker' },
-  { id: 'events', label: 'events.title' },
 ] as const
 
 type ToolId = (typeof TOOLS)[number]['id']
@@ -49,6 +46,8 @@ export function ToolsPage() {
   }, [validTool, lastTool, setLastTool])
   const character = useActiveCharacter()
   if (!tool) return <Navigate to={`/tools/${lastTool}${search}`} replace />
+  // Events lives on the Today page now.
+  if (tool === 'events') return <Navigate to="/today" replace />
   if (!validTool) return <Navigate to="/" replace />
   return (
     <div>
@@ -68,15 +67,6 @@ export function ToolsPage() {
       {tool === 'map' && <MapTool />}
       {(tool === 'charms' || tool === 'workshop') && <BuildTool tool={tool} character={character} />}
       {tool === 'creature-checker' && <CreatureChecker />}
-      {tool === 'events' && (
-        <WithCatalog>
-          {(catalog) => (
-            <EntryDetailsProvider catalog={catalog} character={character ?? undefined}>
-              <EventCalendar catalog={catalog} character={character} />
-            </EntryDetailsProvider>
-          )}
-        </WithCatalog>
-      )}
       {tool === 'spawn-chances' && <WithCatalog>{(catalog) => <SpawnChances catalog={catalog} character={character} />}</WithCatalog>}
     </div>
   )
@@ -144,25 +134,14 @@ function CreatureChecker() {
             <h2 className="section-title">{t('tools.alarm')}</h2>
             <AlarmStatus />
           </div>
-          <AlarmSoundSettings />
+          <p className="field-hint m-0">
+            {!c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}
+          </p>
+          <p className="field-hint m-0">
+            {t('tools.soundMoved')} <Link to="/account#notifications">{t('alarms.settings')}</Link>
+          </p>
         </section>
       </div>
-
-      <section className="card card-pad stack gap-12">
-        <div className="checker-alarm-head">
-          <h2 className="section-title">{t('tools.raidAlarm', { world: c.world || '…' })}</h2>
-          <span className={`alarm-status ${c.raidAlarmOn ? 'alarm-live' : 'muted'}`} role="status">
-            {c.raidAlarmOn ? (
-              <>
-                <span className="live-dot" aria-hidden /> {t('tools.raidOn')}
-              </>
-            ) : (
-              t('tools.off')
-            )}
-          </span>
-        </div>
-        <RaidAlarmSettings />
-      </section>
 
       <ul className="checker-grid">
         {orderChecks(c.plan.checks, c.alarms).map(({ check, nextMs, upcoming }) => {

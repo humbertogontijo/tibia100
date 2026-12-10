@@ -1,6 +1,8 @@
 {
-  "name": "@tibia100/shared",
-  "version": "0.0.0",
+  "dependencies": {
+    "fzstd": "0.1.1",
+    "hyparquet": "1.33.2"
+  },
   "devDependencies": {
     "@types/bun": "^1.3.13",
     "typescript": "^6.0.3"
@@ -9,12 +11,15 @@
     "./completion": "./src/completion.ts",
     "./creatureSlug": "./src/creatureSlug.ts",
     "./events": "./src/events.ts",
-    "./siteData": "./src/siteData.ts"
+    "./siteData": "./src/siteData.ts",
+    "./parquetTable": "./src/parquetTable.ts"
   },
+  "name": "@tibia100/shared",
   "private": true,
   "scripts": {
     "typecheck": "tsc --noEmit",
     "test": "bun test src"
   },
-  "type": "module"
+  "type": "module",
+  "version": "0.0.0"
 }

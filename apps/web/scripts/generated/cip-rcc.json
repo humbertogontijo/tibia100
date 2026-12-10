@@ -4,7 +4,6 @@
  "files": {
   "images/icon-bosstiary-nemesis.png": "2bf910a3f615ff1b",
   "images/icon-character-achievement.png": "3a0249e5873352ca",
-  "images/icon-character-outfitsmounts.png": "16cc5e46193cfe56",
   "images/icon-character-titles.png": "589a2997a6200fbf",
   "images/icon-raid.png": "bcd8a9a74e129345",
   "images/indicator_charmpoints.png": "0b8634f0d50874a0",
@@ -14,7 +13,10 @@
   "images/tutorial/icon-infobanner-quests.png": "4f3f1fcbd24f2035",
   "images/tutorial/icon-infobanner-title.png": "c3acbf1772075ddf",
   "images/tutorial/icon-infobanner-unlock.png": "edc488c8daacacdc",
+  "images/derived/icon-outfit.png": "4f2fe441d3d3cc3d",
   "images/derived/icon-mount.png": "46d1942c5d0b1021",
-  "images/derived/icon-quest.png": "6cb2c123901a6548"
+  "images/derived/icon-quest.png": "6cb2c123901a6548",
+  "images/derived/icon-animus.png": "83e8cc40af1b8f00",
+  "images/derived/icon-echo.png": "796f4e71a22f9b7a"
  }
 }

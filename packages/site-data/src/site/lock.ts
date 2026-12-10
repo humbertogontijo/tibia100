@@ -1,7 +1,7 @@
 /**
  * Cross-process build lock and input freshness check for the site data bundle.
  *
- * Shared by `bun run site:data` (`packages/bazaar-data/src/cli.ts`) and the Vite dev/build plugin
+ * Shared by `bun run site:data` (`packages/site-data/src/cli.ts`) and the Vite dev/build plugin
  * (`apps/web/site-data.ts`) so only one `build-site` runs at a time for a given output directory,
  * and a waiter skips rebuilding when the holder already brought the bundle up to date.
  *
@@ -26,38 +26,99 @@ export const DEFAULT_SITE_OUT = join(REPO_ROOT, 'apps', 'web', 'public', 'data')
 
 export const LOCK_FILE = '.building'
 const RECLAIM_FILE = '.building.reclaim'
-export const STAMP_FILE = '.inputs'
 const DEFAULT_POLL_MS = 1_000
 /** Grace window for a brand-new lock file whose holder hasn't flushed its PID yet. */
 const FRESH_EMPTY_LOCK_MS = 5_000
 const STALE_RECLAIM_MS = 10_000
 
-export const SITE_DATA_INPUTS = [
-  join(REPO_ROOT, 'data'),
-  // The wiki's event parser the builder runs.
-  join(REPO_ROOT, 'scrapers', 'tibia-wiki', 'src'),
-  join(REPO_ROOT, 'scrapers', 'tibia-bazaar', 'src'),
-  join(REPO_ROOT, 'packages', 'site-data', 'src'),
-  // The completion point rules the site data's score distribution uses.
-  join(REPO_ROOT, 'packages', 'shared', 'src'),
-]
+/**
+ * The bundle is built in two stages, each redone only when one of its own inputs changed:
+ *
+ * - `world`: the map's files (`world.ts`). Crystal Server, the client's map data, the subareas, the
+ *   kill statistics and the wiki's creatures; seconds to build.
+ * - `bazaar`: the catalog and the bazaar's Parquet files (`write.ts`). The wiki catalog, the game
+ *   ids and the auctions; this is the long one.
+ *
+ * Inputs are files or folders. `exclude` takes files out of a folder input, so code only the other
+ * stage runs doesn't make this one stale.
+ */
+export type SiteDataStage = 'world' | 'bazaar'
 
-function walk(dir: string, out: string[]): void {
-  if (!existsSync(dir)) return
-  for (const e of readdirSync(dir, { withFileTypes: true })) {
+export type StageInputs = { include: readonly string[]; exclude?: readonly string[] }
+
+const r = (...p: string[]) => join(REPO_ROOT, ...p)
+const SITE_SRC = r('packages', 'site-data', 'src')
+const SHARED_SRC = r('packages', 'shared', 'src')
+
+export const STAGE_INPUTS: Record<SiteDataStage, StageInputs> = {
+  world: {
+    include: [
+      r('data', 'crystal-server'),
+      r('data', 'subareas'),
+      r('data', 'kill-stats'),
+      r('data', 'tibia-client', 'mapdata.json'),
+      r('data', 'tibia-wiki'),
+      r('scrapers', 'tibia-bazaar', 'src', 'canon.ts'),
+      SITE_SRC,
+      SHARED_SRC,
+    ],
+  },
+  bazaar: {
+    include: [
+      r('data', 'tibia-bazaar', 'auctions'),
+      r('data', 'tibia-bazaar', 'derived'),
+      r('data', 'tibia-wiki'),
+      r('data', 'tibia-draptor'),
+      r('data', 'tibia-client', 'staticdata.json'),
+      r('data', 'crystal-server', 'crystal.json'),
+      // The wiki's event parser the builder runs.
+      r('scrapers', 'tibia-wiki', 'src'),
+      r('scrapers', 'tibia-bazaar', 'src'),
+      SITE_SRC,
+      // The completion point rules the site data's score distribution uses.
+      SHARED_SRC,
+    ],
+    exclude: [
+      r('data', 'tibia-wiki', 'boss-positions.json'),
+      r('data', 'tibia-wiki', 'creature-images.json'),
+      join(SITE_SRC, 'site', 'world.ts'),
+      join(SITE_SRC, 'site', 'bossPins.ts'),
+    ],
+  },
+}
+
+export const SITE_DATA_STAGES = Object.keys(STAGE_INPUTS) as SiteDataStage[]
+
+/** Every input of every stage: what the dev server watches. */
+export const SITE_DATA_INPUTS = [...new Set(SITE_DATA_STAGES.flatMap((s) => STAGE_INPUTS[s].include))]
+
+/** A file each stage always writes: a stamp without it means the output was deleted. */
+const STAGE_OUTPUT: Record<SiteDataStage, string> = { world: 'spawns.json', bazaar: 'catalog.json' }
+
+export const stampFile = (stage: SiteDataStage) => `.inputs-${stage}`
+
+function walk(path: string, out: string[]): void {
+  if (!existsSync(path)) return
+  if (!statSync(path).isDirectory()) {
+    out.push(path)
+    return
+  }
+  for (const e of readdirSync(path, { withFileTypes: true })) {
     if (e.name.startsWith('.')) continue
-    const p = join(dir, e.name)
+    const p = join(path, e.name)
     if (e.isDirectory()) walk(p, out)
     else if (!e.name.endsWith('.test.ts')) out.push(p)
   }
 }
 
-/** Fingerprint of every site-data input's path, size and mtime. */
-export function siteDataFingerprint(inputs: readonly string[] = SITE_DATA_INPUTS, root = REPO_ROOT): string {
+/** Fingerprint of every input file's path, size and mtime. */
+export function siteDataFingerprint(inputs: StageInputs, root = REPO_ROOT): string {
   const files: string[] = []
-  for (const dir of inputs) walk(dir, files)
+  for (const p of inputs.include) walk(p, files)
+  const skip = new Set(inputs.exclude ?? [])
   const h = createHash('sha1')
-  for (const f of files.sort()) {
+  for (const f of [...new Set(files)].sort()) {
+    if (skip.has(f)) continue
     try {
       const s = statSync(f)
       h.update(`${relative(root, f)}\0${s.size}\0${Math.floor(s.mtimeMs)}\n`)
@@ -68,19 +129,28 @@ export function siteDataFingerprint(inputs: readonly string[] = SITE_DATA_INPUTS
   return h.digest('hex')
 }
 
-export function isSiteDataFresh(outDir: string, fp: string): boolean {
-  const stampPath = join(outDir, STAMP_FILE)
-  if (!existsSync(join(outDir, 'catalog.json')) || !existsSync(stampPath)) return false
-  try {
-    return readFileSync(stampPath, 'utf8').trim() === fp
-  } catch {
-    return false
-  }
+export type StageFingerprints = Record<SiteDataStage, string>
+
+export function stageFingerprints(inputs: Record<SiteDataStage, StageInputs> = STAGE_INPUTS, root = REPO_ROOT): StageFingerprints {
+  return Object.fromEntries(SITE_DATA_STAGES.map((s) => [s, siteDataFingerprint(inputs[s], root)])) as StageFingerprints
 }
 
-export function writeSiteDataStamp(outDir: string, fp: string): void {
+/** The stages whose output is missing or was built from other inputs. */
+export function staleStages(outDir: string, fps: StageFingerprints = stageFingerprints()): SiteDataStage[] {
+  return SITE_DATA_STAGES.filter((stage) => {
+    const stampPath = join(outDir, stampFile(stage))
+    if (!existsSync(join(outDir, STAGE_OUTPUT[stage])) || !existsSync(stampPath)) return true
+    try {
+      return readFileSync(stampPath, 'utf8').trim() !== fps[stage]
+    } catch {
+      return true
+    }
+  })
+}
+
+export function writeStageStamp(outDir: string, stage: SiteDataStage, fp: string): void {
   mkdirSync(outDir, { recursive: true })
-  writeFileSync(join(outDir, STAMP_FILE), `${fp}\n`)
+  writeFileSync(join(outDir, stampFile(stage)), `${fp}\n`)
 }
 
 export function isProcessAlive(pid: number): boolean {

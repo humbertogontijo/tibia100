@@ -2,13 +2,14 @@
  * Keeps `public/data` (the site data bundle, which git doesn't track) in step with what it's built
  * from: the auction facts and stats, the wiki catalog and the builder's own code.
  *
- * - `vite` / `vite build`: rebuilds first when any input changed since the last build.
+ * - `vite` / `vite build`: rebuilds first when any input changed since the last build. Only the
+ *   stages whose inputs changed are rebuilt (see `STAGE_INPUTS`): a map change takes seconds.
  * - `vite` (dev): also watches the inputs and rebuilds + reloads the page when they change, so a
  *   bazaar sync running alongside shows up without restarting anything.
  *
- * Locking and freshness live in `packages/bazaar-data/src/site/lock.ts` and are enforced by
+ * Locking and freshness live in `packages/site-data/src/site/lock.ts` and are enforced by
  * `bun run site:data` itself, so the dev server, `vite build`, and manual `bun run site:data` runs
- * all share the same `.building` lock and `.inputs` stamp. A waiter skips rebuilding when the
+ * all share the same `.building` lock and `.inputs-<stage>` stamps. A waiter skips rebuilding when the
  * holder already brought the bundle up to date.
  *
  * CI runs `bun run site:data` itself, so this stays out of the way there.
@@ -18,10 +19,9 @@ import { existsSync, watch, type FSWatcher } from 'node:fs'
 import type { Plugin, ViteDevServer } from 'vite'
 import {
   DEFAULT_SITE_OUT,
-  isSiteDataFresh,
   REPO_ROOT,
   SITE_DATA_INPUTS,
-  siteDataFingerprint,
+  staleStages,
   waitUntilUnlocked,
 } from '../../packages/site-data/src/site/lock.ts'
 
@@ -37,8 +37,7 @@ async function runBuild(log: (msg: string) => void, signal?: AbortSignal): Promi
   if (signal?.aborted) return false
 
   // The build we waited for may have already made the data fresh.
-  const fp = siteDataFingerprint()
-  if (isSiteDataFresh(DEFAULT_SITE_OUT, fp)) {
+  if (!staleStages(DEFAULT_SITE_OUT).length) {
     if (waited) log('site data was rebuilt by the other process, skipping')
     return waited
   }
@@ -108,7 +107,7 @@ export function siteData(): Plugin {
       again = true
       return building
     }
-    if (isSiteDataFresh(DEFAULT_SITE_OUT, siteDataFingerprint())) return Promise.resolve(false)
+    if (!staleStages(DEFAULT_SITE_OUT).length) return Promise.resolve(false)
     building = runBuild(log, signal).then(async (ok) => {
       building = null
       if (signal?.aborted) return false

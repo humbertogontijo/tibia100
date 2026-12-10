@@ -1,0 +1,2842 @@
+{
+ "source": "zimbadev/crystalserver@b2b95bb4ac9320f7061be25f64e0ee5b30dec89c",
+ "bosses": {
+  "Abyssador": [
+   [
+    33088,
+    31910,
+    12,
+    "room",
+    "data-global/lib/quests/bigfoot_burden.lua"
+   ]
+  ],
+  "Adlerauge": [
+   [
+    33857,
+    32167,
+    2,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Ahau": [
+   [
+    34038,
+    31714,
+    10,
+    "lever",
+    "data-global/scripts/quests/adventures_of_galthen/actions_ahau.lua"
+   ],
+   [
+    34008,
+    31696,
+    10,
+    "room",
+    "data-global/scripts/quests/adventures_of_galthen/actions_ahau.lua"
+   ]
+  ],
+  "Alptramun": [
+   [
+    32208,
+    32048,
+    14,
+    "nearby",
+    "data-global/scripts/quests/the_dream_courts/actions_dreamscar_levers.lua"
+   ]
+  ],
+  "Amenef the Burning": [
+   [
+    33849,
+    31787,
+    10,
+    "room",
+    "data-global/scripts/quests/kilmaresh/actions_portal_minis_kilmaresh.lua"
+   ]
+  ],
+  "Annihilon": [
+   [
+    33197,
+    31690,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Anomaly": [
+   [
+    32245,
+    31244,
+    14,
+    "lever",
+    "data-global/scripts/quests/heart_of_destruction/actions_anomaly_lever.lua"
+   ],
+   [
+    32271,
+    31249,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/actions_anomaly_lever.lua"
+   ],
+   [
+    32246,
+    31252,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/movements_teleport_heart.lua"
+   ]
+  ],
+  "Arachir the Ancient One": [
+   [
+    32965,
+    32400,
+    12,
+    "raid",
+    "data-global/raids/darashia/arachir_the_ancient_one.xml"
+   ]
+  ],
+  "Arbaziloth": [
+   [
+    34058,
+    32394,
+    14,
+    "lever",
+    "data-global/scripts/quests/no_rest_for_the_wicked/arbaziloth_lever.lua"
+   ],
+   [
+    34034,
+    32330,
+    14,
+    "room",
+    "data-global/scripts/quests/no_rest_for_the_wicked/arbaziloth_lever.lua"
+   ]
+  ],
+  "Arthei": [
+   [
+    32953,
+    31441,
+    1,
+    "script",
+    "data-global/scripts/quests/blood_brothers_quest/actions_ghost_tear.lua"
+   ]
+  ],
+  "Ashmunrah": [
+   [
+    33179,
+    32888,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Bakragore": [
+   [
+    33079,
+    32398,
+    15,
+    "lever",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_bakragore1.lua"
+   ],
+   [
+    33015,
+    32392,
+    15,
+    "lever",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_bakragore.lua"
+   ],
+   [
+    33044,
+    32394,
+    15,
+    "room",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_bakragore1.lua"
+   ]
+  ],
+  "Barbaria": [
+   [
+    32006,
+    31417,
+    7,
+    "raid",
+    "data-global/raids/svargrond/barbaria.xml"
+   ]
+  ],
+  "Battlemaster Zunzu": [
+   [
+    33237,
+    31239,
+    7,
+    "raid",
+    "data-global/raids/farmine/battlemaster_zunzu.xml"
+   ]
+  ],
+  "Bibby Bloodbath": [
+   [
+    32622,
+    31826,
+    7,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Big Boss Trolliver": [
+   [
+    33133,
+    31714,
+    10,
+    "raid",
+    "data-global/raids/edron/big_boss_trolliver.xml"
+   ]
+  ],
+  "Black Knight": [
+   [
+    32874,
+    31946,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Black Vixen": [
+   [
+    33450,
+    32034,
+    9,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_grimvale.lua"
+   ]
+  ],
+  "Bloodback": [
+   [
+    33184,
+    32016,
+    8,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_grimvale.lua"
+   ]
+  ],
+  "Boogey": [
+   [
+    32749,
+    31457,
+    3,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Boreth": [
+   [
+    32940,
+    31476,
+    1,
+    "script",
+    "data-global/scripts/quests/others/actions_fire_bug.lua"
+   ]
+  ],
+  "Bragrumol": [
+   [
+    33808,
+    31597,
+    8,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Brain Head": [
+   [
+    31954,
+    32325,
+    10,
+    "script",
+    "data-global/scripts/quests/feaster_of_souls/actions_portal_brain_head.lua"
+   ]
+  ],
+  "Brokul": [
+   [
+    33483,
+    31437,
+    15,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/liquid_death/actions_brokulLever.lua"
+   ]
+  ],
+  "Captain Jones": [
+   [
+    33321,
+    32183,
+    7,
+    "raid",
+    "data-global/raids/darashia/captain_jones.xml"
+   ]
+  ],
+  "Chagorz": [
+   [
+    33079,
+    32367,
+    15,
+    "lever",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_chagorz.lua"
+   ],
+   [
+    33044,
+    32362,
+    15,
+    "room",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_chagorz.lua"
+   ]
+  ],
+  "Chizzoron the Distorter": [
+   [
+    33344,
+    31605,
+    4,
+    "raid",
+    "data-global/raids/farmine/zulazza_the_corruptor.xml"
+   ]
+  ],
+  "Clavius": [
+   [
+    33862,
+    32106,
+    4,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Count Vlarkorth": [
+   [
+    33454,
+    31413,
+    13,
+    "lever",
+    "data-global/scripts/quests/grave_danger/actions_count_vlarkorth_lever.lua"
+   ],
+   [
+    33456,
+    31434,
+    13,
+    "room",
+    "data-global/scripts/quests/grave_danger/actions_count_vlarkorth_lever.lua"
+   ]
+  ],
+  "Countess Sorrow": [
+   [
+    32794,
+    32363,
+    15,
+    "raid",
+    "data-global/raids/venore/countess_sorrow.xml"
+   ],
+   [
+    32802,
+    32333,
+    15,
+    "room",
+    "data-global/scripts/quests/the_pits_of_inferno_quest/globalevents_pits_of_inferno_bosses.lua"
+   ]
+  ],
+  "Court Warlock": [
+   [
+    33843,
+    32147,
+    3,
+    "lever",
+    "data-global/scripts/quests/the_order_of_the_stag/court_warlock_fight.lua"
+   ],
+   [
+    33842,
+    32141,
+    3,
+    "lever",
+    "data-global/scripts/quests/the_order_of_the_stag/court_warlock_fight.lua"
+   ],
+   [
+    33838,
+    32141,
+    2,
+    "room",
+    "data-global/scripts/quests/the_order_of_the_stag/court_warlock_fight.lua"
+   ]
+  ],
+  "Cublarc the Plunderer": [
+   [
+    33246,
+    31405,
+    7,
+    "raid",
+    "data-global/raids/farmine/zulazza_the_corruptor.xml"
+   ]
+  ],
+  "Custodian": [
+   [
+    33377,
+    32825,
+    8,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ],
+   [
+    33376,
+    32825,
+    8,
+    "room",
+    "data-global/scripts/quests/grave_danger/globalevents_cobra_minis_custodian.lua"
+   ]
+  ],
+  "Darkfang": [
+   [
+    33062,
+    31890,
+    9,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_grimvale.lua"
+   ]
+  ],
+  "Dazed Leaf Golem": [
+   [
+    33307,
+    31288,
+    8,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Death Priest Shargon": [
+   [
+    33487,
+    32108,
+    9,
+    "script",
+    "data-global/scripts/quests/dark_trails/actions_lever_death_priest_shargon.lua"
+   ]
+  ],
+  "Deathstrike": [
+   [
+    33102,
+    31956,
+    10,
+    "room",
+    "data-global/lib/quests/bigfoot_burden.lua"
+   ]
+  ],
+  "Deep Terror": [
+   [
+    33741,
+    31953,
+    14,
+    "script",
+    "data-global/scripts/quests/hero_of_rathleton/creaturescripts_tentacle.lua"
+   ]
+  ],
+  "Dharalion": [
+   [
+    33038,
+    32176,
+    9,
+    "raid",
+    "data-global/raids/venore/dharalion.xml"
+   ]
+  ],
+  "Diblis the Fair": [
+   [
+    32009,
+    32795,
+    10,
+    "raid",
+    "data-global/raids/liberty_bay/diblis_the_fair.xml"
+   ]
+  ],
+  "Dipthrah": [
+   [
+    33097,
+    32589,
+    15,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Dirtbeard": [
+   [
+    32747,
+    31460,
+    5,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Diseased Bill": [
+   [
+    32668,
+    31122,
+    7,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Diseased Dan": [
+   [
+    32707,
+    31190,
+    8,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Diseased Fred": [
+   [
+    32703,
+    31122,
+    7,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Doctor Perhaps": [
+   [
+    32749,
+    31452,
+    6,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Dracola": [
+   [
+    32832,
+    32276,
+    15,
+    "raid",
+    "data-global/raids/venore/dracola.xml"
+   ],
+   [
+    32837,
+    32309,
+    15,
+    "room",
+    "data-global/scripts/quests/the_pits_of_inferno_quest/globalevents_pits_of_inferno_bosses.lua"
+   ]
+  ],
+  "Dreadmaw": [
+   [
+    33281,
+    31156,
+    7,
+    "raid",
+    "data-global/raids/farmine/dreadmaw.xml"
+   ]
+  ],
+  "Drume": [
+   [
+    32444,
+    32516,
+    7,
+    "script",
+    "data-global/scripts/quests/the_order_of_lion_quest/creaturescripts_commander_kills.lua"
+   ]
+  ],
+  "Duke Krule": [
+   [
+    33454,
+    31493,
+    13,
+    "lever",
+    "data-global/scripts/quests/grave_danger/actions_duke_krule_lever.lua"
+   ],
+   [
+    33456,
+    31473,
+    13,
+    "room",
+    "data-global/scripts/quests/grave_danger/actions_duke_krule_lever.lua"
+   ]
+  ],
+  "Earl Osam": [
+   [
+    33515,
+    31444,
+    13,
+    "lever",
+    "data-global/scripts/quests/grave_danger/actions_earl_osam_lever.lua"
+   ],
+   [
+    33488,
+    31441,
+    13,
+    "room",
+    "data-global/scripts/quests/grave_danger/actions_earl_osam_lever.lua"
+   ]
+  ],
+  "Enusat the Onyx Wing": [
+   [
+    33801,
+    31548,
+    8,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Eradicator": [
+   [
+    32334,
+    31283,
+    14,
+    "lever",
+    "data-global/scripts/quests/heart_of_destruction/actions_eradicator_lever.lua"
+   ],
+   [
+    32309,
+    31283,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/actions_eradicator_lever.lua"
+   ],
+   [
+    32336,
+    31293,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/movements_teleport_heart.lua"
+   ]
+  ],
+  "Essence of Malice": [
+   [
+    33098,
+    31920,
+    15,
+    "script",
+    "data-global/scripts/quests/cults_of_tibia/creaturescripts_essence_of_malice.lua"
+   ]
+  ],
+  "Evil Mastermind": [
+   [
+    32752,
+    31458,
+    1,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Faceless Bane": [
+   [
+    33617,
+    32561,
+    13,
+    "room",
+    "data-global/scripts/actions/bosses_levers/faceless_bane.lua"
+   ]
+  ],
+  "Feroxa": [
+   [
+    33389,
+    31539,
+    11,
+    "raid",
+    "data-global/raids/edron/feroxa.xml"
+   ],
+   [
+    33380,
+    31537,
+    11,
+    "script",
+    "data-global/lib/quests/grimvale.lua"
+   ]
+  ],
+  "Ferumbras": [
+   [
+    32124,
+    32687,
+    4,
+    "raid",
+    "data-global/raids/liberty_bay/ferumbras.xml"
+   ]
+  ],
+  "Ferumbras Mortal Shell": [
+   [
+    33324,
+    31374,
+    14,
+    "nearby",
+    "data-global/scripts/quests/ferumbras_ascension/movements_seal.lua"
+   ],
+   [
+    33392,
+    31485,
+    14,
+    "nearby",
+    "data-global/scripts/quests/ferumbras_ascension/creaturescripts_bosses_kill.lua"
+   ]
+  ],
+  "Fleabringer": [
+   [
+    33093,
+    31384,
+    8,
+    "raid",
+    "data-global/raids/farmine/fleabringer1.xml"
+   ],
+   [
+    33251,
+    31421,
+    7,
+    "raid",
+    "data-global/raids/farmine/fleabringer3.xml"
+   ],
+   [
+    33111,
+    31463,
+    8,
+    "raid",
+    "data-global/raids/farmine/fleabringer2.xml"
+   ]
+  ],
+  "Foreman Kneebiter": [
+   [
+    32557,
+    31881,
+    15,
+    "raid",
+    "data-global/raids/kazordoon/foreman_kneebiter.xml"
+   ]
+  ],
+  "Furyosa": [
+   [
+    33281,
+    31804,
+    15,
+    "raid",
+    "data-global/raids/fury_gate/furyosa.xml"
+   ]
+  ],
+  "Gaffir": [
+   [
+    33395,
+    32673,
+    4,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ],
+   [
+    33394,
+    32674,
+    4,
+    "room",
+    "data-global/scripts/quests/grave_danger/globalevents_cobra_minis_gaffir.lua"
+   ]
+  ],
+  "Gaz'haragoth": [
+   [
+    33538,
+    32381,
+    12,
+    "raid",
+    "data-global/raids/roshamuul/gaz_haragoth.xml"
+   ]
+  ],
+  "Gelidrazah the Frozen": [
+   [
+    32078,
+    32400,
+    8,
+    "room",
+    "data-global/scripts/quests/the_first_dragon/movements_entrance_teleport.lua"
+   ]
+  ],
+  "General Murius": [
+   [
+    32427,
+    31131,
+    15,
+    "raid",
+    "data-global/raids/thais/general_murius.xml"
+   ]
+  ],
+  "Ghazbaran": [
+   [
+    32228,
+    31163,
+    15,
+    "raid",
+    "data-global/raids/svargrond/ghazbaran.xml"
+   ]
+  ],
+  "Ghulosh": [
+   [
+    32746,
+    32773,
+    10,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/ghulosh.lua"
+   ],
+   [
+    32662,
+    32713,
+    13,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/library_area/movements_timers.lua"
+   ],
+   [
+    32756,
+    32720,
+    10,
+    "room",
+    "data-global/scripts/actions/bosses_levers/ghulosh.lua"
+   ]
+  ],
+  "Glitterscale": [
+   [
+    32230,
+    32125,
+    9,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Glooth Fairy": [
+   [
+    33688,
+    31937,
+    9,
+    "script",
+    "data-global/scripts/quests/oramond/actions_glooth_fairy_lever.lua"
+   ]
+  ],
+  "Gnomevil": [
+   [
+    33116,
+    31956,
+    11,
+    "room",
+    "data-global/lib/quests/bigfoot_burden.lua"
+   ]
+  ],
+  "Golgordan": [
+   [
+    33236,
+    31728,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Gorga": [
+   [
+    32867,
+    32831,
+    1,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ],
+   [
+    32867,
+    32829,
+    1,
+    "raid",
+    "data-global/raids/port_hope/gorga.xml"
+   ]
+  ],
+  "Gorzindel": [
+   [
+    32746,
+    32749,
+    10,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/gorzindel.lua"
+   ],
+   [
+    32660,
+    32736,
+    12,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/library_area/movements_timers.lua"
+   ],
+   [
+    32687,
+    32715,
+    10,
+    "room",
+    "data-global/scripts/actions/bosses_levers/gorzindel.lua"
+   ]
+  ],
+  "Goshnar's Cruelty": [
+   [
+    33856,
+    31866,
+    7,
+    "room",
+    "data-global/lib/quests/soul_war.lua"
+   ]
+  ],
+  "Goshnar's Greed": [
+   [
+    33746,
+    31666,
+    14,
+    "room",
+    "data-global/lib/quests/soul_war.lua"
+   ]
+  ],
+  "Goshnar's Hatred": [
+   [
+    33744,
+    31599,
+    14,
+    "room",
+    "data-global/lib/quests/soul_war.lua"
+   ]
+  ],
+  "Goshnar's Malice": [
+   [
+    33709,
+    31599,
+    14,
+    "room",
+    "data-global/lib/quests/soul_war.lua"
+   ]
+  ],
+  "Goshnar's Spite": [
+   [
+    33743,
+    31632,
+    14,
+    "room",
+    "data-global/lib/quests/soul_war.lua"
+   ]
+  ],
+  "Gralvalon": [
+   [
+    33809,
+    32295,
+    10,
+    "nearby",
+    "data-global/scripts/quests/no_rest_for_the_wicked/miniboss.lua"
+   ]
+  ],
+  "Grand Canon Dominus": [
+   [
+    33384,
+    31282,
+    6,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Grand Chaplain Gaunder": [
+   [
+    33366,
+    31326,
+    5,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Grand Commander Soeren": [
+   [
+    33377,
+    31320,
+    2,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Grand Master Oberon": [
+   [
+    33365,
+    31318,
+    9,
+    "script",
+    "data-global/scripts/quests/the_secret_library_quest/the_order_of_the_falcon/actions_oberonLever.lua"
+   ]
+  ],
+  "Grand Mother Foulscale": [
+   [
+    33311,
+    31177,
+    7,
+    "raid",
+    "data-global/raids/farmine/draptor.xml"
+   ]
+  ],
+  "Grandfather Tridian": [
+   [
+    32416,
+    32779,
+    11,
+    "raid",
+    "data-global/raids/liberty_bay/grandfather_tridian.xml"
+   ]
+  ],
+  "Gravelord Oshuran": [
+   [
+    32980,
+    32393,
+    12,
+    "raid",
+    "data-global/raids/darashia/gravelord_oshuran.xml"
+   ]
+  ],
+  "Grorlam": [
+   [
+    32380,
+    32065,
+    12,
+    "raid",
+    "data-global/raids/thais/grorlam.xml"
+   ]
+  ],
+  "Guard Captain Quaid": [
+   [
+    33391,
+    32660,
+    3,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ],
+   [
+    33392,
+    32660,
+    3,
+    "room",
+    "data-global/scripts/quests/grave_danger/globalevents_cobra_minis_quaid.lua"
+   ]
+  ],
+  "Hairman the Huge": [
+   [
+    32847,
+    32510,
+    8,
+    "raid",
+    "data-global/raids/port_hope/hairman_the_huge.xml"
+   ]
+  ],
+  "Hellgorak": [
+   [
+    33104,
+    31722,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Heoni": [
+   [
+    33232,
+    31750,
+    4,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Herald of Fire": [
+   [
+    32435,
+    32653,
+    15,
+    "lever",
+    "data-global/scripts/quests/targuna/actions_herald_lever.lua"
+   ],
+   [
+    32496,
+    32656,
+    15,
+    "room",
+    "data-global/scripts/quests/targuna/movements_herald_red_floors.lua"
+   ]
+  ],
+  "High Templar Cobrass": [
+   [
+    32957,
+    32837,
+    8,
+    "raid",
+    "data-global/raids/port_hope/high_templar_cobrass.xml"
+   ]
+  ],
+  "Hirintror": [
+   [
+    32101,
+    31167,
+    9,
+    "raid",
+    "data-global/raids/svargrond/hirintror.xml"
+   ]
+  ],
+  "Horestis": [
+   [
+    32943,
+    32791,
+    12,
+    "room",
+    "data-global/scripts/actions/worldchanges/the_mummys_curse/horestis_jars.lua"
+   ]
+  ],
+  "Ichgahal": [
+   [
+    32979,
+    32333,
+    15,
+    "lever",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_ichgahal.lua"
+   ],
+   [
+    33008,
+    32333,
+    15,
+    "room",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_ichgahal.lua"
+   ]
+  ],
+  "Irgix the Flimsy": [
+   [
+    33467,
+    31399,
+    8,
+    "room",
+    "data-global/scripts/quests/feaster_of_souls/actions_portal_minis_feaster.lua"
+   ]
+  ],
+  "Izcandar the Banished": [
+   [
+    32204,
+    32053,
+    14,
+    "nearby",
+    "data-global/scripts/quests/the_dream_courts/actions_dreamscar_levers.lua"
+   ]
+  ],
+  "Jailer": [
+   [
+    33355,
+    31350,
+    7,
+    "raid",
+    "data-global/raids/farmine/jailer.xml"
+   ]
+  ],
+  "Jaul": [
+   [
+    33545,
+    31274,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Kalyassa": [
+   [
+    32079,
+    32459,
+    8,
+    "room",
+    "data-global/scripts/quests/the_first_dragon/movements_entrance_teleport.lua"
+   ]
+  ],
+  "Katex Blood Tongue": [
+   [
+    33152,
+    32289,
+    12,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_ancient_feud.lua"
+   ]
+  ],
+  "King Zelos": [
+   [
+    33484,
+    31546,
+    13,
+    "lever",
+    "data-global/scripts/quests/grave_danger/actions_king_zelos_lever.lua"
+   ],
+   [
+    33443,
+    31545,
+    13,
+    "room",
+    "data-global/scripts/quests/grave_danger/actions_king_zelos_lever.lua"
+   ]
+  ],
+  "Kroazur": [
+   [
+    33591,
+    32305,
+    10,
+    "room",
+    "data-global/scripts/quests/threatened_dreams_quest/movement_kroazur_room.lua"
+   ]
+  ],
+  "Lady Tenebris": [
+   [
+    32912,
+    31599,
+    14,
+    "script",
+    "data-global/scripts/quests/forgotten_knowledge/actions_lady_tenebris.lua"
+   ]
+  ],
+  "Latrivan": [
+   [
+    33228,
+    31728,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Lersatio": [
+   [
+    32967,
+    31459,
+    1,
+    "script",
+    "data-global/scripts/quests/blood_brothers_quest/actions_lersatio_mirrors.lua"
+   ]
+  ],
+  "Lloyd": [
+   [
+    32799,
+    32827,
+    14,
+    "script",
+    "data-global/scripts/quests/forgotten_knowledge/actions_lloyd.lua"
+   ]
+  ],
+  "Lokathmor": [
+   [
+    32720,
+    32749,
+    10,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/lokathmor.lua"
+   ],
+   [
+    32464,
+    32654,
+    12,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/library_area/movements_timers.lua"
+   ],
+   [
+    32751,
+    32689,
+    10,
+    "room",
+    "data-global/scripts/actions/bosses_levers/lokathmor.lua"
+   ]
+  ],
+  "Lord Azaram": [
+   [
+    33421,
+    31493,
+    13,
+    "lever",
+    "data-global/scripts/quests/grave_danger/actions_lord_azaram_lever.lua"
+   ],
+   [
+    33424,
+    31473,
+    13,
+    "room",
+    "data-global/scripts/quests/grave_danger/actions_lord_azaram_lever.lua"
+   ]
+  ],
+  "Lord Retro": [
+   [
+    33515,
+    31055,
+    15,
+    "lever",
+    "data-global/scripts/quests/25_years_of _tibia_quest/lever_lord_retro.lua"
+   ],
+   [
+    33578,
+    31013,
+    15,
+    "room",
+    "data-global/scripts/quests/25_years_of _tibia_quest/lever_lord_retro.lua"
+   ]
+  ],
+  "Lord of the Elements": [
+   [
+    33267,
+    31836,
+    12,
+    "script",
+    "data-global/scripts/quests/elemental_spheres/actions_lord_of_elements_lever.lua"
+   ]
+  ],
+  "Mad Mage": [
+   [
+    33360,
+    31873,
+    9,
+    "raid",
+    "data-global/raids/edron/mad_mage.xml"
+   ],
+   [
+    33339,
+    31914,
+    9,
+    "room",
+    "data-global/scripts/quests/their_masters_voice/globalevents_their_master_voice_mad_mage.lua"
+   ],
+   [
+    33358,
+    31914,
+    9,
+    "room",
+    "data-global/scripts/quests/their_masters_voice/globalevents_their_master_voice_mad_mage.lua"
+   ],
+   [
+    33348,
+    31899,
+    9,
+    "room",
+    "data-global/scripts/quests/their_masters_voice/globalevents_their_master_voice_mad_mage.lua"
+   ],
+   [
+    33369,
+    31873,
+    9,
+    "room",
+    "data-global/scripts/quests/their_masters_voice/globalevents_their_master_voice_mad_mage.lua"
+   ],
+   [
+    33360,
+    31852,
+    9,
+    "room",
+    "data-global/scripts/quests/their_masters_voice/globalevents_their_master_voice_mad_mage.lua"
+   ],
+   [
+    33328,
+    31860,
+    9,
+    "room",
+    "data-global/scripts/quests/their_masters_voice/globalevents_their_master_voice_mad_mage.lua"
+   ],
+   [
+    33335,
+    31873,
+    9,
+    "room",
+    "data-global/scripts/quests/their_masters_voice/globalevents_their_master_voice_mad_mage.lua"
+   ]
+  ],
+  "Madareth": [
+   [
+    33197,
+    31757,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Magma Bubble": [
+   [
+    33669,
+    32925,
+    15,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/magma_bubble.lua"
+   ]
+  ],
+  "Mahrdis": [
+   [
+    33191,
+    32957,
+    15,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Malofur Mangrinder": [
+   [
+    32200,
+    32046,
+    14,
+    "nearby",
+    "data-global/scripts/quests/the_dream_courts/actions_dreamscar_levers.lua"
+   ]
+  ],
+  "Malvaroth": [
+   [
+    33770,
+    32393,
+    8,
+    "nearby",
+    "data-global/scripts/quests/no_rest_for_the_wicked/miniboss.lua"
+   ]
+  ],
+  "Man in the Cave": [
+   [
+    32137,
+    31147,
+    2,
+    "raid",
+    "data-global/raids/svargrond/man_in_the_cave.xml"
+   ]
+  ],
+  "Massacre": [
+   [
+    32875,
+    32279,
+    15,
+    "raid",
+    "data-global/raids/venore/massacre.xml"
+   ],
+   [
+    32876,
+    32270,
+    15,
+    "room",
+    "data-global/scripts/quests/the_pits_of_inferno_quest/globalevents_pits_of_inferno_bosses.lua"
+   ]
+  ],
+  "Mawhawk": [
+   [
+    33696,
+    32461,
+    7,
+    "raid",
+    "data-global/raids/roshamuul/mawhawk.xml"
+   ]
+  ],
+  "Maxxenius": [
+   [
+    32205,
+    32048,
+    14,
+    "nearby",
+    "data-global/scripts/quests/the_dream_courts/actions_dreamscar_levers.lua"
+   ]
+  ],
+  "Mazoran": [
+   [
+    33584,
+    32689,
+    14,
+    "script",
+    "data-global/scripts/quests/ferumbras_ascension/actions_mazoran.lua"
+   ]
+  ],
+  "Mazzinor": [
+   [
+    32720,
+    32773,
+    10,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/mazzinor.lua"
+   ],
+   [
+    32616,
+    32529,
+    13,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/library_area/movements_timers.lua"
+   ],
+   [
+    32725,
+    32719,
+    10,
+    "room",
+    "data-global/scripts/actions/bosses_levers/mazzinor.lua"
+   ]
+  ],
+  "Megasylvan Yselda": [
+   [
+    32578,
+    32499,
+    12,
+    "lever",
+    "data-global/scripts/quests/adventures_of_galthen/actions_megasylvan_yselda.lua"
+   ],
+   [
+    32619,
+    32493,
+    12,
+    "room",
+    "data-global/scripts/quests/adventures_of_galthen/actions_megasylvan_yselda.lua"
+   ]
+  ],
+  "Melting Frozen Horror": [
+   [
+    32267,
+    31071,
+    14,
+    "room",
+    "data-global/scripts/quests/forgotten_knowledge/actions_frozen_horror.lua"
+   ]
+  ],
+  "Mephiles": [
+   [
+    32760,
+    31458,
+    4,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Michael the Stalwart": [
+   [
+    33863,
+    32115,
+    0,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Mitmah Vanguard": [
+   [
+    34047,
+    31431,
+    11,
+    "lever",
+    "data-global/scripts/quests/adventures_of_galthen/actions_mitmah_vanguard.lua"
+   ],
+   [
+    34067,
+    31409,
+    11,
+    "room",
+    "data-global/scripts/quests/adventures_of_galthen/actions_mitmah_vanguard.lua"
+   ]
+  ],
+  "Monstor": [
+   [
+    32754,
+    31459,
+    2,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Morgaroth": [
+   [
+    32063,
+    32612,
+    14,
+    "raid",
+    "data-global/raids/liberty_bay/morgaroth.xml"
+   ]
+  ],
+  "Morguthis": [
+   [
+    33172,
+    32694,
+    14,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Mozradek": [
+   [
+    33932,
+    31450,
+    9,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Mr. Punish": [
+   [
+    32758,
+    32243,
+    15,
+    "raid",
+    "data-global/raids/venore/mr_punish.xml"
+   ],
+   [
+    32763,
+    32243,
+    15,
+    "room",
+    "data-global/scripts/quests/the_pits_of_inferno_quest/globalevents_pits_of_inferno_bosses.lua"
+   ]
+  ],
+  "Murcion": [
+   [
+    32979,
+    32365,
+    15,
+    "lever",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_murcion.lua"
+   ],
+   [
+    33008,
+    32365,
+    15,
+    "room",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_murcion.lua"
+   ]
+  ],
+  "Neferi the Spy": [
+   [
+    33871,
+    31552,
+    8,
+    "room",
+    "data-global/scripts/quests/kilmaresh/actions_portal_minis_kilmaresh.lua"
+   ]
+  ],
+  "Obujos": [
+   [
+    33437,
+    31265,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Ocyakao": [
+   [
+    32353,
+    31052,
+    7,
+    "raid",
+    "data-global/raids/svargrond/ocyakao.xml"
+   ]
+  ],
+  "Omrafir": [
+   [
+    33587,
+    32378,
+    12,
+    "raid",
+    "data-global/raids/roshamuul/omrafir.xml"
+   ],
+   [
+    33586,
+    32379,
+    12,
+    "script",
+    "data-global/scripts/creaturescripts/monster/omrafir_explode.lua"
+   ]
+  ],
+  "Omruc": [
+   [
+    33201,
+    33001,
+    14,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Orshabaal": [
+   [
+    33118,
+    31699,
+    7,
+    "raid",
+    "data-global/raids/edron/orshabaal.xml"
+   ]
+  ],
+  "Outburst": [
+   [
+    32207,
+    31283,
+    14,
+    "lever",
+    "data-global/scripts/quests/heart_of_destruction/actions_outburst_lever.lua"
+   ],
+   [
+    32234,
+    31284,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/actions_outburst_lever.lua"
+   ],
+   [
+    32204,
+    31290,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/movements_teleport_heart.lua"
+   ],
+   [
+    32234,
+    31285,
+    14,
+    "script",
+    "data-global/scripts/quests/heart_of_destruction/creaturescripts_charging_out_death.lua"
+   ]
+  ],
+  "Overseer Osverger": [
+   [
+    33878,
+    32121,
+    2,
+    "nearby",
+    "data-global/scripts/quests/the_order_of_the_stag/isle_of_ada_world.lua"
+   ]
+  ],
+  "Plagirath": [
+   [
+    33172,
+    31501,
+    13,
+    "script",
+    "data-global/scripts/quests/ferumbras_ascension/actions_plagirath.lua"
+   ]
+  ],
+  "Plagueroot": [
+   [
+    32204,
+    32047,
+    14,
+    "nearby",
+    "data-global/scripts/quests/the_dream_courts/actions_dreamscar_levers.lua"
+   ]
+  ],
+  "Preceptor Lazare": [
+   [
+    33376,
+    31337,
+    3,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Professor Maxxen": [
+   [
+    33711,
+    32046,
+    15,
+    "script",
+    "data-global/scripts/quests/hero_of_rathleton/movements_professor_maxxen.lua"
+   ]
+  ],
+  "Ragiaz": [
+   [
+    33481,
+    32334,
+    13,
+    "script",
+    "data-global/scripts/quests/ferumbras_ascension/actions_ragiaz.lua"
+   ]
+  ],
+  "Raging Mage": [
+   [
+    33142,
+    31529,
+    2,
+    "script",
+    "data-global/scripts/quests/raging_mage_tower/creaturescripts_raging_mage_1.lua"
+   ]
+  ],
+  "Rahemos": [
+   [
+    33076,
+    32780,
+    14,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Ratmiral Blackwhiskers": [
+   [
+    33892,
+    31388,
+    15,
+    "lever",
+    "data-global/scripts/quests/a_pirates_tail_quest/actions_ratmiral_blackwhiskers.lua"
+   ],
+   [
+    33917,
+    31350,
+    13,
+    "script",
+    "data-global/scripts/quests/a_pirates_tail_quest/actions_ratmiral_blackwhiskers.lua"
+   ]
+  ],
+  "Ravenous Hunger": [
+   [
+    33161,
+    31959,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/actions_bosses_levers.lua"
+   ],
+   [
+    33136,
+    31948,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/movements_boss_timer.lua"
+   ]
+  ],
+  "Raxias": [
+   [
+    33462,
+    32158,
+    7,
+    "raid",
+    "data-global/raids/feyrist/raxias.xml"
+   ],
+   [
+    33466,
+    32161,
+    8,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/high_and_dry_isles/movements_stepIn.lua"
+   ]
+  ],
+  "Razzagorn": [
+   [
+    33422,
+    32467,
+    14,
+    "script",
+    "data-global/scripts/quests/ferumbras_ascension/actions_razzagorn.lua"
+   ]
+  ],
+  "Realityquake": [
+   [
+    32181,
+    31240,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/movements_teleport_heart.lua"
+   ]
+  ],
+  "Rotworm Queen": [
+   [
+    32774,
+    31594,
+    12,
+    "raid",
+    "data-global/raids/abdendriel/rotworm_queen.xml"
+   ],
+   [
+    32261,
+    32687,
+    10,
+    "raid",
+    "data-global/raids/liberty_bay/rotworm_queen.xml"
+   ],
+   [
+    33232,
+    31847,
+    9,
+    "raid",
+    "data-global/raids/edron/rotworm_queen.xml"
+   ],
+   [
+    33062,
+    32371,
+    9,
+    "raid",
+    "data-global/raids/darashia/rotworm_queen.xml"
+   ]
+  ],
+  "Rukor Zad": [
+   [
+    32605,
+    32381,
+    10,
+    "raid",
+    "data-global/raids/venore/rukor_zad.xml"
+   ]
+  ],
+  "Rupture": [
+   [
+    32309,
+    31247,
+    14,
+    "lever",
+    "data-global/scripts/quests/heart_of_destruction/actions_rupture_lever.lua"
+   ],
+   [
+    32305,
+    31249,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/movements_teleport_heart.lua"
+   ],
+   [
+    32332,
+    31250,
+    14,
+    "room",
+    "data-global/scripts/quests/heart_of_destruction/actions_rupture_lever.lua"
+   ]
+  ],
+  "Scarlett Etzel": [
+   [
+    33395,
+    32660,
+    6,
+    "lever",
+    "data-global/scripts/quests/grave_danger/cobra_bastion/actions_scarlett.lua"
+   ],
+   [
+    33396,
+    32643,
+    6,
+    "script",
+    "data-global/scripts/quests/grave_danger/cobra_bastion/actions_scarlett.lua"
+   ]
+  ],
+  "Shadowpelt": [
+   [
+    33384,
+    32114,
+    9,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_grimvale.lua"
+   ]
+  ],
+  "Sharpclaw": [
+   [
+    33120,
+    32002,
+    9,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_grimvale.lua"
+   ]
+  ],
+  "Shulgrax": [
+   [
+    33485,
+    32786,
+    13,
+    "script",
+    "data-global/scripts/quests/ferumbras_ascension/actions_shulgrax.lua"
+   ]
+  ],
+  "Sir Baeloc": [
+   [
+    33422,
+    31428,
+    13,
+    "script",
+    "data-global/scripts/quests/grave_danger/actions_sir_baeloc_sir_nictros_lever.lua"
+   ]
+  ],
+  "Sir Nictros": [
+   [
+    33423,
+    31413,
+    13,
+    "lever",
+    "data-global/scripts/quests/grave_danger/actions_sir_baeloc_sir_nictros_lever.lua"
+   ],
+   [
+    33427,
+    31428,
+    13,
+    "script",
+    "data-global/scripts/quests/grave_danger/actions_sir_baeloc_sir_nictros_lever.lua"
+   ]
+  ],
+  "Sir Valorcrest": [
+   [
+    33264,
+    31768,
+    10,
+    "raid",
+    "data-global/raids/edron/sir_valorcrest.xml"
+   ]
+  ],
+  "Sister Hetai": [
+   [
+    33833,
+    31496,
+    9,
+    "room",
+    "data-global/scripts/quests/kilmaresh/actions_portal_minis_kilmaresh.lua"
+   ]
+  ],
+  "Smuggler Baron Silvertoe": [
+   [
+    32540,
+    32647,
+    10,
+    "raid",
+    "data-global/raids/port_hope/smuggler_baron_silvertoe.xml"
+   ]
+  ],
+  "Soul of Dragonking Zyrtarch": [
+   [
+    33359,
+    31182,
+    12,
+    "script",
+    "data-global/scripts/quests/forgotten_knowledge/actions_dragonking_zyrtarch.lua"
+   ]
+  ],
+  "Srezz Yellow Eyes": [
+   [
+    33122,
+    32285,
+    12,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_ancient_feud.lua"
+   ]
+  ],
+  "Sugar Daddy": [
+   [
+    33339,
+    32220,
+    9,
+    "lever",
+    "data-global/scripts/quests/candia_bosses/sugar_daddy_lever.lua"
+   ],
+   [
+    33369,
+    32220,
+    9,
+    "room",
+    "data-global/scripts/quests/candia_bosses/sugar_daddy_lever.lua"
+   ]
+  ],
+  "Tanjis": [
+   [
+    33645,
+    31239,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Tarbaz": [
+   [
+    33459,
+    32844,
+    11,
+    "script",
+    "data-global/scripts/quests/ferumbras_ascension/actions_tarbaz.lua"
+   ]
+  ],
+  "Tazhadur": [
+   [
+    32018,
+    32465,
+    8,
+    "room",
+    "data-global/scripts/quests/the_first_dragon/movements_entrance_teleport.lua"
+   ]
+  ],
+  "Tentugly's Head": [
+   [
+    33791,
+    31391,
+    6,
+    "lever",
+    "data-global/scripts/quests/a_pirates_tail_quest/actions_tentugly's_head.lua"
+   ],
+   [
+    33722,
+    31182,
+    7,
+    "room",
+    "data-global/scripts/quests/a_pirates_tail_quest/actions_tentugly's_head.lua"
+   ]
+  ],
+  "Thalas": [
+   [
+    33396,
+    32839,
+    14,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Thawing Dragon Lord": [
+   [
+    33361,
+    31316,
+    5,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "The Baron from Below": [
+   [
+    33648,
+    32303,
+    15,
+    "script",
+    "data-global/scripts/quests/dangerous_depth/actions_using_crystals.lua"
+   ]
+  ],
+  "The Big Bad One": [
+   [
+    33166,
+    31680,
+    7,
+    "raid",
+    "data-global/raids/edron/the_big_bad_one.xml"
+   ]
+  ],
+  "The Blazing Rose": [
+   [
+    32860,
+    32774,
+    11,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/the_lament_asuras/movements_elemental_portals.lua"
+   ]
+  ],
+  "The Blightfather": [
+   [
+    33302,
+    31154,
+    7,
+    "raid",
+    "data-global/raids/farmine/the_blightfather.xml"
+   ]
+  ],
+  "The Brainstealer": [
+   [
+    32529,
+    31122,
+    15,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/the_brainstealer.lua"
+   ],
+   [
+    32499,
+    31124,
+    15,
+    "room",
+    "data-global/scripts/actions/bosses_levers/the_brainstealer.lua"
+   ]
+  ],
+  "The Count of the Core": [
+   [
+    33681,
+    32334,
+    15,
+    "script",
+    "data-global/scripts/quests/dangerous_depth/actions_using_crystals.lua"
+   ]
+  ],
+  "The Diamond Blossom": [
+   [
+    32882,
+    32795,
+    11,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/the_lament_asuras/movements_elemental_portals.lua"
+   ]
+  ],
+  "The Dread Maiden": [
+   [
+    33738,
+    31506,
+    14,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/the_dread_maiden.lua"
+   ],
+   [
+    33712,
+    31503,
+    14,
+    "room",
+    "data-global/scripts/actions/bosses_levers/the_dread_maiden.lua"
+   ]
+  ],
+  "The Duke of the Depths": [
+   [
+    33712,
+    32303,
+    15,
+    "script",
+    "data-global/scripts/quests/dangerous_depth/actions_using_crystals.lua"
+   ]
+  ],
+  "The Enraged Thorn Knight": [
+   [
+    32678,
+    32888,
+    14,
+    "nearby",
+    "data-global/scripts/quests/forgotten_knowledge/movements_challenger.lua"
+   ]
+  ],
+  "The Evil Eye": [
+   [
+    32803,
+    31590,
+    14,
+    "raid",
+    "data-global/raids/abdendriel/the_evil_eye.xml"
+   ]
+  ],
+  "The False God": [
+   [
+    33159,
+    31914,
+    15,
+    "script",
+    "data-global/scripts/quests/cults_of_tibia/actions_bosses_levers.lua"
+   ]
+  ],
+  "The Fear Feaster": [
+   [
+    33733,
+    31471,
+    14,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/the_fear_feaster.lua"
+   ],
+   [
+    33711,
+    31469,
+    14,
+    "room",
+    "data-global/scripts/actions/bosses_levers/the_fear_feaster.lua"
+   ]
+  ],
+  "The First Dragon": [
+   [
+    33617,
+    31023,
+    14,
+    "script",
+    "data-global/scripts/quests/the_first_dragon/creaturescripts_death_dragon_essence.lua"
+   ]
+  ],
+  "The Flaming Orchid": [
+   [
+    32955,
+    32679,
+    2,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "The Frog Prince": [
+   [
+    32283,
+    32129,
+    7,
+    "raid",
+    "data-global/raids/thais/the_frog_prince.xml"
+   ]
+  ],
+  "The Handmaiden": [
+   [
+    32785,
+    32278,
+    15,
+    "raid",
+    "data-global/raids/venore/the_handmaiden.xml"
+   ],
+   [
+    32785,
+    32290,
+    15,
+    "room",
+    "data-global/scripts/quests/the_pits_of_inferno_quest/globalevents_pits_of_inferno_bosses.lua"
+   ]
+  ],
+  "The Imperor": [
+   [
+    32909,
+    32213,
+    15,
+    "raid",
+    "data-global/raids/venore/the_imperor.xml"
+   ],
+   [
+    32907,
+    32215,
+    15,
+    "room",
+    "data-global/scripts/quests/the_pits_of_inferno_quest/globalevents_pits_of_inferno_bosses.lua"
+   ]
+  ],
+  "The Last Lore Keeper": [
+   [
+    32035,
+    32859,
+    14,
+    "nearby",
+    "data-global/scripts/quests/forgotten_knowledge/movements_challenger.lua"
+   ]
+  ],
+  "The Lily of Night": [
+   [
+    32857,
+    32744,
+    11,
+    "room",
+    "data-global/scripts/quests/the_secret_library_quest/the_lament_asuras/movements_elemental_portals.lua"
+   ]
+  ],
+  "The Lord of the Lice": [
+   [
+    33202,
+    31475,
+    11,
+    "lever",
+    "data-global/scripts/quests/ferumbras_ascension/actions_rat_lever.lua"
+   ],
+   [
+    33220,
+    31460,
+    12,
+    "room",
+    "data-global/scripts/quests/ferumbras_ascension/actions_rat_lever.lua"
+   ]
+  ],
+  "The Monster": [
+   [
+    33813,
+    32584,
+    12,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/the_monster.lua"
+   ]
+  ],
+  "The Moonsnow Magnolia": [
+   [
+    33929,
+    32754,
+    9,
+    "room",
+    "data-global/scripts/quests/shards_of_a_broken_moon/the_moonsnow_magnolia.lua"
+   ]
+  ],
+  "The Nightmare Beast": [
+   [
+    32212,
+    32069,
+    15,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/the_nightmare_beast.lua"
+   ],
+   [
+    32208,
+    32046,
+    15,
+    "room",
+    "data-global/scripts/actions/bosses_levers/the_nightmare_beast.lua"
+   ]
+  ],
+  "The Pale Count": [
+   [
+    32969,
+    32420,
+    15,
+    "raid",
+    "data-global/raids/darashia/the_pale_count.xml"
+   ]
+  ],
+  "The Pale Worm": [
+   [
+    33771,
+    31504,
+    14,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/the_pale_worm.lua"
+   ],
+   [
+    33805,
+    31504,
+    14,
+    "room",
+    "data-global/scripts/actions/bosses_levers/the_pale_worm.lua"
+   ]
+  ],
+  "The Plasmother": [
+   [
+    32836,
+    32329,
+    15,
+    "raid",
+    "data-global/raids/venore/the_plasmother.xml"
+   ],
+   [
+    32845,
+    32332,
+    15,
+    "room",
+    "data-global/scripts/quests/the_pits_of_inferno_quest/globalevents_pits_of_inferno_bosses.lua"
+   ]
+  ],
+  "The Ravager": [
+   [
+    33487,
+    32079,
+    8,
+    "script",
+    "data-global/scripts/quests/dark_trails/actions_lever_the_ravager.lua"
+   ]
+  ],
+  "The Sandking": [
+   [
+    33099,
+    31859,
+    15,
+    "script",
+    "data-global/scripts/quests/cults_of_tibia/creaturescripts_sandking.lua"
+   ]
+  ],
+  "The Scourge of Oblivion": [
+   [
+    32675,
+    32743,
+    11,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/the_scourge_of_oblivion.lua"
+   ],
+   [
+    32726,
+    32727,
+    11,
+    "room",
+    "data-global/scripts/actions/bosses_levers/the_scourge_of_oblivion.lua"
+   ]
+  ],
+  "The Shatterer": [
+   [
+    33402,
+    32465,
+    13,
+    "lever",
+    "data-global/scripts/quests/ferumbras_ascension/actions_the_shatterer_lever.lua"
+   ],
+   [
+    33406,
+    32418,
+    14,
+    "room",
+    "data-global/scripts/quests/ferumbras_ascension/actions_the_shatterer_lever.lua"
+   ]
+  ],
+  "The Souldespoiler": [
+   [
+    33130,
+    31919,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/actions_bosses_levers.lua"
+   ],
+   [
+    33131,
+    31899,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/movements_boss_timer.lua"
+   ]
+  ],
+  "The Source of Corruption": [
+   [
+    33039,
+    31922,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/creaturescripts_bosses_mission_cults.lua"
+   ],
+   [
+    33039,
+    31925,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/actions_bosses_levers.lua"
+   ],
+   [
+    33078,
+    31889,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/movements_boss_timer.lua"
+   ]
+  ],
+  "The Time Guardian": [
+   [
+    32977,
+    31662,
+    14,
+    "room",
+    "data-global/scripts/quests/forgotten_knowledge/actions_the_time_guardian.lua"
+   ]
+  ],
+  "The Unarmored Voidborn": [
+   [
+    33039,
+    31922,
+    15,
+    "nearby",
+    "data-global/scripts/quests/cults_of_tibia/creaturescripts_bosses_mission_cults.lua"
+   ]
+  ],
+  "The Unwelcome": [
+   [
+    33735,
+    31537,
+    14,
+    "lever",
+    "data-global/scripts/quests/feaster_of_souls/actions_the_unwelcome_lever.lua"
+   ],
+   [
+    33708,
+    31539,
+    14,
+    "script",
+    "data-global/scripts/quests/feaster_of_souls/actions_the_unwelcome_lever.lua"
+   ]
+  ],
+  "The Welter": [
+   [
+    33026,
+    32660,
+    5,
+    "raid",
+    "data-global/raids/port_hope/the_welter.xml"
+   ]
+  ],
+  "Timira the Many-Headed": [
+   [
+    33810,
+    32702,
+    8,
+    "lever",
+    "data-global/scripts/actions/bosses_levers/timira_the_many-headed.lua"
+   ]
+  ],
+  "Twisterror": [
+   [
+    33824,
+    32295,
+    9,
+    "nearby",
+    "data-global/scripts/quests/no_rest_for_the_wicked/miniboss.lua"
+   ]
+  ],
+  "Tyrn": [
+   [
+    32440,
+    32850,
+    9,
+    "raid",
+    "data-global/raids/liberty_bay/tyrn.xml"
+   ],
+   [
+    33050,
+    32381,
+    14,
+    "raid",
+    "data-global/raids/darashia/tyrn.xml"
+   ]
+  ],
+  "Unaz the Mean": [
+   [
+    33565,
+    31496,
+    8,
+    "room",
+    "data-global/scripts/quests/feaster_of_souls/actions_portal_minis_feaster.lua"
+   ]
+  ],
+  "Ushuriel": [
+   [
+    33166,
+    31728,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Utua Stone Sting": [
+   [
+    33087,
+    32245,
+    12,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_ancient_feud.lua"
+   ]
+  ],
+  "Vashresamun": [
+   [
+    33121,
+    32655,
+    15,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Vemiath": [
+   [
+    33079,
+    32333,
+    15,
+    "lever",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_vemiath.lua"
+   ],
+   [
+    33044,
+    32332,
+    15,
+    "room",
+    "data-global/scripts/quests/rotten_blood_quest/rotten_vemiath.lua"
+   ]
+  ],
+  "Vok the Freakish": [
+   [
+    33508,
+    31486,
+    9,
+    "room",
+    "data-global/scripts/quests/feaster_of_souls/actions_portal_minis_feaster.lua"
+   ]
+  ],
+  "White Pale": [
+   [
+    33264,
+    31875,
+    11,
+    "raid",
+    "data-global/raids/darashia/white_pale.xml"
+   ]
+  ],
+  "Willi Wasp": [
+   [
+    32350,
+    31727,
+    7,
+    "raid",
+    "data-global/raids/carlin/willi_wasp.xml"
+   ]
+  ],
+  "World Devourer": [
+   [
+    32271,
+    31347,
+    14,
+    "script",
+    "data-global/scripts/quests/heart_of_destruction/actions_final_lever.lua"
+   ]
+  ],
+  "Xenia": [
+   [
+    32891,
+    31886,
+    8,
+    "raid",
+    "data-global/raids/venore/xenia.xml"
+   ]
+  ],
+  "Xogixath": [
+   [
+    33800,
+    31475,
+    8,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Yaga the Crone": [
+   [
+    32712,
+    32008,
+    11,
+    "raid",
+    "data-global/raids/venore/yaga_the_crone.xml"
+   ]
+  ],
+  "Yakchal": [
+   [
+    32205,
+    31004,
+    14,
+    "raid",
+    "data-global/raids/svargrond/yakchal.xml"
+   ]
+  ],
+  "Yirkas Blue Scales": [
+   [
+    33154,
+    32252,
+    12,
+    "room",
+    "data-global/scripts/quests/grimvale/actions_portal_minis_ancient_feud.lua"
+   ]
+  ],
+  "Zamulosh": [
+   [
+    33643,
+    32756,
+    11,
+    "script",
+    "data-global/scripts/quests/ferumbras_ascension/actions_zamulosh.lua"
+   ]
+  ],
+  "Zarabustor": [
+   [
+    32509,
+    31581,
+    14,
+    "raid",
+    "data-global/raids/carlin/zarabustor.xml"
+   ]
+  ],
+  "Zevelon Duskbringer": [
+   [
+    32754,
+    31578,
+    11,
+    "raid",
+    "data-global/raids/farmine/zevelon_duskbringer.xml"
+   ],
+   [
+    32767,
+    31578,
+    11,
+    "raid",
+    "data-global/raids/abdendriel/zevelon_duskbringer.xml"
+   ]
+  ],
+  "Zomba": [
+   [
+    33137,
+    32397,
+    7,
+    "raid",
+    "data-global/raids/darashia/zomba.xml"
+   ]
+  ],
+  "Zorvorax": [
+   [
+    32015,
+    32396,
+    8,
+    "room",
+    "data-global/scripts/quests/the_first_dragon/movements_entrance_teleport.lua"
+   ]
+  ],
+  "Zugurosh": [
+   [
+    33139,
+    31692,
+    11,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ],
+   [
+    32725,
+    31159,
+    15,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ],
+   [
+    32726,
+    31164,
+    15,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ],
+   [
+    32715,
+    31165,
+    15,
+    "spawn",
+    "data-global/world/world-monster.xml"
+   ]
+  ],
+  "Zulazza the Corruptor": [
+   [
+    33348,
+    31609,
+    1,
+    "raid",
+    "data-global/raids/farmine/zulazza_the_corruptor.xml"
+   ]
+  ],
+  "Zushuka": [
+   [
+    31941,
+    31388,
+    9,
+    "raid",
+    "data-global/raids/svargrond/zushuka.xml"
+   ]
+  ]
+ },
+ "missing": [
+  "Adventurer Group",
+  "Ancient Spawn of Morgathla",
+  "Anmothra",
+  "Arthom the Hunter",
+  "Atab",
+  "Ayana the Crimson Curse",
+  "Bane Lord",
+  "Banner's Nemesis",
+  "Blight Mariner",
+  "Bone Overlord",
+  "Bullwark",
+  "Burster",
+  "Chikhaton",
+  "Chopper",
+  "Despor",
+  "Devovorga",
+  "Dreadful Disruptor",
+  "Ekatrix",
+  "Eldritch Dragon Lord",
+  "Elvira Hammerthrust",
+  "Flamecaller Zazrak",
+  "Fleshslicer",
+  "Goshnar's Megalomania",
+  "Groam",
+  "Hatebreeder",
+  "Ice Horror",
+  "Inkwing",
+  "Irahsae",
+  "Izcandar Champion of Summer",
+  "Izcandar Champion of Winter",
+  "Jesse the Wicked",
+  "King Chuck",
+  "Kusuma",
+  "Lisa",
+  "Lizard Gate Guardian",
+  "Mahatheb",
+  "Maior Domus",
+  "Marziel",
+  "Maw",
+  "Mimar Haffar",
+  "Mindmasher",
+  "Mornenion",
+  "Morshabaal",
+  "Oodok Witchmaster",
+  "Owin (Creature)",
+  "Phosphorus (Final)",
+  "Phrodomo",
+  "Rakesh Moonfang",
+  "Ratasha",
+  "Rathena",
+  "Rathilda",
+  "Robby the Reckless",
+  "Rotrender",
+  "Rotspit",
+  "Shadowstalker",
+  "Shlorg",
+  "Sir Leonard",
+  "Sir Leopold",
+  "Sugar Mommy",
+  "Tamru the Black",
+  "Teneshpar",
+  "Thaian",
+  "The Abomination",
+  "The Gravedigger",
+  "The Greedking",
+  "The Hungerer",
+  "The Manhunter",
+  "The Mean Masher",
+  "The Mega Magmaoid",
+  "The Moonlight Aster",
+  "The Mutated Pumpkin",
+  "The Old Whopper",
+  "The Percht Queen",
+  "The Rootkraken",
+  "The Voice of Ruin",
+  "The Winter Bloom",
+  "Tropical Desolator",
+  "Tzumrah the Dazzler",
+  "Urmahlullu the Weakened",
+  "Vladrukh",
+  "Warlord Ruzad",
+  "Wrathful Archivist"
+ ]
+}

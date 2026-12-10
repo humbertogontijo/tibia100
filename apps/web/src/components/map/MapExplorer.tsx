@@ -1,13 +1,13 @@
 /**
  * The world map, laid out like the game's Cyclopedia map: a side panel beside the map, with
  * character, floor and subarea on top and one tool at a time below (the bestiary by subarea
- * (./BestiaryList), NPCs (./NpcList), Echo Wardens (./EchoList), exiva results (./ExivaPanel)).
- * The map draws only what the open tool is about: creatures for the bestiary, Echo Wardens and
- * exiva, NPCs for the NPCs tab. The Tools page's map and the map dialog (`MapDialog`)
+ * (./BestiaryList), bosses (./BossList), NPCs (./NpcList), Echo Wardens (./EchoList), exiva results
+ * (./ExivaPanel)). The map draws only what the open tool is about: creatures for the bestiary, Echo
+ * Wardens and exiva, boss pins for the bosstiary, NPCs for the NPCs tab. The Tools page's map and the map dialog (`MapDialog`)
  * both show it, keeping its state (`MapState`) in the URL or in the dialog.
  *
  * Floor images come from TibiaMaps (github.com/tibiamaps/tibia-map-data, MIT, made for hotlinking);
- * spawns from `spawns.json`; areas, subareas and NPCs from `areas.json`.
+ * spawns and boss pins from `spawns.json`; areas, subareas and NPCs from `areas.json`.
  *
  * Subareas only exist on floors 0-7 (their shapes are the surface's): there a click selects one (it
  * blinks yellow, like the game client's) and the panel opens it. Creatures
@@ -18,6 +18,7 @@
  */
 import { EchoList } from './EchoList'
 import { BestiaryList } from './BestiaryList'
+import { BossList } from './BossList'
 import { GROUND, floorLabel } from './floors'
 import { SpawnPlaces } from './SpawnPlaces'
 import { NpcList } from './NpcList'
@@ -32,7 +33,7 @@ import { useCatalogState } from '../../data/CatalogProvider'
 import { useActiveCharacter } from '../../data/characters'
 import { anchorOf, areaNameOf, boundsOf, findPlace, forEachRun, gridOf, isPlace, labelOf, subareaAt, subareaById, useAreas, type MapSubarea } from '../../data/areas'
 import { useMapNpcs } from '../../data/mapNpcs'
-import { busiestSquare, floorsOf, useSpawns, type SpawnSquare } from '../../data/spawns'
+import { bossFloor, busiestSquare, floorsOf, useSpawns, type BossPin, type SpawnSquare } from '../../data/spawns'
 import { floorGroups, groupLevel, type SpawnGroup } from '../../lib/spawnGroups'
 import { worldActivity } from '@tibia100/tibia-observer'
 import { useObserverLive } from '../../observer/useObserver'
@@ -73,7 +74,7 @@ const floorName = (z: number) => String(z).padStart(2, '0')
  * (one at a time, so each gets the panel's full height).
  */
 export type MapState = { c: string; z: number | null; a: number; n: string; p: string; tab: MapTab }
-export type MapTab = 'bestiary' | 'npcs' | 'echo' | 'exiva'
+export type MapTab = 'bestiary' | 'bosses' | 'npcs' | 'echo' | 'exiva'
 export const NO_MAP_STATE: MapState = { c: '', z: null, a: 0, n: '', p: '', tab: 'bestiary' }
 
 type View = { x: number; y: number; s: number }
@@ -178,6 +179,10 @@ export function MapExplorer({
         return pickNpc(i)
       }
     }
+    if (key && !spawns.spawns[key] && spawns.bosses[key]) {
+      if (state.tab !== 'bosses') update({ tab: 'bosses' })
+      return goToBoss(key)
+    }
     if (key) {
       const fz = state.z ?? floors[0]?.z ?? z
       if (fz !== z) update({ z: fz })
@@ -213,6 +218,26 @@ export function MapExplorer({
     focusCreature(k, on[0].z)
   }
 
+  /** Centres on a boss pin, on its floor. */
+  const goToPin = (p: BossPin) => {
+    if (p[2] !== z) update({ z: p[2] })
+    centerOn(p[0] + 0.5, p[1] + 0.5, Math.max(viewport?.s ?? 0, FOCUS_SCALE))
+  }
+  /** Centres on a boss: its first pin on this floor, else on the floor with the most. */
+  const goToBoss = (k: string) => {
+    const pins = spawns?.bosses[k] ?? []
+    const fz = bossFloor(pins, state.z ?? z)
+    const p = pins.find((x) => x[2] === fz)
+    if (p) goToPin(p)
+  }
+  /** From the boss list or a pin: show that boss alone (again: all). */
+  const pickBoss = (k: string) => {
+    setNpc(null)
+    if (k === key) return update({ c: '' })
+    update({ c: k, n: '' })
+    goToBoss(k)
+  }
+
   /** Selects a subarea, going up to the surface when below it, and fits the map to it. */
   const pickSubarea = (id: number) => {
     update({ a: id, ...(onSurface ? {} : { z: GROUND }) })
@@ -227,12 +252,22 @@ export function MapExplorer({
 
   // Echo Wardens are a character's.
   const tab: MapTab = state.tab === 'echo' && !character ? 'bestiary' : state.tab
-  const tabs: MapTab[] = character ? ['bestiary', 'npcs', 'echo', 'exiva'] : ['bestiary', 'npcs', 'exiva']
+  const tabs: MapTab[] = character ? ['bestiary', 'bosses', 'npcs', 'echo', 'exiva'] : ['bestiary', 'bosses', 'npcs', 'exiva']
   const tabLabel = (k: MapTab) =>
-    k === 'bestiary' ? t('map.tabBestiary') : k === 'npcs' ? t('map.tabNpcs') : k === 'echo' ? t('map.tabEcho') : t('exiva.title')
+    k === 'bestiary'
+      ? t('map.tabBestiary')
+      : k === 'bosses'
+      ? t('map.tabBosses')
+      : k === 'npcs'
+      ? t('map.tabNpcs')
+      : k === 'echo'
+      ? t('map.tabEcho')
+      : t('exiva.title')
 
-  // What the map draws for the open tab: creatures for all but NPCs, NPCs only on theirs.
-  const creatureLayer = tab !== 'npcs'
+  // What the map draws for the open tab: creatures for the bestiary, Echo Wardens and exiva, boss
+  // pins for the bosstiary, NPCs for theirs.
+  const creatureLayer = tab !== 'npcs' && tab !== 'bosses'
+  const bossLayer = tab === 'bosses'
 
   /** A list's row: select the subarea (again: clear it). */
   const toggleArea = (id: number) => (state.a === id ? update({ a: 0 }) : showArea(id))
@@ -309,8 +344,11 @@ export function MapExplorer({
           showNpcs={showNpcs}
           showLooks={creatureLayer && showLooks}
           npcLayer={tab === 'npcs'}
-          active={creatureLayer ? key : ''}
+          active={creatureLayer || bossLayer ? key : ''}
+          bossLayer={bossLayer}
+          showBosses={showLooks}
           onPickCreature={pickListed}
+          onPickBoss={pickBoss}
           onPickNpc={(i) => (i === npc ? clearNpc() : pickNpc(i, false))}
           area={state.a}
           selected={selected?.id ?? 0}
@@ -345,6 +383,23 @@ export function MapExplorer({
                 onPick={toggleArea}
                 active={key}
                 onPickCreature={pickListed}
+              />
+            ) : (
+              <p className="muted small">{t('common.loading')}</p>
+            )}
+          </section>
+        ) : tab === 'bosses' ? (
+          <section className="map-list map-section" aria-live="polite">
+            {catalog && spawns ? (
+              <BossList
+                catalog={catalog}
+                spawns={spawns}
+                chId={character?.id ?? ''}
+                active={key}
+                z={z}
+                viewport={viewport}
+                onPick={pickBoss}
+                display={{ label: t('map.looksChip'), on: showLooks, onChange: setShowLooks, hint: t('map.creatureLooks') }}
               />
             ) : (
               <p className="muted small">{t('common.loading')}</p>
@@ -421,7 +476,10 @@ function MapView({
   showLooks,
   npcLayer,
   active,
+  bossLayer,
+  showBosses,
   onPickCreature,
+  onPickBoss,
   onPickNpc,
   area,
   selected,
@@ -444,9 +502,13 @@ function MapView({
   showLooks: boolean
   /** Draw NPCs at all (all of them with `showNpcs`, else the picked one and the travellers). */
   npcLayer: boolean
-  /** The searched creature, shown first in its squares. */
+  /** The searched creature, shown first in its squares (or, on the boss layer, the boss shown alone). */
   active: string
+  /** Draw boss pins instead of spawns: every boss's (with `showBosses`), or the active one's. */
+  bossLayer: boolean
+  showBosses: boolean
   onPickCreature: (key: string) => void
+  onPickBoss: (key: string) => void
   onPickNpc: (i: number) => void
   /** The subarea selected: on the surface only its creatures and NPCs can be clicked (a click
    * elsewhere selects a subarea); underground, with no shapes to click, they all can. */
@@ -625,7 +687,9 @@ function MapView({
     const target = e.target as HTMLElement
     const group = click ? target.closest<HTMLElement>('[data-group]') : null
     const npcAt = click ? target.closest<HTMLElement>('[data-npc]') : null
+    const bossAt = click ? target.closest<HTMLElement>('[data-boss]') : null
     if (click && exivaPicking) onPickTile(tileAt(e.clientX, e.clientY))
+    else if (bossAt) onPickBoss(bossAt.dataset.boss!)
     else if (group) {
       const id = group.dataset.group!
       setCard(card?.kind === 'group' && card.id === id ? null : { kind: 'group', id })
@@ -702,7 +766,8 @@ function MapView({
         <div className="map-marks-layer" style={{ transform: `translate(${view.x}px, ${view.y}px)` }}>
           {areas && <Labels {...near} big={view.s < SUBAREA_LABELS_AT} selected={selected} />}
           {/* A highlighted creature's markers show alone, at any zoom and with creatures switched off. */}
-          {(active || (showLooks && view.s >= LOOKS_AT)) && (
+          {bossLayer && (active || (showBosses && view.s >= LOOKS_AT)) && <BossPins {...near} z={z} active={active} chId={chId} />}
+          {!bossLayer && (active || (showLooks && view.s >= LOOKS_AT)) && (
             <SpawnSpots {...near} z={z} active={active} chId={chId} area={area} anywhere={!surface} open={card?.kind === 'group' ? card.id : null} />
           )}
           {file && npcLayer && (
@@ -724,7 +789,7 @@ function MapView({
       {/* The card has buttons, so it sits outside the hidden marker layer, moving with it. */}
       <div className="map-marks">
         <div className="map-marks-layer" style={{ transform: `translate(${view.x}px, ${view.y}px)` }}>
-          {(showLooks || active) && card?.kind === 'group' && (
+          {!bossLayer && (showLooks || active) && card?.kind === 'group' && (
             <SpotCard
               {...near}
               z={z}
@@ -948,6 +1013,38 @@ const SpawnSpots = memo(function SpawnSpots({
             <CellArt metric={metric} entry={entry} still />
             <span className="map-look-count">{g.spawns > 99 ? '99+' : g.spawns}</span>
           </span>
+        )
+      })}
+    </>
+  )
+})
+
+/** Boss pins on this floor near the view: every boss's, or only `active`'s. Each shows the boss's
+ * look (faded once the character has it at Mastery), names it on hover, and picks it when clicked. */
+const BossPins = memo(function BossPins({ z, active, chId, ...n }: Near & { z: number; active: string; chId: string }) {
+  const { spawns } = useSpawns()
+  const { catalog } = useCatalogState()
+  const progress = useProgress(chId)
+  if (!spawns || !catalog) return null
+  const keys = active ? [active] : Object.keys(spawns.bosses)
+  return (
+    <>
+      {keys.flatMap((k) => {
+        const entry = catalog.index.bosstiary.get(k)
+        if (!entry) return []
+        const done = progress?.of(k).status === 'done'
+        return (spawns.bosses[k] ?? []).map((p, i) =>
+          p[2] === z && inNear(n, p[0], p[1]) ? (
+            <span
+              key={`${k}:${i}`}
+              className={`map-look map-boss pick${k === active ? ' on' : ''}${done ? ' done' : ''}`}
+              style={spot(n, p[0], p[1])}
+              title={entry.name}
+              data-boss={k}
+            >
+              <CellArt metric="bosstiary" entry={entry} still />
+            </span>
+          ) : null,
         )
       })}
     </>

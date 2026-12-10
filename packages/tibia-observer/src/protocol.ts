@@ -17,15 +17,7 @@ import type {
   UserSettings,
   WorldData,
 } from './types'
-import type { DesktopCategory } from './notifications'
 import type { SiteCharacter, WatchStatus } from './managed'
-
-export type DesktopPrefs = {
-  enabled: boolean
-  /** Minutes between checks. */
-  intervalMin: number
-  categories: Record<DesktopCategory, boolean>
-}
 
 export type ObserverState = {
   linked: boolean
@@ -36,11 +28,10 @@ export type ObserverState = {
   accounts: AccountData[]
   settings: UserSettings | null
   limits: DynamicClientSettings | null
-  desktop: DesktopPrefs
   lastPoll: { at: string; error: string | null } | null
   /** Worlds Tibia100 watches and the rules it keeps for them. */
   watch: WatchStatus
-  /** Show the full rule editor, alert filters and accounts. */
+  /** Show the full rule editor and accounts. */
   advanced: boolean
   /** The newest offline training report per vocation (see `training.ts`). */
   training: OfflineTrainingData[]
@@ -70,8 +61,6 @@ export type BridgeRequest =
   | { type: 'refresh' }
   | { type: 'saveSettings'; settings: UserSettings }
   | { type: 'get'; resource: ObserverResourceName; params?: unknown }
-  | { type: 'setDesktop'; prefs: DesktopPrefs }
-  | { type: 'testNotification' }
   | { type: 'pollNow' }
   /** The site's saved characters, most recently updated first; their worlds get managed rules. */
   | { type: 'syncSiteCharacters'; characters: SiteCharacter[] }
@@ -89,8 +78,6 @@ export type BridgeResponseData = {
   refresh: ObserverState
   saveSettings: ObserverState
   get: unknown
-  setDesktop: ObserverState
-  testNotification: true
   pollNow: ObserverState
   syncSiteCharacters: true
   syncWatch: ObserverState

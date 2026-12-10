@@ -19,6 +19,7 @@ import {
   type OutfitEntry,
 } from '../data/catalog'
 import type { Character } from '../data/characters'
+import { warmBazaar } from '../data/bazaarFiles'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
 import { howToGet } from '../lib/howToGet'
 import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
@@ -228,6 +229,8 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
 
   useEffect(() => {
     let live = true
+    // The table rows are read right after the set: fetch the table's footer alongside it.
+    warmBazaar(catalog, ['auctions'])
     loadHolderSet(catalog, metric, entry.key).then(
       (value) => live && setSet({ status: 'ok', value }),
       () => live && setSet({ status: 'error' }),

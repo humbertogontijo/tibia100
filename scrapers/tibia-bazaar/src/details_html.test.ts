@@ -2,7 +2,9 @@ import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isJunkEntry, normalizeVocation, questKey } from './canon.ts'
+import { deriveRow } from './derive.ts'
 import { parseDetailsHtml } from './details_html.ts'
+import type { BestiaryRow, BosstiaryRow } from './models.ts'
 
 const html = new TextDecoder('iso-8859-1').decode(
   readFileSync(join(import.meta.dir, '..', 'fixtures', 'auction-details.html')),
@@ -74,24 +76,43 @@ describe('parseDetailsHtml details (everything else on the page)', () => {
     expect(d.charms['Divine Wrath']).toEqual(['Major', 2, 1500])
   })
 
-  test('bestiary and bosstiary keep step and kills, keyed like the slug lists', () => {
-    expect(d.bestiary.acidblob).toEqual([1, 38, 0])
-    expect(d.bosstiary.abyssador).toEqual([3, 172])
-    expect(Object.keys(d.bestiary).sort()).toEqual(parsed.bestiary_slugs)
-    expect(Object.keys(d.bosstiary).sort()).toEqual(parsed.bosstiary_slugs)
+  test('bestiary and bosstiary keep the page rows as listed, names as shown', () => {
+    const bestiary = d.bestiary as BestiaryRow[]
+    const bosstiary = d.bosstiary as BosstiaryRow[]
+    expect(bestiary.find((r) => r[0] === 'Acid Blob')).toEqual(['Acid Blob', 1, 38, 0])
+    expect(bosstiary.find((r) => r[0] === 'Abyssador')).toEqual(['Abyssador', 3, 172])
+    // No catalog lookup at scrape time: the page's "Fish" and three "Butterfly" rows stay as they are.
+    expect(bestiary.filter((r) => r[0] === 'Butterfly')).toHaveLength(3)
+    expect(parsed.bestiary_slugs).toContain('fish')
+    expect(parsed.bestiary_slugs).not.toContain('fishcreature')
   })
 
-  test('wiki parentheticals: 1:1 aliases and multi-row variants', () => {
-    expect(d.bestiary.fishcreature).toEqual([2, 16, 0])
-    expect(d.bestiary.monkcreature?.[0]).toBe(4)
-    expect(parsed.bestiary_slugs).not.toContain('fish')
-    expect(parsed.bestiary_slugs).not.toContain('butterfly')
-    expect(parsed.bestiary_slugs).toContain('butterflypurple')
-    expect(parsed.bestiary_slugs).toContain('butterflyblue')
-    expect(parsed.bestiary_slugs).toContain('butterflyred')
-    expect(d.bestiary.butterflypurple).toEqual([4, 151, 0])
-    expect(d.bestiary.butterflyblue).toEqual([4, 41, 0])
-    expect(d.bestiary.butterflyred).toEqual([3, 19, 0])
+  test('derived: wiki parentheticals, 1:1 aliases and multi-row variants', () => {
+    const row = {
+      auction_id: 1,
+      auction_end_date: '2026-03-24',
+      achievement_names: parsed.achievement_names,
+      quest_names: parsed.quest_names,
+      details: d,
+    }
+    const derived = deriveRow(row)
+    const progress = new Map(
+      derived.bestiary_progress!.split(' ').map((k, i) => [k, [Number(derived.bestiary_steps![i]), Number(derived.bestiary_mastery![i])]]),
+    )
+    const keys = derived.bestiary_keys.split(' ')
+    expect(progress.get('fishcreature')).toEqual([2, 0])
+    expect(progress.get('monkcreature')?.[0]).toBe(4)
+    expect(keys).not.toContain('fish')
+    expect(keys).not.toContain('butterfly')
+    expect(keys).toEqual(expect.arrayContaining(['butterflypurple', 'butterflyblue', 'butterflyred']))
+    expect(progress.get('butterflypurple')).toEqual([4, 0])
+    expect(progress.get('butterflyblue')).toEqual([4, 0])
+    expect(progress.get('butterflyred')).toEqual([3, 0])
+    const bosses = derived.bosstiary_progress!.split(' ')
+    expect(derived.bosstiary_steps![bosses.indexOf('abyssador')]).toBe('3')
+    expect(derived.achievement_ids.split(' ')).toEqual(parsed.achievement_ids)
+    expect(derived.quest_keys.split(' ')).toEqual(parsed.quest_keys)
+    expect(derived.day).toBe('2026-03-22')
   })
 
   test('items keep amounts; store items and familiars are captured', () => {
@@ -121,13 +142,13 @@ describe('parseDetailsHtml (auction with the Echo Warden column)', () => {
     readFileSync(join(import.meta.dir, '..', 'fixtures', 'auction-details-echo.html'), 'utf8'),
   ).details.bestiary
   test('every bestiary row carries the Echo Warden flag', () => {
-    const rows = Object.values(echo)
-    expect(rows.every((r) => r.length === 4)).toBe(true)
-    expect(rows.filter((r) => r[3] === 1).length).toBe(145)
-    expect(echo.bat).toEqual([4, 1359, 1, 1])
+    const rows = echo as BestiaryRow[]
+    expect(rows.every((r) => r.length === 5)).toBe(true)
+    expect(rows.filter((r) => r[4] === 1).length).toBe(145)
+    expect(rows.find((r) => r[0] === 'Bat')).toEqual(['Bat', 4, 1359, 1, 1])
   })
   test('pages from before the column leave it out', () => {
-    expect(Object.values(parsed.details.bestiary).every((r) => r.length === 3)).toBe(true)
+    expect((parsed.details.bestiary as BestiaryRow[]).every((r) => r.length === 4)).toBe(true)
   })
 })
 

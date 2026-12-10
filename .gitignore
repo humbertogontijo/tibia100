@@ -21,3 +21,6 @@ scrapers/kill-stats/.cache/
 packages/subareas/.cache/
 # Crystal Server sparse checkout (scrapers/crystal-server)
 scrapers/crystal-server/.cache/
+scrapers/tibia-wiki/.cache/
+# Bazaar auctions: a worktree of the `data` branch (bun run data:pull)
+/data/tibia-bazaar/

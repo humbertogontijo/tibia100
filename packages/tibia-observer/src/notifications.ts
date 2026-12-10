@@ -1,8 +1,8 @@
 /**
- * Turn Observer's `/Account/allNotifications` into desktop notifications.
+ * Turn Observer's `/Account/allNotifications` into a list of what is active now, and pick out
+ * what matters to one world.
  *
- * Observer only returns what is currently active, with no "sent at", so every item gets a stable
- * key and the engine shows the ones it has not seen before.
+ * Observer only returns what is currently active, with no "sent at", so every item gets a stable key.
  */
 import type { AllNotifications, RaidAnnouncementNotification } from './types'
 
@@ -140,25 +140,6 @@ export function desktopItems(all: Partial<AllNotifications> | null | undefined, 
     })
   }
   return out
-}
-
-/** Keys remembered between polls; older ones are dropped. */
-export const SEEN_LIMIT = 1000
-
-/**
- * Items to show now, and the seen list to store. On the first poll (`seen === null`) nothing is
- * shown: whatever is active already becomes the baseline.
- */
-export function pickNew(
-  items: DesktopItem[],
-  seen: string[] | null,
-  enabled: Record<DesktopCategory, boolean>,
-): { show: DesktopItem[]; seen: string[] } {
-  const known = new Set(seen ?? [])
-  const fresh = items.filter((i) => !known.has(i.key))
-  const show = seen === null ? [] : fresh.filter((i) => enabled[i.category])
-  const next = [...(seen ?? []), ...fresh.map((i) => i.key)]
-  return { show, seen: next.slice(-SEEN_LIMIT) }
 }
 
 /** Something happening that matters to one world: a raid or mini world change there, or an event. */

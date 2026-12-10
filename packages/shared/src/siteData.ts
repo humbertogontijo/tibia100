@@ -1,12 +1,12 @@
 /**
- * The site data bundle: what the data pipeline (`packages/bazaar-data/src/site/`) writes to
+ * The site data bundle: what the data pipeline (`packages/site-data/src/site/`) writes to
  * `apps/web/public/data` and the web app reads. This file is the contract between the two; both
  * sides import it, so a field added or renamed here is checked on both ends.
  *
  *   catalog.json              every trackable entry with readable names and bazaar holder counts
- *   bazaar/<xx>.json          character name → auction id of its latest snapshot (`nameShard`)
- *   auctions/<xxx>.json       every auction snapshot (`auctionShard`)
- *   holders/<metric>/<k>.json who had an entry (`HolderFile`), over `holders/auctions/<chunk>.json`
+ *   auctions.parquet          every auction: its table row and snapshot (`AUCTIONS_COLUMNS`)
+ *   names.parquet             character name → row of its latest snapshot (`NAMES_COLUMNS`)
+ *   holders.parquet           who had an entry (`HolderFile`), over the rows of auctions.parquet
  *   creatures.json            creature combat numbers and loot (`CreaturesFile`)
  *   spawns.json               where creatures spawn (`SpawnsFile`)
  *   areas.json                the Cyclopedia map's areas, subareas and NPCs (`AreasFile`)
@@ -15,7 +15,13 @@
  * below as they are: no fallbacks for files written by older builders.
  *
  * Snapshots and holder files reference catalog entries by **index** (bitsets), so they are only
- * valid for the catalog they were built with; both carry the same `version`.
+ * valid for the catalog they were built with; both carry the same `version` (the Parquet files in
+ * their key-value metadata).
+ *
+ * The Parquet files are read in the browser a few byte ranges at a time (HTTP Range requests, see
+ * `parquetTable.ts`), never whole: sorted by their lookup key, row groups of `PARQUET_ROW_GROUP`
+ * rows whose footer statistics say which group holds a key, small pages with an offset index so
+ * one row costs one page per column read.
  */
 import type { EventWindow } from './events'
 
@@ -256,8 +262,10 @@ export type SiteCatalog = {
   generatedAt: string
   window: { from: string | null; to: string | null }
   characters: number
-  /** Auction table for "who had it" lists: `holders/auctions/0..chunks-1.json`. */
-  auctions: { total: number; chunk: number; chunks: number }
+  /** Rows in `auctions.parquet`. */
+  auctions: { total: number }
+  /** Byte and footer length of each Parquet file, so a reader fetches the footer in one request. */
+  files: Record<BazaarFile, ParquetFileInfo>
   population: Record<Metric, number>
   /** Count of owned entries at percentiles 0..100 among bazaar characters, per metric. */
   distribution: Record<Metric, number[]>
@@ -292,31 +300,34 @@ export type SiteCatalog = {
   raid: RaidEntry[]
 } & { [M in Metric]: EntryOf[M][] }
 
-// ---- bazaar/<xx>.json and auctions/<xxx>.json ----------------------------------------------------
+// ---- auctions.parquet, names.parquet, holders.parquet ---------------------------------------------
 
-/** Name index shards (`bazaar/<xx>.json`): each maps names to auction ids, a few KB. */
-export const SHARD_COUNT = 256
-/** Snapshot shards (`auctions/<xxx>.json`): about 25 snapshots, ~10 KB gzipped, each. */
-export const AUCTION_SHARD_COUNT = 4096
+export const BAZAAR_FILES = ['auctions', 'names', 'holders'] as const
+export type BazaarFile = (typeof BAZAAR_FILES)[number]
+/** `footer`: the footer's length including its 8-byte trailer (the file's last `footer` bytes). */
+export type ParquetFileInfo = { bytes: number; footer: number }
+
+/** Rows per row group: each group's key column is read whole to find a row (~5–20 KB). */
+export const PARQUET_ROW_GROUP = 2048
+/** Rows per row group of holders.parquet (fewer, larger rows). */
+export const HOLDERS_ROW_GROUP = 256
+
+/**
+ * `auctions.parquet`, newest first (auction id descending): the "who had it" table (`AuctionRow`
+ * fields) and `snapshot`, a `BazaarSnapshot` as JSON. A row's index is what holder sets name.
+ */
+export const AUCTIONS_COLUMNS = ['auction_id', 'name', 'level', 'vocation', 'world', 'date', 'snapshot'] as const
+/** `names.parquet`, sorted by `name` (`normalizeName`): the row of the name's latest snapshot. */
+export const NAMES_COLUMNS = ['name', 'row'] as const
+/** `holders.parquet`, sorted by `key` (`holderKey`): `holders` is a `HolderFile` as JSON. */
+export const HOLDERS_COLUMNS = ['key', 'holders'] as const
+
+export function holderKey(metric: Metric, key: string): string {
+  return `${metric}/${key}`
+}
 
 export function normalizeName(name: string): string {
   return name.trim().toLowerCase().replace(/\s+/g, ' ')
-}
-
-/** The name index shard a character is in: FNV-1a over the normalized name. */
-export function nameShard(name: string): string {
-  let h = 0x811c9dc5
-  for (const ch of normalizeName(name)) {
-    h ^= ch.codePointAt(0)!
-    h = Math.imul(h, 0x01000193) >>> 0
-  }
-  return (h % SHARD_COUNT).toString(16).padStart(2, '0')
-}
-
-/** The snapshot shard an auction is in. */
-export function auctionShard(auctionId: number): string {
-  const n = AUCTION_SHARD_COUNT
-  return (((auctionId % n) + n) % n).toString(16).padStart(3, '0')
 }
 
 /** Compact snapshot of one auctioned character. Lists are bitsets (base64url) over catalog indices. */
@@ -350,25 +361,18 @@ export type BazaarSnapshot = {
   u?: Metric[]
 }
 
-// ---- holders/ --------------------------------------------------------------------------------
+// ---- holders ---------------------------------------------------------------------------------------
 
 /**
- * "Who had it" lists. Every auction is stored once in `holders/auctions/<chunk>.json` (newest
- * first, `AUCTION_CHUNK` rows per file); each entry's `holders/<metric>/<key>.json` says which
- * auctions had it, in the cheapest of three encodings:
+ * "Who had it" lists. Every auction is a row of `auctions.parquet` (newest first); each entry's
+ * row in `holders.parquet` says which auctions had it, in the cheapest of three encodings:
  *
- * - `{ n, rows }` — the rows themselves (rare entries; one fetch, no table needed)
- * - `{ n, d }`    — table indices as deltas (`d[0]` absolute, then gaps)
- * - `{ n, b }`    — base64url bitset over table indices (common entries)
+ * - `{ n, rows }` — the rows themselves (rare entries; no table read needed)
+ * - `{ n, d }`    — table rows as deltas (`d[0]` absolute, then gaps)
+ * - `{ n, b }`    — base64url bitset over table rows (common entries)
  */
 export type AuctionRow = [auctionId: number, name: string, level: number, vocation: string, world: string, date: string]
 export type HolderFile = { n: number; rows?: AuctionRow[]; d?: number[]; b?: string }
-export const AUCTION_CHUNK = 2000
-
-/** Entry key → file-safe name (outfit/mount/quest keys are already safe; be defensive). */
-export function holderFileKey(key: string): string {
-  return key.replace(/[^A-Za-z0-9_-]/g, '_')
-}
 
 // ---- creatures.json and spawns.json ---------------------------------------------------------------
 
@@ -397,7 +401,11 @@ export type CreaturesFile = Record<string, CreatureStats>
 export type SpawnSquare = [number, number, number, number, number?]
 /** `spawns.json`: where each creature spawns (world map spawns counted per `cell`-sized
  * square), by catalog key. */
-export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]> }
+export type SpawnsFile = { source: string; cell: number; spawns: Record<string, SpawnSquare[]>; bosses: Record<string, BossPin[]> }
+
+/** `[x, y, z]`: where to go to fight a boss (TibiaWiki's spot, else Crystal Server's; see the site
+ * data's `bossPins`). */
+export type BossPin = [number, number, number]
 
 // ---- spawn-chances.json ---------------------------------------------------------------------------
 

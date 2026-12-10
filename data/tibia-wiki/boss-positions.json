@@ -1,0 +1,2712 @@
+{
+ "source": "tibia.fandom.com",
+ "bosses": {
+  "Adlerauge": [
+   [
+    33857,
+    32167,
+    2,
+    "location",
+    "Adlerauge"
+   ]
+  ],
+  "Adventurer Group": [
+   [
+    32269,
+    32125,
+    9,
+    "location",
+    "Adventurer Group"
+   ]
+  ],
+  "Ahau": [
+   [
+    32727,
+    32876,
+    7,
+    "place",
+    "Iksupan"
+   ]
+  ],
+  "Amenef the Burning": [
+   [
+    33819,
+    31773,
+    10,
+    "location",
+    "Amenef the Burning"
+   ]
+  ],
+  "Ancient Spawn of Morgathla": [
+   [
+    33752,
+    32190,
+    14,
+    "place",
+    "Gnome Deep Hub"
+   ]
+  ],
+  "Anmothra": [
+   [
+    32635,
+    32330,
+    7,
+    "location",
+    "Anmothra"
+   ]
+  ],
+  "Anomaly": [
+   [
+    32272,
+    31249,
+    14,
+    "location",
+    "Anomaly"
+   ]
+  ],
+  "Arachir the Ancient One": [
+   [
+    32968,
+    32400,
+    12,
+    "location",
+    "Arachir the Ancient One"
+   ]
+  ],
+  "Arbaziloth": [
+   [
+    33281,
+    31848,
+    8,
+    "place",
+    "Azzilon Castle"
+   ]
+  ],
+  "Arthei": [
+   [
+    32953,
+    31465,
+    7,
+    "place",
+    "Vengoth/Castle"
+   ],
+   [
+    32916,
+    31516,
+    7,
+    "place",
+    "Vengoth"
+   ]
+  ],
+  "Arthom the Hunter": [
+   [
+    32900,
+    32792,
+    7,
+    "place",
+    "Hunter Camp"
+   ]
+  ],
+  "Ashmunrah": [
+   [
+    33142,
+    32838,
+    7,
+    "place",
+    "Ankrahmun Library Tomb"
+   ]
+  ],
+  "Atab": [
+   [
+    34008,
+    31592,
+    10,
+    "location",
+    "Atab"
+   ]
+  ],
+  "Ayana the Crimson Curse": [
+   [
+    33096,
+    32953,
+    7,
+    "location",
+    "Ayana the Crimson Curse"
+   ]
+  ],
+  "Bane Lord": [
+   [
+    32759,
+    31989,
+    7,
+    "place",
+    "Green Claw Swamp"
+   ]
+  ],
+  "Barbaria": [
+   [
+    32009,
+    31416,
+    7,
+    "location",
+    "Barbaria"
+   ]
+  ],
+  "Battlemaster Zunzu": [
+   [
+    33209,
+    31242,
+    7,
+    "location",
+    "Battlemaster Zunzu"
+   ],
+   [
+    33235,
+    31244,
+    7,
+    "location",
+    "Battlemaster Zunzu"
+   ],
+   [
+    33282,
+    31248,
+    7,
+    "location",
+    "Battlemaster Zunzu"
+   ]
+  ],
+  "Bibby Bloodbath": [
+   [
+    32688,
+    32042,
+    7,
+    "location",
+    "Bibby Bloodbath"
+   ],
+   [
+    32346,
+    31720,
+    7,
+    "location",
+    "Bibby Bloodbath"
+   ],
+   [
+    32622,
+    31829,
+    7,
+    "location",
+    "Bibby Bloodbath"
+   ]
+  ],
+  "Big Boss Trolliver": [
+   [
+    33140,
+    31721,
+    10,
+    "location",
+    "Big Boss Trolliver"
+   ]
+  ],
+  "Black Knight": [
+   [
+    32826,
+    31958,
+    7,
+    "location",
+    "Black Knight"
+   ]
+  ],
+  "Black Vixen": [
+   [
+    33442,
+    32051,
+    9,
+    "location",
+    "Black Vixen"
+   ]
+  ],
+  "Blight Mariner": [
+   [
+    33000,
+    32034,
+    4,
+    "location",
+    "Blight Mariner"
+   ]
+  ],
+  "Bloodback": [
+   [
+    33166,
+    31977,
+    8,
+    "location",
+    "Bloodback"
+   ]
+  ],
+  "Bone Overlord": [
+   [
+    32925,
+    31779,
+    11,
+    "location",
+    "Bone Overlord"
+   ]
+  ],
+  "Boreth": [
+   [
+    32916,
+    31516,
+    7,
+    "place",
+    "Vengoth"
+   ]
+  ],
+  "Bragrumol": [
+   [
+    33807,
+    31598,
+    8,
+    "location",
+    "Bragrumol"
+   ]
+  ],
+  "Brain Head": [
+   [
+    33543,
+    31438,
+    8,
+    "place",
+    "Netherworld"
+   ]
+  ],
+  "Brokul": [
+   [
+    33572,
+    31417,
+    14,
+    "place",
+    "Ancient Ancestorial Grounds"
+   ]
+  ],
+  "Bullwark": [
+   [
+    33702,
+    31829,
+    7,
+    "location",
+    "Bullwark"
+   ]
+  ],
+  "Burster": [
+   [
+    32449,
+    32418,
+    10,
+    "location",
+    "Burster"
+   ]
+  ],
+  "Captain Jones": [
+   [
+    33321,
+    32184,
+    7,
+    "place",
+    "Ghostship"
+   ]
+  ],
+  "Chagorz": [
+   [
+    33810,
+    31824,
+    14,
+    "place",
+    "Gloom Pillars"
+   ]
+  ],
+  "Chikhaton": [
+   [
+    33325,
+    31743,
+    7,
+    "location",
+    "Chikhaton"
+   ]
+  ],
+  "Chizzoron the Distorter": [
+   [
+    33316,
+    31558,
+    7,
+    "place",
+    "Zzaion"
+   ]
+  ],
+  "Chopper": [
+   [
+    33528,
+    31258,
+    8,
+    "location",
+    "Chopper"
+   ]
+  ],
+  "Clavius": [
+   [
+    33862,
+    32106,
+    4,
+    "location",
+    "Clavius"
+   ]
+  ],
+  "Count Vlarkorth": [
+   [
+    33211,
+    31830,
+    7,
+    "place",
+    "Edron"
+   ]
+  ],
+  "Countess Sorrow": [
+   [
+    32794,
+    32363,
+    15,
+    "location",
+    "Countess Sorrow"
+   ]
+  ],
+  "Cublarc the Plunderer": [
+   [
+    33247,
+    31403,
+    7,
+    "location",
+    "Cublarc the Plunderer"
+   ],
+   [
+    33079,
+    31389,
+    7,
+    "location",
+    "Cublarc the Plunderer"
+   ],
+   [
+    33235,
+    31430,
+    7,
+    "location",
+    "Cublarc the Plunderer"
+   ],
+   [
+    33315,
+    31452,
+    7,
+    "location",
+    "Cublarc the Plunderer"
+   ],
+   [
+    33296,
+    31459,
+    7,
+    "location",
+    "Cublarc the Plunderer"
+   ]
+  ],
+  "Custodian": [
+   [
+    33301,
+    32647,
+    7,
+    "place",
+    "Cobra Bastion"
+   ]
+  ],
+  "Darkfang": [
+   [
+    33211,
+    31830,
+    7,
+    "place",
+    "Edron"
+   ]
+  ],
+  "Dazed Leaf Golem": [
+   [
+    33362,
+    31343,
+    7,
+    "place",
+    "Falcon Bastion"
+   ]
+  ],
+  "Death Priest Shargon": [
+   [
+    33479,
+    31986,
+    7,
+    "place",
+    "Oramond"
+   ]
+  ],
+  "Deep Terror": [
+   [
+    33651,
+    31942,
+    7,
+    "place",
+    "Underground Glooth Factory"
+   ]
+  ],
+  "Despor": [
+   [
+    33213,
+    31068,
+    14,
+    "place",
+    "Nimmersatt's Breeding Ground"
+   ]
+  ],
+  "Devovorga": [
+   [
+    32916,
+    31516,
+    7,
+    "place",
+    "Vengoth"
+   ]
+  ],
+  "Dharalion": [
+   [
+    33075,
+    32170,
+    7,
+    "place",
+    "Shadowthorn"
+   ]
+  ],
+  "Diblis the Fair": [
+   [
+    32014,
+    32798,
+    10,
+    "location",
+    "Diblis the Fair"
+   ]
+  ],
+  "Dipthrah": [
+   [
+    33132,
+    32568,
+    7,
+    "place",
+    "Mountain Tomb"
+   ]
+  ],
+  "Diseased Bill": [
+   [
+    32669,
+    31125,
+    7,
+    "location",
+    "Diseased Bill"
+   ]
+  ],
+  "Diseased Dan": [
+   [
+    32706,
+    31191,
+    8,
+    "location",
+    "Diseased Dan"
+   ]
+  ],
+  "Diseased Fred": [
+   [
+    32706,
+    31122,
+    7,
+    "location",
+    "Diseased Fred"
+   ]
+  ],
+  "Dreadful Disruptor": [
+   [
+    32035,
+    31373,
+    11,
+    "location",
+    "Dreadful Disruptor"
+   ]
+  ],
+  "Dreadmaw": [
+   [
+    33280,
+    31157,
+    7,
+    "location",
+    "Dreadmaw"
+   ],
+   [
+    33297,
+    31149,
+    7,
+    "location",
+    "Dreadmaw"
+   ]
+  ],
+  "Drume": [
+   [
+    32355,
+    32473,
+    7,
+    "place",
+    "Bounac"
+   ]
+  ],
+  "Duke Krule": [
+   [
+    32356,
+    32170,
+    7,
+    "place",
+    "Ancient Temple"
+   ]
+  ],
+  "Earl Osam": [
+   [
+    33307,
+    31999,
+    7,
+    "place",
+    "Cormaya"
+   ]
+  ],
+  "Ekatrix": [
+   [
+    32711,
+    31939,
+    7,
+    "place",
+    "Tainted Caves"
+   ],
+   [
+    32759,
+    31989,
+    7,
+    "place",
+    "Green Claw Swamp"
+   ]
+  ],
+  "Eldritch Dragon Lord": [
+   [
+    32755,
+    32308,
+    12,
+    "location",
+    "Eldritch Dragon Lord"
+   ]
+  ],
+  "Elvira Hammerthrust": [
+   [
+    32511,
+    31910,
+    11,
+    "location",
+    "Elvira Hammerthrust"
+   ]
+  ],
+  "Enusat the Onyx Wing": [
+   [
+    33795,
+    31552,
+    7,
+    "location",
+    "Enusat the Onyx Wing"
+   ]
+  ],
+  "Eradicator": [
+   [
+    32308,
+    31289,
+    14,
+    "location",
+    "Eradicator"
+   ]
+  ],
+  "Faceless Bane": [
+   [
+    33618,
+    32546,
+    13,
+    "place",
+    "Buried Cathedral"
+   ]
+  ],
+  "Feroxa": [
+   [
+    33457,
+    31530,
+    11,
+    "location",
+    "Feroxa"
+   ]
+  ],
+  "Ferumbras": [
+   [
+    32121,
+    32688,
+    7,
+    "place",
+    "Ferumbras Citadel"
+   ],
+   [
+    32121,
+    32686,
+    7,
+    "place",
+    "Kharos"
+   ]
+  ],
+  "Ferumbras Mortal Shell": [
+   [
+    33304,
+    31460,
+    12,
+    "place",
+    "Halls of Ascension"
+   ]
+  ],
+  "Flamecaller Zazrak": [
+   [
+    33185,
+    31225,
+    7,
+    "location",
+    "Flamecaller Zazrak"
+   ],
+   [
+    33251,
+    31153,
+    6,
+    "location",
+    "Flamecaller Zazrak"
+   ]
+  ],
+  "Fleabringer": [
+   [
+    33092,
+    31388,
+    8,
+    "location",
+    "Fleabringer"
+   ],
+   [
+    33110,
+    31462,
+    8,
+    "location",
+    "Fleabringer"
+   ],
+   [
+    33251,
+    31425,
+    7,
+    "location",
+    "Fleabringer"
+   ]
+  ],
+  "Fleshslicer": [
+   [
+    33431,
+    31269,
+    8,
+    "location",
+    "Fleshslicer"
+   ]
+  ],
+  "Foreman Kneebiter": [
+   [
+    32550,
+    31877,
+    15,
+    "location",
+    "Foreman Kneebiter"
+   ]
+  ],
+  "Furyosa": [
+   [
+    33303,
+    31829,
+    14,
+    "place",
+    "Fury Dungeon"
+   ]
+  ],
+  "Gaffir": [
+   [
+    33301,
+    32647,
+    7,
+    "place",
+    "Cobra Bastion"
+   ]
+  ],
+  "Gaz'haragoth": [
+   [
+    33630,
+    32371,
+    5,
+    "location",
+    "Gaz'haragoth"
+   ],
+   [
+    33535,
+    32382,
+    12,
+    "location",
+    "Gaz'haragoth"
+   ]
+  ],
+  "Gelidrazah the Frozen": [
+   [
+    32276,
+    31364,
+    4,
+    "location",
+    "Gelidrazah the Frozen"
+   ]
+  ],
+  "General Murius": [
+   [
+    32417,
+    32119,
+    15,
+    "location",
+    "General Murius"
+   ]
+  ],
+  "Ghazbaran": [
+   [
+    32146,
+    31120,
+    9,
+    "place",
+    "Formorgar Mines"
+   ]
+  ],
+  "Ghulosh": [
+   [
+    32177,
+    31927,
+    7,
+    "place",
+    "Secret Library"
+   ]
+  ],
+  "Glitterscale": [
+   [
+    32230,
+    32126,
+    9,
+    "location",
+    "Glitterscale"
+   ]
+  ],
+  "Glooth Fairy": [
+   [
+    33654,
+    31941,
+    9,
+    "page",
+    "Glooth Fairy"
+   ]
+  ],
+  "Gnomevil": [
+   [
+    33080,
+    31931,
+    11,
+    "place",
+    "Warzone 2"
+   ]
+  ],
+  "Gorga": [
+   [
+    32867,
+    32829,
+    1,
+    "location",
+    "Gorga"
+   ]
+  ],
+  "Gorzindel": [
+   [
+    32177,
+    31927,
+    7,
+    "place",
+    "Secret Library"
+   ]
+  ],
+  "Goshnar's Cruelty": [
+   [
+    33860,
+    31833,
+    3,
+    "place",
+    "Furious Crater"
+   ]
+  ],
+  "Goshnar's Greed": [
+   [
+    33887,
+    31189,
+    10,
+    "place",
+    "Mirrored Nightmare"
+   ]
+  ],
+  "Goshnar's Hatred": [
+   [
+    33975,
+    31044,
+    11,
+    "place",
+    "Rotten Wasteland"
+   ]
+  ],
+  "Goshnar's Malice": [
+   [
+    34011,
+    31014,
+    9,
+    "place",
+    "Claustrophobic Inferno"
+   ]
+  ],
+  "Goshnar's Megalomania": [
+   [
+    33604,
+    31495,
+    10,
+    "place",
+    "Zarganash"
+   ]
+  ],
+  "Goshnar's Spite": [
+   [
+    33894,
+    31020,
+    8,
+    "place",
+    "Ebb and Flow"
+   ]
+  ],
+  "Gralvalon": [
+   [
+    33809,
+    32296,
+    10,
+    "location",
+    "Gralvalon"
+   ]
+  ],
+  "Grand Canon Dominus": [
+   [
+    33362,
+    31343,
+    7,
+    "place",
+    "Falcon Bastion"
+   ]
+  ],
+  "Grand Chaplain Gaunder": [
+   [
+    33362,
+    31343,
+    7,
+    "place",
+    "Falcon Bastion"
+   ]
+  ],
+  "Grand Commander Soeren": [
+   [
+    33362,
+    31343,
+    7,
+    "place",
+    "Falcon Bastion"
+   ]
+  ],
+  "Grand Master Oberon": [
+   [
+    33362,
+    31343,
+    7,
+    "place",
+    "Falcon Bastion"
+   ]
+  ],
+  "Grand Mother Foulscale": [
+   [
+    33308,
+    31174,
+    7,
+    "location",
+    "Grand Mother Foulscale"
+   ]
+  ],
+  "Grandfather Tridian": [
+   [
+    32423,
+    32779,
+    11,
+    "location",
+    "Grandfather Tridian"
+   ]
+  ],
+  "Gravelord Oshuran": [
+   [
+    32979,
+    32395,
+    12,
+    "location",
+    "Gravelord Oshuran"
+   ]
+  ],
+  "Groam": [
+   [
+    32628,
+    32023,
+    10,
+    "location",
+    "Groam"
+   ]
+  ],
+  "Grorlam": [
+   [
+    32380,
+    32066,
+    12,
+    "location",
+    "Grorlam"
+   ],
+   [
+    32419,
+    32000,
+    15,
+    "location",
+    "Grorlam"
+   ]
+  ],
+  "Guard Captain Quaid": [
+   [
+    33301,
+    32647,
+    7,
+    "place",
+    "Cobra Bastion"
+   ]
+  ],
+  "Hairman the Huge": [
+   [
+    32846,
+    32510,
+    8,
+    "location",
+    "Hairman the Huge"
+   ]
+  ],
+  "Hatebreeder": [
+   [
+    33098,
+    31101,
+    14,
+    "location",
+    "Hatebreeder"
+   ],
+   [
+    33044,
+    31089,
+    14,
+    "location",
+    "Hatebreeder"
+   ]
+  ],
+  "Heoni": [
+   [
+    33231,
+    31757,
+    5,
+    "location",
+    "Heoni"
+   ]
+  ],
+  "Herald of Fire": [
+   [
+    31962,
+    31898,
+    5,
+    "place",
+    "Crimson Court"
+   ]
+  ],
+  "High Templar Cobrass": [
+   [
+    32954,
+    32841,
+    8,
+    "location",
+    "High Templar Cobrass"
+   ]
+  ],
+  "Hirintror": [
+   [
+    32366,
+    31056,
+    8,
+    "location",
+    "Hirintror"
+   ],
+   [
+    32145,
+    31258,
+    10,
+    "location",
+    "Hirintror"
+   ]
+  ],
+  "Horestis": [
+   [
+    32942,
+    32781,
+    12,
+    "location",
+    "Horestis"
+   ]
+  ],
+  "Ice Horror": [
+   [
+    32151,
+    31453,
+    7,
+    "location",
+    "Ice Horror"
+   ]
+  ],
+  "Ichgahal": [
+   [
+    34100,
+    31688,
+    14,
+    "place",
+    "Putrefactory"
+   ]
+  ],
+  "Inkwing": [
+   [
+    32532,
+    31777,
+    9,
+    "location",
+    "Inkwing"
+   ]
+  ],
+  "Irahsae": [
+   [
+    32974,
+    32429,
+    7,
+    "location",
+    "Irahsae"
+   ]
+  ],
+  "Irgix the Flimsy": [
+   [
+    33491,
+    31398,
+    8,
+    "location",
+    "Irgix the Flimsy"
+   ]
+  ],
+  "Jailer": [
+   [
+    33362,
+    31343,
+    7,
+    "place",
+    "Falcon Bastion"
+   ]
+  ],
+  "Jesse the Wicked": [
+   [
+    32372,
+    32221,
+    11,
+    "location",
+    "Jesse the Wicked"
+   ]
+  ],
+  "Kalyassa": [
+   [
+    33160,
+    31319,
+    5,
+    "location",
+    "Kalyassa"
+   ]
+  ],
+  "Katex Blood Tongue": [
+   [
+    33128,
+    32251,
+    11,
+    "place",
+    "Lion Sanctum"
+   ]
+  ],
+  "King Chuck": [
+   [
+    33771,
+    31059,
+    7,
+    "place",
+    "Orcsoberfest Island"
+   ]
+  ],
+  "King Zelos": [
+   [
+    32173,
+    31938,
+    7,
+    "place",
+    "Isle of the Kings"
+   ]
+  ],
+  "Kusuma": [
+   [
+    33711,
+    32780,
+    5,
+    "location",
+    "Kusuma"
+   ]
+  ],
+  "Lady Tenebris": [
+   [
+    32911,
+    31599,
+    14,
+    "location",
+    "Lady Tenebris"
+   ]
+  ],
+  "Lersatio": [
+   [
+    32953,
+    31465,
+    7,
+    "place",
+    "Vengoth/Castle"
+   ]
+  ],
+  "Lisa": [
+   [
+    33558,
+    31913,
+    8,
+    "page",
+    "Lisa"
+   ]
+  ],
+  "Lloyd": [
+   [
+    32799,
+    32829,
+    14,
+    "location",
+    "Lloyd"
+   ]
+  ],
+  "Lokathmor": [
+   [
+    32177,
+    31927,
+    7,
+    "place",
+    "Secret Library"
+   ]
+  ],
+  "Lord Azaram": [
+   [
+    32202,
+    31822,
+    7,
+    "place",
+    "Ghostlands"
+   ]
+  ],
+  "Lord Retro": [
+   [
+    33449,
+    31016,
+    14,
+    "location",
+    "Lord Retro"
+   ],
+   [
+    33585,
+    31052,
+    15,
+    "location",
+    "Lord Retro"
+   ]
+  ],
+  "Mad Mage": [
+   [
+    33211,
+    31830,
+    7,
+    "place",
+    "Edron"
+   ]
+  ],
+  "Mahatheb": [
+   [
+    33394,
+    31702,
+    13,
+    "location",
+    "Mahatheb"
+   ]
+  ],
+  "Mahrdis": [
+   [
+    33255,
+    32833,
+    7,
+    "place",
+    "Shadow Tomb"
+   ]
+  ],
+  "Malvaroth": [
+   [
+    33770,
+    32393,
+    8,
+    "location",
+    "Malvaroth"
+   ]
+  ],
+  "Man in the Cave": [
+   [
+    32133,
+    31148,
+    2,
+    "location",
+    "Man in the Cave"
+   ]
+  ],
+  "Marziel": [
+   [
+    32953,
+    31465,
+    7,
+    "place",
+    "Vengoth/Castle"
+   ]
+  ],
+  "Maw": [
+   [
+    33505,
+    31244,
+    8,
+    "location",
+    "Maw"
+   ]
+  ],
+  "Mawhawk": [
+   [
+    33698,
+    32461,
+    7,
+    "place",
+    "Mawhawk's Lair"
+   ]
+  ],
+  "Mazoran": [
+   [
+    33612,
+    32630,
+    14,
+    "place",
+    "Grounds of Fire"
+   ]
+  ],
+  "Mazzinor": [
+   [
+    32177,
+    31927,
+    7,
+    "place",
+    "Secret Library"
+   ]
+  ],
+  "Megasylvan Yselda": [
+   [
+    32581,
+    32483,
+    12,
+    "location",
+    "Megasylvan Yselda"
+   ]
+  ],
+  "Melting Frozen Horror": [
+   [
+    32268,
+    31090,
+    14,
+    "location",
+    "Melting Frozen Horror"
+   ]
+  ],
+  "Michael the Stalwart": [
+   [
+    33863,
+    32115,
+    0,
+    "location",
+    "Michael the Stalwart"
+   ]
+  ],
+  "Mimar Haffar": [
+   [
+    34144,
+    32673,
+    6,
+    "location",
+    "Mimar Haffar"
+   ]
+  ],
+  "Mindmasher": [
+   [
+    33457,
+    31222,
+    8,
+    "location",
+    "Mindmasher"
+   ]
+  ],
+  "Mitmah Vanguard": [
+   [
+    34071,
+    31484,
+    11,
+    "place",
+    "Iksupan Occupied Sanctuary"
+   ]
+  ],
+  "Morgaroth": [
+   [
+    32095,
+    32583,
+    7,
+    "place",
+    "Goroma"
+   ]
+  ],
+  "Morguthis": [
+   [
+    33233,
+    32705,
+    7,
+    "place",
+    "Tarpit Tomb"
+   ]
+  ],
+  "Mornenion": [
+   [
+    33087,
+    32157,
+    7,
+    "location",
+    "Mornenion"
+   ]
+  ],
+  "Morshabaal": [
+   [
+    33118,
+    31701,
+    7,
+    "location",
+    "Morshabaal"
+   ]
+  ],
+  "Mozradek": [
+   [
+    33934,
+    31450,
+    9,
+    "location",
+    "Mozradek"
+   ]
+  ],
+  "Murcion": [
+   [
+    33842,
+    31664,
+    14,
+    "place",
+    "Jaded Roots"
+   ]
+  ],
+  "Neferi the Spy": [
+   [
+    33886,
+    31478,
+    6,
+    "location",
+    "Neferi the Spy"
+   ]
+  ],
+  "Obujos": [
+   [
+    33434,
+    31264,
+    11,
+    "location",
+    "Obujos"
+   ]
+  ],
+  "Ocyakao": [
+   [
+    32352,
+    31060,
+    7,
+    "location",
+    "Ocyakao"
+   ]
+  ],
+  "Omrafir": [
+   [
+    33591,
+    32380,
+    12,
+    "location",
+    "Omrafir"
+   ]
+  ],
+  "Omruc": [
+   [
+    33027,
+    32870,
+    7,
+    "place",
+    "Peninsula Tomb"
+   ]
+  ],
+  "Oodok Witchmaster": [
+   [
+    32878,
+    32790,
+    7,
+    "location",
+    "Oodok Witchmaster"
+   ]
+  ],
+  "Orshabaal": [
+   [
+    33118,
+    31701,
+    7,
+    "location",
+    "Orshabaal"
+   ]
+  ],
+  "Outburst": [
+   [
+    32210,
+    31284,
+    14,
+    "location",
+    "Outburst"
+   ]
+  ],
+  "Overseer Osverger": [
+   [
+    33878,
+    32121,
+    2,
+    "location",
+    "Overseer Osverger"
+   ]
+  ],
+  "Owin (Creature)": [
+   [
+    33368,
+    31615,
+    9,
+    "location",
+    "Owin (Creature)"
+   ]
+  ],
+  "Phosphorus (Final)": [
+   [
+    33990,
+    32623,
+    1,
+    "location",
+    "Phosphorus (Final)"
+   ]
+  ],
+  "Phrodomo": [
+   [
+    32174,
+    31827,
+    7,
+    "location",
+    "Phrodomo"
+   ]
+  ],
+  "Plagirath": [
+   [
+    33231,
+    31441,
+    11,
+    "place",
+    "Grounds of Plague"
+   ]
+  ],
+  "Preceptor Lazare": [
+   [
+    33362,
+    31343,
+    7,
+    "place",
+    "Falcon Bastion"
+   ]
+  ],
+  "Professor Maxxen": [
+   [
+    33607,
+    31955,
+    7,
+    "place",
+    "Rathleton"
+   ]
+  ],
+  "Ragiaz": [
+   [
+    33394,
+    32336,
+    10,
+    "place",
+    "Grounds of Undeath"
+   ]
+  ],
+  "Raging Mage": [
+   [
+    33142,
+    31525,
+    7,
+    "place",
+    "Yielothax Dimension"
+   ]
+  ],
+  "Rahemos": [
+   [
+    33132,
+    32641,
+    7,
+    "place",
+    "Oasis Tomb"
+   ]
+  ],
+  "Rakesh Moonfang": [
+   [
+    33039,
+    32965,
+    8,
+    "location",
+    "Rakesh Moonfang"
+   ]
+  ],
+  "Ratmiral Blackwhiskers": [
+   [
+    33882,
+    31221,
+    7,
+    "place",
+    "The Wreckoning"
+   ]
+  ],
+  "Ravenous Hunger": [
+   [
+    32665,
+    31652,
+    7,
+    "place",
+    "Ab'Dendriel"
+   ]
+  ],
+  "Razzagorn": [
+   [
+    33426,
+    32447,
+    13,
+    "place",
+    "Grounds of Destruction"
+   ]
+  ],
+  "Realityquake": [
+   [
+    32208,
+    31247,
+    14,
+    "location",
+    "Realityquake"
+   ]
+  ],
+  "Robby the Reckless": [
+   [
+    32199,
+    31809,
+    9,
+    "location",
+    "Robby the Reckless"
+   ]
+  ],
+  "Rotrender": [
+   [
+    33884,
+    32294,
+    8,
+    "location",
+    "Rotrender"
+   ]
+  ],
+  "Rotspit": [
+   [
+    33451,
+    31236,
+    8,
+    "location",
+    "Rotspit"
+   ]
+  ],
+  "Rotworm Queen": [
+   [
+    33062,
+    32372,
+    9,
+    "location",
+    "Rotworm Queen"
+   ],
+   [
+    33232,
+    31848,
+    9,
+    "location",
+    "Rotworm Queen"
+   ],
+   [
+    32261,
+    32690,
+    10,
+    "location",
+    "Rotworm Queen"
+   ],
+   [
+    32783,
+    31600,
+    12,
+    "location",
+    "Rotworm Queen"
+   ]
+  ],
+  "Rukor Zad": [
+   [
+    32604,
+    32381,
+    10,
+    "location",
+    "Rukor Zad"
+   ]
+  ],
+  "Rupture": [
+   [
+    32334,
+    31250,
+    14,
+    "location",
+    "Rupture"
+   ]
+  ],
+  "Scarlett Etzel": [
+   [
+    33301,
+    32647,
+    7,
+    "place",
+    "Cobra Bastion"
+   ]
+  ],
+  "Shadowpelt": [
+   [
+    33403,
+    32097,
+    9,
+    "location",
+    "Shadowpelt"
+   ]
+  ],
+  "Shadowstalker": [
+   [
+    33480,
+    31233,
+    8,
+    "location",
+    "Shadowstalker"
+   ]
+  ],
+  "Sharpclaw": [
+   [
+    33129,
+    31971,
+    9,
+    "location",
+    "Sharpclaw"
+   ]
+  ],
+  "Shlorg": [
+   [
+    33158,
+    31719,
+    7,
+    "place",
+    "Edron Earth Elemental Cave"
+   ]
+  ],
+  "Shulgrax": [
+   [
+    33420,
+    32685,
+    13,
+    "place",
+    "Grounds of Damnation"
+   ]
+  ],
+  "Sir Baeloc": [
+   [
+    33236,
+    32432,
+    7,
+    "place",
+    "Darashia"
+   ]
+  ],
+  "Sir Leonard": [
+   [
+    33185,
+    31795,
+    7,
+    "place",
+    "Book World"
+   ]
+  ],
+  "Sir Leopold": [
+   [
+    32536,
+    32521,
+    10,
+    "location",
+    "Sir Leopold"
+   ]
+  ],
+  "Sir Nictros": [
+   [
+    33236,
+    32432,
+    7,
+    "place",
+    "Darashia"
+   ]
+  ],
+  "Sir Valorcrest": [
+   [
+    33266,
+    31768,
+    10,
+    "location",
+    "Sir Valorcrest"
+   ]
+  ],
+  "Sister Hetai": [
+   [
+    33882,
+    31468,
+    9,
+    "location",
+    "Sister Hetai"
+   ]
+  ],
+  "Smuggler Baron Silvertoe": [
+   [
+    32541,
+    32649,
+    10,
+    "location",
+    "Smuggler Baron Silvertoe"
+   ]
+  ],
+  "Soul of Dragonking Zyrtarch": [
+   [
+    33357,
+    31181,
+    11,
+    "location",
+    "Soul of Dragonking Zyrtarch"
+   ]
+  ],
+  "Srezz Yellow Eyes": [
+   [
+    33128,
+    32251,
+    11,
+    "place",
+    "Lion Sanctum"
+   ]
+  ],
+  "Sugar Daddy": [
+   [
+    33400,
+    32202,
+    9,
+    "location",
+    "Sugar Daddy"
+   ]
+  ],
+  "Sugar Mommy": [
+   [
+    33456,
+    32136,
+    9,
+    "location",
+    "Sugar Mommy"
+   ]
+  ],
+  "Tamru the Black": [
+   [
+    33045,
+    32928,
+    7,
+    "location",
+    "Tamru the Black"
+   ]
+  ],
+  "Tanjis": [
+   [
+    33649,
+    31261,
+    11,
+    "location",
+    "Tanjis"
+   ]
+  ],
+  "Tarbaz": [
+   [
+    33463,
+    32798,
+    8,
+    "place",
+    "Grounds of Despair"
+   ]
+  ],
+  "Tazhadur": [
+   [
+    33234,
+    32276,
+    12,
+    "location",
+    "Tazhadur"
+   ]
+  ],
+  "Teneshpar": [
+   [
+    31965,
+    31584,
+    7,
+    "location",
+    "Teneshpar"
+   ]
+  ],
+  "Tentugly's Head": [
+   [
+    33882,
+    31221,
+    7,
+    "place",
+    "The Wreckoning"
+   ]
+  ],
+  "Thaian": [
+   [
+    33859,
+    31834,
+    8,
+    "place",
+    "Barren Drift"
+   ]
+  ],
+  "Thalas": [
+   [
+    33282,
+    32743,
+    7,
+    "place",
+    "Stone Tomb"
+   ]
+  ],
+  "Thawing Dragon Lord": [
+   [
+    33358,
+    31314,
+    5,
+    "location",
+    "Thawing Dragon Lord"
+   ]
+  ],
+  "The Abomination": [
+   [
+    32432,
+    31029,
+    15,
+    "location",
+    "The Abomination"
+   ]
+  ],
+  "The Baron from Below": [
+   [
+    33827,
+    32172,
+    14,
+    "place",
+    "Warzone 4"
+   ]
+  ],
+  "The Big Bad One": [
+   [
+    33169,
+    31682,
+    7,
+    "location",
+    "The Big Bad One"
+   ]
+  ],
+  "The Blazing Rose": [
+   [
+    32953,
+    32685,
+    7,
+    "place",
+    "Asura Palace"
+   ]
+  ],
+  "The Blightfather": [
+   [
+    33302,
+    31155,
+    7,
+    "location",
+    "The Blightfather"
+   ]
+  ],
+  "The Brainstealer": [
+   [
+    32062,
+    31462,
+    11,
+    "place",
+    "Dwelling of the Forgotten"
+   ]
+  ],
+  "The Count of the Core": [
+   [
+    33777,
+    32192,
+    14,
+    "place",
+    "Warzone 5"
+   ]
+  ],
+  "The Diamond Blossom": [
+   [
+    32953,
+    32685,
+    7,
+    "place",
+    "Asura Palace"
+   ]
+  ],
+  "The Dread Maiden": [
+   [
+    33604,
+    31495,
+    10,
+    "place",
+    "Zarganash"
+   ]
+  ],
+  "The Duke of the Depths": [
+   [
+    33829,
+    32128,
+    14,
+    "place",
+    "Warzone 6"
+   ]
+  ],
+  "The Enraged Thorn Knight": [
+   [
+    32623,
+    32881,
+    14,
+    "location",
+    "The Enraged Thorn Knight"
+   ]
+  ],
+  "The Evil Eye": [
+   [
+    32810,
+    31613,
+    14,
+    "location",
+    "The Evil Eye"
+   ]
+  ],
+  "The False God": [
+   [
+    32410,
+    32157,
+    15,
+    "place",
+    "Mintwallin"
+   ]
+  ],
+  "The Fear Feaster": [
+   [
+    33604,
+    31495,
+    10,
+    "place",
+    "Zarganash"
+   ]
+  ],
+  "The First Dragon": [
+   [
+    33049,
+    32758,
+    7,
+    "place",
+    "The First Dragon's Lair"
+   ]
+  ],
+  "The Flaming Orchid": [
+   [
+    32955,
+    32680,
+    2,
+    "location",
+    "The Flaming Orchid"
+   ]
+  ],
+  "The Frog Prince": [
+   [
+    32377,
+    32121,
+    7,
+    "location",
+    "The Frog Prince"
+   ]
+  ],
+  "The Gravedigger": [
+   [
+    33049,
+    32683,
+    4,
+    "location",
+    "The Gravedigger"
+   ]
+  ],
+  "The Hungerer": [
+   [
+    32163,
+    32838,
+    7,
+    "place",
+    "Hive Outpost"
+   ]
+  ],
+  "The Last Lore Keeper": [
+   [
+    31984,
+    32846,
+    14,
+    "location",
+    "The Last Lore Keeper"
+   ]
+  ],
+  "The Lily of Night": [
+   [
+    32953,
+    32685,
+    7,
+    "place",
+    "Asura Palace"
+   ]
+  ],
+  "The Lord of the Lice": [
+   [
+    33231,
+    31441,
+    11,
+    "place",
+    "Grounds of Plague"
+   ]
+  ],
+  "The Manhunter": [
+   [
+    32166,
+    32865,
+    9,
+    "location",
+    "The Manhunter"
+   ]
+  ],
+  "The Mean Masher": [
+   [
+    32163,
+    32838,
+    7,
+    "place",
+    "Hive Outpost"
+   ]
+  ],
+  "The Mega Magmaoid": [
+   [
+    32062,
+    31462,
+    11,
+    "place",
+    "Dwelling of the Forgotten"
+   ]
+  ],
+  "The Moonlight Aster": [
+   [
+    32943,
+    32680,
+    2,
+    "location",
+    "The Moonlight Aster"
+   ]
+  ],
+  "The Moonsnow Magnolia": [
+   [
+    33901,
+    32719,
+    9,
+    "location",
+    "The Moonsnow Magnolia"
+   ]
+  ],
+  "The Mutated Pumpkin": [
+   [
+    33115,
+    32398,
+    7,
+    "location",
+    "The Mutated Pumpkin"
+   ],
+   [
+    33095,
+    32381,
+    7,
+    "location",
+    "The Mutated Pumpkin"
+   ],
+   [
+    33092,
+    32418,
+    7,
+    "location",
+    "The Mutated Pumpkin"
+   ]
+  ],
+  "The Old Whopper": [
+   [
+    33314,
+    31667,
+    11,
+    "location",
+    "The Old Whopper"
+   ]
+  ],
+  "The Pale Count": [
+   [
+    32965,
+    32423,
+    14,
+    "location",
+    "The Pale Count"
+   ],
+   [
+    32972,
+    32418,
+    15,
+    "location",
+    "The Pale Count"
+   ],
+   [
+    33001,
+    32432,
+    12,
+    "location",
+    "The Pale Count"
+   ]
+  ],
+  "The Pale Worm": [
+   [
+    33604,
+    31495,
+    10,
+    "place",
+    "Zarganash"
+   ]
+  ],
+  "The Ravager": [
+   [
+    33479,
+    31986,
+    7,
+    "place",
+    "Oramond"
+   ],
+   [
+    33392,
+    32086,
+    10,
+    "place",
+    "Abandoned Sewers"
+   ]
+  ],
+  "The Sandking": [
+   [
+    33307,
+    32286,
+    7,
+    "place",
+    "Dark Pyramid"
+   ]
+  ],
+  "The Scourge of Oblivion": [
+   [
+    32177,
+    31927,
+    7,
+    "place",
+    "Secret Library"
+   ]
+  ],
+  "The Shatterer": [
+   [
+    33426,
+    32447,
+    13,
+    "place",
+    "Grounds of Destruction"
+   ]
+  ],
+  "The Time Guardian": [
+   [
+    32977,
+    31663,
+    14,
+    "location",
+    "The Time Guardian"
+   ]
+  ],
+  "The Unarmored Voidborn": [
+   [
+    33173,
+    31901,
+    7,
+    "place",
+    "Edron Orc Cave"
+   ]
+  ],
+  "The Unwelcome": [
+   [
+    33604,
+    31495,
+    10,
+    "place",
+    "Zarganash"
+   ]
+  ],
+  "The Voice of Ruin": [
+   [
+    33310,
+    31130,
+    9,
+    "location",
+    "The Voice of Ruin"
+   ],
+   [
+    33283,
+    31087,
+    9,
+    "location",
+    "The Voice of Ruin"
+   ]
+  ],
+  "The Welter": [
+   [
+    33026,
+    32651,
+    5,
+    "location",
+    "The Welter"
+   ]
+  ],
+  "The Winter Bloom": [
+   [
+    32920,
+    32662,
+    8,
+    "location",
+    "The Winter Bloom"
+   ]
+  ],
+  "Tropical Desolator": [
+   [
+    32309,
+    32794,
+    7,
+    "place",
+    "Liberty Bay"
+   ]
+  ],
+  "Twisterror": [
+   [
+    33824,
+    32296,
+    9,
+    "location",
+    "Twisterror"
+   ]
+  ],
+  "Tyrn": [
+   [
+    33050,
+    32382,
+    14,
+    "location",
+    "Tyrn"
+   ],
+   [
+    32436,
+    32851,
+    9,
+    "location",
+    "Tyrn"
+   ]
+  ],
+  "Tzumrah the Dazzler": [
+   [
+    33334,
+    32650,
+    11,
+    "location",
+    "Tzumrah the Dazzler"
+   ]
+  ],
+  "Unaz the Mean": [
+   [
+    33567,
+    31476,
+    8,
+    "location",
+    "Unaz the Mean"
+   ]
+  ],
+  "Urmahlullu the Weakened": [
+   [
+    33920,
+    31612,
+    8,
+    "location",
+    "Urmahlullu the Weakened"
+   ]
+  ],
+  "Utua Stone Sting": [
+   [
+    33128,
+    32251,
+    11,
+    "place",
+    "Lion Sanctum"
+   ]
+  ],
+  "Vashresamun": [
+   [
+    33207,
+    32592,
+    7,
+    "place",
+    "Ancient Ruins Tomb"
+   ]
+  ],
+  "Vemiath": [
+   [
+    34118,
+    31880,
+    14,
+    "place",
+    "Darklight Core"
+   ]
+  ],
+  "Vok the Freakish": [
+   [
+    33509,
+    31451,
+    9,
+    "location",
+    "Vok the Freakish"
+   ]
+  ],
+  "Warlord Ruzad": [
+   [
+    32930,
+    31774,
+    7,
+    "place",
+    "Ulderek's Rock"
+   ]
+  ],
+  "White Pale": [
+   [
+    33269,
+    31870,
+    11,
+    "location",
+    "White Pale"
+   ],
+   [
+    33131,
+    32430,
+    9,
+    "location",
+    "White Pale"
+   ],
+   [
+    32224,
+    32760,
+    10,
+    "location",
+    "White Pale"
+   ]
+  ],
+  "Willi Wasp": [
+   [
+    32343,
+    31792,
+    7,
+    "place",
+    "Carlin"
+   ]
+  ],
+  "World Devourer": [
+   [
+    32271,
+    31347,
+    14,
+    "location",
+    "World Devourer"
+   ]
+  ],
+  "Wrathful Archivist": [
+   [
+    32805,
+    31234,
+    7,
+    "place",
+    "Yalahar"
+   ]
+  ],
+  "Xenia": [
+   [
+    32891,
+    31889,
+    8,
+    "location",
+    "Xenia"
+   ]
+  ],
+  "Xogixath": [
+   [
+    33796,
+    31478,
+    8,
+    "location",
+    "Xogixath"
+   ]
+  ],
+  "Yaga the Crone": [
+   [
+    32712,
+    32011,
+    11,
+    "location",
+    "Yaga the Crone"
+   ]
+  ],
+  "Yakchal": [
+   [
+    32205,
+    31003,
+    14,
+    "location",
+    "Yakchal"
+   ]
+  ],
+  "Yirkas Blue Scales": [
+   [
+    33128,
+    32251,
+    11,
+    "place",
+    "Lion Sanctum"
+   ]
+  ],
+  "Zamulosh": [
+   [
+    33642,
+    32686,
+    11,
+    "place",
+    "Grounds of Deceit"
+   ]
+  ],
+  "Zarabustor": [
+   [
+    32509,
+    31595,
+    14,
+    "location",
+    "Zarabustor"
+   ]
+  ],
+  "Zevelon Duskbringer": [
+   [
+    32769,
+    31582,
+    11,
+    "location",
+    "Zevelon Duskbringer"
+   ]
+  ],
+  "Zomba": [
+   [
+    33236,
+    32432,
+    7,
+    "place",
+    "Darashia"
+   ]
+  ],
+  "Zorvorax": [
+   [
+    33003,
+    31593,
+    11,
+    "location",
+    "Zorvorax"
+   ]
+  ],
+  "Zulazza the Corruptor": [
+   [
+    33316,
+    31558,
+    7,
+    "place",
+    "Zzaion"
+   ]
+  ],
+  "Zushuka": [
+   [
+    31923,
+    31360,
+    7,
+    "place",
+    "Ice Witch Temple"
+   ]
+  ]
+ },
+ "missing": [
+  "Abyssador",
+  "Alptramun",
+  "Annihilon",
+  "Bakragore",
+  "Banner's Nemesis",
+  "Boogey",
+  "Court Warlock",
+  "Deathstrike",
+  "Dirtbeard",
+  "Doctor Perhaps",
+  "Dracola",
+  "Essence of Malice",
+  "Evil Mastermind",
+  "Golgordan",
+  "Hellgorak",
+  "Izcandar Champion of Summer",
+  "Izcandar Champion of Winter",
+  "Izcandar the Banished",
+  "Jaul",
+  "Kroazur",
+  "Latrivan",
+  "Lizard Gate Guardian",
+  "Lord of the Elements",
+  "Madareth",
+  "Magma Bubble",
+  "Maior Domus",
+  "Malofur Mangrinder",
+  "Massacre",
+  "Maxxenius",
+  "Mephiles",
+  "Monstor",
+  "Mr. Punish",
+  "Plagueroot",
+  "Ratasha",
+  "Rathena",
+  "Rathilda",
+  "Raxias",
+  "The Greedking",
+  "The Handmaiden",
+  "The Imperor",
+  "The Monster",
+  "The Nightmare Beast",
+  "The Percht Queen",
+  "The Plasmother",
+  "The Rootkraken",
+  "The Souldespoiler",
+  "The Source of Corruption",
+  "Timira the Many-Headed",
+  "Ushuriel",
+  "Vladrukh",
+  "Zugurosh"
+ ]
+}

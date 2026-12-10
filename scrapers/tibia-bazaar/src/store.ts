@@ -1,23 +1,19 @@
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { gunzipSync } from 'node:zlib'
 import { isPlaceholderEntry } from './canon.ts'
 import type { AuctionFact } from './models.ts'
-import { FACT_SCHEMA, auctionFactToRow, rowToAuctionFact, utcIsoNow } from './models.ts'
+import { REFILL_BELOW_SCHEMA, auctionFactToRow, rowToAuctionFact, utcIsoNow } from './models.ts'
+import { DERIVED_COLUMNS, deriveRow, derivedVersion, type Derived } from './derive.ts'
+import { parquetSource, queryRows, readParquet, readParquetMetadata, writeParquet, type Columns } from './parquet.ts'
 import {
-  AUCTIONS_DIR,
-  AUCTIONS_FILE,
   MANIFEST_PATH,
+  AUCTIONS_DIR,
   SCHEMA_VERSION,
   STATE_PATH,
   auctionsPartitionPath,
+  derivedDirFor,
+  derivedPathFor,
+  partitionDay,
 } from './paths.ts'
 
 /** Sorted, non-overlapping inclusive id ranges: `[[from, to], …]`. */
@@ -110,18 +106,194 @@ export function setToRanges(ids: Iterable<number>): IdRanges {
 }
 
 /**
+ * Columns of an auctions file: every field `auctionFactToRow` can write (what the scrape returned).
+ * `details` is the auction page's sections as JSON text (its keys are the page's own labels, which
+ * differ between auctions). The derived fields are in a file of their own (`derive.ts`).
+ */
+export const RAW_COLUMNS: Columns = {
+  auction_id: 'INTEGER',
+  character_name: 'VARCHAR',
+  world: 'VARCHAR',
+  vocation: 'VARCHAR',
+  sex: 'VARCHAR',
+  level: 'INTEGER',
+  auction_end: 'VARCHAR',
+  auction_end_date: 'VARCHAR',
+  bid_value: 'BIGINT',
+  has_been_bidded: 'BOOLEAN',
+  achievement_names: 'VARCHAR[]',
+  achievement_ids: 'VARCHAR[]',
+  bestiary_slugs: 'VARCHAR[]',
+  bosstiary_slugs: 'VARCHAR[]',
+  quest_names: 'VARCHAR[]',
+  quest_keys: 'VARCHAR[]',
+  item_keys: 'VARCHAR[]',
+  outfit_slugs: 'VARCHAR[]',
+  mount_ids: 'VARCHAR[]',
+  unknown_metrics: 'VARCHAR[]',
+  live: 'BOOLEAN',
+  cancelled: 'BOOLEAN',
+  schema: 'INTEGER',
+  details: 'VARCHAR',
+  details_partial: 'VARCHAR[]',
+  scraped_at: 'VARCHAR',
+}
+
+/** Metadata keys of a derived file: the {@link derivedVersion} and the hash of the auctions file it came from. */
+const DERIVED_VERSION_KEY = 'derived_version'
+const SOURCE_HASH_KEY = 'source_hash'
+
+/** A stored row as a Parquet row: `details` as JSON text. */
+export function rowToParquet(row: Record<string, unknown>): Record<string, unknown> {
+  return row.details === undefined ? row : { ...row, details: JSON.stringify(row.details) }
+}
+
+/** A Parquet row back as the stored row. */
+export function rowFromParquet(row: Record<string, unknown>): Record<string, unknown> {
+  return typeof row.details === 'string' ? { ...row, details: JSON.parse(row.details) } : row
+}
+
+function fileHash(path: string): string {
+  return Bun.hash(readFileSync(path)).toString(16)
+}
+
+/** Raw partition files, oldest day first. */
+export function auctionPartitions(dir = AUCTIONS_DIR): { day: string; path: string }[] {
+  if (!existsSync(dir)) return []
+  return readdirSync(dir)
+    .map((name) => ({ day: partitionDay(name), path: join(dir, name) }))
+    .filter((p): p is { day: string; path: string } => p.day !== null)
+    .sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0))
+}
+
+/** A partition's stored rows, in file order (by auction id); none when it doesn't exist. */
+export async function readPartitionRows(path: string): Promise<Record<string, unknown>[]> {
+  if (!existsSync(path)) return []
+  return (await readParquet(path)).map(rowFromParquet)
+}
+
+export function partitionExists(path: string): boolean {
+  return existsSync(path)
+}
+
+async function readFacts(path: string): Promise<AuctionFact[]> {
+  return (await readPartitionRows(path)).map(rowToAuctionFact)
+}
+
+/** Writes stored rows sorted by auction id, then the day's derived file. */
+export async function writePartitionRows(path: string, rows: readonly Record<string, unknown>[]): Promise<void> {
+  const sorted = [...rows].sort((a, b) => Number(a.auction_id) - Number(b.auction_id))
+  await writeParquet(path, sorted.map(rowToParquet), RAW_COLUMNS)
+  await writeDerived(path, sorted)
+}
+
+/** The derived file of one auctions file, from its stored rows (in auction id order). */
+async function writeDerived(path: string, rows: readonly Record<string, unknown>[]): Promise<void> {
+  await writeParquet(
+    derivedPathFor(path),
+    rows.map((row) => ({ auction_id: row.auction_id, ...deriveRow(row) })),
+    DERIVED_COLUMNS,
+    { [DERIVED_VERSION_KEY]: derivedVersion(), [SOURCE_HASH_KEY]: fileHash(path) },
+  )
+}
+
+/**
+ * Bring the derived files in line with the auctions files: (re)derive each day whose derived file
+ * is missing, was made with another {@link derivedVersion} (a new wiki catalog, a mapping fix) or
+ * from another version of the auctions file, and drop derived files of days that have none. The
+ * auctions files are only read. Returns the days derived.
+ */
+export async function ensureDerived(dir = AUCTIONS_DIR): Promise<string[]> {
+  const files = auctionPartitions(dir)
+  const derivedDir = derivedDirFor(dir)
+  const derivedOf = new Map(files.map((f) => [f.path, derivedPathFor(f.path)]))
+  const meta = await readParquetMetadata([...derivedOf.values()].filter((p) => existsSync(p)))
+  const current = derivedVersion()
+  const stale = files.filter((f) => {
+    const m = meta.get(derivedOf.get(f.path)!)
+    return m?.[DERIVED_VERSION_KEY] !== current || m[SOURCE_HASH_KEY] !== fileHash(f.path)
+  })
+  for (const { path } of stale) await writeDerived(path, await readPartitionRows(path))
+  const days = new Set(files.map((f) => f.day))
+  if (existsSync(derivedDir)) {
+    for (const name of readdirSync(derivedDir)) {
+      const day = partitionDay(name)
+      if (day && !days.has(day)) rmSync(join(derivedDir, name))
+    }
+  }
+  if (stale.length) console.log(`[derive] derived ${stale.length} of ${files.length} days (version ${current})`)
+  return stale.map((f) => f.day)
+}
+
+/** What the site build reads from each auction: the identifying fields and `derived`. */
+export type DerivedAuction = {
+  auction_id: number
+  character_name: string
+  world: string
+  level: number
+  auction_end_date: string
+  unknown_metrics?: string[]
+  derived: Derived
+}
+
+/**
+ * Every stored auction once, the first stored copy of an id kept (oldest partition first, then by
+ * auction id), in that order. Run {@link ensureDerived} first.
+ */
+export async function readDerivedAuctions(dir = AUCTIONS_DIR): Promise<DerivedAuction[]> {
+  const files = auctionPartitions(dir).map((p) => p.path)
+  if (!files.length) return []
+  const list = (paths: string[]) => paths.map((f) => `'${f.replace(/'/g, "''")}'`).join(', ')
+  // Joined per day (file name) and auction id; `d` as a column is the derived row as a struct.
+  const rows = await queryRows(
+    `SELECT a.auction_id, a.character_name, a.world, a.level, a.auction_end_date, a.unknown_metrics,
+            d AS derived
+     FROM read_parquet([${list(files)}], filename = true) a
+     JOIN (SELECT * EXCLUDE (filename), parse_filename(filename) AS file
+           FROM read_parquet([${list(files.map(derivedPathFor))}], filename = true)) d
+       ON parse_filename(a.filename) = d.file AND a.auction_id = d.auction_id
+     ORDER BY a.filename, a.auction_id`,
+  )
+  const seen = new Set<number>()
+  const out: DerivedAuction[] = []
+  for (const row of rows) {
+    const a = row as unknown as DerivedAuction
+    if (seen.has(a.auction_id)) continue
+    const { auction_id: _id, file: _file, ...derived } = a.derived as Derived & { auction_id?: number; file?: string }
+    a.derived = derived
+    seen.add(a.auction_id)
+    out.push(a)
+  }
+  return out
+}
+
+function writeFactsFile(path: string, facts: AuctionFact[]): Promise<void> {
+  return writePartitionRows(path, facts.map(auctionFactToRow))
+}
+
+/**
+ * The same test as {@link needsRefill}, in SQL over the raw files: a stored, ended auction with no
+ * `details`, lists it lost, or a format below {@link REFILL_BELOW_SCHEMA}.
+ */
+const NEEDS_REFILL_SQL = `NOT coalesce(live, false) AND (len(coalesce(unknown_metrics, [])) > 0 OR details IS NULL OR details = 'null' OR coalesce(schema, 1) < ${REFILL_BELOW_SCHEMA})`
+
+/**
  * Auction ids the sync has nothing more to fetch for: every stored fact except live snapshots
  * (replaced by the final sale once the auction ends). Facts that are stored but incomplete (no
  * `details`, or `unknown_metrics`) are counted in `incomplete` and left to `refill`, which
  * upgrades them for fewer requests than a fresh fetch.
  */
-export function knownAuctionIds(): { complete: Set<number>; incomplete: number } {
+export async function knownAuctionIds(dir = AUCTIONS_DIR): Promise<{ complete: Set<number>; incomplete: number }> {
+  const files = auctionPartitions(dir).map((p) => p.path)
   const complete = new Set<number>()
   let incomplete = 0
-  for (const row of iterAllFactRows()) {
-    if (row.live === true) continue
+  if (!files.length) return { complete, incomplete }
+  const rows = await queryRows(
+    `SELECT auction_id, (${NEEDS_REFILL_SQL}) AS refill FROM ${parquetSource(files)} WHERE NOT coalesce(live, false)`,
+  )
+  for (const row of rows) {
     complete.add(Number(row.auction_id))
-    if (needsRefill(row)) incomplete++
+    if (row.refill === true) incomplete++
   }
   return { complete, incomplete }
 }
@@ -130,49 +302,19 @@ export function knownAuctionIds(): { complete: Set<number>; incomplete: number }
 export function needsRefill(row: Record<string, unknown> | AuctionFact): boolean {
   if (row.live === true) return false
   const partial = Array.isArray(row.unknown_metrics) && row.unknown_metrics.length > 0
-  return partial || !row.details || Number(row.schema ?? 1) < FACT_SCHEMA
+  return partial || !row.details || Number(row.schema ?? 1) < REFILL_BELOW_SCHEMA
 }
 
 /** Facts {@link needsRefill} picks, newest auction first (newer pages are likelier still served). */
-export function refillCandidates(): AuctionFact[] {
-  const out: AuctionFact[] = []
-  for (const row of iterAllFactRows()) if (needsRefill(row)) out.push(row as unknown as AuctionFact)
-  return out.sort((a, b) => b.auction_id - a.auction_id)
-}
-
-/**
- * A partition's lines. Partitions written before facts went plain are `<path>.gz`; they are read
- * as they are and replaced by the plain file the next time the partition is written.
- */
-export function readFactLines(path: string): string[] {
-  let text: string
-  if (existsSync(path)) text = readFileSync(path, 'utf8')
-  else if (existsSync(`${path}.gz`)) text = gunzipSync(readFileSync(`${path}.gz`)).toString('utf8')
-  else return []
-  return text.split('\n').filter((l) => l.trim())
-}
-
-export function partitionExists(path: string): boolean {
-  return existsSync(path) || existsSync(`${path}.gz`)
-}
-
-function readJsonl(path: string): AuctionFact[] {
-  return readFactLines(path).map((l) => rowToAuctionFact(JSON.parse(l) as Record<string, unknown>))
-}
-
-/** Writes encoded rows sorted by auction id (stable diffs), dropping a legacy `.gz` copy. */
-export function writeFactLines(path: string, rows: { id: number; line: string }[]): void {
-  mkdirSync(dirname(path), { recursive: true })
-  const sorted = [...rows].sort((a, b) => a.id - b.id)
-  writeFileSync(path, sorted.map((r) => `${r.line}\n`).join(''))
-  rmSync(`${path}.gz`, { force: true })
-}
-
-function writeJsonl(path: string, facts: AuctionFact[]): void {
-  writeFactLines(
-    path,
-    facts.map((f) => ({ id: f.auction_id, line: JSON.stringify(auctionFactToRow(f)) })),
-  )
+export async function refillCandidates(dir = AUCTIONS_DIR): Promise<AuctionFact[]> {
+  const files = auctionPartitions(dir).map((p) => p.path)
+  if (!files.length) return []
+  const rows = await queryRows(`SELECT * FROM ${parquetSource(files)} WHERE ${NEEDS_REFILL_SQL}`)
+  return rows
+    .map(rowFromParquet)
+    .filter((row) => needsRefill(row))
+    .map((row) => rowToAuctionFact(row))
+    .sort((a, b) => b.auction_id - a.auction_id)
 }
 
 const LIST_FIELDS = [
@@ -235,10 +377,10 @@ function shiftDay(day: string, days: number): string {
  * neighbouring days too and removed from there, else both copies would count (and readers keep
  * the first one, the stale one).
  */
-export function writeFacts(
+export async function writeFacts(
   facts: Iterable<AuctionFact>,
   partitionPath: (day: string) => string = auctionsPartitionPath,
-): number {
+): Promise<number> {
   const incoming = new Map<number, AuctionFact>()
   for (const fact of facts) incoming.set(fact.auction_id, fact)
   if (!incoming.size) return 0
@@ -254,7 +396,7 @@ export function writeFacts(
   for (const day of [...days].sort()) {
     const path = partitionPath(day)
     if (!partitionExists(path)) continue
-    const rows = readJsonl(path)
+    const rows = await readFacts(path)
     let touched = false
     for (const row of rows) {
       const next = incoming.get(row.auction_id)
@@ -285,25 +427,21 @@ export function writeFacts(
     if (!rows.length && !moved) continue
     if (moved) console.log(`[facts] moved ${moved} rows out of ${path} (filed under another end date)`)
     if (kept.length + rows.length === 0) {
-      rmSync(dirname(path), { recursive: true, force: true })
+      rmSync(path, { force: true })
+      rmSync(derivedPathFor(path), { force: true })
       continue
     }
-    writeJsonl(path, [...kept, ...rows])
+    await writeFactsFile(path, [...kept, ...rows])
     written += rows.length
     if (rows.length) console.log(`[facts] wrote ${rows.length} rows → ${path}`)
   }
   return written
 }
 
-export function* iterAllFactRows(): Generator<Record<string, unknown>> {
-  if (!existsSync(AUCTIONS_DIR)) return
-  const dates = readdirSync(AUCTIONS_DIR)
-    .filter((d) => d.startsWith('date='))
-    .sort()
-  for (const dateDir of dates) {
-    for (const fact of readJsonl(join(AUCTIONS_DIR, dateDir, AUCTIONS_FILE))) {
-      yield fact as unknown as Record<string, unknown>
-    }
+/** Every stored fact (as `rowToAuctionFact` reads it), one partition at a time, oldest day first. */
+export async function* iterAllFactRows(dir = AUCTIONS_DIR): AsyncGenerator<Record<string, unknown>> {
+  for (const { path } of auctionPartitions(dir)) {
+    for (const fact of await readFacts(path)) yield fact as unknown as Record<string, unknown>
   }
 }
 

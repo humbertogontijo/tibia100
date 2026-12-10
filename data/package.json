@@ -8,6 +8,7 @@
     "./crystal-server/links": "./crystal-server/links.json",
     "./crystal-server/npcs": "./crystal-server/npcs.json",
     "./crystal-server/spawns": "./crystal-server/spawns.json",
+    "./crystal-server/bosses": "./crystal-server/bosses.json",
     "./tibia-client/staticdata": "./tibia-client/staticdata.json",
     "./tibia-client/mapdata": "./tibia-client/mapdata.json",
     "./tibia-draptor/draptor": "./tibia-draptor/draptor.json",
@@ -24,6 +25,7 @@
     "./tibia-wiki/gemMods": "./tibia-wiki/v1/gemMods.ts",
     "./tibia-wiki/raids": "./tibia-wiki/v1/raids.ts",
     "./tibia-wiki/creature-images": "./tibia-wiki/creature-images.json",
+    "./tibia-wiki/boss-positions": "./tibia-wiki/boss-positions.json",
     "./subareas": "./subareas/subareas.json"
   }
 }

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'bun:test'
 import { observerCall, observerUrl, normalizeAppToken, ObserverHttpError, parseExploredAreas } from './client'
-import { DESKTOP_CATEGORIES, desktopItems, pickNew, worldActivity, type DesktopCategory } from './notifications'
+import { desktopItems, worldActivity } from './notifications'
 import { normalizeUserSettings, ruleNameProblem } from './rules'
 import type { AllNotifications } from './types'
 
-const allOn = Object.fromEntries(DESKTOP_CATEGORIES.map((c) => [c, true])) as Record<DesktopCategory, boolean>
 
 describe('observerUrl', () => {
   it('fills path params and repeats array query params', () => {
@@ -88,22 +87,6 @@ describe('desktopItems', () => {
     const b = desktopItems(sample).find((i) => i.category === 'bazaar')!
     expect(b.url).toContain('auctionid=99')
     expect(b.title).toBe('Auction: level 400 Elder Druid')
-  })
-})
-
-describe('pickNew', () => {
-  const items = desktopItems(sample, 0)
-
-  it('baselines on the first poll', () => {
-    const r = pickNew(items, null, allOn)
-    expect(r.show).toEqual([])
-    expect(r.seen).toHaveLength(items.length)
-  })
-
-  it('shows unseen items of enabled categories only', () => {
-    const r = pickNew(items, ['mwc:7'], { ...allOn, bazaar: false })
-    expect(r.show.map((i) => i.category)).toEqual(['raid'])
-    expect(r.seen).toContain('bazaar:99')
   })
 })
 

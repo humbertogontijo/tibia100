@@ -1,23 +1,13 @@
 /**
  * The creature checker's controls, shared by the Tools page and the top bar's alarm menu: the
- * server boot (world, boot time, Bewitched), the alarm's status, and its sound settings. They all
- * read and write the site-wide settings in `data/creatureChecker`.
+ * server boot (world, boot time, Bewitched) and the alarm's status. They read and write the
+ * site-wide settings in `data/creatureChecker`; the alarm's sound is a notification setting
+ * (`NotificationSettings`).
  */
-import { ALARM_SOUNDS, previewAlarm, type AlarmSound } from '../lib/alarm'
 import { formatBootTime, lastServerSaveMs, parseBootTime, type ScheduledCheck } from '../lib/creatureChecks'
 import { useCreatureChecker } from '../data/creatureChecker'
-import { RAID_ALARM_MODES, type RaidAlarmMode } from '../lib/raidAlarm'
-import type { MessageKey } from '../i18n'
 import { locale, useT } from '../i18n'
 import { ObserverHint } from '../observer/ObserverPromo'
-import { OfferCount } from './OfferCount'
-
-export const LEAD_OPTIONS = [
-  [0, 'tools.lead0'],
-  [30, 'tools.lead30'],
-  [60, 'tools.lead60'],
-  [120, 'tools.lead120'],
-] as const
 
 export const timeFmt = {
   format: (ms: number) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
@@ -61,67 +51,6 @@ export function AlarmStatus() {
         </button>
       )}
     </div>
-  )
-}
-
-/** The alarm's sound, lead, repeats and volume, with a preview. The hint says what is needed. */
-export function AlarmSoundSettings() {
-  const c = useCreatureChecker()
-  const t = useT()
-  const { prefs, update } = c
-  return (
-    <>
-      <div className="checker-alarm-grid">
-        <label className="field">
-          <span className="field-label">{t('tools.sound')}</span>
-          <select className="select" value={prefs.sound} onChange={(e) => update({ sound: e.target.value as AlarmSound })}>
-            {Object.entries(ALARM_SOUNDS).map(([k, v]) => (
-              <option key={k} value={k}>
-                {v}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="field-label">{t('tools.when')}</span>
-          <select className="select" value={prefs.lead} onChange={(e) => update({ lead: Number(e.target.value) })}>
-            {LEAD_OPTIONS.map(([v, l]) => (
-              <option key={v} value={v}>
-                {t(l)}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="field-label">{t('tools.repeat')}</span>
-          <select className="select" value={prefs.repeats} onChange={(e) => update({ repeats: Number(e.target.value) })}>
-            {[1, 2, 3, 4, 5].map((n) => (
-              <option key={n} value={n}>
-                {n === 1 ? t('tools.once') : t('tools.times', { n })}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          <span className="field-label num">{t('tools.volume', { n: prefs.volume })}</span>
-          <input
-            type="range"
-            min={0}
-            max={100}
-            value={prefs.volume}
-            onChange={(e) => update({ volume: Number(e.target.value) })}
-          />
-        </label>
-      </div>
-      <div className="checker-alarm-foot">
-        <p className="field-hint">
-          {!c.alarmOn ? t('tools.hintOff') : c.locked ? t('tools.hintLocked') : t('tools.hintOn')}
-        </p>
-        <button type="button" className="btn btn-sm btn-ghost" onClick={() => previewAlarm(c.settings)}>
-          {t('tools.preview')}
-        </button>
-      </div>
-    </>
   )
 }
 
@@ -213,63 +142,6 @@ export function ServerBootSettings() {
         </span>
       </label>
       <ObserverHint id="checker-bewitched">{t('tools.bewHint')}</ObserverHint>
-    </>
-  )
-}
-
-const RAID_MODE_LABEL: Record<RaidAlarmMode, MessageKey> = {
-  off: 'tools.raidOff',
-  missing: 'tools.raidMissing',
-  all: 'tools.raidAll',
-}
-
-/**
- * The raid alarm: which raids on the world sound (Observer reports them), and the ones on now
- * with what each may bring. Uses the creature alarm's sound settings.
- */
-export function RaidAlarmSettings() {
-  const c = useCreatureChecker()
-  const t = useT()
-  const { world } = c
-  const name = c.raidCharacterName
-  return (
-    <>
-      <label className="field">
-        <span className="field-label">{t('tools.raidWhich')}</span>
-        <select
-          className="select"
-          value={c.prefs.raidAlarm}
-          disabled={!c.observerLinked}
-          onChange={(e) => c.setRaidAlarm(e.target.value as RaidAlarmMode)}
-        >
-          {RAID_ALARM_MODES.map((m) => (
-            <option key={m} value={m}>
-              {m === 'missing' && name ? t('tools.raidMissingName', { name }) : t(RAID_MODE_LABEL[m])}
-            </option>
-          ))}
-        </select>
-      </label>
-      <ObserverHint id="checker-raids">{t('tools.raidLink')}</ObserverHint>
-      {c.observerLinked && world && !c.raidsWatched && <p className="field-hint">{t('tools.raidUnwatched', { world })}</p>}
-      {c.observerLinked && world && (
-        <ul className="raid-alarm-list">
-          {c.raids.length === 0 && <li className="muted small">{t('tools.raidNone', { world })}</li>}
-          {c.raids.map(({ item, offers, missing, name }) => (
-            <li key={item.key} className={missing ? 'has' : undefined}>
-              <span className="grow min-0">
-                <b>{name || item.detail || item.title}</b>{' '}
-                <span className="muted small">
-                  {item.startsAt ? t('world.starts', { time: shortTimeFmt.format(Date.parse(item.startsAt)) }) : item.title}
-                </span>
-              </span>
-              <OfferCount offers={offers} guess={!name} />
-            </li>
-          ))}
-        </ul>
-      )}
-      <p className="field-hint">
-        {c.raidAlarmOn ? (c.locked ? t('tools.hintLocked') : t('tools.raidHintOn', { world })) : t('tools.raidHintOff')}
-      </p>
     </>
   )
 }

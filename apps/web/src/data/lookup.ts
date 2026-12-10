@@ -1,11 +1,11 @@
 /**
- * Character lookups: our Char Bazaar archive (static shards) and TibiaData (live, best-effort).
+ * Character lookups: our Char Bazaar archive (`auctions.parquet`, `names.parquet`) and TibiaData
+ * (live, best-effort).
  */
-import { auctionShard, nameShard, normalizeName, type BazaarSnapshot } from '@tibia100/shared/siteData'
-import { assetUrl } from '../lib/paths'
+import { normalizeName, type BazaarSnapshot } from '@tibia100/shared/siteData'
+import { checkedTable, warmBazaar } from './bazaarFiles'
 import type { Catalog, Metric } from './catalog'
 import { newCharacter, type Character, type Sex } from './characters'
-import { t } from '../i18n'
 
 export { normalizeName }
 
@@ -82,26 +82,24 @@ function decodeSnapshot(catalog: Catalog, s: BazaarSnapshot, auctionId: number):
 export async function findInBazaar(catalog: Catalog, name: string): Promise<BazaarMatch | null> {
   const key = normalizeName(name)
   if (!key) return null
-  const res = await fetch(assetUrl(`data/bazaar/${nameShard(key)}.json?v=${catalog.version}`))
-  if (!res.ok) throw new Error(t('lookup.failed', { status: String(res.status) }))
-  // Name → auction id of the character's latest snapshot, which `auctions/` holds.
-  const shard = (await res.json()) as { version: string; characters: Record<string, number> }
-  const auctionId = shard.characters[key]
-  if (!auctionId) return null
-  if (shard.version !== catalog.version) throw new Error(t('lookup.updating'))
-  return findAuction(catalog, auctionId)
+  // The snapshot read follows the name's: have its footer on the way meanwhile.
+  warmBazaar(catalog, ['auctions'])
+  const names = await checkedTable(catalog, 'names')
+  const hit = await names.lookup('name', key, ['row'], { wholeGroup: true })
+  if (!hit) return null
+  const auctions = await checkedTable(catalog, 'auctions')
+  const values = await auctions.at(hit.values.row as number, ['auction_id', 'snapshot'])
+  if (!values) return null
+  return decodeSnapshot(catalog, JSON.parse(values.snapshot as string) as BazaarSnapshot, values.auction_id as number)
 }
 
 /** Full Char Bazaar archive snapshot for one auction id. */
 export async function findAuction(catalog: Catalog, auctionId: number): Promise<BazaarMatch | null> {
   if (!Number.isInteger(auctionId) || auctionId <= 0) return null
-  const res = await fetch(assetUrl(`data/auctions/${auctionShard(auctionId)}.json?v=${catalog.version}`))
-  if (!res.ok) throw new Error(t('lookup.failed', { status: String(res.status) }))
-  const shard = (await res.json()) as { version: string; auctions: Record<string, BazaarSnapshot> }
-  if (shard.version !== catalog.version) throw new Error(t('lookup.updating'))
-  const s = shard.auctions[String(auctionId)]
-  if (!s) return null
-  return decodeSnapshot(catalog, s, auctionId)
+  const auctions = await checkedTable(catalog, 'auctions')
+  const hit = await auctions.lookup('auction_id', auctionId, ['snapshot'])
+  if (!hit) return null
+  return decodeSnapshot(catalog, JSON.parse(hit.values.snapshot as string) as BazaarSnapshot, auctionId)
 }
 
 /** Turn an archive match into a Character suitable for the read-only snapshot page. */

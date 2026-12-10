@@ -4,18 +4,25 @@ Sync Tibia Char Bazaar auction facts and publish grouped rarity statistics for t
 
 ## Data layout
 
+Everything under `data/tibia-bazaar`, which is the `data` branch checked out as a git worktree (`bun
+run data:pull` from the repo root; `bun run data:push "message"` commits, keeps the branch's last 7
+commits and pushes). See the branch's own `README.md`.
+
 | Path | Description |
 |------|-------------|
-| `data/auctions/date=YYYY-MM-DD/auctions.jsonl` | One `AuctionFact` JSON object per line, sorted by auction id. Plain text on purpose: git keeps a rewrite of a gzip file whole, but a plain file as the lines that changed. Older `auctions.jsonl.gz` partitions are still read and are replaced on their next write |
-| `data/stats/rarity.json.gz` | `{ population_n, min_auction_end_date, max_auction_end_date, rows }` |
-| `data/manifest.json` | Schema version, population bounds, metric list |
-| `data/state.json` | Scan bookkeeping: `epoch`, ids settled without a fact (`cancelled`, `dead` as id ranges), `running` auctions with their end time, summary fields |
+| `auctions/YYYY-MM-DD.parquet` | One row per finished auction, one file per end date, sorted by auction id (zstd): the scraped fields as columns (`details` as a JSON string) |
+| `derived/YYYY-MM-DD.parquet` | The same day's auctions as `auction_id` plus the derived fields, one column each |
+| `stats/rarity.json.gz` | `{ population_n, min_auction_end_date, max_auction_end_date, rows }` |
+| `manifest.json` | Schema version, population bounds, metric list |
+| `state.json` | Scan bookkeeping: `epoch`, ids settled without a fact (`cancelled`, `dead` as id ranges), `running` auctions with their end time, summary fields |
 
-Facts keep what the auction page shows (names as listed, image ids), never ids looked up in a
-catalog: mappings to game ids happen when facts are read, so a better mapping never needs a
-re-fetch. Nothing is stored twice either: `bestiary_slugs`, `bosstiary_slugs` and `item_keys` are
-rebuilt from `details`, and `achievement_ids` from `achievement_names`, so a stored row leaves them
-out unless they differ (see `auctionFactToRow` / `rowToAuctionFact` in `src/models.ts`).
+The scraped columns keep what the auction page shows (names as listed, image ids), never ids looked
+up in a catalog. Everything that needs a catalog (achievement ids from titles, quest keys, outfit
+and mount ids, bestiary/bosstiary keys and progress, vocation, titles) goes in the day's `derived`
+file, worked out in `src/derive.ts`. A derived file records the mapping that made it
+(`derived_version`, a hash of the catalog files and derive code) and the auctions file it came from
+(`source_hash`); `bun run bazaar:derive` (and every site build) rewrites the derived files where
+either differs. A better mapping never needs a re-fetch, and never rewrites the scraped files.
 
 ## Sync
 
@@ -30,7 +37,7 @@ The sync asks tibia.com for every auction id from the newest one on the bazaar d
 
 | tibia.com shows | recorded as |
 |---|---|
-| a finished auction (sold or not) | a fact in `data/auctions` |
+| a finished auction (sold or not) | a row in `auctions/<end date>.parquet` |
 | a cancelled auction | `state.cancelled` |
 | its "internal error" page (unused id, or an auction it no longer serves) | `state.dead` |
 | an auction still running | `state.running` with its end time; asked again after it ends |
@@ -58,7 +65,7 @@ network for other tibia.com browsing sparingly while a scan runs, since it share
 Options: `--epoch ID`, `--rate N`, `--max-ids N`, `--flush-every N` (default 100),
 `--recheck-dead`.
 
-Other commands: `rebuild-stats`, `repair [--dry-run]`, `build-site [--out DIR]`.
+Other commands: `derive`, `rebuild-stats`, `repair [--dry-run]`, `fetch ID…`.
 
 Set `TIBIA_FETCH_PROXY` or `HTTPS_PROXY` for outbound fetches if needed.
 

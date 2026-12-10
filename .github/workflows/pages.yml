@@ -3,6 +3,10 @@ name: Deploy GitHub Pages
 on:
   push:
     branches: [main]
+  # The bazaar data lives on the data branch, which the daily sync pushes to: redeploy after it.
+  workflow_run:
+    workflows: [Bazaar rarity sync]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -16,9 +20,15 @@ concurrency:
 
 jobs:
   build:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Check out bazaar data (data branch)
+        uses: actions/checkout@v4
+        with:
+          ref: data
+          path: data/tibia-bazaar
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.11

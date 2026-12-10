@@ -23,9 +23,9 @@ export type RebuildResult = {
   known_auction_ids: number[]
 }
 
-export function rebuildRarityStats(
-  rows?: Iterable<Record<string, unknown>>,
-): RebuildResult {
+export async function rebuildRarityStats(
+  rows?: Iterable<Record<string, unknown>> | AsyncIterable<Record<string, unknown>>,
+): Promise<RebuildResult> {
   const counters = new Map<string, Counter>()
   for (const metric of Object.keys(METRIC_FIELDS)) {
     counters.set(metric, new Map())
@@ -39,7 +39,7 @@ export function rebuildRarityStats(
   const seenIds = new Set<number>()
 
   const source = rows ?? iterAllFactRows()
-  for (const row of source) {
+  for await (const row of source) {
     const aid = Number(row.auction_id)
     if (seenIds.has(aid)) continue
     seenIds.add(aid)

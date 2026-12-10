@@ -8,9 +8,7 @@
  */
 import {
   BridgeError,
-  DESKTOP_CATEGORIES,
   ObserverHttpError,
-  desktopItems,
   latestTrainingReports,
   loginStatusMessage,
   loginWithAppToken,
@@ -20,7 +18,6 @@ import {
   parseAreaData,
   parseBoosted,
   parseExploredAreas,
-  pickNew,
   reconcileManagedRules,
   ruleLimits,
   trainingCharacters,
@@ -31,8 +28,6 @@ import {
   type WorldActivity,
   type BridgeRequest,
   type BridgeSend,
-  type DesktopItem,
-  type DesktopPrefs,
   type DynamicClientSettings,
   type LoginResult,
   type OfflineTrainingData,
@@ -56,18 +51,14 @@ const POLL_LOCK = 'tibia100:observer-poll'
 const REFRESH_EVERY_MS = 12 * 60 * 60_000
 /** A site visit re-syncs when the last sync is older than this, even if its characters didn't change. */
 const RESYNC_AFTER_MS = 30 * 60_000
-/** At most this many notifications at once; the rest are summarised. */
-const BURST = 4
-const ICON = `${import.meta.env.BASE_URL}favicon.svg`
+/** How often the polling tab asks Observer what is active. */
+const POLL_EVERY_MS = 60_000
 
 type Session = { bearerToken: string; linkedAt: string; refreshedAt: string; expired: boolean }
 type Cache = { accounts: AccountData[]; settings: UserSettings | null; limits: DynamicClientSettings | null }
 type Stored = {
   session?: Session
   cache?: Cache
-  desktop?: DesktopPrefs
-  /** Keys of notifications already seen; null/absent = next poll only records a baseline. */
-  seen?: string[] | null
   lastPoll?: { at: string; error: string | null }
   siteCharacters?: SiteCharacter[]
   /** Observer rule ids Tibia100 created (removed again when their world stops being watched). */
@@ -116,13 +107,6 @@ export function readActivityLog(): ActivityLogEntry[] {
 
 
 const EMPTY_WATCH: WatchStatus = { worlds: [], mwc: [], raid: [], skipped: { mwc: [], raid: [] }, syncedAt: null, error: null }
-
-const DEFAULT_DESKTOP: DesktopPrefs = {
-  // Off until the visitor turns it on: that's when the browser asks for permission.
-  enabled: false,
-  intervalMin: 1,
-  categories: Object.fromEntries(DESKTOP_CATEGORIES.map((c) => [c, true])) as DesktopPrefs['categories'],
-}
 
 // ---- storage and change events --------------------------------------------------------------
 
@@ -173,12 +157,6 @@ if (typeof window !== 'undefined') {
   })
 }
 
-const desktopPrefs = (s: Stored): DesktopPrefs => ({
-  ...DEFAULT_DESKTOP,
-  ...s.desktop,
-  categories: { ...DEFAULT_DESKTOP.categories, ...s.desktop?.categories },
-})
-
 // ---- Observer calls through the proxy --------------------------------------------------------
 
 const viaProxy: typeof fetch = (input, init) => {
@@ -200,7 +178,6 @@ function state(): ObserverState {
     accounts: s.cache?.accounts ?? [],
     settings: s.cache?.settings ?? null,
     limits: s.cache?.limits ?? null,
-    desktop: desktopPrefs(s),
     lastPoll: s.lastPoll ?? null,
     watch: s.watch ?? EMPTY_WATCH,
     advanced: !!s.advanced,
@@ -218,7 +195,6 @@ async function withBearer<T>(fn: (bearerToken: string) => Promise<T>): Promise<T
   } catch (err) {
     if (err instanceof ObserverHttpError && err.unauthorized) {
       store.set({ session: { ...session, expired: true } })
-      notify({ key: 'session-expired', category: 'news', title: t('eng.expiredTitle'), message: t('eng.expiredMsg') })
       throw new BridgeError(t('eng.expired'), 'expired')
     }
     throw err
@@ -330,31 +306,6 @@ function syncManaged(base?: UserSettings): Promise<void> {
 const sameCharacters = (a: SiteCharacter[] | undefined, b: SiteCharacter[]) =>
   JSON.stringify((a ?? []).map((c) => [c.name, c.world])) === JSON.stringify(b.map((c) => [c.name, c.world]))
 
-// ---- notifications ---------------------------------------------------------------------------
-
-const canNotify = () => typeof Notification !== 'undefined' && Notification.permission === 'granted'
-
-function notify(item: DesktopItem) {
-  if (!canNotify()) return
-  try {
-    const n = new Notification(item.title, { body: item.message || undefined, icon: ICON, tag: item.key })
-    n.onclick = () => {
-      window.focus()
-      if (item.url) window.open(item.url, '_blank', 'noopener')
-      n.close()
-    }
-  } catch {
-    /* some mobile browsers only allow notifications from a service worker */
-  }
-}
-
-/** Ask for permission; must run before the first `await` of a click handler. */
-function askPermission(): Promise<NotificationPermission> {
-  if (typeof Notification === 'undefined') return Promise.resolve('denied')
-  if (Notification.permission !== 'default') return Promise.resolve(Notification.permission)
-  return Notification.requestPermission()
-}
-
 let polling: Promise<void> | null = null
 
 /**
@@ -385,12 +336,10 @@ function poll(): Promise<void> {
   polling ??= (async () => {
     const s = store.get()
     if (!s.session || s.session.expired) return
-    const prefs = desktopPrefs(s)
     try {
       const { all, raidTypes } = await withBearer(async (bearerToken) =>
         withRaidMessages(await call('accountAllNotifications', { bearerToken }), s.raidTypes ?? {}, bearerToken),
       )
-      const { show, seen } = pickNew(desktopItems(all), s.seen ?? null, prefs.categories)
       const at = new Date().toISOString()
       // Only rewrite `live` when it changed: pages listen for that key to refresh.
       const live = JSON.stringify(all) === JSON.stringify(s.live?.all) ? {} : { live: { all, at } }
@@ -399,12 +348,7 @@ function poll(): Promise<void> {
       const reports = all.miscNotifications?.offlineTrainingData ?? []
       const training = reports.length ? { training: latestTrainingReports(s.training ?? [], reports) } : {}
       const types = raidTypes === s.raidTypes ? {} : { raidTypes }
-      store.set({ seen, lastPoll: { at, error: null }, activityLog, ...live, ...training, ...types })
-      if (!prefs.enabled) return
-      for (const item of show.slice(0, BURST)) notify(item)
-      if (show.length > BURST) {
-        notify({ key: 'more', category: 'news', title: t('eng.more', { n: show.length - BURST }), message: t('eng.moreMsg') })
-      }
+      store.set({ lastPoll: { at, error: null }, activityLog, ...live, ...training, ...types })
     } catch (err) {
       store.set({ lastPoll: { at: new Date().toISOString(), error: errorText(err) } })
     }
@@ -418,16 +362,15 @@ function poll(): Promise<void> {
 
 let timer: number | null = null
 
-/** Runs in the one tab holding the poll lock: poll on the chosen interval, re-login twice a day. */
+/** Runs in the one tab holding the poll lock: poll every minute, re-login twice a day. */
 function tick() {
   const s = store.get()
   if (!s.session || s.session.expired) return
   const refreshed = Date.parse(s.session.refreshedAt)
   if (!refreshed || Date.now() - refreshed > REFRESH_EVERY_MS) void syncManaged().catch(() => {})
   const last = Date.parse(s.lastPoll?.at ?? '')
-  const every = Math.max(1, desktopPrefs(s).intervalMin) * 60_000
   // Another tab may have polled moments ago (before it closed and handed us the lock).
-  if (!last || Date.now() - last >= every - 5_000) void poll()
+  if (!last || Date.now() - last >= POLL_EVERY_MS - 5_000) void poll()
 }
 
 let started = false
@@ -504,7 +447,6 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       const login = await loginWithAppToken(req.appToken, { additionalTokens: req.additionalTokens, fetchImpl: viaProxy })
       if (login.status !== 'success' || !login.bearerToken) throw new BridgeError(loginStatusMessage(login.status), 'loginFailed')
       await saveLogin(login)
-      store.set({ seen: null })
       await syncManaged()
       void poll()
       return state()
@@ -518,7 +460,7 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       return state()
     }
     case 'unlink':
-      store.remove(['session', 'cache', 'seen', 'lastPoll', 'managedRuleIds', 'watch', 'live', 'activityLog'])
+      store.remove(['session', 'cache', 'lastPoll', 'managedRuleIds', 'watch', 'live', 'activityLog'])
       return state()
     case 'refresh':
       await refresh()
@@ -553,26 +495,6 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       return state()
     case 'get':
       return getResource(req.resource, req.params)
-    case 'setDesktop': {
-      const before = desktopPrefs(store.get())
-      if (req.prefs.enabled && !before.enabled) {
-        const permission = await askPermission()
-        if (permission !== 'granted') {
-          throw new BridgeError(t('eng.blockedRetry'), 'bad')
-        }
-        // Re-baseline when alerts come back on, so whatever piled up meanwhile doesn't burst out.
-        store.set({ seen: null })
-      }
-      store.set({ desktop: req.prefs })
-      return state()
-    }
-    case 'testNotification': {
-      if ((await askPermission()) !== 'granted') {
-        throw new BridgeError(t('eng.blocked'), 'bad')
-      }
-      notify({ key: `test-${Date.now()}`, category: 'news', title: t('eng.testTitle'), message: t('eng.testMsg') })
-      return true
-    }
     case 'pollNow':
       await poll()
       return state()
@@ -596,7 +518,6 @@ export const observerSend: BridgeSend = async (req) => {
 /** Portable subset of Observer storage for encrypted browser-to-browser transfer. */
 export type ObserverExportData = {
   session: Session
-  desktop?: DesktopPrefs
   managedRuleIds?: string[]
   advanced?: boolean
   activityLog?: ActivityLogEntry[]
@@ -608,7 +529,6 @@ export function exportObserverData(): ObserverExportData | null {
   if (!s.session) return null
   return {
     session: s.session,
-    ...(s.desktop ? { desktop: s.desktop } : {}),
     ...(s.managedRuleIds ? { managedRuleIds: s.managedRuleIds } : {}),
     ...(s.advanced !== undefined ? { advanced: s.advanced } : {}),
     ...(s.activityLog ? { activityLog: s.activityLog } : {}),
@@ -618,10 +538,9 @@ export function exportObserverData(): ObserverExportData | null {
 /** Restore an exported Observer session into this browser and trigger a fresh poll. */
 export function importObserverData(data: ObserverExportData): void {
   if (!data?.session?.bearerToken) return
-  store.remove(['cache', 'live', 'seen', 'lastPoll', 'watch'])
+  store.remove(['cache', 'live', 'lastPoll', 'watch'])
   store.set({
     session: data.session,
-    ...(data.desktop ? { desktop: data.desktop } : {}),
     ...(data.managedRuleIds ? { managedRuleIds: data.managedRuleIds } : {}),
     ...(data.advanced !== undefined ? { advanced: data.advanced } : {}),
     ...(data.activityLog ? { activityLog: data.activityLog } : {}),

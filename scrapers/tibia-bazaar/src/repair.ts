@@ -16,8 +16,6 @@
  *
  * Idempotent: running it on clean facts is a no-op.
  */
-import { existsSync, readdirSync } from 'node:fs'
-import { join } from 'node:path'
 import {
   achievementNameById,
   creatureKey,
@@ -31,8 +29,7 @@ import {
 import { canonicalizeCreatureKey, canonicalizeCreatureKeys } from './creatureResolve.ts'
 import type { AuctionDetails, AuctionFact } from './models.ts'
 import { auctionFactToRow, rowToAuctionFact } from './models.ts'
-import { AUCTIONS_DIR, AUCTIONS_FILE } from './paths.ts'
-import { readFactLines, writeFactLines } from './store.ts'
+import { auctionPartitions, readPartitionRows, writePartitionRows } from './store.ts'
 
 /** Outfit/mount pages hold 30 entries; a broken-parser list of exactly that size was truncated. */
 const PAGE_SIZE = 30
@@ -81,17 +78,20 @@ export function repairFact(fact: AuctionFact, report: RepairReport): AuctionFact
     )
   }
 
+  // Keyed details (before schema 5) get canonical keys; the page's rows (schema 5) are left as listed.
   const rekeyDetails = (details: AuctionDetails | undefined): AuctionDetails | undefined => {
     if (!details) return details
-    const bestiary: AuctionDetails['bestiary'] = {}
-    for (const [key, value] of Object.entries(details.bestiary)) {
-      bestiary[canonicalizeCreatureKey('bestiary', key)] = value
+    const rekey = (metric: 'bestiary' | 'bosstiary', rec: unknown[] | Record<string, unknown>) => {
+      if (Array.isArray(rec)) return rec
+      const out: Record<string, unknown> = {}
+      for (const [key, value] of Object.entries(rec)) out[canonicalizeCreatureKey(metric, key)] = value
+      return out
     }
-    const bosstiary: AuctionDetails['bosstiary'] = {}
-    for (const [key, value] of Object.entries(details.bosstiary)) {
-      bosstiary[canonicalizeCreatureKey('bosstiary', key)] = value
+    return {
+      ...details,
+      bestiary: rekey('bestiary', details.bestiary) as AuctionDetails['bestiary'],
+      bosstiary: rekey('bosstiary', details.bosstiary) as AuctionDetails['bosstiary'],
     }
-    return { ...details, bestiary, bosstiary }
   }
 
   const truncated = (list: string[], metric: string): string[] => {
@@ -135,7 +135,7 @@ export function repairFact(fact: AuctionFact, report: RepairReport): AuctionFact
   return next
 }
 
-export function repairAllFacts(options: { dryRun?: boolean } = {}): RepairReport {
+export async function repairAllFacts(options: { dryRun?: boolean } = {}): Promise<RepairReport> {
   const report: RepairReport = {
     facts: 0,
     changed: 0,
@@ -144,25 +144,21 @@ export function repairAllFacts(options: { dryRun?: boolean } = {}): RepairReport
     achievementNamesAdded: 0,
     achievementNamesUnmapped: 0,
   }
-  if (!existsSync(AUCTIONS_DIR)) return report
-  for (const dir of readdirSync(AUCTIONS_DIR).filter((d) => d.startsWith('date=')).sort()) {
-    const path = join(AUCTIONS_DIR, dir, AUCTIONS_FILE)
-    const lines = readFactLines(path)
-    if (!lines.length) continue
+  for (const { path } of auctionPartitions()) {
+    const rows = await readPartitionRows(path)
+    if (!rows.length) continue
     let dirty = false
-    const out: { id: number; line: string }[] = []
-    for (const line of lines) {
-      const before = rowToAuctionFact(JSON.parse(line) as Record<string, unknown>)
-      const after = repairFact(before, report)
+    const out: Record<string, unknown>[] = []
+    for (const row of rows) {
+      const after = auctionFactToRow(repairFact(rowToAuctionFact(row), report))
       report.facts += 1
-      const encoded = JSON.stringify(auctionFactToRow(after))
-      if (encoded !== line) {
+      if (JSON.stringify(after) !== JSON.stringify(row)) {
         dirty = true
         report.changed += 1
       }
-      out.push({ id: after.auction_id, line: encoded })
+      out.push(after)
     }
-    if (dirty && !options.dryRun) writeFactLines(path, out)
+    if (dirty && !options.dryRun) await writePartitionRows(path, out)
   }
   return report
 }

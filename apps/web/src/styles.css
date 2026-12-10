@@ -2769,6 +2769,20 @@ a > svg,
   align-items: center;
   gap: var(--space-3);
 }
+.notif-chars {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+}
+.notif-chars > li {
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--border);
+}
+.notif-chars > li:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
 .checker-alarm-grid {
   display: grid;
   gap: var(--space-3);
@@ -5568,6 +5582,30 @@ button.showcase-badge {
   color: var(--ok);
   opacity: 1;
 }
+/* The category's client icon: greyed out until started; then in colour, with a dot saying how far. */
+.map-status-icon.category {
+  position: relative;
+  opacity: 1;
+}
+.map-status-icon.category.none > .category-icon {
+  filter: grayscale(1);
+  opacity: 0.45;
+}
+.map-status-icon.category.started::after,
+.map-status-icon.category.done::after {
+  content: '';
+  position: absolute;
+  right: -1px;
+  bottom: -1px;
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-round);
+  background: var(--warn);
+  box-shadow: 0 0 0 1px var(--surface);
+}
+.map-status-icon.category.done::after {
+  background: var(--ok);
+}
 .map-tabs {
   display: flex;
   margin-bottom: var(--space-2-5);
@@ -6067,6 +6105,10 @@ button.showcase-badge {
   line-height: 15px;
   text-align: center;
   pointer-events: none;
+}
+/* A boss pin (BossPins): the boss's look with a glow, so it stands apart from spawn markers. */
+.map-boss {
+  filter: drop-shadow(0 0 2px var(--map-mark));
 }
 /* An open marker's card (SpotCard). */
 .map-card {
@@ -7369,12 +7411,6 @@ button.compact-axis {
 }
 .topbar .nav a {
   white-space: nowrap;
-}
-/* "How it works" is also in the footer: it gives way first. */
-@media (max-width: 1099px) {
-  .topbar .nav .nav-about {
-    display: none;
-  }
 }
 @media (max-width: 899px) {
   .topbar .nav a {

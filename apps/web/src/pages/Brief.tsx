@@ -1,7 +1,8 @@
 /**
  * Today (`/today`, the daily brief, for the character selected in the account menu): one page a player opens each day (or whenever a raid might be
  * on) to see how their character's world is going. Today's boosted creature and boss (the same on
- * every world), the character's daily status on Observer, what's on its world now, and its raids (always
+ * every world), the character's daily status on Observer, events on now and next (the whole calendar
+ * a click away), what's on its world now, and its raids (always
  * shown, so players know where they'd appear).
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
@@ -12,6 +13,7 @@ import { CharacterHeader } from '../components/CharacterHeader'
 import { EntryDetailsProvider } from '../components/EntryDetails'
 import { BoostedHistoryLink } from '../components/BoostedHistory'
 import { BoostedToday } from '../components/Planner'
+import { EventCalendarLink, EventsToday } from '../components/EventCalendar'
 import { Traders } from '../components/map/Traders'
 import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../components/icons'
 import type { Catalog } from '../data/catalog'
@@ -175,6 +177,10 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
         aside={<BoostedHistoryLink catalog={catalog} />}
       >
         <BoostedToday catalog={catalog} character={character} historyLink={false} />
+      </BriefSection>
+
+      <BriefSection title={t('events.title')} aside={<EventCalendarLink catalog={catalog} character={character} />}>
+        <EventsToday catalog={catalog} character={character} />
       </BriefSection>
 
       <BriefSection title={t('map.tradersTitle')}>

@@ -12,7 +12,7 @@ drifted: the reader made fields optional "for older data files" that the writer 
 ## Decision
 
 - `packages/shared/src/siteData.ts` (`@tibia100/shared/siteData`) is the only definition of the
-  bundle: every file's shape, the shard functions, `METRICS` / `STEP_MAX`, `holderFileKey`. The
+  bundle: every file's shape, the Parquet layouts, `METRICS` / `STEP_MAX`, `holderKey`. The
   builder and the site both import it.
 - Data and code ship together (Pages builds the site with its data; `catalog.json` is revalidated on
   every load), so the reader takes the shapes as written: no fallbacks for files from older builders.

@@ -194,25 +194,27 @@ function centreShift(canvas: HTMLCanvasElement): Shift {
 }
 
 /** An outfit as the catalog shows it: the sex's looktype, the given addons, the default colours. */
-export function OutfitArt({ outfit, sex = 'male', addons = 0 }: { outfit: OutfitEntry; sex?: Sex; addons?: number }) {
+export function OutfitArt({ outfit, sex = 'male', addons = 0, still }: { outfit: OutfitEntry; sex?: Sex; addons?: number; still?: boolean }) {
   const id = lookFor(outfit, sex)
   if (id == null) return <Sprite src={null} alt={outfit.name} />
   return (
     <LookSprite
       look={{ outfit: id, addons: addons & 3, colors: DEFAULT_COLORS, mount: 0, mountColors: DEFAULT_COLORS, mounted: false }}
+      still={still}
       alt={outfit.name}
     />
   )
 }
 
 /** A mount on its own, in the default colours. */
-export function MountArt({ mount }: { mount: MountEntry }) {
+export function MountArt({ mount, still }: { mount: MountEntry; still?: boolean }) {
   const id = Number(mount.ids[0] ?? mount.key)
   // Mounts the wiki doesn't document yet have no look type.
   if (!Number.isFinite(id)) return <Sprite src={null} alt={mount.name} />
   return (
     <LookSprite
       look={{ outfit: id, addons: 0, colors: DEFAULT_COLORS, mount: 0, mountColors: DEFAULT_COLORS, mounted: false }}
+      still={still}
       alt={mount.name}
     />
   )

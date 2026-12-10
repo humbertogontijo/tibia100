@@ -18,7 +18,8 @@
     "@tibia100/shared": "workspace:*",
     "@tibia100/subareas": "workspace:*",
     "@tibia100/tibia-bazaar": "workspace:*",
-    "@tibia100/tibia-wiki": "workspace:*"
+    "@tibia100/tibia-wiki": "workspace:*",
+    "hyparquet-writer": "0.18.0"
   },
   "devDependencies": {
     "@types/bun": "latest",

@@ -160,13 +160,6 @@ export const IconTrophy = () => (
     <path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4ZM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3" />
   </Svg>
 )
-/** The bestiary (a book), for a creature's bestiary progress. */
-export const IconBook = () => (
-  <Svg>
-    <path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v15H6.5A1.5 1.5 0 0 0 5 19.5z" />
-    <path d="M5 19.5A1.5 1.5 0 0 0 6.5 21H19v-3" />
-  </Svg>
-)
 /** An echo (ripples), for Echo Wardens. */
 export const IconEcho = () => (
   <Svg>

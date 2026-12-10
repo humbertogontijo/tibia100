@@ -5,6 +5,7 @@ import { IconInfo, IconSearch } from '../components/icons'
 import { Combobox, Segmented, useToast } from '../components/ui'
 import { METRIC_LABEL, METRICS, type Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
+import { warmBazaar } from '../data/bazaarFiles'
 import { localRef } from '../data/lookedUp'
 import { newCharacter, saveCharacter, useCharacters, type Sex } from '../data/characters'
 import {
@@ -39,6 +40,10 @@ type Status<T> = { state: 'idle' | 'loading' } | { state: 'found'; value: T } | 
 export function AddCharacterPage() {
   const [params, setParams] = useSearchParams()
   const { catalog } = useCatalogState()
+  // A search is likely: have the name and snapshot files' footers ready, so it starts at the data.
+  useEffect(() => {
+    if (catalog) warmBazaar(catalog, ['names', 'auctions'])
+  }, [catalog])
   const characters = useCharacters()
   const navigate = useNavigate()
   const openCharacter = useOpenCharacter()

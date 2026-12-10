@@ -1,4 +1,4 @@
-import { achievementIdsFromNames } from './canon.ts'
+import { achievementIdsFromNames, creatureKey, questKey } from './canon.ts'
 
 export type AuctionFact = {
   auction_id: number
@@ -18,10 +18,17 @@ export type AuctionFact = {
   achievement_ids: string[]
   /** Achievement titles exactly as the page lists them (from {@link FACT_SCHEMA} 3). */
   achievement_names?: string[]
-  /** The keys of `details.bestiary` / `details.bosstiary` when there are details (not written then). */
+  /**
+   * The keys of `details.bestiary` / `details.bosstiary` when there are details (not written then).
+   * From {@link FACT_SCHEMA} 5 the details hold the page's rows, so these are the creature names as
+   * listed, lower-cased to letters and digits: matching them to catalog keys is processing's job.
+   */
   bestiary_slugs: string[]
   bosstiary_slugs: string[]
+  /** Quest line slugs: `questKey` of `quest_names` when those are stored (not written then). */
   quest_keys: string[]
+  /** Completed quest lines exactly as the page lists them (from {@link FACT_SCHEMA} 5). */
+  quest_names?: string[]
   /** Item ids of `details.items` (tier dropped) when there are details, unless an earlier fetch had
    * more (see `details_partial`); written only when it differs. */
   item_keys: string[]
@@ -68,6 +75,11 @@ export type AuctionFact = {
  * 4: the bestiary keeps the page's Echo Warden column (a fourth value per creature). Auction
  * pages show it for every auction tibia.com still serves, from before Echo Wardens existed too.
  *
+ * 5: the bestiary and bosstiary are stored as the page's rows (`[name, step, …]` in page order), not
+ * matched to catalog keys at scrape time, and quest lines as their titles (`quest_names`). Turning
+ * names into catalog keys is processing's job (`process.ts`), so a raw file holds only what the
+ * scrape returned. Older rows keep the keys they were stored with.
+ *
  * Rule for new fields: store what the page shows (names, image ids), never something looked up in
  * a catalog at scrape time. Catalogs change; the page snapshot doesn't. Ids and other mappings are
  * worked out when facts are read.
@@ -75,7 +87,13 @@ export type AuctionFact = {
  * Nor is anything stored twice: a top-level list that can be rebuilt from what is stored
  * (`DERIVED`) is left out of the stored row and rebuilt by `rowToAuctionFact`.
  */
-export const FACT_SCHEMA = 4
+export const FACT_SCHEMA = 5
+
+/**
+ * `refill` upgrades facts below this format. Schema 5 changed only how the same page is stored, so a
+ * schema 4 fact has everything and is never fetched again for it.
+ */
+export const REFILL_BELOW_SCHEMA = 4
 
 /**
  * Item key: client object id, plus `:t<N>` for a tiered item (`"34097:t2"`).
@@ -111,11 +129,14 @@ export type AuctionDetails = {
   charms: Record<string, [string, number, number]>
   map_areas: string[]
   titles: string[]
-  /** Creature key (as `bestiary_slugs`) → `[step 0–4, kills, mastery 0/1]`, plus `echo 0/1` (Echo
-   * Warden killed) from {@link FACT_SCHEMA} 4: the page's own columns, in its order. */
-  bestiary: Record<string, [number, number, number] | [number, number, number, number]>
-  /** Boss key (as `bosstiary_slugs`) → `[step, kills]`. */
-  bosstiary: Record<string, [number, number]>
+  /**
+   * From {@link FACT_SCHEMA} 5, the page's rows in its order: `[name, step 0–4, kills, mastery 0/1]`,
+   * plus `echo 0/1` (Echo Warden killed) when the page has that column. Before, creature key (as
+   * `bestiary_slugs`) → `[step, kills, mastery]` (+ `echo` from schema 4), keys matched at scrape time.
+   */
+  bestiary: BestiaryRow[] | Record<string, BestiaryProgress>
+  /** From {@link FACT_SCHEMA} 5 the page's rows, `[name, step, kills]`; before, boss key → `[step, kills]`. */
+  bosstiary: BosstiaryRow[] | Record<string, [number, number]>
   /** Bounty Talisman block, same value rules as `general`. */
   bounty_talisman: Record<string, number | boolean | string>
   /** Revealed gems: `[gem, mod 1, mod 2, mod 3?]`. */
@@ -125,6 +146,13 @@ export type AuctionDetails = {
   /** Weapon → `[level, max level, total progress, mastery 0/1]`. */
   proficiencies: Record<string, [number, number, number, number]>
 }
+
+/** `[step, kills, mastery]`, plus `echo` (Echo Warden killed, 0/1) when the page has that column. */
+export type BestiaryProgress = [number, number, number] | [number, number, number, number]
+/** A bestiary row as the page lists it: `[name, step, kills, mastery]` (+ `echo`). */
+export type BestiaryRow = [string, number, number, number] | [string, number, number, number, number]
+/** A bosstiary row as the page lists it: `[name, step, kills]`. */
+export type BosstiaryRow = [string, number, number]
 
 export function utcIsoNow(): string {
   const d = new Date()
@@ -148,6 +176,8 @@ const DERIVED = {
   },
   bestiary_slugs: (row: Record<string, unknown>) => detailKeys(row, 'bestiary'),
   bosstiary_slugs: (row: Record<string, unknown>) => detailKeys(row, 'bosstiary'),
+  quest_keys: (row: Record<string, unknown>) =>
+    Array.isArray(row.quest_names) ? sortedUnique(stringArray(row.quest_names).map(questKey).filter(Boolean)) : null,
   item_keys: (row: Record<string, unknown>) => {
     const items = detailsOf(row)?.items
     return items ? sortedUnique(Object.keys(items).map((k) => k.split(':')[0]!)) : null
@@ -158,9 +188,12 @@ function detailsOf(row: Record<string, unknown>): AuctionDetails | null {
   return row.details && typeof row.details === 'object' ? (row.details as AuctionDetails) : null
 }
 
+/** Creature keys of a details section: the stored keys, or the page rows' names lower-cased. */
 function detailKeys(row: Record<string, unknown>, section: 'bestiary' | 'bosstiary'): string[] | null {
-  const map = detailsOf(row)?.[section]
-  return map ? sortedUnique(Object.keys(map)) : null
+  const recorded = detailsOf(row)?.[section]
+  if (!recorded) return null
+  if (Array.isArray(recorded)) return sortedUnique(recorded.map((r) => creatureKey(r[0])).filter(Boolean))
+  return sortedUnique(Object.keys(recorded))
 }
 
 /**
@@ -202,7 +235,8 @@ export function rowToAuctionFact(row: Record<string, unknown>): AuctionFact {
     ...(names ? { achievement_names: names } : {}),
     bestiary_slugs: listOf(row, 'bestiary_slugs'),
     bosstiary_slugs: listOf(row, 'bosstiary_slugs'),
-    quest_keys: stringArray(row.quest_keys),
+    quest_keys: listOf(row, 'quest_keys'),
+    ...(Array.isArray(row.quest_names) ? { quest_names: stringArray(row.quest_names) } : {}),
     item_keys: listOf(row, 'item_keys'),
     outfit_slugs: stringArray(row.outfit_slugs),
     mount_ids: stringArray(row.mount_ids),

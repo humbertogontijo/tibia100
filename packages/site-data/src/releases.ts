@@ -9,7 +9,6 @@
  * to a game version (its wiki `implemented`, or its id neighbour's), and the version to a day.
  */
 import type { UpdateCatalogEntry } from '@tibia100/tibia-wiki/types'
-import type { AuctionFact } from '@tibia100/tibia-bazaar/models'
 
 /** The version line of a build: `15.40.bc14e9` → `15.40`, `7.8` → `7.8`. */
 export function versionLine(version: string): string | null {
@@ -78,11 +77,6 @@ export function fillVersionsById(entries: readonly { id: number | null | undefin
  * column for older characters too (all "not killed"), so shares count only auctions listed since.
  */
 export const ECHO_WARDEN_RELEASE = '2026-07-13'
-
-/** Calendar day the auction was listed (`details.auction_start`); end date if start was never stored. */
-export function auctionStartDay(f: Pick<AuctionFact, 'auction_end_date' | 'details'>): string {
-  return f.details?.auction_start?.slice(0, 10) || f.auction_end_date
-}
 
 /** Auctions per listing day → how many were listed on or after a given day. */
 export function countSince(perDay: ReadonlyMap<string, number>): (day: string) => number {

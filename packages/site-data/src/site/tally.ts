@@ -17,16 +17,14 @@ import {
   type Metric,
   type SiteCatalog,
 } from '@tibia100/shared/siteData'
-import { normalizeSex, normalizeVocation } from '@tibia100/tibia-bazaar/canon'
-import { canonicalizeCreatureKey } from '@tibia100/tibia-bazaar/creatureResolve'
-import type { AuctionFact } from '@tibia100/tibia-bazaar/models'
-import { auctionStartDay, ECHO_WARDEN_RELEASE } from '../releases.ts'
+import type { DerivedAuction } from '@tibia100/tibia-bazaar/store'
+import { ECHO_WARDEN_RELEASE } from '../releases.ts'
 import type { CatalogIndex, QuestProof, Tracked } from './catalog.ts'
 import { encodeBits, stepString } from './encode.ts'
 import { KNOWN_STORE_LOOKS, KNOWN_STORE_MOUNTS, MOUNT_ID_FIXES, OUTFIT_LOOK_FIXES } from './fixes.ts'
 import { titleLookupKey } from './wikiText.ts'
 
-/** Auctions per listing day (see `auctionStartDay`). */
+/** Auctions per listing day (`derived.day`, see `derive.ts`). */
 export type PerDay = Map<string, number>
 
 /** The auction table and, per metric and entry index, a bitset over its rows: "who had it". */
@@ -51,9 +49,27 @@ function knownIds() {
   return { looks, mounts }
 }
 
-/** `facts` oldest first (see `loadFacts`); `idx` over the sorted catalog. */
+/** A space-separated key list of `derived` as keys (none for an empty string). */
+const keysOf = (s: string | null | undefined): string[] => (s ? s.split(' ') : [])
+
+/**
+ * A section's progress from `derived` (see `derive.ts`): the keys, and per key its step (NaN when
+ * the page's value wasn't a whole number), mastery and echo flags. Null when the auction has none.
+ */
+type Progress = { keys: string[]; steps: string; mastery: string; echo: string | null }
+
+const progressOf = (keys: string | null, steps: string | null, mastery: string | null, echo: string | null): Progress | null =>
+  keys == null ? null : { keys: keysOf(keys), steps: steps ?? '', mastery: mastery ?? '', echo }
+
+/** Step `i` of a progress list: its digit, or NaN for `-`. */
+const stepAt = (p: Progress, i: number) => {
+  const c = p.steps.charCodeAt(i) - 48
+  return c >= 0 && c <= 9 ? c : Number.NaN
+}
+
+/** `auctions` oldest first (see `loadAuctions`); `idx` over the sorted catalog. */
 export function tallyAuctions(
-  facts: readonly AuctionFact[],
+  facts: readonly DerivedAuction[],
   c: Tracked & Pick<SiteCatalog, 'title'>,
   idx: CatalogIndex,
   questProof: Map<string, QuestProof>,
@@ -91,12 +107,14 @@ export function tallyAuctions(
   const latestByName = new Map<string, BazaarSnapshot>()
   const byAuctionId = new Map<number, BazaarSnapshot>()
 
-  // Auction table, newest first: fact j (ascending by date) lands at row `total - 1 - j`.
+  // Auction table, newest first by auction id (ids follow listing order): the row of an auction is
+  // its position in `auctions.parquet`, so the table and the id lookups are one sorted file.
   const total = facts.length
+  const rowOf = new Map([...facts].sort((a, b) => b.auction_id - a.auction_id).map((f, r) => [f.auction_id, r]))
   const auctionRows: AuctionRow[] = new Array(total)
   const bitBytes = Math.ceil(total / 8)
   const holderBits = Object.fromEntries(METRICS.map((m) => [m, new Map<number, Uint8Array>()])) as Holders['bits']
-  let row = total
+  let row = 0
   const remember = (metric: Metric, i: number) => {
     const map = holderBits[metric]
     let bits = map.get(i)
@@ -114,24 +132,32 @@ export function tallyAuctions(
   }
 
   for (const f of facts) {
+    const d = f.derived
     if (f.world) worlds.add(f.world)
     const unknown = new Set(f.unknown_metrics ?? [])
-    day = auctionStartDay(f)
+    day = d.day
+    const achievementIds = keysOf(d.achievement_ids)
+    const questKeys = keysOf(d.quest_keys)
+    const mountIds = keysOf(d.mount_ids)
+    const progress = {
+      bestiary: progressOf(d.bestiary_progress, d.bestiary_steps, d.bestiary_mastery, d.bestiary_echo),
+      bosstiary: progressOf(d.bosstiary_progress, d.bosstiary_steps, null, null),
+    }
     if (!minEnd || day < minEnd) minEnd = day
     if (!maxEnd || day > maxEnd) maxEnd = day
-    row -= 1
+    row = rowOf.get(f.auction_id)!
     auctionRows[row] = [
       f.auction_id,
       f.character_name,
       f.level,
-      normalizeVocation(f.vocation),
+      d.vocation,
       f.world,
       day,
     ]
 
     if (!unknown.has('achievement') && !unknown.has('quest')) {
-      const finished = new Set(f.quest_keys)
-      for (const a of new Set(f.achievement_ids)) {
+      const finished = new Set(questKeys)
+      for (const a of new Set(achievementIds)) {
         const c = questProof.get(a)
         if (!c) continue
         c.holders += 1
@@ -140,21 +166,15 @@ export function tallyAuctions(
     }
 
     const sets = {
-      achievement: indicesOf(f.achievement_ids, idx.achievement),
-      bestiary: indicesOf(
-        f.bestiary_slugs.map((k) => canonicalizeCreatureKey('bestiary', k)),
-        idx.bestiary,
-      ),
-      bosstiary: indicesOf(
-        f.bosstiary_slugs.map((k) => canonicalizeCreatureKey('bosstiary', k)),
-        idx.bosstiary,
-      ),
-      quest: indicesOf(f.quest_keys, idx.quest),
-      mount: indicesOf(f.mount_ids, idx.mountById),
+      achievement: indicesOf(achievementIds, idx.achievement),
+      bestiary: indicesOf(keysOf(d.bestiary_keys), idx.bestiary),
+      bosstiary: indicesOf(keysOf(d.bosstiary_keys), idx.bosstiary),
+      quest: indicesOf(questKeys, idx.quest),
+      mount: indicesOf(mountIds, idx.mountById),
     }
     const outfitAddons = new Map<number, number>()
-    for (const id of f.mount_ids) if (!known.mounts.has(id)) unmatchedMounts.set(id, (unmatchedMounts.get(id) ?? 0) + 1)
-    for (const slug of f.outfit_slugs) {
+    for (const id of mountIds) if (!known.mounts.has(id)) unmatchedMounts.set(id, (unmatchedMounts.get(id) ?? 0) + 1)
+    for (const slug of keysOf(d.outfit_slugs)) {
       const [look, addons] = slug.split(':').map(Number)
       if (!known.looks.has(look!)) unmatchedLooks.set(look!, (unmatchedLooks.get(look!) ?? 0) + 1)
       const i = idx.outfitByLook.get(look!)
@@ -174,11 +194,12 @@ export function tallyAuctions(
       ['bestiary', bestiary, idx.bestiary],
       ['bosstiary', bosstiary, idx.bosstiary],
     ] as const) {
-      const recorded = f.details?.[metric]
+      const recorded = progress[metric]
       if (unknown.has(metric) || !recorded) continue
       const byIndex = new Map<number, number>()
-      for (const [key, [step]] of Object.entries(recorded)) {
-        const i = byKey.get(canonicalizeCreatureKey(metric, key))
+      for (let k = 0; k < recorded.keys.length; k++) {
+        const i = byKey.get(recorded.keys[k]!)
+        const step = stepAt(recorded, k)
         if (i == null || !Number.isInteger(step)) continue
         byIndex.set(i, Math.max(0, Math.min(STEP_MAX[metric], step)))
       }
@@ -198,11 +219,11 @@ export function tallyAuctions(
     }
     // Titles and Animus Masteries: only auctions that kept the detail sections list them.
     let titleSet: Set<number> | null = null
-    if (f.details?.titles) {
+    if (d.titles) {
       titleSet = new Set()
       titlePopulation += 1
       titlePopulationByDay.set(day, (titlePopulationByDay.get(day) ?? 0) + 1)
-      for (const name of f.details.titles) {
+      for (const name of d.titles) {
         const i = idx.titleByName.get(titleLookupKey(name))
         if (i == null) unmatchedTitles.set(name, (unmatchedTitles.get(name) ?? 0) + 1)
         else titleSet.add(i)
@@ -210,24 +231,26 @@ export function tallyAuctions(
       for (const i of titleSet) title[i]!.holders! += 1
     }
     let animusSet: Set<number> | null = null
-    if (f.details?.bestiary && !unknown.has('bestiary')) {
+    if (progress.bestiary && !unknown.has('bestiary')) {
       animusSet = new Set()
       animusPopulation += 1
       animusPopulationByDay.set(day, (animusPopulationByDay.get(day) ?? 0) + 1)
-      for (const [key, row] of Object.entries(f.details.bestiary)) {
-        const i = idx.bestiary.get(canonicalizeCreatureKey('bestiary', key))
-        if (i != null && row[2]) animusSet.add(i)
+      const { keys, mastery } = progress.bestiary
+      for (let k = 0; k < keys.length; k++) {
+        const i = idx.bestiary.get(keys[k]!)
+        if (i != null && mastery[k] === '1') animusSet.add(i)
       }
       for (const i of animusSet) animusCount[i]! += 1
     }
     // Echo Wardens: the page's fourth bestiary column, when it has one.
     let echoSet: Set<number> | null = null
-    const bestiaryRows = f.details?.bestiary && !unknown.has('bestiary') ? Object.entries(f.details.bestiary) : []
-    if (bestiaryRows.some(([, row]) => row.length > 3)) {
+    const echo = progress.bestiary && !unknown.has('bestiary') ? progress.bestiary.echo : null
+    if (echo !== null && progress.bestiary!.keys.length) {
       echoSet = new Set()
-      for (const [key, row] of bestiaryRows) {
-        const i = idx.bestiary.get(canonicalizeCreatureKey('bestiary', key))
-        if (i != null && row[3]) echoSet.add(i)
+      const { keys } = progress.bestiary!
+      for (let k = 0; k < keys.length; k++) {
+        const i = idx.bestiary.get(keys[k]!)
+        if (i != null && echo[k] === '1') echoSet.add(i)
       }
       if (echoSet.size && (!echoFirstKill || day < echoFirstKill.day)) echoFirstKill = { day, auction: f.auction_id }
       if (day >= ECHO_WARDEN_RELEASE) {
@@ -294,9 +317,9 @@ export function tallyAuctions(
       i: f.auction_id,
       n: f.character_name,
       w: f.world,
-      v: normalizeVocation(f.vocation),
+      v: d.vocation,
       l: f.level,
-      s: normalizeSex(f.sex) === 'female' ? 'f' : 'm',
+      s: d.sex === 'female' ? 'f' : 'm',
       d: day,
       a: encodeBits(sets.achievement, achievement.length),
       b: encodeBits(sets.bestiary, bestiary.length),
