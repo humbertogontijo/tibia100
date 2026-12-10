@@ -1,8 +1,9 @@
 /**
  * Details for one catalog entry: what it is, how rare it is, and the most recent bazaar characters
- * that had it.
+ * that had it. A monster that spawns in the world also has its spawn statistics (`MonsterSpawn`).
  */
 import { createContext, useContext, useDeferredValue, useEffect, useState, type CSSProperties, type KeyboardEvent, type MouseEvent, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import {
   entryPopulation,
   holderPct,
@@ -22,10 +23,12 @@ import {
 import type { Character } from '../data/characters'
 import { warmBazaar } from '../data/bazaarFiles'
 import { allHolderRows, holderPage, loadHolderSet, type AuctionRow, type HolderSet } from '../data/holders'
+import { auctionPath } from '../data/lookup'
 import { howToGet } from '../lib/howToGet'
 import { completeAddons, outfitCompleteHolders, outfitFullPct } from '../lib/insights'
 import { formatPct, oneIn, tierOf } from '../lib/rarity'
 import { EntryArt, Slot } from './Slot'
+import { MonsterArt } from './LookSprite'
 import { ITEM_ATLAS_URL, itemCell, useItemAtlas } from '../data/items'
 import { CategoryIcon } from './CategoryIcon'
 import { assetUrl } from '../lib/paths'
@@ -34,6 +37,8 @@ import { killThresholds } from '../data/characterFile'
 import { asBossClass, BOSS_STEP_POINTS, monsterCharmPoints, monsterEchoPoints } from '@tibia100/shared/completion'
 import { Dialog, StepBar, TierBadge } from './ui'
 import { MonsterMapLink } from './map/MapDialog'
+import { MonsterSpawn } from './MonsterSpawn'
+import { IconInfo } from './icons'
 import { fmt, fmtDate, t, useLang, useT } from '../i18n'
 
 const fmtDay = (d: string) => {
@@ -48,7 +53,10 @@ export function EntryDetailsDialog({
   onClose,
   owned,
   ownedStep,
+  ownedKills,
   owners,
+  world,
+  spawnFirst,
 }: {
   catalog: Catalog
   metric: Metric
@@ -58,8 +66,14 @@ export function EntryDetailsDialog({
   owned?: boolean
   /** Bestiary / bosstiary: the character's step (-1 or undefined: unknown). */
   ownedStep?: number
+  /** Bestiary / bosstiary: the character's kills, when a file said. */
+  ownedKills?: number
   /** Comparing: whether each character has it (and its step; -1 unknown). Replaces `owned`. */
   owners?: EntryOwner[]
+  /** A world spawn: the world to give today's chance on (none: every world's). */
+  world?: string
+  /** The spawn statistics right under the sheet (the spawn chances tool), not after the loot. */
+  spawnFirst?: boolean
 }) {
   useLang()
   if (!entry) return null
@@ -168,7 +182,10 @@ export function EntryDetailsDialog({
       title={entry.name}
       subtitle={<span className="capitalize">{METRIC_SINGULAR[metric]}</span>}
     >
-      {monster && <MonsterSheet catalog={catalog} metric={monster} entry={entry} owned={owned} ownedStep={ownedStep} />}
+      {monster && (
+        <MonsterSheet catalog={catalog} metric={monster} entry={entry} owned={owned} ownedStep={ownedStep} ownedKills={ownedKills} />
+      )}
+      {monster && spawnFirst && <MonsterSpawn monsterKey={entry.key} world={world} />}
       {!monster && rarity}
 
       {(how.length > 0 || (!monster && entry.free)) && (
@@ -184,6 +201,7 @@ export function EntryDetailsDialog({
       )}
 
       {monster && <MonsterFacts entry={entry} />}
+      {monster && !spawnFirst && <MonsterSpawn monsterKey={entry.key} world={world} />}
 
       {reach && monster && steps && (
         <StepReach metric={monster} steps={steps} population={entryPopulation(catalog, monster, entry)} />
@@ -211,7 +229,9 @@ export function EntryDetailsDialog({
         </div>
       )}
 
-      {entry.holders != null && <HolderList key={`${metric}:${entry.key}`} catalog={catalog} metric={metric} entry={entry} />}
+      {entry.holders != null && (
+        <HolderList key={`${metric}:${entry.key}`} catalog={catalog} metric={metric} entry={entry} onNavigate={onClose} />
+      )}
     </Dialog>
   )
 }
@@ -234,7 +254,17 @@ function matches(row: AuctionRow, q: string): boolean {
 type Load<T> = { status: 'loading' } | { status: 'error' } | { status: 'ok'; value: T }
 
 /** Every auction that had the entry: paginated, newest first, searchable by name/world/vocation. */
-function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metric; entry: AnyEntry }) {
+function HolderList({
+  catalog,
+  metric,
+  entry,
+  onNavigate,
+}: {
+  catalog: Catalog
+  metric: Metric
+  entry: AnyEntry
+  onNavigate: () => void
+}) {
   const [set, setSet] = useState<Load<HolderSet>>({ status: 'loading' })
   const [page, setPage] = useState(0)
   const [query, setQuery] = useState('')
@@ -317,11 +347,19 @@ function HolderList({ catalog, metric, entry }: { catalog: Catalog; metric: Metr
           <ul className="holder-list">
             {rows.value.rows.map(([id, name, level, vocation, world, date]) => (
               <li key={id}>
-                <span className="holder-name">{name}</span>
-                <span className="muted small">
-                  {t('details.levelVoc', { level, vocation })} · {world}
-                </span>
-                <span className="muted small num holder-date">{fmtDay(date)}</span>
+                <Link
+                  className="holder-link"
+                  to={auctionPath(id)}
+                  onClick={(e) => {
+                    if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey && e.button === 0) onNavigate()
+                  }}
+                >
+                  <span className="holder-name">{name}</span>
+                  <span className="muted small">
+                    {t('details.levelVoc', { level, vocation })} · {world}
+                  </span>
+                  <span className="muted small num holder-date">{fmtDay(date)}</span>
+                </Link>
               </li>
             ))}
           </ul>
@@ -411,7 +449,8 @@ export const useOpenEntry = () => useContext(OpenEntry)
 
 /**
  * Lets anything under it (plan rows, title lists, showcase badges) open the details dialog, the same
- * one the category lists use, with the character's ownership when there is one.
+ * one the category lists use, with the character's ownership when there is one. The layout has one
+ * for the whole site (the active character); a page with its own character (or two) has its own.
  */
 export function EntryDetailsProvider({
   catalog,
@@ -419,35 +458,63 @@ export function EntryDetailsProvider({
   compare,
   children,
 }: {
-  catalog: Catalog
+  /** Null while it loads: nothing opens until then. */
+  catalog: Catalog | null
   character?: Character
   /** Two characters side by side: the dialog says which of them has it. */
   compare?: Character[]
   children: ReactNode
 }) {
   const [target, setTarget] = useState<EntryTarget | null>(null)
-  const entry = target ? ((catalog.index[target.metric] as Map<string, AnyEntry>).get(target.key) ?? null) : null
+  const entry = target && catalog ? ((catalog.index[target.metric] as Map<string, AnyEntry>).get(target.key) ?? null) : null
   let owned: boolean | undefined
   let ownedStep: number | undefined
+  let ownedKills: number | undefined
   if (target && character) {
     const o = ownerOf(character, target)
     owned = o.owned
     ownedStep = o.step
+    if (isMonsterMetric(target.metric)) ownedKills = character.kills?.[target.metric]?.[target.key]
   }
   const owners = target && compare ? compare.map((c) => ownerOf(c, target)) : undefined
   return (
     <OpenEntry.Provider value={setTarget}>
       {children}
-      <EntryDetailsDialog
-        catalog={catalog}
-        metric={target?.metric ?? 'achievement'}
-        entry={entry}
-        onClose={() => setTarget(null)}
-        owned={owned}
-        ownedStep={ownedStep}
-        owners={owners}
-      />
+      {catalog && (
+        <EntryDetailsDialog
+          catalog={catalog}
+          metric={target?.metric ?? 'achievement'}
+          entry={entry}
+          onClose={() => setTarget(null)}
+          owned={owned}
+          ownedStep={ownedStep}
+          ownedKills={ownedKills}
+          owners={owners}
+          world={character?.world}
+        />
+      )}
     </OpenEntry.Provider>
+  )
+}
+
+/**
+ * A small "details" button for a row whose own click does something else (the map's lists pick on
+ * the map): opens the entry's details. Nothing outside an `EntryDetailsProvider`.
+ */
+export function EntryInfoButton({ target, name }: { target: EntryTarget; name: string }) {
+  const open = useOpenEntry()
+  const t = useT()
+  if (!open) return null
+  return (
+    <button
+      type="button"
+      className="btn btn-ghost btn-icon btn-sm row-info"
+      aria-label={t('details.openFor', { name })}
+      title={t('details.open')}
+      onClick={() => open(target)}
+    >
+      <IconInfo />
+    </button>
   )
 }
 
@@ -552,12 +619,14 @@ function MonsterSheet({
   entry,
   owned,
   ownedStep,
+  ownedKills,
 }: {
   catalog: Catalog
   metric: MonsterMetric
   entry: AnyEntry
   owned?: boolean
   ownedStep?: number
+  ownedKills?: number
 }) {
   const t = useT()
   const s = useMonsterStats()?.[entry.key]
@@ -568,7 +637,7 @@ function MonsterSheet({
   // Very Rare monsters are `rare`; `noEcho` alone marks the Rare ones.
   const occurrence = b?.rare ? t('monster.veryRare') : b?.noEcho ? t('monster.rare') : null
   const step = owned && ownedStep != null && ownedStep >= 0 ? ownedStep : undefined
-  const status =
+  const stage =
     owned == null
       ? null
       : !owned
@@ -576,6 +645,7 @@ function MonsterSheet({
         : step != null
           ? STEP_LABEL[metric][step]
           : t('details.stepUnknown')
+  const status = stage && owned && ownedKills != null ? `${stage} · ${t('cat.kills', { n: fmt(ownedKills) })}` : stage
   const stats: [string, string][] = []
   if (s?.hp != null) stats.push([t('monster.statHp'), fmt(s.hp)])
   if (s?.exp != null) stats.push([t('monster.statExp'), fmt(s.exp)])
@@ -587,8 +657,9 @@ function MonsterSheet({
   return (
     <div className="monster-sheet">
       <div className="monster-left">
+        {/* The look alone: the client's "unlock" banner is for the lists' slots. */}
         <div className="details-art monster-art">
-          <EntryArt metric={metric} entry={entry} />
+          <MonsterArt metric={metric} entry={entry} still />
         </div>
         <span className="tag">{entry.free ? t('acctType.free') : t('acctType.premium')}</span>
       </div>

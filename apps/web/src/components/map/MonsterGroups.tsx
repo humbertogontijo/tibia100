@@ -4,6 +4,7 @@
  * Warden, coloured, named on hover) and the bonus on the right (charm points, or what the tool
  * passes as `aside`). Also the hook the map reads the character's progress through.
  */
+import { EntryInfoButton } from '../EntryDetails'
 import { useCatalogState } from '../../data/CatalogProvider'
 import { useCharacters } from '../../data/characters'
 import { mapProgress, type MonsterState, type MapProgress } from '../../lib/mapProgress'
@@ -68,7 +69,7 @@ export function MonsterGroups({
                 const gain = progress?.plan.get(k)?.gain
                 const own = aside?.(k)
                 return (
-                  <li key={k}>
+                  <li key={k} className="map-row">
                     <button
                       className={`map-monster${(own ? own.done : st?.status === 'done') ? ' done' : ''}`}
                       aria-pressed={k === active}
@@ -88,6 +89,7 @@ export function MonsterGroups({
                         <span className="muted small">{n ? fmt(n) : t('map.wikiOnly')}</span>
                       )}
                     </button>
+                    <EntryInfoButton target={{ metric: g.metric, key: k }} name={entry.name} />
                   </li>
                 )
               })}

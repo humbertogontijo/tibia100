@@ -14,6 +14,7 @@ import { MapExplorer, type MapState } from '../components/map/MapExplorer'
 import { mapStateFrom, mapStateParams } from '../components/map/mapLinks'
 import { IconBell, IconBellOff } from '../components/icons'
 import { SpawnChances } from '../components/SpawnChances'
+import { openRowProps, useOpenEntry, type EntryTarget } from '../components/EntryDetails'
 import { MonsterArt } from '../components/LookSprite'
 import { countdown, orderChecks, ServerBootSettings, shortTimeFmt, timeFmt } from '../components/MonsterCheckerControls'
 import { KindActions, KindStatus } from '../components/KindStatus'
@@ -116,7 +117,8 @@ function WithCatalog({ children }: { children: (catalog: Catalog) => ReactNode }
 // ---- monster checker ---------------------------------------------------------------------
 
 /**
- * The monster checker. Its world follows the active character (see `data/monsterChecker`).
+ * The monster checker. Its world follows the active character (see `data/monsterChecker`). A card
+ * opens its monster's details, with its spawn chance there.
  */
 function MonsterChecker() {
   const c = useMonsterChecker()
@@ -146,65 +148,103 @@ function MonsterChecker() {
       </div>
 
       <ul className="checker-grid">
-        {orderChecks(c.plan.checks, c.alarms).map(({ check, nextMs, upcoming }) => {
-          const soundOn = c.alarms.has(check.id)
-          return (
-            <li key={check.id} className={`card checker-card${soundOn ? ' alarmed' : ''}`}>
-              <div className="checker-head">
-                <CheckSprite check={check} />
-                <div className="grow min-0">
-                  <div className="checker-name">{check.name}</div>
-                  <div className="muted small">{t('tools.every', { n: check.intervalMinutes })}</div>
-                </div>
-                <button
-                  type="button"
-                  className={`btn btn-icon btn-sm bell-btn${soundOn ? ' bell-on' : ''}`}
-                  aria-pressed={soundOn}
-                  aria-label={t('tools.alarmFor', { name: check.name })}
-                  title={soundOn ? t('tools.bellOff') : t('tools.bellOn')}
-                  onClick={() => c.toggleAlarm(check.id)}
-                >
-                  {soundOn ? <IconBell /> : <IconBellOff />}
-                </button>
-              </div>
-              <div className="checker-count num">{countdown(nextMs - c.now)}</div>
-              <div className="muted small">{t('tools.nextAt', { time: timeFmt.format(nextMs) })}</div>
-              {upcoming.length > 1 && (
-                <details className="checker-upcoming">
-                  <summary>{t('tools.allChecks', { n: upcoming.length - 1 })}</summary>
-                  <ul className="num">
-                    {upcoming.slice(1).map((ms) => (
-                      <li key={ms}>{shortTimeFmt.format(ms)}</li>
-                    ))}
-                  </ul>
-                </details>
-              )}
-            </li>
-          )
-        })}
+        {orderChecks(c.plan.checks, c.alarms).map(({ check, nextMs, upcoming }) => (
+          <CheckCard
+            key={check.id}
+            check={check}
+            nextMs={nextMs}
+            upcoming={upcoming}
+            now={c.now}
+            soundOn={c.alarms.has(check.id)}
+            onToggleAlarm={() => c.toggleAlarm(check.id)}
+          />
+        ))}
       </ul>
 
       <p className="muted small">{t('tools.footer')}</p>
     </div>
   )
 }
-function CheckSprite({ check }: { check: MonsterCheck }) {
+
+/** How long each creature of a check of several (the Hive's) shows on its card. */
+const ROTATE_MS = 3000
+
+/**
+ * A check's card. A check of several creatures shows each in turn, its name and look, and stops on
+ * the one shown while the pointer or focus is on the card; a click opens that creature's details
+ * (or what the check `opens`, for a creature in neither cyclopedia list).
+ */
+function CheckCard({
+  check,
+  nextMs,
+  upcoming,
+  now,
+  soundOn,
+  onToggleAlarm,
+}: {
+  check: MonsterCheck
+  nextMs: number
+  upcoming: number[]
+  now: number
+  soundOn: boolean
+  onToggleAlarm: () => void
+}) {
+  const t = useT()
   const { catalog } = useCatalogState()
+  const openEntry = useOpenEntry()
   const names = check.sprites ?? [check.name]
   const [i, setI] = useState(0)
+  const [held, setHeld] = useState(false)
   useEffect(() => {
-    if (names.length < 2) return
-    const id = window.setInterval(() => setI((n) => (n + 1) % names.length), 1500)
+    if (names.length < 2 || held) return
+    const id = window.setInterval(() => setI((n) => (n + 1) % names.length), ROTATE_MS)
     return () => window.clearInterval(id)
-  }, [names.length])
+  }, [names.length, held])
   const name = names[i % names.length]!
   const key = name.toLowerCase().replace(/[^a-z0-9]/g, '')
   const boss = catalog?.index.bosstiary.get(key)
   const monster = catalog?.index.bestiary.get(key)
-  const entry = boss ?? monster ?? { key, name }
+  const target: EntryTarget | null = boss ? { metric: 'bosstiary', key } : monster ? { metric: 'bestiary', key } : (check.opens ?? null)
   return (
-    <span className="checker-sprite">
-      <MonsterArt metric={boss ? 'bosstiary' : 'bestiary'} entry={entry} />
-    </span>
+    <li
+      className={`card checker-card${soundOn ? ' alarmed' : ''}`}
+      onPointerEnter={() => setHeld(true)}
+      onPointerLeave={() => setHeld(false)}
+      onFocus={() => setHeld(true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setHeld(false)}
+      {...openRowProps(openEntry && target ? () => openEntry(target) : null)}
+    >
+      <div className="checker-head">
+        <span className="checker-sprite">
+          <MonsterArt metric={boss ? 'bosstiary' : 'bestiary'} entry={boss ?? monster ?? { key, name }} />
+        </span>
+        <div className="grow min-0">
+          <div className="checker-name">{name}</div>
+          <div className="muted small">{t('tools.every', { n: check.intervalMinutes })}</div>
+        </div>
+        <button
+          type="button"
+          className={`btn btn-icon btn-sm bell-btn${soundOn ? ' bell-on' : ''}`}
+          aria-pressed={soundOn}
+          aria-label={t('tools.alarmFor', { name: check.name })}
+          title={soundOn ? t('tools.bellOff') : t('tools.bellOn')}
+          onClick={onToggleAlarm}
+        >
+          {soundOn ? <IconBell /> : <IconBellOff />}
+        </button>
+      </div>
+      <div className="checker-count num">{countdown(nextMs - now)}</div>
+      <div className="muted small">{t('tools.nextAt', { time: timeFmt.format(nextMs) })}</div>
+      {upcoming.length > 1 && (
+        <details className="checker-upcoming">
+          <summary>{t('tools.allChecks', { n: upcoming.length - 1 })}</summary>
+          <ul className="num">
+            {upcoming.slice(1).map((ms) => (
+              <li key={ms}>{shortTimeFmt.format(ms)}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </li>
   )
 }

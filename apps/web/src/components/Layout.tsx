@@ -1,8 +1,10 @@
 import { useMemo, type ReactNode } from 'react'
 import { Link, NavLink, Outlet } from 'react-router-dom'
 import { CHARACTER_PATH } from './OpenCharacter'
-import { MapProvider } from './map/MapDialog'
-import { useCharacters } from '../data/characters'
+import { MapDialogHost, MapProvider } from './map/MapDialog'
+import { EntryDetailsProvider } from './EntryDetails'
+import { NpcDetailsProvider } from './NpcDetails'
+import { useActiveCharacter, useCharacters } from '../data/characters'
 import { useTheme } from '../data/theme'
 import { useCatalogState } from '../data/CatalogProvider'
 import { CharacterSwitcher } from './CharacterSwitcher'
@@ -75,7 +77,10 @@ export function Layout() {
             </div>
           )}
           <MapProvider>
-            <Outlet />
+            <SiteDetails>
+              <Outlet />
+              <MapDialogHost />
+            </SiteDetails>
           </MapProvider>
         </div>
       </main>
@@ -123,5 +128,19 @@ function LanguagePicker() {
         {LANGS.find((l) => l.code === lang)!.short}
       </span>
     </label>
+  )
+}
+
+/**
+ * Monster, boss, item and NPC details anywhere on the site (the map dialog's lists, Today's cards,
+ * the tools), for the active character. Pages with a character of their own have their own provider.
+ */
+function SiteDetails({ children }: { children: ReactNode }) {
+  const { catalog } = useCatalogState()
+  const character = useActiveCharacter() ?? undefined
+  return (
+    <EntryDetailsProvider catalog={catalog} character={character}>
+      <NpcDetailsProvider world={character?.world.trim() ?? ''}>{children}</NpcDetailsProvider>
+    </EntryDetailsProvider>
   )
 }

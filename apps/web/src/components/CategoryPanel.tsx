@@ -725,6 +725,8 @@ export function CategoryPanel({
         onClose={() => setOpened(null)}
         owned={opened && character ? ctx.owned.has(opened.key) : undefined}
         ownedStep={opened && character && isMonsterMetric(metric) ? ctx.owned.get(opened.key) : undefined}
+        ownedKills={opened && character && isMonsterMetric(metric) ? character.kills?.[metric]?.[opened.key] : undefined}
+        world={character?.world}
       />
     </div>
   )

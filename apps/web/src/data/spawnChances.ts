@@ -1,16 +1,34 @@
 /**
  * Boss respawns and each world's last kills as of the build (`spawn-chances.json`, from the kill
  * statistics; see the data pipeline's `site/write.ts`), and the days since, read by this browser from
- * the kill statistics and kept in localStorage (`@tibia100/kill-stats`). Loaded by the spawn chances tool only.
+ * the kill statistics and kept in localStorage (`@tibia100/kill-stats`). Loaded by the spawn chances tool
+ * and by the details of a monster that spawns in the world.
  */
 import { useEffect, useState } from 'react'
 import { assetUrl } from '../lib/paths'
+import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
 import { catchUp, RECHECK_MS, tibiamapsSource, type RecentKills, type SavedKills } from '@tibia100/kill-stats'
 import type { SpawnChancesFile } from '@tibia100/shared/siteData'
 
 /** Where the tool keeps its world and sort, and the Tools tab it was last on. */
 export const PREFS_KEY = 'ttf.spawnChances.v1'
 export const LIST_SCOPE = 'tools.spawnChances'
+
+/** The server day (it starts at server save) of an instant, `YYYY-MM-DD`. */
+export function serverDay(ms: number): string {
+  const p = serverParts(lastServerSaveMs(ms))
+  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
+}
+
+/** Today's server day, rolling over at server save. */
+export function useServerDay(): string {
+  const [now, setNow] = useState(() => Date.now())
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000)
+    return () => clearInterval(id)
+  }, [])
+  return serverDay(now)
+}
 
 let pending: Promise<SpawnChancesFile> | null = null
 

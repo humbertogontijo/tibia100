@@ -2558,14 +2558,28 @@ a > svg,
   border-radius: var(--radius);
 }
 .holder-list li {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  gap: var(--space-0-5) var(--space-3);
-  padding: var(--space-2) var(--space-3);
   border-top: 1px solid var(--border);
 }
 .holder-list li:first-child {
   border-top: 0;
+}
+.holder-link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-0-5) var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  color: inherit;
+  text-decoration: none;
+  transition: background-color 120ms ease;
+}
+.holder-link:hover,
+.holder-link:focus-visible {
+  background: var(--surface-2);
+  text-decoration: none;
+}
+.holder-link:hover .holder-name,
+.holder-link:focus-visible .holder-name {
+  color: var(--accent);
 }
 .holder-name {
   font-weight: var(--fw-semibold);
@@ -6001,20 +6015,6 @@ button.showcase-badge {
   letter-spacing: var(--ls-wide);
   margin: 0;
 }
-.spawn-progress {
-  display: grid;
-  gap: var(--space-1-5);
-  padding: var(--space-2-5) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.spawn-progress-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: var(--space-2);
-  flex-wrap: wrap;
-}
 .spawn-stats {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -6543,6 +6543,47 @@ button.showcase-badge {
 .map-monster > :last-child:not(.map-monster-name) {
   flex: none;
   white-space: nowrap;
+}
+/* A map row with a details button beside its pick button. */
+.map-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-0-5);
+}
+.map-row > .map-monster {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.row-info {
+  flex: none;
+  color: var(--muted);
+}
+.row-info:hover {
+  color: var(--text);
+}
+/* Cards that open details (boosted, traders, creature checks). */
+.boosted-card[data-openable],
+.checker-card[data-openable] {
+  cursor: pointer;
+}
+.boosted-card[data-openable]:hover,
+.checker-card[data-openable]:hover {
+  border-color: var(--border-strong);
+}
+.boosted-card[data-openable]:focus-visible,
+.checker-card[data-openable]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+/* NPC details. */
+.npc-places {
+  margin: 0;
+  padding-left: var(--space-4);
+  display: grid;
+  gap: var(--space-0-5);
+}
+.spawn-forecast tr.is-today td {
+  font-weight: var(--fw-semibold);
 }
 .map-monster-name {
   flex: 1 1 auto;

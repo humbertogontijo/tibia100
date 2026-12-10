@@ -1,13 +1,14 @@
 /**
  * The map's NPCs tool: the subareas with NPCs (the travelling traders first, wherever they are
- * today), filtered by an NPC or subarea name. Picking an NPC shows it on the map; picking a
- * subarea selects it and opens its NPCs.
+ * today), filtered by an NPC or subarea name. Picking an NPC shows it on the map (its button beside
+ * opens its details); picking a subarea selects it and opens its NPCs.
  */
 import { useMemo, useState } from 'react'
 import { anchorOf, areaNameOf, inBox, subareaById, type AreasFile, type TileBox } from '../../data/areas'
 import type { MapNpcSpot } from '../../data/mapNpcs'
 import { SearchCombo, type ComboOption } from '../SearchCombo'
 import { NpcLook, npcHint, travelerNote } from './npcText'
+import { NpcInfoButton } from '../NpcDetails'
 import { LookStrip, SubareaList, type SubareaRow } from './SubareaList'
 import { ToolBar, type ToolToggle } from './ToolBar'
 import { useListView } from '../useListView'
@@ -148,12 +149,13 @@ export function NpcList({
   const npcButton = (i: number, where?: string) => {
     const n = npcs[i]!
     return (
-      <li key={i}>
+      <li key={i} className="map-row">
         <button type="button" className="map-monster" aria-pressed={i === picked} onClick={() => (i === picked ? onClearNpc() : onPickNpc(i))}>
           <span className="plan-sprite small-sprite">{n.look ? <NpcLook look={n.look} name={n.name} /> : <span className="map-npc static" />}</span>
           <span className="map-monster-name">{n.name}</span>
           <span className="muted small">{where ?? t('map.floorShort', { z: n.z })}</span>
         </button>
+        <NpcInfoButton name={n.name} />
       </li>
     )
   }

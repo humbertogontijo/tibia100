@@ -1,21 +1,22 @@
 /**
  * Spawn chances: every boss and rare monster that spawns in the world, with the chance it is killed today on the
- * picked world and when it was last killed there (see `lib/spawnChances.ts`). The statistics
- * dialog has how often it usually comes back. With a character on that world, its bosstiary progress too.
+ * picked world and when it was last killed there (see `lib/spawnChances.ts`). A row opens the
+ * monster's details, the same as the bestiary and bosstiary lists', with how often it usually comes
+ * back. With a character on that world, its bosstiary progress too.
  *
  * A sortable list, as everywhere else on the site: the player picks what to go for.
  */
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import type { Catalog } from '../data/catalog'
 import { hasComplete, useCharacters, type Character } from '../data/characters'
-import { LIST_SCOPE, PREFS_KEY, useSpawnChances, useRecentKills } from '../data/spawnChances'
+import { LIST_SCOPE, PREFS_KEY, useRecentKills, useServerDay, useSpawnChances } from '../data/spawnChances'
 import { useWorlds } from '../data/worlds'
 import { worldChances, type SpawnChance } from '../lib/spawnChances'
-import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
 import { ListBar } from './ListControls'
 import { useListView } from './useListView'
 import { MonsterArt } from './LookSprite'
-import { SpawnChanceDialog, monsterMetric, pct, progressOf } from './SpawnChanceDialog'
+import { SpawnChanceDialog, monsterMetric, progressOf } from './SpawnChanceDialog'
+import { pct } from './MonsterSpawn'
 import { StepBar } from './ui'
 import { fmtDate, useT } from '../i18n'
 
@@ -43,12 +44,6 @@ function savePrefs(p: Prefs) {
   }
 }
 
-/** The server day (it starts at server save) of an instant, `YYYY-MM-DD`. */
-function serverDay(ms: number): string {
-  const p = serverParts(lastServerSaveMs(ms))
-  return `${p.year}-${String(p.month).padStart(2, '0')}-${String(p.day).padStart(2, '0')}`
-}
-
 /** `character`: the one picked on the Tools page; its world is the one shown (else the world below). */
 export function SpawnChances({ catalog, character }: { catalog: Catalog; character: Character | null }) {
   const t = useT()
@@ -68,13 +63,7 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
   const world = charWorld || prefs.world || myWorlds.find((w) => allWorlds.includes(w)) || allWorlds[0] || ''
   const recent = useRecentKills(world, file)
 
-  // The server day rolls over at server save; re-render then.
-  const [now, setNow] = useState(() => Date.now())
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000)
-    return () => clearInterval(id)
-  }, [])
-  const today = serverDay(now)
+  const today = useServerDay()
 
   const result = useMemo(() => (file && world ? worldChances(file, world, today, recent, (race) => file.races[race]) : null), [file, world, today, recent])
 
@@ -107,9 +96,8 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
     },
   })
   const rows = list.items
-  // The boss opened in the statistics dialog (kept by key, so it follows the day and world rolling over).
+  // The monster opened in its details (by key: they follow the day and world rolling over).
   const [openKey, setOpenKey] = useState<string | null>(null)
-  const opened = openKey ? (result?.chances.find((c) => c.key === openKey) ?? null) : null
 
   if (failed) return <p className="muted">{t('spawnCh.failed')}</p>
   if (!file) return <p className="muted">{t('common.loading')}</p>
@@ -199,11 +187,9 @@ export function SpawnChances({ catalog, character }: { catalog: Catalog; charact
         </tbody>
       </table>
       <SpawnChanceDialog
-        chance={opened}
-        name={opened ? name(opened) : ''}
+        monsterKey={openKey}
+        name={openKey ? (file.names[openKey] ?? openKey) : ''}
         world={world}
-        today={today}
-        file={file}
         catalog={catalog}
         character={character}
         onClose={() => setOpenKey(null)}

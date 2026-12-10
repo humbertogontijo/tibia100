@@ -1,13 +1,13 @@
 /**
  * Planning pieces the category lists share: rough trip durations and today's boosted monster and
- * boss.
+ * boss (each card opens the monster's details, which has the map).
  */
 import { normalizeLookup, STEP_LABEL, type Catalog } from '../data/catalog'
 import { useBoosted } from '../data/boosted'
 import type { Character } from '../data/characters'
 import { bestiaryPlan, bossPlan } from '../lib/planner'
 import { MonsterArt } from './LookSprite'
-import { MonsterMapLink } from './map/MapDialog'
+import { openRowProps, useOpenEntry } from './EntryDetails'
 import { useT } from '../i18n'
 
 export { formatHours } from '../lib/planner'
@@ -22,6 +22,7 @@ export function BoostedToday({
 }) {
   const fetched = useBoosted()
   const t = useT()
+  const openEntry = useOpenEntry()
   const boosted = fetched
   if (!boosted || (!boosted.creature && !boosted.boss)) return null
   const monsterKey = boosted.creature ? catalog.byName.bestiary.get(normalizeLookup(boosted.creature)) : undefined
@@ -34,7 +35,7 @@ export function BoostedToday({
   return (
     <section className="boosted" aria-label={t('boosted.today')}>
       {boosted.creature && (
-        <div className="card boosted-card">
+        <div className="card boosted-card" {...openRowProps(openEntry && monster ? () => openEntry({ metric: 'bestiary', key: monster.key }) : null)}>
           <span className="plan-sprite">
             {monster ? <MonsterArt metric="bestiary" entry={monster} /> : null}
           </span>
@@ -50,12 +51,11 @@ export function BoostedToday({
                     ? t('boosted.monsterDone')
                     : t('boosted.notBestiary')}
             </span>
-            {monster && <MonsterMapLink monster={monster.key} />}
           </div>
         </div>
       )}
       {boosted.boss && (
-        <div className="card boosted-card">
+        <div className="card boosted-card" {...openRowProps(openEntry && boss ? () => openEntry({ metric: 'bosstiary', key: boss.key }) : null)}>
           <span className="plan-sprite">
             {boss ? <MonsterArt metric="bosstiary" entry={boss} /> : null}
           </span>
@@ -71,7 +71,6 @@ export function BoostedToday({
                     ? t('boosted.bossDone')
                     : t('boosted.bossAny')}
             </span>
-            {boss && <MonsterMapLink monster={boss.key} />}
           </div>
         </div>
       )}

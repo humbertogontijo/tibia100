@@ -7,6 +7,7 @@
  */
 
 import { occurrenceOn, type EventWindow } from '@tibia100/shared/events'
+import type { Metric } from '../data/catalog'
 
 export const SERVER_TIMEZONE = 'Europe/Berlin'
 
@@ -23,10 +24,13 @@ export type MonsterCheck = {
   event?: string
   /** Monsters shown for the check (cycled when several). */
   sprites?: readonly string[]
+  /** What its card opens when the creature is in neither the bestiary nor the bosstiary (a catalog
+   * entry by list and key): the Mystic Jaguar, tamed, its mount. */
+  opens?: { metric: Metric; key: string }
 }
 
 export const MONSTER_CHECKS: readonly MonsterCheck[] = [
-  { id: 'mystic-jaguar', name: 'Mystic Jaguar', startOffsetMinutes: 10, intervalMinutes: 15 },
+  { id: 'mystic-jaguar', name: 'Mystic Jaguar', startOffsetMinutes: 10, intervalMinutes: 15, opens: { metric: 'mount', key: '1721' } },
   {
     id: 'hive',
     name: 'Hive',

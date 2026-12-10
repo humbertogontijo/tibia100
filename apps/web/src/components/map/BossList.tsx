@@ -4,6 +4,7 @@
  * it); picking it again shows every boss again. Pins: `spawns.json`'s `bosses` (see the site data's
  * `bossPins`).
  */
+import { EntryInfoButton } from '../EntryDetails'
 import { useMemo, type ReactNode } from 'react'
 import type { BosstiaryEntry, Catalog } from '../../data/catalog'
 import { inBox, type TileBox } from '../../data/areas'
@@ -131,7 +132,7 @@ function BossRow({
 }) {
   const t = useT()
   return (
-    <li>
+    <li className="map-row">
       <button
         type="button"
         className={`map-monster${done ? ' done' : ''}`}
@@ -145,6 +146,7 @@ function BossRow({
         <span className="map-monster-name">{entry.name}</span>
         {children}
       </button>
+      <EntryInfoButton target={{ metric: 'bosstiary', key: entry.key }} name={entry.name} />
     </li>
   )
 }

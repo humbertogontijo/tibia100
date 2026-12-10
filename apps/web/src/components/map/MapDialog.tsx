@@ -1,7 +1,9 @@
 /**
  * The map in a dialog, so "Show on map" doesn't leave the page: `MapProvider` (in the layout) holds
  * it, `useOpenMap()` opens it on a target, and `MapLink` is a link to the map (`/tools/map`) that opens the dialog
- * instead when there is one (a new tab or a copied link still gets the page).
+ * instead when there is one (a new tab or a copied link still gets the page). `MapDialogHost` draws
+ * the dialog: the layout puts it inside the details providers, so the map's lists can open details
+ * (and the details' own "Show on map" this dialog again).
  */
 import { createContext, useContext, useRef, useState, type MouseEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
@@ -14,46 +16,49 @@ import { IconMapPin } from '../icons'
 import { useT } from '../../i18n'
 
 const OpenMap = createContext<((target: MapTarget) => void) | null>(null)
+type Shown = { state: MapState; opened: number }
+const MapShown = createContext<{ shown: Shown | null; set: (f: (s: Shown | null) => Shown | null) => void } | null>(null)
 
 /** Opens the map dialog on a target; null outside a `MapProvider`. */
 export const useOpenMap = () => useContext(OpenMap)
 
 export function MapProvider({ children }: { children: ReactNode }) {
-  const t = useT()
-  const [state, setState] = useState<MapState | null>(null)
-  // Each opening starts the map over (centering, search text).
+  const [shown, setShown] = useState<Shown | null>(null)
+  // Each opening starts the map over (centering, search text) and puts it above any dialog open.
   const opened = useRef(0)
-  const open = (target: MapTarget) => {
-    opened.current++
-    setState(mapStateOf(target))
-  }
+  const open = useRef((target: MapTarget) => setShown({ state: mapStateOf(target), opened: ++opened.current })).current
   return (
     <OpenMap.Provider value={open}>
-      {children}
-      <Dialog
-        open={state != null}
-        onClose={() => setState(null)}
-        title={t('map.title')}
-        subtitle={
-          state && (
-            <Link to={mapHref(state)} className="linkish small" onClick={() => setState(null)}>
-              {t('map.openPage')}
-            </Link>
-          )
-        }
-        wide={1280}
-      >
-        {state && (
-          <div className="map-dialog">
-            <MapExplorer
-              key={opened.current}
-              state={state}
-              onChange={(next) => setState((s) => s && { ...s, ...next })}
-            />
-          </div>
-        )}
-      </Dialog>
+      <MapShown.Provider value={{ shown, set: setShown }}>{children}</MapShown.Provider>
     </OpenMap.Provider>
+  )
+}
+
+/** The map dialog of the `MapProvider` above. */
+export function MapDialogHost() {
+  const t = useT()
+  const ctx = useContext(MapShown)
+  if (!ctx?.shown) return null
+  const { shown, set } = ctx
+  const state = shown.state
+  return (
+    // Keyed by the opening: a new one is shown again, above a details dialog opened from the map.
+    <Dialog
+      key={shown.opened}
+      open
+      onClose={() => set(() => null)}
+      title={t('map.title')}
+      subtitle={
+        <Link to={mapHref(state)} className="linkish small" onClick={() => set(() => null)}>
+          {t('map.openPage')}
+        </Link>
+      }
+      wide={1280}
+    >
+      <div className="map-dialog">
+        <MapExplorer state={state} onChange={(next) => set((s) => s && { ...s, state: { ...s.state, ...next } })} />
+      </div>
+    </Dialog>
   )
 }
 
