@@ -27,6 +27,7 @@ import { CHARACTER_PATH, CharacterLink } from '../components/OpenCharacter'
 import { raidLabel } from '../lib/observerLinks'
 import { useObserverCharacters } from '../observer/useObserverCharacters'
 import { useObserverLive } from '../observer/useObserver'
+import { ObserverHint } from '../observer/ObserverPromo'
 import { WorldNow } from '../observer/WorldNow'
 import { fmtDate, locale, useT } from '../i18n'
 import { PageSkeleton } from './Character'
@@ -219,6 +220,9 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
           </BriefSection>
         )
       )}
+
+      {/* Last on the page: Today works without Observer; linking it adds the character's own. */}
+      {world && !linked && <ObserverHint id="brief">{t('world.hint', { world, name: character.name })}</ObserverHint>}
       </div>
     </div>
   )

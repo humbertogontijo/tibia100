@@ -29,7 +29,6 @@ import { lastServerSaveMs } from '../lib/monsterChecks'
 import { miniWorldChange } from '../lib/observerLinks'
 import { readActivityLog } from '../observer/engine'
 import { useObserverLive } from '../observer/useObserver'
-import { ObserverHint } from '../observer/ObserverPromo'
 import { TileGrid, WorldNow, type PlainTile } from '../observer/WorldNow'
 import { listedOffers } from './EventCalendar'
 import { IconAlert, IconCheck, IconCopy, IconInfo, IconLink, IconPaste, IconX } from './icons'
@@ -412,7 +411,6 @@ export function MiniWorldChanges({ catalog, character }: { catalog: Catalog; cha
   )
   return (
     <div className="stack gap-8">
-      {!live.linked && <ObserverHint id="brief">{t('world.hint', { world, name: character.name })}</ObserverHint>}
       {live.linked && !watched && (
         <div className="banner">
           <IconAlert />
@@ -424,7 +422,8 @@ export function MiniWorldChanges({ catalog, character }: { catalog: Catalog; cha
         character={character}
         kinds={['miniWorldChange']}
         extra={extra}
-        empty={live.linked ? <p className="muted small">{t('wr.quiet')}</p> : undefined}
+        // Without Observer, what shows is what other players' polls and the World Board said.
+        empty={<p className="muted small">{live.linked ? t('wr.quiet') : t('wr.noneToday', { world })}</p>}
         note={note}
       />
     </div>

@@ -434,8 +434,20 @@ function poll(): Promise<void> {
   })().finally(() => {
     polling = null
     planStagePoll()
+    if (pollAgain) {
+      pollAgain = false
+      void poll()
+    }
   })
   return polling
+}
+
+let pollAgain = false
+
+/** Poll with what's stored now: after the one in flight (which asked with what was stored then). */
+function pollAfterChange() {
+  if (polling) pollAgain = true
+  else void poll()
 }
 
 // ---- the polling tab -------------------------------------------------------------------------
@@ -582,8 +594,14 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       const s = store.get()
       const changed = !sameCharacters(s.siteCharacters, characters)
       if (changed) store.set({ siteCharacters: characters })
+      // New worlds change what the poll asks for (the shared log's raids and changes for them): ask
+      // now, not at the next minute. The first poll at startup usually runs before this arrives.
+      const worldsChanged = changed && logWorlds(s).join() !== logWorlds(store.get()).join()
+      if (worldsChanged && !linkedNow(s)) pollAfterChange()
       const stale = !s.watch?.syncedAt || Date.now() - Date.parse(s.watch.syncedAt) > RESYNC_AFTER_MS
       if (changed || stale) await syncManaged()
+      // Linked, syncManaged polls when it changed a rule; the merge's worlds changed either way.
+      if (worldsChanged && linkedNow(store.get())) pollAfterChange()
       return true
     }
     case 'syncWatch':

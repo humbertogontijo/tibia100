@@ -1711,6 +1711,7 @@ export const en = {
   'wr.boardReadAt': { one: "World Board read at {time}: 1 mini world change.", other: "World Board read at {time}: {n} mini world changes." },
   'wr.boardReadObserver': "World Board read at {time}. It's checked against Observer, and adds what Observer doesn't show.",
   'wr.quiet': "No mini world changes right now. This updates by itself while the page is open.",
+  'wr.noneToday': "No mini world changes seen on {world} today yet. They show here as players with Observer linked report them, or read the World Board in the game and bring it here.",
   'wr.sub': "What Guide NPCs and the World Board say today. It stays on this device until server save, and you can share it as a link.",
   'wr.save': "Save",
   'wr.copied': "Copied",

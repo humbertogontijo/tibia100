@@ -1710,6 +1710,7 @@ export const es: Messages = {
   'wr.boardReadAt': { one: "World Board leído a las {time}: 1 mini world change.", other: "World Board leído a las {time}: {n} mini world changes." },
   'wr.boardReadObserver': "World Board leído a las {time}. Se compara con Observer y añade lo que Observer no muestra.",
   'wr.quiet': "No hay mini world changes ahora. Esto se actualiza solo mientras la página está abierta.",
+  'wr.noneToday': "Todavía no se vio ninguna mini world change en {world} hoy. Aparecen aquí a medida que jugadores con Observer conectado las informan, o lee el World Board en el juego y tráelo aquí.",
   'wr.sub': "Lo que dicen hoy los Guide NPCs y el World Board. Se queda en este dispositivo hasta el server save, y puedes compartirlo como enlace.",
   'wr.save': "Guardar",
   'wr.copied': "Copiado",
