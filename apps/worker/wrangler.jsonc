@@ -2,7 +2,8 @@
   // Tibia100's Worker (src/index.ts), two parts:
   //  - Observer (src/observer): /api/v1.0/* proxy so the site (GitHub Pages) can call observer.tibia.com,
   //    which sends no CORS headers. It keeps nothing (players share world facts on Nostr themselves).
-  //  - Server save (src/serverSave): /server-save/* boot times, recorded by the cron below (KV below)
+  //  - Server save (src/serverSave): /server-save/* boot times, recorded in the KV below by the
+  //    shard Workers (apps/server-save); this only serves them.
   "name": "api",
   "main": "src/index.ts",
   "compatibility_date": "2025-11-01",
@@ -16,10 +17,5 @@
   // minute; this only stops scripts hammering Observer.
   // `namespace_id` is any number unique to this account's rate limiters.
   "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
-  "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
-  "triggers": {
-    // Every minute 07:00–10:59 UTC: covers server save (08:00Z in summer, 09:00Z in winter) from
-    // a few minutes before to the watch deadline. The handler skips minutes outside the window.
-    "crons": ["* 7-10 * * *"]
-  }
+  "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }]
 }

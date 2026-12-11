@@ -8,18 +8,18 @@
  * Observation times come from TibiaData's `information.timestamp` (when it scraped tibia.com),
  * so a boot is known to have happened in (`lastOfflineAt`, `bootedAt`].
  *
- * The list's `status` reads "offline" for a world that is up with nobody logged in, so an empty
- * world would only count as booted once its first player logs in. For worlds that were nearly
- * empty before server save, the watcher also reads `GET /v5/world/<name>`, whose `status` is the
- * world's real state ({@link observeWorld}).
+ * The list's `status` reads "offline" for a world that is up with nobody logged in, and it lags
+ * the world's own page. So every minute the watcher also reads `GET /v5/world/<name>` for each
+ * world still down, whose `status` is the world's real state ({@link observeWorld}).
+ *
+ * That is about 90 reads a minute, more than one Worker run may make (50 subrequests on the free
+ * plan), so the worlds are split across {@link SERVER_SAVE_SHARDS} Workers ({@link shardWorlds}),
+ * each keeping its own part of the cycle ({@link cycleKey}); readers join them ({@link mergeCycles}).
  */
 import { TIBIADATA_WORLDS_URL } from './source'
 
 /** Worlds seen offline earlier than this before server save are ignored (clock skew, early flips). */
 export const OFFLINE_LEAD_MS = 5 * 60 * 1000
-
-/** Worlds with fewer players than this before server save get world-detail checks: the list may keep them offline after boot. */
-export const LOW_POP = 50
 
 /** Hour (local) of the daily server save. */
 const SERVER_SAVE_HOUR = 10
@@ -170,14 +170,14 @@ export function observe(cycle: ServerSaveCycle, snap: WorldSnapshot): string[] {
 }
 
 /**
- * Worlds to read from the world-detail endpoint this tick, at most `budget`: those the list still
- * shows offline (not booted) that were nearly empty before SS, least recently checked first.
- * Busy worlds are left to the list: their players are back the minute they boot.
+ * Worlds to read from the world-detail endpoint this tick, at most `budget`: every world the list
+ * shows down that has not booted, least recently read first (the budget only bites if a shard
+ * owns more worlds than it may read in one run).
  */
 export function detailCandidates(cycle: ServerSaveCycle, budget: number): string[] {
   return Object.entries(cycle.worlds)
-    .filter(([, r]) => r.offlineAt && !r.bootedAt && (r.playersBefore ?? 0) < LOW_POP)
-    .sort(([, a], [, b]) => (a.checkedAt ?? '').localeCompare(b.checkedAt ?? '') || (a.playersBefore ?? 0) - (b.playersBefore ?? 0))
+    .filter(([, r]) => r.offlineAt && !r.bootedAt)
+    .sort(([an, a], [bn, b]) => (a.checkedAt ?? '').localeCompare(b.checkedAt ?? '') || an.localeCompare(bn))
     .slice(0, budget)
     .map(([name]) => name)
 }
@@ -226,3 +226,67 @@ export function isSettled(cycle: ServerSaveCycle, now: Date, settleMs: number): 
   return anyOffline && now.getTime() >= Date.parse(cycle.serverSaveAt) + settleMs
 }
 
+// ---- watch window -------------------------------------------------------------------------------
+
+const MIN = 60_000
+const DAY = 24 * 3_600_000
+/** Start watching this long before SS. */
+export const LEAD_MS = 5 * MIN
+/** Don't declare done before this, so slow worlds that still read "online" can flip. */
+export const SETTLE_MS = 15 * MIN
+/** Stop watching this long after SS, whatever is still offline. */
+export const DEADLINE_MS = 90 * MIN
+
+/** The server-save date being watched at `now`, or null outside the watch window. */
+export function watchDate(now: Date): string | null {
+  const date = berlinDate(now)
+  const ss = serverSaveAt(date).getTime()
+  const t = now.getTime()
+  return t >= ss - LEAD_MS && t <= ss + DEADLINE_MS ? date : null
+}
+
+/** The date whose cycle the site should see at `now`: today's once its window opened, else yesterday's. */
+export function currentDate(now: Date): string {
+  const today = berlinDate(now)
+  if (now.getTime() >= serverSaveAt(today).getTime() - LEAD_MS) return today
+  return berlinDate(new Date(serverSaveAt(today).getTime() - DAY))
+}
+
+// ---- shards ---------------------------------------------------------------------------------------
+
+/** Server-save Workers, each watching its share of the worlds. */
+export const SERVER_SAVE_SHARDS = 2
+
+/** KV key of one shard's part of a cycle; without a shard, the single key cycles used before sharding. */
+export const cycleKey = (date: string, shard?: number) => (shard == null ? `cycle:${date}` : `cycle:${date}:${shard}`)
+
+/** The worlds `shard` watches: every `shards`-th of the names in alphabetical order, so the shares stay even. */
+export function shardWorlds(names: string[], shard: number, shards = SERVER_SAVE_SHARDS): Set<string> {
+  return new Set([...names].sort().filter((_, i) => i % shards === shard))
+}
+
+/**
+ * Join the shards' parts of one cycle. Complete only once all `shards` parts are there and each is
+ * complete. A world in two parts (the world list changed mid-cycle and it moved shard) keeps the
+ * record that saw its boot, else the one read last.
+ */
+export function mergeCycles(parts: ServerSaveCycle[], shards = SERVER_SAVE_SHARDS): ServerSaveCycle | null {
+  const [first] = parts
+  if (!first) return null
+  const worlds: Record<string, WorldBoot> = {}
+  for (const part of parts) {
+    for (const [name, rec] of Object.entries(part.worlds)) {
+      const had = worlds[name]
+      if (!had || (!had.bootedAt && (rec.bootedAt || (rec.lastOfflineAt ?? '') > (had.lastOfflineAt ?? '')))) worlds[name] = rec
+    }
+  }
+  const min = (k: 'startedAt' | 'updatedAt') => parts.map((p) => p[k]).sort()[0]!
+  const max = (k: 'startedAt' | 'updatedAt') => parts.map((p) => p[k]).sort().at(-1)!
+  return {
+    ...first,
+    startedAt: min('startedAt'),
+    updatedAt: max('updatedAt'),
+    complete: parts.length === shards && parts.every((p) => p.complete),
+    worlds: Object.fromEntries(Object.entries(worlds).sort(([a], [b]) => a.localeCompare(b))),
+  }
+}

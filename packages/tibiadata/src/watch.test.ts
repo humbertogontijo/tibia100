@@ -3,7 +3,12 @@ import {
   berlinDate,
   detailCandidates,
   isSettled,
-  LOW_POP,
+  cycleKey,
+  currentDate,
+  mergeCycles,
+  shardWorlds,
+  watchDate,
+  type ServerSaveCycle,
   newCycle,
   observe,
   observeWorld,
@@ -73,13 +78,13 @@ describe('observe', () => {
 const detail = (name: string, observedAt: string, status: 'online' | 'offline', playersOnline = 0) => ({ name, observedAt, status, playersOnline })
 
 describe('detailCandidates', () => {
-  it('picks offline, not-booted, nearly empty worlds, least recently checked first', () => {
+  it('picks every world down and not booted, least recently read first', () => {
     const cycle = newCycle('2026-12-04', new Date('2026-12-04T08:57:00Z'))
-    observe(cycle, snap('2026-12-04T08:58:00Z', [['Busy', 'online', LOW_POP], ['A', 'online', 30], ['B', 'online', 5], ['Up', 'online', 5]]))
-    observe(cycle, snap('2026-12-04T09:01:00Z', [['Busy', 'offline'], ['A', 'offline'], ['B', 'offline'], ['Empty', 'offline'], ['Up', 'online', 5]]))
-    expect(detailCandidates(cycle, 10)).toEqual(['Empty', 'B', 'A'])
-    observeWorld(cycle, detail('Empty', '2026-12-04T09:01:00Z', 'offline'))
-    expect(detailCandidates(cycle, 2)).toEqual(['B', 'A'])
+    observe(cycle, snap('2026-12-04T08:58:00Z', [['Busy', 'online', 900], ['A', 'online', 30], ['Up', 'online', 5]]))
+    observe(cycle, snap('2026-12-04T09:01:00Z', [['Busy', 'offline'], ['A', 'offline'], ['Empty', 'offline'], ['Up', 'online', 5]]))
+    expect(detailCandidates(cycle, 10)).toEqual(['A', 'Busy', 'Empty'])
+    observeWorld(cycle, detail('A', '2026-12-04T09:01:00Z', 'offline'))
+    expect(detailCandidates(cycle, 2)).toEqual(['Busy', 'Empty'])
   })
 })
 
@@ -115,6 +120,52 @@ describe('parseWorldResponse', () => {
         information: { timestamp: '2026-12-10T13:11:41Z' },
       }),
     ).toEqual({ name: 'Escura', observedAt: '2026-12-10T13:11:41.000Z', status: 'online', playersOnline: 0 })
+  })
+})
+
+describe('window', () => {
+  const at = (hhmm: string) => new Date(`2026-12-07T${hhmm}:00Z`)
+  it('watches from 5 min before to 90 min after SS', () => {
+    expect(watchDate(at('08:54'))).toBeNull()
+    expect(watchDate(at('08:55'))).toBe('2026-12-07')
+    expect(watchDate(at('10:30'))).toBe('2026-12-07')
+    expect(watchDate(at('10:31'))).toBeNull()
+  })
+  it('latest is yesterday until the window opens', () => {
+    expect(currentDate(at('08:00'))).toBe('2026-12-06')
+    expect(currentDate(at('09:00'))).toBe('2026-12-07')
+  })
+})
+
+describe('shards', () => {
+  it('splits worlds evenly and stably by name', () => {
+    const names = ['Dia', 'Antica', 'Celesta', 'Bona', 'Escura']
+    expect([...shardWorlds(names, 0, 2)]).toEqual(['Antica', 'Celesta', 'Escura'])
+    expect([...shardWorlds(names, 1, 2)]).toEqual(['Bona', 'Dia'])
+    expect(cycleKey('2026-12-04', 1)).toBe('cycle:2026-12-04:1')
+    expect(cycleKey('2026-12-04')).toBe('cycle:2026-12-04')
+  })
+
+  it('joins the parts; complete only when every part is', () => {
+    const part = (updatedAt: string, complete: boolean, worlds: ServerSaveCycle['worlds']): ServerSaveCycle => ({
+      ...newCycle('2026-12-04', new Date('2026-12-04T08:55:00Z')),
+      updatedAt,
+      complete,
+      worlds,
+    })
+    const a = newCycle('2026-12-04', new Date('2026-12-04T08:55:00Z'))
+    observe(a, snap('2026-12-04T09:01:00Z', [['Antica', 'offline'], ['Moved', 'offline']]))
+    observe(a, snap('2026-12-04T09:06:00Z', [['Antica', 'online', 50], ['Moved', 'online', 1]]))
+    const b = newCycle('2026-12-04', new Date('2026-12-04T08:55:00Z'))
+    observe(b, snap('2026-12-04T09:01:00Z', [['Bona', 'offline'], ['Moved', 'offline']]))
+    const merged = mergeCycles([part('2026-12-04T09:06:00Z', true, a.worlds), part('2026-12-04T09:07:00Z', false, b.worlds)])!
+    expect(Object.keys(merged.worlds)).toEqual(['Antica', 'Bona', 'Moved'])
+    expect(merged.worlds.Moved!.bootedAt).toBe('2026-12-04T09:06:00Z')
+    expect(merged.updatedAt).toBe('2026-12-04T09:07:00Z')
+    expect(merged.complete).toBe(false)
+    expect(mergeCycles([part('x', true, {})], 2)!.complete).toBe(false)
+    expect(mergeCycles([part('x', true, {}), part('y', true, {})], 2)!.complete).toBe(true)
+    expect(mergeCycles([])).toBeNull()
   })
 })
 

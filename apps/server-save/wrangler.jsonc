@@ -1,0 +1,31 @@
+{
+  // Server-save watchers: the same code deployed as one Worker per shard (`bun run deploy` deploys
+  // both). Each reads the world list and the page of every world in its share that is still down,
+  // every minute around server save, and keeps its part of the cycle in KV (`cycle:<date>:<shard>`).
+  // One Worker run may make 50 subrequests on the free plan; ~90 world pages a minute need two.
+  // The `api` Worker (apps/worker) joins the parts and serves them at /server-save/*.
+  // Shard count lives in @tibia100/tibiadata (SERVER_SAVE_SHARDS): add an env here to match.
+  //
+  // `env` sections don't inherit bindings or triggers, so each repeats them.
+  "name": "server-save",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "env": {
+    "shard0": {
+      "name": "server-save-0",
+      "vars": { "SHARD": "0" },
+      "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
+      // Every minute 07:00–10:59 UTC: covers server save (08:00Z in summer, 09:00Z in winter) from
+      // a few minutes before to the watch deadline. The handler skips minutes outside the window.
+      "triggers": { "crons": ["* 7-10 * * *"] }
+    },
+    "shard1": {
+      "name": "server-save-1",
+      "vars": { "SHARD": "1" },
+      "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
+      "triggers": { "crons": ["* 7-10 * * *"] }
+    }
+  }
+}
