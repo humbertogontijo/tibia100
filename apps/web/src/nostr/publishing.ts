@@ -7,41 +7,21 @@
  * apps know where its posts are, {@link publishRelayList}). Each event is signed with proof of work and goes through the
  * outbox (`client.ts`). Part of the lazy Nostr bundle.
  *
- * What's in each world's post today is kept here (`DAY_KEY`): each new thing is added to it, and the
- * post goes out again (replacing the last) only when it changed.
+ * What's in each world's post today is kept (`myDay.ts`): each new thing is added to it, and the
+ * post goes out again (replacing the last) only when it changed. The player can delete it
+ * ({@link deleteDay}); automatic sharing then leaves that world alone until they post by hand.
  */
 import type { GuideReport } from '@tibia100/shared/worldStatus'
 import type { AllNotifications, EventNotification, MiniWorldChangeNotification, RaidAnnouncementNotification, SharedRef } from '@tibia100/tibia-observer'
-import { serverDay } from '../share/day'
+import { serverDay, worldDayTag, worldKey } from '../share/day'
 import { KIND, seconds } from '../share/event'
 import { addressOf, myVote, setMyVote, type Vote } from '../data/votes'
 export { addressOf }
 import { dayCodec, type DayShare } from '../share/kinds/day'
 import { cleanEvent, cleanMwc, cleanRaid, eventKey, idOf } from '../share/kinds/observer'
 import { makeLocalKey, myPubkey, publish, signWithPow } from './client'
+import { readDays, writeDays } from './myDay'
 import { nostrSettings } from './settings'
-
-const DAY_KEY = 'tibia100.nostrDay'
-
-/** Today's post per world (lowercase): what's in it, and the content last sent. */
-type MyDays = { day: string; worlds: Record<string, { share: DayShare; sent: string | null }> }
-
-function readDays(day: string): MyDays {
-  try {
-    const s = JSON.parse(localStorage.getItem(DAY_KEY) ?? 'null') as MyDays | null
-    if (s?.day === day && s.worlds && typeof s.worlds === 'object') return s
-  } catch {
-    // Started again.
-  }
-  return { day, worlds: {} }
-}
-function writeDays(d: MyDays) {
-  try {
-    localStorage.setItem(DAY_KEY, JSON.stringify(d))
-  } catch {
-    // Not kept: the next change sends the day again.
-  }
-}
 
 /** What goes into a world's post. */
 export type DayAdd = { guide?: GuideReport[]; miniWorldChanges?: MiniWorldChangeNotification[]; raidAnnouncements?: RaidAnnouncementNotification[]; events?: EventNotification[] }
@@ -71,27 +51,38 @@ export function mergeDay(share: DayShare, add: DayAdd): DayShare {
 
 /** The player's own facts in an Observer answer (never what others shared), for `world`. */
 export function ownFacts(all: Partial<AllNotifications>, world: string): DayAdd {
-  const w = world.trim().toLowerCase()
+  const w = worldKey(world)
   return {
-    miniWorldChanges: (all.miniWorldChanges ?? []).filter((m) => !m.shared && String(m.world).trim().toLowerCase() === w),
-    raidAnnouncements: (all.raidAnnouncements ?? []).filter((r) => !r.shared && String(r.worldName).trim().toLowerCase() === w),
+    miniWorldChanges: (all.miniWorldChanges ?? []).filter((m) => !m.shared && worldKey(m.world) === w),
+    raidAnnouncements: (all.raidAnnouncements ?? []).filter((r) => !r.shared && worldKey(r.worldName) === w),
     events: (all.events ?? []).filter((e) => !e.shared),
   }
 }
 
 let posting: Promise<unknown> = Promise.resolve()
+/** Runs `run` after every post or deletion before it: one at a time, so each sees the last one's result. */
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const next = posting.then(run, run)
+  posting = next.catch(() => {})
+  return next
+}
+
+/** A day with nothing in it yet. */
+const emptyDay = (world: string, day: string): DayShare => ({ world: world.trim(), day, guide: [], miniWorldChanges: [], raidAnnouncements: [], events: [] })
+
 /**
  * Adds `add` to the player's post of `world`'s day and sends it when that changed it: posted, left in
  * the outbox until a relay answers, or already out as it is. One at a time, so each post has all.
  */
-function addToDay(world: string, add: DayAdd): Promise<'posted' | 'queued' | 'already'> {
-  const run = async (): Promise<'posted' | 'queued' | 'already'> => {
+function addToDay(world: string, add: DayAdd, byHand = false): Promise<'posted' | 'queued' | 'already'> {
+  return inTurn(async (): Promise<'posted' | 'queued' | 'already'> => {
     const now = Date.now()
     const day = serverDay(now)
-    const name = world.trim()
-    const k = name.toLowerCase()
+    const k = worldKey(world)
     const days = readDays(day)
-    const was = days.worlds[k] ?? { share: { world: name, day, guide: [], miniWorldChanges: [], raidAnnouncements: [], events: [] }, sent: null }
+    const had = days.worlds[k]
+    if (had?.deleted && !byHand) return 'already'
+    const was = had && !had.deleted ? had : { share: emptyDay(world, day), sent: null }
     const share = mergeDay(was.share, add)
     const event = dayCodec.toEvent(share, now)
     const empty = share.guide.length + share.miniWorldChanges.length + share.raidAnnouncements.length + share.events.length === 0
@@ -109,10 +100,7 @@ function addToDay(world: string, add: DayAdd): Promise<'posted' | 'queued' | 'al
     after.worlds[k] = { share, sent: event.content }
     writeDays(after)
     return took ? 'posted' : 'queued'
-  }
-  const next = posting.then(run, run)
-  posting = next.catch(() => {})
-  return next
+  })
 }
 
 /** Adds guide answers just input on `world` to the day's post (nothing unless sharing is automatic). */
@@ -133,7 +121,33 @@ export async function publishFacts(all: Partial<AllNotifications>, worlds: strin
  */
 export async function publishByHand(world: string, reports: GuideReport[], all: Partial<AllNotifications> | null): Promise<'posted' | 'queued' | 'already'> {
   if (!(await myPubkey())) makeLocalKey()
-  return addToDay(world, { guide: reports, ...(all ? ownFacts(all, world) : {}) })
+  return addToDay(world, { guide: reports, ...(all ? ownFacts(all, world) : {}) }, true)
+}
+
+/**
+ * Deletes the player's post of `world`'s day (NIP-09, by its address, so every version goes) and
+ * keeps automatic sharing from sending it again today. Deleted, or queued until a relay answers.
+ */
+export function deleteDay(world: string): Promise<'deleted' | 'queued' | 'none'> {
+  return inTurn(async (): Promise<'deleted' | 'queued' | 'none'> => {
+    const now = Date.now()
+    const day = serverDay(now)
+    const k = worldKey(world)
+    const pubkey = await myPubkey()
+    if (!pubkey || !readDays(day).worlds[k]?.sent) return 'none'
+    const signed = await signWithPow({
+      kind: KIND.deletion,
+      created_at: seconds(now),
+      tags: [['a', `${KIND.day}:${pubkey}:${worldDayTag(world, day)}`], ['k', String(KIND.day)]],
+      content: '',
+    })
+    if (!signed) return 'none'
+    const took = await publish([signed])
+    const after = readDays(day)
+    after.worlds[k] = { share: emptyDay(world, day), sent: null, deleted: true }
+    writeDays(after)
+    return took ? 'deleted' : 'queued'
+  })
 }
 
 /** The `d` of the list of players this key followers (NIP-51 follow set): public, so followers rank sharers for everyone. */

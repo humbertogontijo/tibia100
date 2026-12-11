@@ -9,8 +9,8 @@
  */
 import type { GuideReport } from '@tibia100/shared/worldStatus'
 import type { EventNotification, MiniWorldChangeNotification, RaidAnnouncementNotification, SharedStamp, Votes } from '@tibia100/tibia-observer'
-import { serverDay, worldDayFilter, ymd } from '../share/day'
-import { KIND, seconds, type SignedEvent } from '../share/event'
+import { serverDay, worldDayFilter, worldKey, ymd } from '../share/day'
+import { KIND, seconds, tagValues, type SignedEvent } from '../share/event'
 import { dayCodec, type DayShare } from '../share/kinds/day'
 import { eventKey } from '../share/kinds/observer'
 import { lastServerSaveMs } from '../lib/monsterChecks'
@@ -47,7 +47,40 @@ function postsOf(events: SignedEvent[], nowMs: number): Post[] {
   return [...newest.values()]
 }
 
-const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+const low = worldKey
+const same = (a: string, b: string) => low(a) === low(b)
+
+/**
+ * Deletions (NIP-09) of day posts seen so far: each address, and when its author last deleted it
+ * (seconds). Only the author's own count. Relays that honor them already dropped the posts; this
+ * covers those that don't, and posts a live subscription replays.
+ */
+const deletions = new Map<string, number>()
+
+/** Notes `events`' deletions; true when one was new. */
+function noteDeletions(events: SignedEvent[]): boolean {
+  let fresh = false
+  for (const e of events)
+    if (e.kind === KIND.deletion)
+      for (const a of tagValues(e, 'a'))
+        if (a.split(':')[1] === e.pubkey && (deletions.get(a) ?? -1) < e.created_at) {
+          deletions.set(a, e.created_at)
+          fresh = true
+        }
+  return fresh
+}
+
+const deletionFilter = (sinceMs: number) => ({ kinds: [KIND.deletion], '#k': [String(KIND.day)], since: seconds(sinceMs) })
+
+/** Deleted by its author at or after it was posted (NIP-09: a deletion covers every version up to its own time). */
+const deleted = (p: Post) => (deletions.get(addressOf(refOf(p.event))) ?? -1) >= p.event.created_at
+
+/** The day posts matching `filter`, without those their author deleted since `sinceMs`. */
+async function readPosts(filter: ReturnType<typeof worldDayFilter>, nowMs: number, sinceMs: number): Promise<Post[]> {
+  const [events, found] = await Promise.all([query(filter), query(deletionFilter(sinceMs)).catch(() => [] as SignedEvent[])])
+  noteDeletions(found)
+  return postsOf(events, nowMs).filter((p) => !deleted(p))
+}
 
 /** Whether the key in use came from elsewhere, so its own Nostr lists count (`profileLists.ts`). */
 const broughtKey = () => {
@@ -234,7 +267,6 @@ const dayCache = new Map<string, { at: number; trust: string; day: SharedWorldDa
 const postsByWorld = new Map<string, { day: string; posts: Map<string, Post> }>()
 /** Worlds (lowercase) with a live subscription open, and how many watch each. */
 const watched = new Map<string, number>()
-const low = (w: string) => w.trim().toLowerCase()
 
 /** What was shared today about each of `worlds`, from counted authors; read again only when older than {@link DAY_MS} (or `fresh`). */
 export async function loadWorldDays(worlds: string[], nowMs = Date.now(), fresh = false): Promise<SharedWorldDay[]> {
@@ -248,22 +280,36 @@ export async function loadWorldDays(worlds: string[], nowMs = Date.now(), fresh 
   })
   if (stale.length) {
     await refreshProfileLists()
-    keep(postsOf(await query(worldDayFilter(stale, nowMs)), nowMs), day)
+    const posts = await readPosts(worldDayFilter(stale, nowMs), nowMs, lastServerSaveMs(nowMs))
+    forget()
+    keep(posts, day)
     await weigh(stale, nowMs)
   }
   return names.map((w) => dayCache.get(low(w))!.day)
 }
 
-/** Adds day posts to today's, each author's newest kept. */
+/** Adds day posts to today's, each author's newest kept; deleted ones are passed over. */
 function keep(posts: Post[], day: string): void {
   for (const p of posts) {
-    if (p.share.day !== day) continue
+    if (p.share.day !== day || deleted(p)) continue
     const w = low(p.share.world)
     let at = postsByWorld.get(w)
     if (!at || at.day !== day) postsByWorld.set(w, (at = { day, posts: new Map() }))
     const had = at.posts.get(p.event.pubkey)
     if (!had || had.event.created_at < p.event.created_at) at.posts.set(p.event.pubkey, p)
   }
+}
+
+/** Drops kept posts their author deleted since; returns the worlds that lost one. */
+function forget(): Set<string> {
+  const worlds = new Set<string>()
+  for (const [w, at] of postsByWorld)
+    for (const [pk, p] of at.posts)
+      if (deleted(p)) {
+        at.posts.delete(pk)
+        worlds.add(w)
+      }
+  return worlds
 }
 
 /** Weighs today's posts on `names` (trust, standing) into what each world shows, and caches it. */
@@ -323,17 +369,21 @@ export function watchWorlds(worlds: string[], onChange: (days: SharedWorldDay[])
     const me = ++current
     const nowMs = Date.now()
     day = serverDay(nowMs)
+    const since = lastServerSaveMs(nowMs)
+    const soon = () => {
+      clearTimeout(settle)
+      settle = setTimeout(weighChanged, LIVE_SETTLE_MS)
+    }
     // From server save: what was posted before the subscription opened comes too, so nothing falls between.
-    close = listen(
-      { ...worldDayFilter(names, nowMs), since: seconds(lastServerSaveMs(nowMs)) },
+    const closePosts = listen(
+      { ...worldDayFilter(names, nowMs), since: seconds(since) },
       (event) => {
         const nowMs = Date.now()
         const post = postsOf([event], nowMs)[0]
-        if (!post || !names.some((w) => same(w, post.share.world))) return
+        if (!post || !names.some((w) => same(w, post.share.world)) || deleted(post)) return
         keep([post], serverDay(nowMs))
         changed.add(low(post.share.world))
-        clearTimeout(settle)
-        settle = setTimeout(weighChanged, LIVE_SETTLE_MS)
+        soon()
       },
       () => {
         // Closed by us (a new day's subscription replaced it, or the watch ended): nothing to say.
@@ -343,6 +393,23 @@ export function watchWorlds(worlds: string[], onChange: (days: SharedWorldDay[])
         onDown()
       },
     )
+    // A player taking their post back: it leaves the worlds it was on. A dropped subscription is
+    // told by the posts' one; until the next, a deletion shows at the next full read.
+    const closeDeletions = listen(
+      deletionFilter(since),
+      (event) => {
+        if (!noteDeletions([event])) return
+        const lost = [...forget()].filter((w) => names.some((n) => low(n) === w))
+        if (!lost.length) return
+        lost.forEach((w) => changed.add(w))
+        soon()
+      },
+      () => {},
+    )
+    close = () => {
+      closePosts()
+      closeDeletions()
+    }
   }
   mark(true)
   subscribe()
@@ -380,10 +447,12 @@ function pickEvents(ctx: TrustContext, posts: Post[], order: SharerOrder): Event
   return [...out.values()]
 }
 
+const ONE_DAY_MS = 86_400_000
+
 /** The server days `from`..`to` (YYYY-MM-DD), each. */
 function daysBetween(from: string, to: string): string[] {
   const out: string[] = []
-  for (let t = Date.parse(`${from}T12:00:00Z`); t <= Date.parse(`${to}T12:00:00Z`) && out.length < 62; t += 86_400_000) {
+  for (let t = Date.parse(`${from}T12:00:00Z`); t <= Date.parse(`${to}T12:00:00Z`) && out.length < 62; t += ONE_DAY_MS) {
     const d = new Date(t)
     out.push(ymd({ year: d.getUTCFullYear(), month: d.getUTCMonth() + 1, day: d.getUTCDate() }))
   }
@@ -396,7 +465,8 @@ export async function loadEvents(world: string, from: string, to: string): Promi
   const days = daysBetween(from, to)
   if (!w || !days.length) return []
   const nowMs = Date.now()
-  const posts = postsOf(await query(worldDayFilter([w], nowMs, days)), nowMs)
+  // Deletions sent from a day before the first day, as a margin.
+  const posts = await readPosts(worldDayFilter([w], nowMs, days), nowMs, Date.parse(`${days[0]}T00:00:00Z`) - ONE_DAY_MS)
   const ctx = context(await verifiedFor(posts.map((p) => p.event.pubkey)))
   const out = new Map<string, { day: string; event: EventNotification; rank: number }>()
   for (const { event, share } of posts) {
@@ -440,7 +510,7 @@ export async function loadSharers(world: string, nowMs = Date.now()): Promise<Sh
   if (!w) return []
   const day = serverDay(nowMs)
   await refreshProfileLists()
-  const posts = postsOf(await query(worldDayFilter([w], nowMs)), nowMs).filter((p) => p.share.day === day && same(p.share.world, w))
+  const posts = (await readPosts(worldDayFilter([w], nowMs), nowMs, lastServerSaveMs(nowMs))).filter((p) => p.share.day === day && same(p.share.world, w))
   const ctx = context(await verifiedFor(posts.map((p) => p.event.pubkey)))
   const pubkeys = [...new Set(posts.map((p) => p.event.pubkey))]
   const [votes, { followers, scores }] = await Promise.all([readVotes(ctx, posts.map((p) => p.event)), standingOf(ctx, pubkeys, nowMs)])

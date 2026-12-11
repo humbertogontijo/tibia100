@@ -8,6 +8,7 @@ import type { GuideReport } from '@tibia100/shared/worldStatus'
 import type { AllNotifications, EventNotification, SharedRef } from '@tibia100/tibia-observer'
 import type { Vote } from '../data/votes'
 import type { Sharer, SharedWorldDay } from './shared'
+import { worldKey } from '../share/day'
 import { addImported, clearImported, readImported, useImported } from '../data/imported'
 import { nostrSettings, setMuted, setNostrSettings, setFollowed, useNostrSettings } from './settings'
 
@@ -25,7 +26,7 @@ const subscribe = (fn: () => void) => {
 }
 
 const days = new Map<string, { at: number; day: SharedWorldDay | null; loading?: Promise<void> }>()
-const keyOf = (w: string) => w.trim().toLowerCase()
+const keyOf = worldKey
 
 function loadDay(world: string, force = false): Promise<void> {
   const k = keyOf(world)
@@ -249,6 +250,13 @@ export function publishFactsLater(all: Partial<AllNotifications>, worlds: string
 /** Posts the player's own day on `world` by hand (Network → Send): posted, waiting in the outbox for a relay, or already out as it is. */
 export async function shareDayByHand(world: string, reports: GuideReport[], all: Partial<AllNotifications> | null): Promise<'posted' | 'queued' | 'already'> {
   const result = await (await import('./publishing')).publishByHand(world, reports, all)
+  void refreshSharedDay(world)
+  return result
+}
+
+/** Deletes the player's post of `world`'s day (Network → Send), then reads the world's day again. */
+export async function deleteMyDay(world: string): Promise<'deleted' | 'queued' | 'none'> {
+  const result = await (await import('./publishing')).deleteDay(world)
   void refreshSharedDay(world)
   return result
 }

@@ -4,7 +4,9 @@
  * `gid`: the game's own id, as the Tibia client sees it. The client's static data
  * (`data/tibia-client/staticdata.json`) is the source we trust first:
  * - achievement: its id (TibiaWiki's, which agrees with every id the client ships);
- * - bestiary / bosstiary: the monster race id (TibiaWiki's, else the client's by name);
+ * - bestiary / bosstiary: the monster race id (TibiaWiki's, else the client's by name). The wiki's
+ *   `race` only feeds this and is dropped: `gid` is the one race id the catalog publishes (the
+ *   Cyclopedia lists a class by it);
  * - outfit: the male look type; mount: its look type, the id the client's outfit dialog uses;
  * - quest (line): the client's quest log id;
  * - title and charm: Crystal Server's id (`crystal.json`), since the client doesn't ship them in
@@ -89,6 +91,7 @@ export function assignGameIds(cat: Lists): Partial<Record<keyof typeof FREE_ACCO
       if (e.race && (ids.length === 0 || ids.includes(e.race))) e.gid = e.race
       else if (ids.length === 1) e.gid = ids[0]
       else if (e.race) e.gid = e.race
+      delete e.race
     }
   }
   for (const e of [...cat.outfit, ...cat.storeOutfit]) if (e.male != null) e.gid = e.male

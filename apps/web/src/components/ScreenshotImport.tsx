@@ -1,27 +1,52 @@
 /**
  * Bestiary or bosstiary progress from screenshots of the client's Cyclopedia, opened from that tab
  * while editing a character: the player drops screenshots, each is read as it's added (the window
- * is found in it; the player marks it only when it isn't), and reviews what was read; applying puts
- * it in the edit draft. Only the tab's own pages are read. Everything runs in the browser.
+ * is found where the client opens it; one dragged elsewhere isn't read), and reviews what was read;
+ * applying puts it in the edit draft. Only the tab's own pages are read. Everything runs in the
+ * browser.
+ *
+ * Or the player shares the game's window and pages through the Cyclopedia: each page is picked up
+ * once it settles (./liveCapture), with a chime meaning it was caught and the next page can be
+ * opened, and a buzz when that page then reads as nothing.
  */
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { STEP_LABEL, type Catalog, type MonsterMetric } from '../data/catalog'
 import { setStep, stepOf, type Character } from '../data/characters'
 import { minKillsAt } from '../data/characterFile'
 import { gameOrder } from '../lib/gameOrder'
-import type { PageKind, Rect, ScanFinding } from '../lib/cyclopediaScan'
+import { cue } from '../lib/cue'
+import type { LivePage } from '../lib/liveCapture'
+import { canShareWindow } from '../lib/shareWindow'
+import { scanLog } from '../lib/scanDiagnostics'
+import type { PageKind, ScanFinding } from '../lib/cyclopediaScan'
+import { variantLabel } from '../lib/variants'
 import { useT } from '../i18n'
+import { ScanDiagnostics } from './ScanDiagnostics'
+import { useLiveCapture } from './useLiveCapture'
+
+/** Where a shot came from. */
+type Source =
+  /** A screenshot the player added. */
+  | { kind: 'file'; image: HTMLImageElement }
+  /**
+   * A page caught from the shared window, already cut to the Cyclopedia (`page`, dropped once
+   * read). `overview()` remembers it as a class overview, so coming back to it is passed over.
+   */
+  | { kind: 'live'; page: HTMLCanvasElement | null; overview: () => void }
 
 type Shot = {
   id: string
   name: string
   url: string
-  image: HTMLImageElement
-  /** `noWindow`: the Cyclopedia window wasn't found; the player marks it (`crop`). */
+  source: Source
+  /** Its file in the diagnostics record, when one is kept. */
+  picture?: string | null
+  /** `noWindow`: the Cyclopedia window isn't where the client opens it. */
   status: 'waiting' | 'scanning' | 'done' | 'failed' | 'noWindow'
-  crop?: Rect
   kind?: PageKind
   found?: number
+  /** Monsters on the page with a name (not "Unknown"), for class pages. */
+  named?: number
   skipped?: string[]
   /** A page of the other tab (a Bosstiary page while reading the bestiary, or the reverse). */
   otherTab?: boolean
@@ -58,6 +83,9 @@ function mergeFindings(catalog: Catalog, all: ScanFinding[]): ScanFinding[] {
   return [...by.values()].sort((a, b) => a.metric.localeCompare(b.metric) || gameOrder(a.metric, 'male')(row(a), row(b)))
 }
 
+/** A read live page's picture, no longer needed. */
+const dropPage = (s: Source): Source => (s.kind === 'live' ? { ...s, page: null } : s)
+
 /** Cyclopedia pages that hold each tab's progress. */
 const PAGES: Record<MonsterMetric, PageKind[]> = {
   bestiary: ['bestiaryClass', 'bestiaryOverview', 'monster'],
@@ -84,6 +112,7 @@ export function ScreenshotImport({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const input = useRef<HTMLInputElement>(null)
+  const livePages = useRef(0)
 
   const addFiles = async (files: Iterable<File>) => {
     const added: Shot[] = []
@@ -91,7 +120,10 @@ export function ScreenshotImport({
       if (!file.type.startsWith('image/')) continue
       try {
         const { url, image } = await loadImage(file)
-        added.push({ id: `${file.name}-${file.size}-${Math.random()}`, name: file.name || 'screenshot', url, image, status: 'waiting' })
+        const name = file.name || 'screenshot'
+        const picture = scanLog()?.picture('screenshot', image)
+        scanLog()?.event('screenshot', { name, width: image.naturalWidth, height: image.naturalHeight, picture })
+        added.push({ id: `${file.name}-${file.size}-${Math.random()}`, name, url, source: { kind: 'file', image }, picture, status: 'waiting' })
       } catch {
         /* skip non-images */
       }
@@ -113,6 +145,13 @@ export function ScreenshotImport({
   const shotsNow = useRef(shots)
   shotsNow.current = shots
   useEffect(() => () => shotsNow.current.forEach((s) => URL.revokeObjectURL(s.url)), [])
+
+  const addLivePage = (p: LivePage) => {
+    const n = ++livePages.current
+    const source: Source = { kind: 'live', page: p.frame, overview: p.overview }
+    setShots((s) => [...s, { id: `live-${n}`, name: t('scan.livePage', { n }), url: p.thumb, source, picture: p.picture, status: 'waiting' }])
+  }
+  const { live, start: startLive, stop: endLive } = useLiveCapture(addLivePage, setError)
 
   const current = (key: string, metric: MonsterMetric) => ({
     step: character[metric].includes(key) ? stepOf(character, metric, key) : undefined,
@@ -152,17 +191,59 @@ export function ScreenshotImport({
     setShots((s) => s.map((x) => (x.id === shot.id ? { ...x, status: 'scanning' } : x)))
     void (async () => {
       try {
-        const { scanScreenshot } = await import('../lib/cyclopediaOcr')
-        const page = await scanScreenshot(catalog, shot.image, shot.crop)
-        if (!page) {
-          setShots((s) => s.map((x) => (x.id === shot.id ? { ...x, status: 'noWindow' } : x)))
-          return
+        const [{ readCyclopedia }, frames] = await Promise.all([import('../lib/cyclopediaOcr'), import('../lib/cyclopediaFrame')])
+        const log = scanLog()
+        const t0 = performance.now()
+        const src = shot.source
+        const isLive = src.kind === 'live'
+        let cut: HTMLCanvasElement
+        if (src.kind === 'live') {
+          // Only a page already read lost its picture, and those aren't waiting.
+          if (!src.page) throw new Error('page already read')
+          cut = src.page
+        } else {
+          const frame = frames.imageFrame(src.image)
+          const at = frames.findCyclopedia(frame)
+          log?.event('search', { shot: shot.name, picture: shot.picture, ms: Math.round(performance.now() - t0), rect: at })
+          if (!at) {
+            setShots((s) => s.map((x) => (x.id === shot.id ? { ...x, status: 'noWindow' } : x)))
+            return
+          }
+          cut = frames.cutCyclopedia(frame, at)
         }
+        const page = await readCyclopedia(catalog, cut)
         const mine = page.findings.filter((f) => f.metric === metric)
         found.current.push(...mine)
         const otherTab = page.kind !== 'unknown' && !PAGES[metric].includes(page.kind)
+        // Once read, a live page chimes, or buzzes when it had something to read and nothing came of
+        // it (or isn't a page this reads). A page of only "Unknown" monsters was read fine: there's
+        // just nothing on it yet.
+        const miss = isLive && (otherTab || page.kind === 'unknown' || (page.kind !== 'bestiaryOverview' && !mine.length && page.named !== 0))
+        log?.event('read', {
+          shot: shot.name,
+          picture: shot.picture,
+          ms: Math.round(performance.now() - t0),
+          kind: page.kind,
+          otherTab,
+          findings: page.findings.map((f) => ({ metric: f.metric, name: f.name, step: f.step, kills: f.kills, animus: f.animus, echo: f.echo })),
+          skipped: page.skipped,
+          named: page.named,
+          words: page.words.filter((w) => w.conf > 20).map((w) => `${w.text}@${Math.round(w.x0)},${Math.round(w.y0)}`).join(' '),
+          sound: isLive ? (miss ? 'miss' : 'ok') : null,
+        })
+        if (isLive) cue(miss ? 'miss' : 'ok')
+        if (src.kind === 'live' && page.kind === 'bestiaryOverview') {
+          // A class overview has nothing to save: drop it from the list, and pass over it from now on.
+          src.overview()
+          setShots((s) => s.filter((x) => x.id !== shot.id))
+          return
+        }
         setShots((s) =>
-          s.map((x) => (x.id === shot.id ? { ...x, status: 'done', kind: page.kind, found: mine.length, skipped: page.skipped, otherTab } : x)),
+          s.map((x) =>
+            x.id === shot.id
+              ? { ...x, status: 'done', source: dropPage(x.source), kind: page.kind, found: mine.length, named: page.named, skipped: page.skipped, otherTab }
+              : x,
+          ),
         )
         const merged = mergeFindings(catalog, found.current)
         setFindings(merged)
@@ -174,7 +255,9 @@ export function ScreenshotImport({
         })
       } catch (e) {
         setError(e instanceof Error ? e.message : String(e))
-        setShots((s) => s.map((x) => (x.id === shot.id ? { ...x, status: 'failed' } : x)))
+        scanLog()?.event('readFailed', { shot: shot.name, picture: shot.picture, message: e instanceof Error ? e.message : String(e), sound: shot.source.kind === 'live' ? 'miss' : null })
+        if (shot.source.kind === 'live') cue('miss')
+        setShots((s) => s.map((x) => (x.id === shot.id ? { ...x, status: 'failed', source: dropPage(x.source) } : x)))
       } finally {
         setBusy(false)
       }
@@ -206,9 +289,68 @@ export function ScreenshotImport({
     if (s.status === 'noWindow') return t('scan.noWindow')
     if (s.otherTab) return metric === 'bestiary' ? t('scan.otherBosstiary') : t('scan.otherBestiary')
     if (s.kind === 'bestiaryOverview') return t('scan.overview')
+    if (!s.found && s.named === 0) {
+      if (s.kind === 'bestiaryClass') return t('scan.allUnknown')
+      if (s.kind === 'bosstiary') return t('scan.allUnknownBosses')
+    }
     if (s.kind === 'unknown' || !s.found) return t('scan.nothing')
     return metric === 'bestiary' ? t('scan.found', { n: s.found }) : t('scan.foundBosses', { n: s.found })
   }
+
+  const gains = findings.filter(isGain)
+  const same = findings.filter((f) => !isGain(f))
+  const reviewTable = (rows: ScanFinding[]) => (
+    <table className="scan-table">
+      <thead>
+        <tr>
+          <th />
+          <th>{metric === 'bestiary' ? t('scan.monster') : t('scan.boss')}</th>
+          <th>{t('scan.now')}</th>
+          <th>{t('scan.read')}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {rows.map((f) => {
+          const id = `${f.metric}:${f.key}`
+          const now = current(f.key, f.metric)
+          const lower = now.step != null && f.step < now.step
+          return (
+            <tr key={id} className={lower ? 'muted' : undefined}>
+              <td>
+                <input
+                  type="checkbox"
+                  checked={picked.has(id)}
+                  aria-label={f.name}
+                  onChange={(e) => {
+                    const next = new Set(picked)
+                    if (e.target.checked) next.add(id)
+                    else next.delete(id)
+                    setPicked(next)
+                  }}
+                />
+              </td>
+              <td>{variantLabel(catalog.index[f.metric].get(f.key) ?? f)}</td>
+              <td className="small">
+                {now.step != null ? STEP_LABEL[f.metric][now.step] : '—'}
+                {now.kills != null ? ` · ${t('scan.kills', { n: now.kills })}` : ''}
+                <Badges animus={now.animus} echo={now.echo} />
+              </td>
+              <td className="small">
+                <b>{STEP_LABEL[f.metric][f.step]}</b>
+                {f.kills != null
+                  ? ` · ${t('scan.kills', { n: f.kills })}`
+                  : impliedKills(f) != null
+                    ? ` · ${t('scan.killsAtLeast', { n: impliedKills(f)! })}`
+                    : ''}
+                {lower ? ` · ${t('scan.lower')}` : ''}
+                <Badges animus={f.animus} echo={f.echo} />
+              </td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
 
   return (
     <div className="scan">
@@ -226,6 +368,11 @@ export function ScreenshotImport({
             {t('scan.add')}
           </button>
           <span className="muted small">{t('scan.dropHint')}</span>
+          {canShareWindow() && !live && (
+            <button className="btn" onClick={() => void startLive()}>
+              {t('scan.share')}
+            </button>
+          )}
           <input
             ref={input}
             type="file"
@@ -239,6 +386,19 @@ export function ScreenshotImport({
             }}
           />
         </div>
+        {live && (
+          <div className="scan-live">
+            <span className={live === 'watching' ? 'live-dot' : 'live-dot off'} aria-hidden />
+            <span className="grow small">
+              {live === 'watching' ? t('scan.liveWatching') : t('scan.liveLooking')}
+              <span className="muted"> {t('scan.liveKeep')}</span>
+            </span>
+            <button className="btn" onClick={endLive}>
+              {t('scan.liveStop')}
+            </button>
+          </div>
+        )}
+        <ScanDiagnostics />
       </section>
 
       {shots.length > 0 && (
@@ -256,14 +416,6 @@ export function ScreenshotImport({
                     </span>
                   </span>
                 </div>
-                {s.status === 'noWindow' && (
-                  <CropPicker
-                    image={s.image}
-                    url={s.url}
-                    rect={null}
-                    onRect={(rect) => setShots((all) => all.map((x) => (x.id === s.id ? { ...x, crop: rect, status: 'waiting' } : x)))}
-                  />
-                )}
               </li>
             ))}
           </ul>
@@ -289,56 +441,14 @@ export function ScreenshotImport({
       {findings.length > 0 && (
         <section className="scan-step">
           <h2 className="section-title">{t('scan.review')}</h2>
-          <table className="scan-table">
-            <thead>
-              <tr>
-                <th />
-                <th>{metric === 'bestiary' ? t('scan.monster') : t('scan.boss')}</th>
-                <th>{t('scan.now')}</th>
-                <th>{t('scan.read')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {findings.map((f) => {
-                const id = `${f.metric}:${f.key}`
-                const now = current(f.key, f.metric)
-                const lower = now.step != null && f.step < now.step
-                return (
-                  <tr key={id} className={lower ? 'muted' : undefined}>
-                    <td>
-                      <input
-                        type="checkbox"
-                        checked={picked.has(id)}
-                        aria-label={f.name}
-                        onChange={(e) => {
-                          const next = new Set(picked)
-                          if (e.target.checked) next.add(id)
-                          else next.delete(id)
-                          setPicked(next)
-                        }}
-                      />
-                    </td>
-                    <td>{f.name}</td>
-                    <td className="small">
-                      {now.step != null ? STEP_LABEL[f.metric][now.step] : '—'}
-                      {now.kills != null ? ` · ${t('scan.kills', { n: now.kills })}` : ''}
-                      <Badges animus={now.animus} echo={now.echo} />
-                    </td>
-                    <td className="small">
-                      <b>{STEP_LABEL[f.metric][f.step]}</b>
-                      {f.kills != null
-                        ? ` · ${t('scan.kills', { n: f.kills })}`
-                        : impliedKills(f) != null
-                          ? ` · ${t('scan.killsAtLeast', { n: impliedKills(f)! })}`
-                          : ''}
-                      {lower ? ` · ${t('scan.lower')}` : ''}
-                      <Badges animus={f.animus} echo={f.echo} />
-                    </td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
+          {gains.length ? reviewTable(gains) : <p className="muted small">{t('scan.nothingNew')}</p>}
+          {same.length > 0 && (
+            // What was read but matches what's saved (or is behind it): there to check, out of the way.
+            <details className="scan-unchanged">
+              <summary className="small">{t('scan.unchanged', { n: same.length })}</summary>
+              {reviewTable(same)}
+            </details>
+          )}
           <div className="scan-actions">
             <button className="btn btn-primary" disabled={!picked.size} onClick={apply}>
               {t('scan.apply', { n: picked.size })}
@@ -359,56 +469,5 @@ function Badges({ animus, echo }: { animus?: boolean; echo?: boolean }) {
       {animus && <span className="tag tag-outline">{t('scan.animus')}</span>}
       {echo && <span className="tag tag-outline">{t('scan.echo')}</span>}
     </span>
-  )
-}
-
-/** The screenshot with a box the player drags around the Cyclopedia window. */
-function CropPicker({ image, url, rect, onRect }: { image: HTMLImageElement; url: string; rect: Rect | null; onRect: (r: Rect) => void }) {
-  const box = useRef<HTMLDivElement>(null)
-  const [drag, setDrag] = useState<Rect | null>(null)
-  const scale = useMemo(() => ({ w: image.naturalWidth, h: image.naturalHeight }), [image])
-  const toImage = (e: React.PointerEvent) => {
-    const r = box.current!.getBoundingClientRect()
-    return {
-      x: Math.min(scale.w, Math.max(0, ((e.clientX - r.left) / r.width) * scale.w)),
-      y: Math.min(scale.h, Math.max(0, ((e.clientY - r.top) / r.height) * scale.h)),
-    }
-  }
-  const shown = drag ?? rect
-  const norm = (r: Rect): Rect => ({ x0: Math.min(r.x0, r.x1), y0: Math.min(r.y0, r.y1), x1: Math.max(r.x0, r.x1), y1: Math.max(r.y0, r.y1) })
-  const pct = (v: number, of: number) => `${(v / of) * 100}%`
-  return (
-    <div
-      ref={box}
-      className="scan-crop"
-      onPointerDown={(e) => {
-        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
-        const p = toImage(e)
-        setDrag({ x0: p.x, y0: p.y, x1: p.x, y1: p.y })
-      }}
-      onPointerMove={(e) => {
-        if (!drag) return
-        const p = toImage(e)
-        setDrag({ ...drag, x1: p.x, y1: p.y })
-      }}
-      onPointerUp={() => {
-        if (drag) {
-          const r = norm(drag)
-          if (r.x1 - r.x0 > 40 && r.y1 - r.y0 > 40) onRect(r)
-        }
-        setDrag(null)
-      }}
-    >
-      <img src={url} alt="" draggable={false} />
-      {shown && (() => {
-        const r = norm(shown)
-        return (
-          <span
-            className="scan-crop-box"
-            style={{ left: pct(r.x0, scale.w), top: pct(r.y0, scale.h), width: pct(r.x1 - r.x0, scale.w), height: pct(r.y1 - r.y0, scale.h) }}
-          />
-        )
-      })()}
-    </div>
   )
 }

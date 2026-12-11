@@ -19,7 +19,7 @@ import * as nip19 from 'nostr-tools/nip19'
 import { getPow } from 'nostr-tools/nip13'
 import { bytesToHex, hexToBytes } from 'nostr-tools/utils'
 import type { Filter } from 'nostr-tools/filter'
-import { KIND, tagValue, type ShareEvent, type SignedEvent } from '../share/event'
+import { KIND, tagValue, tagValues, type ShareEvent, type SignedEvent } from '../share/event'
 import { bunkerSession, isRelayUrl, localSecret, nostrSettings, setBunkerSession, setLocalSecret, setNostrSettings } from './settings'
 import type { BunkerSigner } from 'nostr-tools/nip46'
 import { setProfileLists } from './profileLists'
@@ -434,11 +434,12 @@ function slotOf(e: SignedEvent): string {
 }
 
 /**
- * Queues signed events (a newer one replaces a queued older one it would replace on a relay) and
- * sends what's queued. Returns how many of `events` a relay took; the rest stay queued for later.
+ * Queues signed events (a newer one replaces a queued older one it would replace on a relay; a
+ * deletion drops what it deletes) and sends what's queued. Returns how many of `events` a relay
+ * took; the rest stay queued for later.
  */
 export async function publish(events: SignedEvent[]): Promise<number> {
-  const fresh = new Set(events.map(slotOf))
+  const fresh = new Set([...events.map(slotOf), ...events.filter((e) => e.kind === KIND.deletion).flatMap((e) => tagValues(e, 'a'))])
   writeOutbox([...readOutbox().filter((e) => !fresh.has(slotOf(e))), ...events])
   await flush()
   const left = new Set(readOutbox().map((e) => e.id))

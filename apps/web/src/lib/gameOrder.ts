@@ -29,9 +29,9 @@ function mountLook(m: MountEntry): number {
   return Number.isFinite(id) ? id : Number.MAX_SAFE_INTEGER
 }
 
-/** A monster's race id; unknown ones go last (by name). */
-function raceOf(b: BestiaryEntry): number {
-  return b.race ?? Number.MAX_SAFE_INTEGER
+/** A monster's race id (`gid`); unknown ones go last (by name). */
+export function raceOf(b: BestiaryEntry): number {
+  return b.gid ?? Number.MAX_SAFE_INTEGER
 }
 
 /** Compares two rows the way the game lists `metric`. */

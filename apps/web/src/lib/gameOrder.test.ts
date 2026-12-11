@@ -34,11 +34,11 @@ describe('gameOrder', () => {
 
   test('bestiary: by race id within a class, as the Cyclopedia lists it', () => {
     const rows = [
-      row({ name: 'Bog Frog', class: 'Amphibic', race: 738 } as never),
-      row({ name: 'Toad', class: 'Amphibic', race: 262 } as never),
-      row({ name: 'Makara', class: 'Amphibic', race: 2262 } as never),
-      row({ name: 'Azure Frog', class: 'Amphibic', race: 268 } as never),
-      row({ name: 'Filth Toad', class: 'Amphibic', race: 735 } as never),
+      row({ name: 'Bog Frog', class: 'Amphibic', gid: 738 } as never),
+      row({ name: 'Toad', class: 'Amphibic', gid: 262 } as never),
+      row({ name: 'Makara', class: 'Amphibic', gid: 2262 } as never),
+      row({ name: 'Azure Frog', class: 'Amphibic', gid: 268 } as never),
+      row({ name: 'Filth Toad', class: 'Amphibic', gid: 735 } as never),
     ]
     expect(names(rows, game('bestiary'))).toEqual(['Toad', 'Azure Frog', 'Filth Toad', 'Bog Frog', 'Makara'])
   })

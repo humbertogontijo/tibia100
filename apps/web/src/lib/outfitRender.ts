@@ -196,15 +196,15 @@ export type MonsterLooks = Partial<
   Record<'bestiary' | 'bosstiary' | 'race', Record<string, number[]>>
 >
 
-/** Resolve a monster's look: catalog key first, then its race id (shared across metrics). */
+/** Resolve a monster's look: catalog key first, then its race id (`gid`, shared across metrics). */
 export function lookForMonster(
   looks: MonsterLooks,
   metric: 'bestiary' | 'bosstiary',
-  entry: { key: string; race?: number },
+  entry: { key: string; gid?: number },
 ): number[] | undefined {
   return (
     looks[metric]?.[entry.key] ??
-    (entry.race != null ? looks.race?.[String(entry.race)] : undefined) ??
+    (entry.gid != null ? looks.race?.[String(entry.gid)] : undefined) ??
     looks[metric === 'bestiary' ? 'bosstiary' : 'bestiary']?.[entry.key]
   )
 }

@@ -8,8 +8,11 @@ export function serverDay(ms: number): string {
   return `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
 }
 
+/** A world's name as a key (trimmed, lowercase): names are matched however they're typed. */
+export const worldKey = (world: unknown) => String(world ?? '').trim().toLowerCase()
+
 /** `<world>:<day>`, lowercase: the `w` tag of everything shared about a world's day. */
-export const worldDayTag = (world: string, day: string) => `${world.trim().toLowerCase()}:${day}`
+export const worldDayTag = (world: string, day: string) => `${worldKey(world)}:${day}`
 
 /** The Nostr filter for the day posts (`kinds/day.ts`) about `worlds` on `days` (default: today). */
 export function worldDayFilter(worlds: string[], nowMs: number, days: string[] = [serverDay(nowMs)]) {

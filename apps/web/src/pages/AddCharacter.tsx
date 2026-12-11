@@ -7,6 +7,8 @@ import { METRIC_LABEL, METRICS, type Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
 import { warmBazaar } from '../data/bazaarFiles'
 import { localRef } from '../data/lookedUp'
+import { auctionVariants, placeVariants } from '../lib/variants'
+import { VariantPicker } from '../components/VariantPicker'
 import { useWorlds } from '../data/worlds'
 import { newCharacter, saveCharacter, useCharacters, type Sex } from '../data/characters'
 import {
@@ -75,6 +77,13 @@ export function AddCharacterPage() {
 
   const [form, setForm] = useState({ name: '', world: '', vocation: '', level: '', sex: 'male' as Sex })
   const [useSnapshot, setUseSnapshot] = useState(true)
+  // Which Nomad, Horse or Butterfly each of the auction's rows is (the bazaar can't say).
+  // Per auction found, so another search starts from the guess again.
+  const [pickedBy, setPickedBy] = useState<Record<number, Record<string, string>>>({})
+  const found = bazaar.state === 'found' ? bazaar.value : null
+  const picked = (found && pickedBy[found.auctionId]) || {}
+  const setPicked = (next: Record<string, string>) => found && setPickedBy((p) => ({ ...p, [found.auctionId]: next }))
+  const variants = useMemo(() => (catalog && found ? auctionVariants(catalog, found) : []), [catalog, found])
 
   // Run both lookups whenever the searched name (or pinned auction) changes.
   useEffect(() => {
@@ -141,7 +150,7 @@ export function AddCharacterPage() {
     e.preventDefault()
     const name = form.name.trim()
     if (!name) return
-    const snap = useSnapshot && bazaar.state === 'found' ? bazaar.value : null
+    const snap = useSnapshot && bazaar.state === 'found' ? placeVariants(bazaar.value, picked) : null
     const live = tibia.state === 'found' && normalizeName(tibia.value.name) === normalizeName(name) ? tibia.value : null
     const c = saveCharacter(
       newCharacter({
@@ -171,6 +180,7 @@ export function AddCharacterPage() {
               steps: snap.steps,
               ...(snap.title ? { title: snap.title } : {}),
               ...(snap.animus ? { animus: snap.animus } : {}),
+              ...(snap.echo ? { echo: snap.echo } : {}),
             }
           : {}),
       }),
@@ -263,6 +273,9 @@ export function AddCharacterPage() {
         <form className="stack gap-16 mt-20" onSubmit={create}>
           {bazaar.state === 'found' && catalog && (
             <SnapshotCard catalog={catalog} match={bazaar.value} checked={useSnapshot} onChange={setUseSnapshot} />
+          )}
+          {useSnapshot && variants.length > 0 && catalog && (
+            <VariantPicker catalog={catalog} groups={variants} picked={picked} onChange={setPicked} />
           )}
 
           <div className="card card-pad stack gap-16">

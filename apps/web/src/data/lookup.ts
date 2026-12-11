@@ -6,7 +6,7 @@ import { normalizeName, type BazaarSnapshot } from '@tibia100/shared/siteData'
 import { fetchCharacter, type TibiaDataCharacter } from '@tibia100/tibiadata'
 import { checkedTable, warmBazaar } from './bazaarFiles'
 import type { Catalog, Metric } from './catalog'
-import { newCharacter, type Character, type Sex } from './characters'
+import { newCharacter, snapshotId, type Character, type Sex } from './characters'
 
 export { normalizeName }
 
@@ -107,7 +107,7 @@ export async function findAuction(catalog: Catalog, auctionId: number): Promise<
 export function characterFromBazaar(match: BazaarMatch): Character {
   const at = `${match.auctionDate}T12:00:00.000Z`
   return newCharacter({
-    id: `snapshot:${match.auctionId || normalizeName(match.name)}`,
+    id: snapshotId(match.auctionId || normalizeName(match.name)),
     name: match.name,
     world: match.world,
     vocation: match.vocation,

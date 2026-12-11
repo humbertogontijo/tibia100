@@ -18,7 +18,9 @@ import { fmtDate, useT } from '../i18n'
 
 /** The lists the comparison can show: a catalog metric, the character titles, or the bestiary's
  * Echo Wardens and Animus Masteries. */
-import { CompareCompletion, Diff, type ListKind } from '../components/CompareDiff'
+import { CompareCompletion, Diff, entryMetric, type ListKind } from '../components/CompareDiff'
+import { VariantGuessNote } from '../components/VariantPicker'
+import { guessedNames } from '../lib/variants'
 
 type Slot = 'a' | 'b'
 
@@ -130,6 +132,9 @@ export function ComparePage() {
       ) : (
         <>
           <CompareCompletion catalog={catalog} a={a} b={b} list={metric} onPick={setMetric} />
+          {entryMetric(metric) === 'bestiary' && (
+            <VariantGuessNote names={[...new Set([...guessedNames(catalog, a), ...guessedNames(catalog, b)])]} />
+          )}
 
           <EntryDetailsProvider catalog={catalog} compare={[a, b]}>
             <Diff

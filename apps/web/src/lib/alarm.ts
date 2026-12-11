@@ -30,7 +30,8 @@ export const ALARM_SOUNDS: Record<AlarmSound, string> = labels({
 
 export type AlarmSettings = { sound: AlarmSound; volume: number; repeats: number }
 
-const BASE_GAIN = 0.06
+/** The loudness every sound here is scaled from (`cue.ts` too). */
+export const BASE_GAIN = 0.06
 const REPEAT_GAP_S = 0.9
 const DURATION_S: Record<AlarmSound, number> = { chime: 0.55, pulse: 0.65, bell: 0.85, horn: 1.15 }
 
@@ -224,6 +225,29 @@ export function previewAlarm(s: AlarmSettings): void {
   if (!ctx) return
   void ctx.resume().catch(() => {})
   playAlarm(ctx, null, s, ctx.currentTime + 0.05)
+}
+
+/** The shared audio context when it's running (started from a click), else null. */
+export function runningAudio(): AudioContext | null {
+  const ctx = context()
+  return ctx?.state === 'running' ? ctx : null
+}
+
+/**
+ * Keep audio running in a hidden tab (see the keep-alive notes above) until the returned function
+ * is called. Call from a user gesture.
+ */
+export function holdAudio(): () => void {
+  const ctx = context()
+  if (!ctx) return () => {}
+  void ctx.resume().catch(() => {})
+  keepAliveWanted++
+  startLoop(ctx)
+  let held = true
+  return () => {
+    if (held && --keepAliveWanted === 0) stopLoop()
+    held = false
+  }
 }
 
 const QUEUE_AHEAD_MS = 10 * 60_000

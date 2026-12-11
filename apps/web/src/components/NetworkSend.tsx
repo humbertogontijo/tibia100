@@ -6,7 +6,7 @@
  *   they added from others, and the Dream Scar turn.
  * - Post my day: the same post on the network, with only the player's own (never what others
  *   shared). Replaced by a note while sharing is automatic (Account → Network), which already
- *   sends it.
+ *   sends it. Once posted, the player can delete it (then it's theirs to post again by hand).
  */
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -15,17 +15,18 @@ import type { AllNotifications, EventNotification, MiniWorldChangeNotification, 
 import { useDreamScarOffset } from '../data/dreamScar'
 import { useImported } from '../data/imported'
 import { useWorldStatus } from '../data/worldStatus'
-import { shareDayByHand } from '../nostr/hooks'
+import { deleteMyDay, shareDayByHand } from '../nostr/hooks'
+import { useMyDayPost } from '../nostr/myDay'
 import { useNostrSettings } from '../nostr/settings'
 import { useObserverLive } from '../observer/useObserver'
-import { serverDay } from '../share/day'
+import { serverDay, worldKey } from '../share/day'
 import { dayCodec, type DayShare } from '../share/kinds/day'
 import { useShareLink } from '../share/useShareLink'
 import { IconCheck, IconCopy, IconEye, IconKeyboard, IconLink, IconNetwork } from './icons'
 import { useToast } from './ui'
 import { useT } from '../i18n'
 
-const same = (a: unknown, b: string) => String(a ?? '').trim().toLowerCase() === b.trim().toLowerCase()
+const same = (a: unknown, b: string) => worldKey(a) === worldKey(b)
 
 type Facts = { miniWorldChanges: MiniWorldChangeNotification[]; raidAnnouncements: RaidAnnouncementNotification[]; events: EventNotification[] }
 
@@ -52,7 +53,7 @@ function useDay(world: string) {
     const mine: DayShare = { world, day, guide, ...ownFacts(all, world) }
     // Others' (added by hand) first, so the player's own wins where both have something.
     const added = new Map<string, GuideReport>()
-    for (const { from: _, ...g } of Object.values(imported.guide[world.trim().toLowerCase()] ?? {})) added.set(g.change, g)
+    for (const { from: _, ...g } of Object.values(imported.guide[worldKey(world)] ?? {})) added.set(g.change, g)
     for (const g of guide) added.set(g.change, g)
     const link: DayShare = {
       ...mine,
@@ -73,6 +74,7 @@ export function SendTab({ world, onDone }: { world: string; onDone: () => void }
   const t = useT()
   const { share: auto } = useNostrSettings()
   const day = useDay(world)
+  const mine = useMyDayPost(world)
   return (
     <div className="network-send">
       <section className="stack gap-8">
@@ -86,7 +88,7 @@ export function SendTab({ world, onDone }: { world: string; onDone: () => void }
         <h3 className="network-h">
           <IconNetwork /> {t('sd.tabNostr')}
         </h3>
-        {auto ? (
+        {auto && mine !== 'deleted' ? (
           <p className="muted small m-0">
             {t('sd.autoOn')}.{' '}
             <Link to="/account#network" onClick={onDone}>
@@ -96,6 +98,8 @@ export function SendTab({ world, onDone }: { world: string; onDone: () => void }
         ) : (
           <PostPart world={world} day={day.mine} all={day.all} observer={day.observer} onDone={onDone} />
         )}
+        {auto && mine === 'deleted' && <p className="muted small m-0">{t('sd.deletedAuto', { world })}</p>}
+        {mine === 'posted' && <DeletePart world={world} />}
       </section>
     </div>
   )
@@ -191,6 +195,31 @@ function PostPart({ world, day, all, observer, onDone }: { world: string; day: D
           {busy ? t('sd.sharing') : t('sd.shareNostr')}
         </button>
       </div>
+    </div>
+  )
+}
+
+/** Deletes the player's post of today's day on `world`. */
+function DeletePart({ world }: { world: string }) {
+  const t = useT()
+  const toast = useToast()
+  const [busy, setBusy] = useState(false)
+  const remove = async () => {
+    setBusy(true)
+    try {
+      const result = await deleteMyDay(world)
+      if (result !== 'none') toast(t(result === 'deleted' ? 'sd.deleted' : 'sd.deleteQueued', { world }))
+    } catch {
+      toast(t('sd.deleteFailed'))
+    } finally {
+      setBusy(false)
+    }
+  }
+  return (
+    <div>
+      <button type="button" className="btn" disabled={busy} onClick={() => void remove()}>
+        {busy ? t('sd.deleting') : t('sd.deletePost')}
+      </button>
     </div>
   )
 }

@@ -36,6 +36,7 @@ and run a database for it. And the site should work without a server we control.
 
 One reader (`pages/Share.tsx`) for every link; old links stop working (they were snapshots, or
 lasted until server save). Players without Observer see world facts only if someone with Observer
-shares them (reading is always on). What is published can't be taken back, and relays see the
-reader's IP; the Account card says so. We depend on public relays staying free and accepting our
+shares them (reading is always on). A player can delete their day's post (NIP-09), but a relay
+may ignore that, so what is published may stay; relays see the reader's IP; the Account card says
+so. We depend on public relays staying free and accepting our
 kinds: the relay list is editable, and links keep working without any.

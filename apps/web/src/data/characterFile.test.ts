@@ -11,6 +11,9 @@ function catalog(): Catalog {
       { key: 'toad', name: 'Toad', difficulty: 'Easy', gid: 262 },
       { key: 'bogfrog', name: 'Bog Frog', difficulty: 'Trivial', gid: 1 },
       { key: 'crustaceagigantica', name: 'Crustacea Gigantica', difficulty: 'Medium', rare: true, gid: 697 },
+      { key: 'nomadbasic', name: 'Nomad', wiki: 'Nomad (Basic)', difficulty: 'Easy', gid: 310 },
+      { key: 'nomadblue', name: 'Nomad', wiki: 'Nomad (Blue)', difficulty: 'Easy', gid: 776 },
+      { key: 'horsegrey', name: 'Horse', wiki: 'Horse (Grey)', difficulty: 'Trivial', gid: 750 },
     ],
     bosstiary: [
       { key: 'abyssador', name: 'Abyssador', class: 'Archfoe', gid: 887 },
@@ -130,6 +133,26 @@ describe('character files', () => {
     expect(data.bestiary).toEqual(['toad'])
     expect(data.bosstiary).toEqual(['abyssador'])
     expect(data.outfit).toEqual({ deepling: 3 })
+    expect(unmatched).toEqual([])
+  })
+
+  test("another tracker's names for monsters the game names alike", () => {
+    // Draptor: plain "Nomad" is Nomad (Basic); the others carry the wiki's words; "Gray" for Grey.
+    const draptorFile: CharacterFile = {
+      version: 1,
+      exported_at: '2026-12-07T17:50:39-06:00',
+      sections: {
+        bestiary: [
+          { id: 211, name: 'Nomad', progress: 100, kills: 500 },
+          { id: 232, name: 'Nomad (Blue)', progress: 10, kills: 5 },
+          { id: 421, name: 'Horse (Gray)', progress: 100, kills: 300 },
+        ],
+        animus_mastery: [{ id: 211, name: 'Nomad', stage: 2 }],
+      },
+    }
+    const { data, unmatched } = fromCharacterFile(draptorFile, cat)
+    expect(data.bestiary).toEqual(['nomadbasic', 'nomadblue', 'horsegrey'])
+    expect(data.animus).toEqual(['nomadbasic'])
     expect(unmatched).toEqual([])
   })
 

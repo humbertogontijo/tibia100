@@ -120,7 +120,6 @@ export function NostrSettings() {
                 )}
               </ul>
             )}
-            <p className="muted small m-0">{t('nostr.privacy')}</p>
           </div>
         </div>
 

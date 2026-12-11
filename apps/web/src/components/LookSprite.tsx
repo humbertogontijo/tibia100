@@ -240,7 +240,7 @@ export function MonsterArt({
   still,
 }: {
   metric: 'bestiary' | 'bosstiary'
-  entry: { key: string; name: string; wiki?: string; race?: number }
+  entry: { key: string; name: string; wiki?: string; gid?: number }
   still?: boolean
 }) {
   const looks = useMonsterLooks()

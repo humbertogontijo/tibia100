@@ -23,7 +23,7 @@ staticdata`): the look the Cyclopedia draws for each race id, colours and addons
 the client shows as an item (`lookEx`) gets no look. What the client doesn't list falls back to
 crystalserver's monster files
 (`monster.outfit = { lookType = … }`, matched to the catalog by `monster.raceId` /
-`bosstiary.bossRaceId` / catalog `race`, then by name) when the crystalserver folder is given;
+`bosstiary.bossRaceId` / catalog `gid`, then by name) when the crystalserver folder is given;
 creatures shown as an item (`lookTypeEx`) have no outfit frames. Gaps crystalserver doesn't
 cover are filled from `scripts/generated/tibiagg-looks.json` (tibia.gg Look Types list; refresh
 with `python3 scripts/fetch-tibiagg-looks.py`), plus a few `EXTRA_LOOKS` for non-catalog
@@ -274,7 +274,7 @@ def catalog_look(
     by_name: dict[str, list[int]],
     tibiagg: dict[str, list[int]],
 ) -> list[int] | None:
-    race = entry.get("race")
+    race = entry.get("gid")  # the game's race id
     if isinstance(race, int):
         tables = ("boss", "monster") if metric == "bosstiary" else ("monster", "boss")
         for table in tables:
@@ -313,7 +313,7 @@ def main() -> None:
                 if not look:
                     continue
                 found[e["key"]] = look
-                race = e.get("race")
+                race = e.get("gid")
                 if isinstance(race, int):
                     race_looks.setdefault(str(race), look)
             creatures[metric] = found

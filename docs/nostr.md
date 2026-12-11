@@ -11,7 +11,9 @@ and ignores the earlier Worker-based readings draft.
 
 1. **The offline site stays the base.** Readings are saved in the browser until server save, and
    share links keep working. Everything works with Nostr off, and Nostr is off by default. Its code
-   is a separate bundle (dynamic import) that loads only when a player turns it on.
+   is a separate bundle (dynamic import) that loads only when a player turns it on. Only small
+   stores of what the player set or sent here (settings, today's own post in `nostr/myDay.ts`) are
+   in the main bundle, so pages can show them without loading Nostr.
 2. **No server of ours.** No relay we run, and nothing new on the Worker (it stays for the Observer
    proxy and server-save times). The site is just another Nostr client on public relays, and every
    check happens in the visitor's browser.
@@ -234,6 +236,7 @@ fragment of `/s#…` (`share/link.ts`), the same events relays carry:
 | 10011 | A player's verified characters (NIP-39 `["i", "tibia:<name>", <Name>]`) | Relays |
 | 30000 | The players a key follows (NIP-51 follow set, `d` `tibia100-follows`) | Relays |
 | 7 | A vote on a player's day (NIP-25: `+` right, `-` wrong, `0` taken back) | Relays |
+| 5 | A player deleting their day post (NIP-09, by its address `a`, with `k` 36107) | Relays |
 
 (36100 and 36101, a guide answer and a Dream Scar turn on their own, were dropped on 2026-12-11:
 the day post carries both, so a link and the network bring the same thing.)
@@ -257,7 +260,7 @@ with real events). relay.damus.io didn't connect, nostr.wine wants payment, snor
   item made no sense): in Network → Receive above their share, and in the menu on their name
   wherever their stamp shows. A NIP-25 reaction (kind 7, `+` / `-`, tags `e`, `a`, `p`, `k`, with proof of work). Only each
   voter's newest reaction counts, so taking a vote back is a newer `0` (no NIP-09 deletion, which
-  relays may ignore). Other Nostr clients see them as likes and dislikes; we label them for
+  relays may ignore; day posts are the one place we send one, below). Other Nostr clients see them as likes and dislikes; we label them for
   what they mean here, whether the share was accurate. The player's own votes are kept here
   (`data/votes.ts`).
 - **Votes outlast re-sends:** a vote points at the day post's address (`a`), so it still counts
@@ -269,6 +272,10 @@ with real events). relay.damus.io didn't connect, nostr.wine wants payment, snor
 - **Order** (`compareSharers`): players you follow, then score, then standing, then most guide
   answers, then the latest. Where players differ, the first in that order wins.
 - **Mutes** stay on this device and hide a player.
+- **Deleting a day post** (Network → Send): a NIP-09 deletion of the post's address, so every
+  version goes (`deleteDay`). Automatic sharing then leaves that world alone for the day, until the
+  player posts by hand (`nostr/myDay.ts`). Readers drop deleted posts themselves, for relays that
+  ignore deletions, and a live watch drops one as its deletion arrives.
 
 **Account → Network** (changed 2026-12-11): receiving is by hand unless "Receive automatically" is
 on. Sharing is one switch, "Automatically share new data with the network": the player's whole day

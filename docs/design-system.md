@@ -89,7 +89,7 @@ big score numerals. Mono (`--mono`, or the `.code` class) for tokens, links and 
 - **Layers**: `--z-float` < `--z-sticky` < `--z-dropdown` < `--z-bar` < `--z-nav` < `--z-toast`.
   Plain 1 and 2 only order siblings inside one component. Dialogs use the browser's top layer.
 - **Motion**: `--dur-fast` 0.1s presses and row hovers · `--dur` 0.15s colour, border, opacity ·
-  `--dur-slow` 0.3s size and progress. Everything stops under `prefers-reduced-motion`.
+  `--dur-slow` 0.3s size and progress · `--dur-pulse` 1.4s a looping "live" pulse (`.live-dot`). Everything stops under `prefers-reduced-motion`.
 
 ## Looks (outfits, mounts, creatures, NPCs)
 

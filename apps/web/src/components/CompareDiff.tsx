@@ -37,7 +37,7 @@ export type ListKind = Metric | 'title' | 'echo' | 'animus'
 /** Lists held or not, with nothing in between to show as in progress. */
 const isBinaryList = (l: ListKind): l is 'title' | 'echo' | 'animus' => l === 'title' || l === 'echo' || l === 'animus'
 /** The catalog list behind a list's entries (Echo Wardens and Animus Masteries are monsters). */
-const entryMetric = (l: ListKind): Metric | 'title' => (l === 'echo' || l === 'animus' ? 'bestiary' : l)
+export const entryMetric = (l: ListKind): Metric | 'title' => (l === 'echo' || l === 'animus' ? 'bestiary' : l)
 /** A list's heading. */
 const listLabel = (l: ListKind): string =>
   l === 'title' ? PART_LABEL.titles : l === 'echo' ? PART_LABEL.echo : l === 'animus' ? PART_LABEL.animus : METRIC_LABEL[l]

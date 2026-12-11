@@ -6,6 +6,8 @@ import { useCatalogState } from '../data/CatalogProvider'
 import { auctionRef } from '../data/lookedUp'
 import { characterFromBazaar, findAuction, type BazaarMatch } from '../data/lookup'
 import { PageSkeleton } from './Character'
+import { VariantGuessNote } from '../components/VariantPicker'
+import { guessedNames } from '../lib/variants'
 import { fmtDate, useT } from '../i18n'
 
 type Status =
@@ -83,6 +85,7 @@ export function SnapshotPage() {
         <div className="banner mb-20">
           <span className="grow">
             {t('snap.banner', { name: match.name, date, id: String(match.auctionId) })}
+            <VariantGuessNote names={guessedNames(catalog, character)} />
           </span>
           <Link to={`/compare?b=${auctionRef(match.auctionId)}`} className="btn btn-sm">
             <IconCompare /> {t('char.compareMine')}

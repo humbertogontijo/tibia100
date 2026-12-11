@@ -44,6 +44,8 @@ export const KIND = {
   identities: 10011,
   /** NIP-51 follow set: the players a key follows (`d` `tibia100-follows`, public: it ranks players). */
   followSet: 30000,
+  /** NIP-09 deletion: a player takes back their day's post (`a` its address, `k` its kind). */
+  deletion: 5,
   /** NIP-25 reaction: a vote on a player's shared day, `+` right, `-` wrong, `0` none (taken back). */
   reaction: 7,
   /** NIP-02 contact list: whom a key follows anywhere on Nostr (read only: they count as followed here). */

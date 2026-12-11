@@ -83,8 +83,6 @@ export type AchievementEntry = EntryBase & {
  * exactly step `s`. Pictures come from look atlases (`outfits/creatures.json`), not library GIFs.
  */
 export type BestiaryEntry = EntryBase & {
-  /** The game's monster id (TibiaWiki `race_id`); the Cyclopedia lists a class by it. */
-  race?: number
   class: string | null
   difficulty: string | null
   /** Characters with its Animus Mastery, out of `animusPopulation` (or `animusPop` for monsters
@@ -111,8 +109,6 @@ export type BestiaryEntry = EntryBase & {
 }
 
 export type BosstiaryEntry = EntryBase & {
-  /** The game's monster id (TibiaWiki `race_id`). */
-  race?: number
   class: string | null
   loc?: string[]
   /** Places it shows up in raids (wiki links; see `raidPlaces`). */

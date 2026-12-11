@@ -167,11 +167,20 @@ function lookupFor(catalog: Catalog): Lookup {
     },
     byName: (list, name) => {
       const n = normalizeLookup(name.replace(/\s*\(Mount\)$/i, '').replace(/ Outfit$/, ''))
-      return list === 'title' || isExtra(list) ? namesOf(list).get(n) : catalog.byName[list].get(n)
+      return (list === 'title' || isExtra(list) ? namesOf(list).get(n) : catalog.byName[list].get(n)) ?? OTHER_NAMES[list]?.[n]
     },
   }
   lookups.set(catalog, l)
   return l
+}
+
+/**
+ * Names other trackers give monsters that differ from the wiki's, where the game gives several the
+ * same name: Tibia Draptor's plain "Nomad" is Nomad (Basic), and it spells Horse (Grey) "Gray".
+ * (Its other variants carry the wiki's words: "Nomad (Blue)", "Butterfly (Red)", …)
+ */
+const OTHER_NAMES: Partial<Record<CatList, Record<string, string>>> = {
+  bestiary: { nomad: 'nomadbasic', horsegray: 'horsegrey' },
 }
 
 /** Names of keys seen in stored files, for writing files before the catalog has loaded. */

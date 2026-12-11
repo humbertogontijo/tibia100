@@ -373,6 +373,10 @@ export function deleteCharacter(id: string): void {
   write(read().filter((c) => c.id !== id))
 }
 
+/** The id of a read-only character made from a bazaar auction (`characterFromBazaar`), never saved. */
+export const snapshotId = (auction: string | number) => `snapshot:${auction}`
+export const isSnapshotId = (id: string) => id.startsWith('snapshot:')
+
 export function newCharacter(init: Partial<Character> & { name: string }): Character {
   const now = new Date().toISOString()
   return {

@@ -8,6 +8,7 @@ import { IconAlert, IconCheck, IconEdit, IconExport, IconInfo, IconMore, IconPlu
 import { InfoTip } from '../components/InfoTip'
 import { ListRow } from '../components/ListRow'
 import { Slot } from '../components/Slot'
+import { VariantGuessNote } from '../components/VariantPicker'
 import { Check, CheckButton, Combobox, Dialog, Menu, Segmented, StepBar, TierBadge, useToast } from '../components/ui'
 import type { Tier } from '../lib/rarity'
 import './styleguide.css'
@@ -779,6 +780,9 @@ export function StyleguidePage() {
             <span className="small">
               Paste with <kbd>Ctrl</kbd> + <kbd>V</kbd>
             </span>
+          </Demo>
+          <Demo title="Guessed variants" code="VariantGuessNote · .variant-note">
+            <VariantGuessNote names={['Nomad', 'Horse']} />
           </Demo>
         </div>
       </Section>

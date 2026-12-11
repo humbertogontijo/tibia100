@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test'
 import { normalizeLookup, type Catalog } from '../data/catalog'
 import { testCatalog } from '../data/catalog.fixtures'
 import { unzlibSync } from 'fflate'
-import { bossStars, captionFits, cornerBadge, detailBadges, findBar, spriteGrid, killsFitStep, killsRangeFromBar, matchName, scanPage, spriteFrame, stepFromBar, stepFromLabel, type OcrWord, type Pixels } from './cyclopediaScan'
+import { alignCells, bossFromCaption, bossStars, captionQuality, captionFits, cornerBadge, detailBadges, findBar, spriteGrid, killsFitStep, killsRangeFromBar, matchName, scanPage, spriteFrame, stepFromBar, stepFromLabel, type OcrWord, type Pixels } from './cyclopediaScan'
 import { AQUATIC, AQUATIC_WORDS, AQUATIC_WORDS_NO_TAB, BADGE_CELLS } from './cyclopediaScan.fixtures'
 import { BAR_FIXTURES } from './barKills.fixtures'
 import { AQUATIC_PAGE } from './cyclopediaScan.page.fixture'
@@ -23,7 +23,7 @@ const FROGS: [string, number, string][] = [
 
 function catalog(monsters: [string, number, string][] = FROGS, cls = 'Amphibic'): Catalog {
   const raw = {
-    bestiary: monsters.map(([name, race, difficulty]) => ({ key: normalizeLookup(name), name, race, difficulty, class: cls, holders: 1 })),
+    bestiary: monsters.map(([name, gid, difficulty]) => ({ key: normalizeLookup(name), name, gid, difficulty, class: cls, holders: 1 })),
     bosstiary: [
       { key: 'abyssador', name: 'Abyssador', class: 'Archfoe', holders: 1 },
       { key: 'anmothra', name: 'Anmothra', class: 'Nemesis', holders: 1 },
@@ -279,6 +279,99 @@ describe('bestiary class page: real screenshots', () => {
     // A gem covers Crustacea Gigantica's label: read again.
     expect(page.pendingSteps!.map((p) => p.finding.name)).toEqual(['Crustacea Gigantica'])
     expect(page.skipped).toEqual([])
+  })
+
+  /** The real Aquatic page's readings (see the test above). */
+  const AQUATIC_STEPS = {
+    Crab: 4,
+    'Quara Predator': 1,
+    'Quara Predator Scout': 1,
+    'Quara Constrictor': 1,
+    'Quara Constrictor Scout': 1,
+    'Quara Mantassin': 1,
+    'Quara Mantassin Scout': 3,
+    'Quara Hydromancer': 1,
+    'Quara Hydromancer Scout': 2,
+    'Quara Pincher': 1,
+    'Quara Pincher Scout': 2,
+    'Blood Crab': 3,
+    'Deepsea Blood Crab': 1,
+    'Deepling Scout': 3,
+  }
+  const aquaticWords = (): OcrWord[] => AQUATIC_WORDS_NO_TAB.map(([text, conf, x0, y0, x1, y1]) => ({ text, conf, x0, y0, x1, y1 }))
+  /** Aquatic with one more monster filed between Quara Predator Scout (238) and Quara Constrictor (239). */
+  const aquaticWith = (name: string) => catalog([...AQUATIC, [name, 238.5, 'Easy']], 'Aquatic')
+
+  test("a catalog order a monster off the game's still reads every caption", () => {
+    const page = scanPage(aquaticWith('Gore Crab'), aquaticWords(), fixturePixels(AQUATIC_PAGE))
+    expect(Object.fromEntries(page.findings.map((f) => [f.name, f.step]))).toEqual(AQUATIC_STEPS)
+    expect(page.skipped).toEqual([])
+  })
+
+  test("a caption missing its last words stays its cell's monster, not its neighbour's name", () => {
+    // "Quara Pincher Sc.." read as "Quara Pincher", the name of the cell before it (like "Orc" for
+    // "Orc Warlord", with Orc two cells on).
+    const words = aquaticWords().filter((w) => w.text !== 'Sc..')
+    const page = scanPage(catalog(AQUATIC, 'Aquatic'), words, fixturePixels(AQUATIC_PAGE))
+    expect(Object.fromEntries(page.findings.map((f) => [f.name, f.step]))).toEqual(AQUATIC_STEPS)
+    expect(page.skipped).toEqual([])
+  })
+
+  test('a caption missing its first words stays its cell\'s monster, even when the rest is another\'s name', () => {
+    // "Deepsea Blood Crab" read as "Blood Crab", the name of the cell before it.
+    const words = aquaticWords()
+      .filter((w) => w.text !== 'Deepsea')
+      .map((w) => (w.text === 'C...' ? { ...w, text: 'Crab' } : w))
+    const page = scanPage(catalog(AQUATIC, 'Aquatic'), words, fixturePixels(AQUATIC_PAGE))
+    expect(Object.fromEntries(page.findings.map((f) => [f.name, f.step]))).toEqual(AQUATIC_STEPS)
+    expect(page.skipped).toEqual([])
+    expect(captionQuality('Burster Spectre', 'B Spectre')).toBe(1)
+    expect(captionQuality('Frost Dragon', 'Dragon')).toBe(1)
+    expect(captionQuality('Frost Dragon', 'Hydra')).toBe(0)
+  })
+
+  test("a button whose edge a badge breaks is placed by the grid, and its cell read", () => {
+    const img = fixturePixels(AQUATIC_PAGE)
+    const b = spriteGrid(img)!.buttons[6]!
+    // A badge over the button's top-left corner.
+    for (let x = b.x0; x < b.x0 + 14; x++)
+      for (let y = b.y - 2; y < b.y + 3; y++) img.data.set([200, 120, 20], (y * img.width + x) * 4)
+    expect(spriteGrid(img)!.buttons.some((x) => x.slot === 6)).toBe(false)
+    const page = scanPage(catalog(AQUATIC, 'Aquatic'), aquaticWords(), img)
+    expect(Object.fromEntries(page.findings.map((f) => [f.name, f.step]))).toEqual(AQUATIC_STEPS)
+  })
+
+  test("a boss card's caption names its boss, garbled, cut or missing words", () => {
+    const bosses = ['Ferumbras', 'Izcandar Champion of Summer', 'Izcandar Champion of Winter', 'Lizard Gate Guardian', 'Malofur Mangrinder', "Tentugly's Head", 'Ayana the Crimson Curse']
+    const cat = testCatalog({
+      bestiary: [],
+      bosstiary: bosses.map((name) => ({ key: normalizeLookup(name), name, class: 'Archfoe', holders: 1 })),
+      achievement: [],
+      quest: [],
+      outfit: [],
+      mount: [],
+      title: [],
+    })
+    const name = (caption: string, after: string | null = null) => {
+      const key = bossFromCaption(cat, caption, after)
+      return key ? cat.index.bosstiary.get(key)!.name : null
+    }
+    expect(name('The Crimson Cu...')).toBe('Ayana the Crimson Curse')
+    expect(name('Tentugly')).toBe("Tentugly's Head")
+    expect(name('Near Gate Guardian')).toBe('Lizard Gate Guardian')
+    expect(name('Lala ltl Mangrinder')).toBe('Malofur Mangrinder')
+    // Cut alike by the client: the cards are alphabetical.
+    expect(name('Izcandar Champion Of...', 'Herald of Fire')).toBe('Izcandar Champion of Summer')
+    expect(name('Izcandar Champion Of...', 'Izcandar Champion of Summer')).toBe('Izcandar Champion of Winter')
+    // A boss the catalog lacks isn't taken for one whose name it ends with.
+    expect(name('Ascending Ferumbras')).toBeNull()
+  })
+
+  test('cells take rising places in the class order, skipping a monster the game lists elsewhere', () => {
+    const names = ['Orc Warlord', 'Orc Rider', 'Orc', 'Gore Horn', 'Orc Shaman', 'Orc Warrior']
+    // "Orc" for Orc Warlord; Gore Horn isn't on the game's page.
+    expect(alignCells(['Orc', 'Orc Rider', 'Orc', 'Orc Shaman', null], [0, 1, 2, 3, 4], names)).toEqual([0, 1, 2, 4, 5])
+    expect(alignCells([null, null], [0, 1], names)).toBeNull()
   })
 
   test('a caption fits its monster, whole or cut short', () => {

@@ -26,6 +26,8 @@
 import type { Catalog, MonsterMetric } from '../data/catalog'
 import { normalizeLookup } from '../data/catalog'
 import { bestiaryStepFromKills, bossStepFromKills, killThresholds } from '../data/characterFile'
+import { raceOf } from './gameOrder'
+import { BOSS_GRID, CONTENT, DIALOG, MONSTER_GRID, PAGE, TAB, TABS, bossCard, inCard } from './cyclopediaLayout'
 
 export type OcrWord = { text: string; conf: number; x0: number; y0: number; x1: number; y1: number }
 export type Pixels = { width: number; height: number; data: Uint8ClampedArray }
@@ -57,6 +59,13 @@ export type PageScan = {
   /** Names seen but not placed (unreadable stage, unknown name). */
   skipped: string[]
   pendingKills: PendingKills[]
+  /** On a class page read by its grid: the cells with a monster's name (not "Unknown"). */
+  named?: number
+  /**
+   * Boss cards with a name OCR missed: read its title bar again, then the boss is the one that
+   * name fits, after `after` alphabetically (the card before's).
+   */
+  pendingNames?: { rect: Rect; bar: Bar; step: number; after: string | null }[]
 }
 
 // ---- words → rows and cells -------------------------------------------------------------------
@@ -129,6 +138,85 @@ export function captionFits(name: string, caption: string): boolean {
   const cut = /(\.{2,}|…)\s*$/.test(caption)
   if (!cut && editDistance(q, n) <= tol) return true
   return q.length < n.length && (cut || q.length >= n.length * 0.5) && editDistance(q, n.slice(0, q.length)) <= tol
+}
+
+/**
+ * How well a class-page caption names `name`: 2 when it's the name (allowing a few OCR slips) or
+ * its start with the client's dots ("Quara Pincher Sc.."); 1 when it's only the name's start or
+ * first words without dots, as when OCR drops the rest ("Orc" of "Orc Warlord"), or its last
+ * words, as when OCR drops the first ("Dragon" or "B Spectre" of "Frost Dragon", "Burster Spectre"); else 0.
+ */
+export function captionQuality(name: string, caption: string): 0 | 1 | 2 {
+  const q = normalizeLookup(caption)
+  const n = normalizeLookup(name)
+  if (q.length < 3) return 0
+  const tol = Math.max(1, Math.floor(q.length * 0.2))
+  const cut = /(\.{2,}|…)\s*$/.test(caption)
+  if (!cut && editDistance(q, n) <= tol) return 2
+  if (q.length < n.length && editDistance(q, n.slice(0, q.length)) <= tol) return cut ? 2 : 1
+  if (!cut) {
+    // Whole last words of the name, after any scrap OCR kept of the first ("B").
+    const words = caption.trim().split(/\s+/)
+    while (words.length > 1 && normalizeLookup(words[0]!).length <= 2) words.shift()
+    const tail = normalizeLookup(words.join(''))
+    const nameWords = name.split(/\s+/)
+    for (let k = 1; k < nameWords.length; k++) {
+      const end = normalizeLookup(nameWords.slice(k).join(''))
+      if (tail.length >= 3 && editDistance(tail, end) <= Math.max(1, Math.floor(end.length * 0.2))) return 1
+    }
+  }
+  return 0
+}
+
+/** What a caption scores against a monster's name, by `captionQuality`; nothing for no caption. */
+const CAPTION_SCORE = [-1, 1, 2]
+/** What each monster skipped, or missing, between two cells' places in the order costs. */
+const GAP_COST = 1.5
+/** The most monsters the catalog's order may be off the game's between two neighbouring cells. */
+const MAX_GAP = 3
+
+/**
+ * Places a class page's cells (captions, null for "Unknown" or unread; and their grid slots) in
+ * the class's order (names). The game lists the class in order, so the cells take rising places,
+ * a slot apart; but the catalog's order can be a monster or two off the game's (a monster it files
+ * under another class, places differently or lacks), so places may skip or fall short at a cost.
+ * The placing where captions fit best wins. Null when no caption fits anywhere.
+ */
+export function alignCells(captions: (string | null)[], slots: number[], names: string[]): number[] | null {
+  const n = captions.length
+  const m = names.length
+  if (!n || n > m) return null
+  const score = (j: number, i: number) => (captions[j] ? CAPTION_SCORE[captionQuality(names[i]!, captions[j]!)]! : 0)
+  const best: number[][] = []
+  const from: number[][] = []
+  // Pages start at multiples of 15: a hair's preference on a tie.
+  best.push(names.map((_, i) => score(0, i) + (i % 15 === slots[0]! % 15 ? 0.01 : 0)))
+  from.push([])
+  for (let j = 1; j < n; j++) {
+    const step = slots[j]! - slots[j - 1]!
+    const row: number[] = []
+    const back: number[] = []
+    for (let i = 0; i < m; i++) {
+      let top = -Infinity
+      let arg = -1
+      for (let p = Math.max(0, i - step - MAX_GAP); p <= Math.min(i - 1, i - step + MAX_GAP); p++) {
+        const v = best[j - 1]![p]! - GAP_COST * Math.abs(i - p - step)
+        if (v > top) [top, arg] = [v, p]
+      }
+      row.push(top + score(j, i))
+      back.push(arg)
+    }
+    best.push(row)
+    from.push(back)
+  }
+  let i = best[n - 1]!.reduce((a, v, k, all) => (v > all[a]! ? k : a), 0)
+  if (best[n - 1]![i] === -Infinity) return null
+  const place = new Array<number>(n)
+  for (let j = n - 1; j >= 0; j--) {
+    place[j] = i
+    i = from[j]![i]!
+  }
+  return captions.some((c, j) => c && captionQuality(names[place[j]!]!, c) > 0) ? place : null
 }
 
 /** The catalog monster a read name is, allowing a few OCR slips. */
@@ -415,13 +503,60 @@ export function bossStars(img: Pixels, bar: Bar): number | null {
 /** "n / 3" under a class-page monster; OCR reads the thin slash as 7, 1, l or I at times. */
 const PROGRESS = /^([0-3])\s*[/71lI|]?\s*7?3$/
 
+/**
+ * Which Cyclopedia tab is open (see `TABS`), from the tab bar alone: each tab but the open one is
+ * a raised square with a light bevel down its left edge; the open one is wider, with none. Null
+ * when no tab reads clearly (not a page cut from the window).
+ */
+export function activeTab(img: Pixels): number | null {
+  const s = img.width / PAGE.w
+  const rows: number[] = []
+  for (let y = Math.round(3 * s); y <= Math.round((TABS.h - 4) * s); y++) rows.push(y)
+  // How bright a column is down nearly all the tab bar (a bevel is; an icon or caption isn't).
+  const column = (x: number) => {
+    const xi = Math.round(x)
+    if (xi < 0 || xi >= img.width) return 0
+    const v = rows.map((y) => Math.max(...rgb(img, xi, y))).sort((a, b) => a - b)
+    return v[Math.floor(v.length * 0.15)]!
+  }
+  // The brightest of the columns a pixel or so either side (positions round differently).
+  const near = (x: number) => Math.max(column(x - s), column(x), column(x + s))
+  const bg = median(rows.length ? Array.from({ length: 40 }, (_, k) => column((TABS.x + 10 + k * 16) * s)) : [])
+  const light = (x: number) => near(x) >= bg + 25
+  // Every place a bevel can be: tab k's left edge when the open tab is after it, or 166 further
+  // (the open tab's extra width) when it's before. Tab i open: those before it and after it, only.
+  const left = (k: number) => TABS.x + 1 + k * TABS.pitch
+  const spots = new Map<number, boolean>()
+  for (let k = 0; k < TABS.count; k++)
+    for (const x of [left(k), left(k) + TABS.active - TABS.pitch]) if (x < CONTENT.w) spots.set(x, light(x * s))
+  let best: number | null = null
+  let bestScore = -Infinity
+  let second = -Infinity
+  for (let i = 0; i < TABS.count; i++) {
+    const expected = new Set<number>()
+    for (let k = 0; k < i; k++) expected.add(left(k))
+    for (let k = i + 1; k < TABS.count; k++) expected.add(left(k) + TABS.active - TABS.pitch)
+    let score = 0
+    for (const [x, lit] of spots) score += lit === expected.has(x) ? 1 : -1
+    if (score > bestScore) [second, bestScore, best] = [bestScore, score, i]
+    else if (score > second) second = score
+  }
+  // Tab i and its neighbours differ at two spots: a clear reading wins by both.
+  return best != null && bestScore - second >= 3 ? best : null
+}
+
 export function scanPage(catalog: Catalog, words: OcrWord[], img: Pixels): PageScan {
   const good = words.filter((w) => w.text.trim() && w.conf > 20).map((w) => ({ ...w, text: w.text.trim() }))
   const has = (re: RegExp) => good.some((w) => re.test(w.text))
   const h = median(good.filter(isWord).map((w) => w.y1 - w.y0)) || 10
   const empty = (kind: PageKind): PageScan => ({ kind, findings: [], skipped: [], pendingKills: [] })
 
-  if (has(/^Bosstiary$/i)) return bosstiaryPage(catalog, good, img, h)
+  // The open tab, from the tab bar's shape: certain where OCR of its title isn't ("B osstiary").
+  const tab = activeTab(img)
+  if (tab === TAB.bosstiary) return bosstiaryPage(catalog, good, img)
+  if (tab != null && tab !== TAB.monsters) return empty('unknown')
+  // Not a page cut from the window (or its tab bar unclear): by its words.
+  if (tab == null && (has(/^B?osstiary$/i) || (has(/^Track$/i) && has(/^Total$/i)))) return bosstiaryPage(catalog, good, img)
   if (has(/^Known:?$/i)) return empty('bestiaryOverview')
   if (has(/^Location/i) && has(/^Kills$/i)) return monsterPage(catalog, good, img, h)
   if (has(/^Bestiary$/i) || good.some((w) => PROGRESS.test(w.text))) return bestiaryClassPage(catalog, good, img, h)
@@ -440,15 +575,24 @@ const HEADER_WORDS = /^(Bestiary|Bosstiary|Cyclopedia|Type|to|search|Search|Back
 
 /**
  * The class page's grid, found from its sprite buttons (MonstersDialog's monstersSummaryComponent,
- * in the client's pixels): cells 132 wide and 125 tall, 5 across and 3 down, each with a 66px
+ * in the client's pixels; see MONSTER_GRID): cells 132 wide and 125 tall, 5 across and 3 down, each with a 66px
  * button whose light top edge is easy to find. Buttons are the light lines with another of their
  * own length two lengths to the side (132 = 2 x 66): no other line on the page repeats like that.
  */
 type SpriteGrid = {
   /** Screenshot pixels per client pixel. */
   s: number
+  /** The buttons whose top edge was seen. A badge on a button's corner breaks its edge. */
   buttons: { slot: number; x0: number; x1: number; y: number }[]
+  /** Where slot 0's button is, and the cells' pitch: to place buttons that weren't seen. */
+  x0: number
+  y0: number
+  pitch: number
+  len: number
 }
+
+/** A button's light top edge: a pixel short of its width (the corner is the dark bevel's). */
+const BUTTON_EDGE = MONSTER_GRID.button - 1
 
 export function spriteGrid(img: Pixels): SpriteGrid | null {
   const runs: { y: number; x0: number; len: number }[] = []
@@ -473,12 +617,19 @@ export function spriteGrid(img: Pixels): SpriteGrid | null {
       return twin ? { ...r, pitch: Math.abs(twin.x0 - r.x0) } : null
     })
     .filter((r): r is { y: number; x0: number; len: number; pitch: number } => !!r)
-  if (paired.length < 2) return null
+  if (paired.length < 2) {
+    // A page with one monster has no twin: find its button where the first one sits.
+    const s = img.width / PAGE.w
+    const near = (a: number, b: number) => Math.abs(a - b) <= 4 * s + 3
+    const r = runs.find((r) => near(r.x0, MONSTER_GRID.x * s) && near(r.y, MONSTER_GRID.y * s) && sameLen(r.len, BUTTON_EDGE * s))
+    if (!r) return null
+    return { s, buttons: [{ slot: 0, x0: r.x0, x1: r.x0 + r.len - 1, y: r.y }], x0: r.x0, y0: r.y, pitch: MONSTER_GRID.pitchX * s, len: r.len }
+  }
   // The most common such length is the buttons'.
   const len = median(paired.map((r) => r.len))
   const tops = paired.filter((r) => sameLen(r.len, len))
   const pitch = median(tops.map((r) => r.pitch))
-  const s = pitch / 132
+  const s = pitch / MONSTER_GRID.pitchX
   // A button's edge can be thicker than a pixel: keep each button's top row.
   const uniq: typeof runs = []
   for (const r of runs.filter((r) => sameLen(r.len, len)).sort((a, b) => a.y - b.y))
@@ -489,13 +640,13 @@ export function spriteGrid(img: Pixels): SpriteGrid | null {
   const buttons: SpriteGrid['buttons'] = []
   for (const r of uniq) {
     const col = (r.x0 - X0) / pitch
-    const row = (r.y - Y0) / (125 * s)
+    const row = (r.y - Y0) / (MONSTER_GRID.pitchY * s)
     if (col < -0.05 || row < -0.05 || Math.abs(col - Math.round(col)) > 0.06 || Math.abs(row - Math.round(row)) > 0.06) continue
     if (Math.round(col) > 4 || Math.round(row) > 2) continue
     const slot = Math.round(row) * 5 + Math.round(col)
     if (!buttons.some((b) => b.slot === slot)) buttons.push({ slot, x0: r.x0, x1: r.x0 + r.len - 1, y: r.y })
   }
-  return buttons.length >= 2 ? { s, buttons: buttons.sort((a, b) => a.slot - b.slot) } : null
+  return buttons.length >= 2 ? { s, buttons: buttons.sort((a, b) => a.slot - b.slot), x0: X0, y0: Y0, pitch, len } : null
 }
 
 /**
@@ -507,13 +658,28 @@ function gridClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, grid: Sp
   const scan: PageScan = { kind: 'bestiaryClass', findings: [], skipped: [], pendingKills: [], pendingSteps: [] }
   const { s } = grid
   const inside = (w: Rect, r: Rect) => cx(w) >= r.x0 && cx(w) <= r.x1 && cy(w) >= r.y0 && cy(w) <= r.y1
-  const cells = grid.buttons.map((b) => {
+  const captionOf = (b: { x0: number; x1: number; y: number }) => {
     const mid = (b.x0 + b.x1) / 2
     // The cell's frame starts 19 above the button; its caption bar is its first 17.
-    const caption = { x0: mid - 63 * s, x1: mid + 63 * s, y0: b.y - 20 * s, y1: b.y - 1 }
+    return { x0: mid - 63 * s, x1: mid + 63 * s, y0: b.y - 20 * s, y1: b.y - 1 }
+  }
+  const wordsIn = (r: Rect) => words.filter((w) => inside(w, r) && /[A-Za-z]{2}/.test(w.text))
+  // Buttons not seen (a badge on the corner breaks the edge): placed by the grid, when a later
+  // button was seen or a caption is there.
+  const last = Math.max(...grid.buttons.map((b) => b.slot))
+  const buttons = [...grid.buttons]
+  for (let slot = 0; slot < MONSTER_GRID.cols * MONSTER_GRID.rows; slot++) {
+    if (buttons.some((b) => b.slot === slot)) continue
+    const x0 = grid.x0 + (slot % MONSTER_GRID.cols) * grid.pitch
+    const b = { slot, x0, x1: x0 + grid.len - 1, y: grid.y0 + Math.floor(slot / MONSTER_GRID.cols) * MONSTER_GRID.pitchY * s }
+    if (slot < last || wordsIn(captionOf(b)).length) buttons.push(b)
+  }
+  buttons.sort((a, b) => a.slot - b.slot)
+  const cells = buttons.map((b) => {
+    const mid = (b.x0 + b.x1) / 2
+    const caption = captionOf(b)
     const label = { x0: mid - 30 * s, x1: mid + 30 * s, y0: b.y + 69 * s, y1: b.y + 85 * s }
-    const text = words
-      .filter((w) => inside(w, caption) && /[A-Za-z]{2}/.test(w.text))
+    const text = wordsIn(caption)
       .sort((a, b) => a.x0 - b.x0)
       .map((w) => w.text)
       .join(' ')
@@ -521,34 +687,27 @@ function gridClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, grid: Sp
     return { ...b, text, label, progress }
   })
   const unknown = (text: string) => /^unknown$/i.test(text)
+  scan.named = cells.filter((c) => c.text && !unknown(c.text)).length
 
   const cls = majority(cells.map((c) => {
     const key = matchName(catalog, 'bestiary', c.text)
-    return key ? (catalog.index.bestiary.get(key)?.class ?? null) : null
+    if (key) return catalog.index.bestiary.get(key)?.class ?? null
+    // A name cut short ("Wafer Paper But..."), when it's all the page has: the class its monsters share.
+    if (!c.text || unknown(c.text) || !/(\.{2,}|…)\s*$/.test(c.text)) return null
+    const classes = new Set(catalog.bestiary.filter((e) => captionQuality(e.name, c.text) === 2).map((e) => e.class))
+    return classes.size === 1 ? [...classes][0]! : null
   }))
   if (!cls) return scan
-  const order = catalog.bestiary.filter((e) => e.class === cls).sort((a, b) => (a.race ?? 0) - (b.race ?? 0) || a.name.localeCompare(b.name))
-  // A page shows 15 of the class in order: the start where the most captions fit.
-  let offset = 0
-  let bestScore = -Infinity
-  for (let k = 0; k < order.length; k += 1) {
-    let score = 0
-    for (const c of cells) {
-      const e = order[k + c.slot]
-      if (!e) score -= 1
-      else if (c.text && !unknown(c.text)) score += captionFits(e.name, c.text) ? 1 : -1
-    }
-    // Pages start at multiples of 15; prefer those on a tie.
-    if (score > bestScore || (score === bestScore && k % 15 === 0 && offset % 15 !== 0)) [offset, bestScore] = [k, score]
-  }
-
+  const order = catalog.bestiary.filter((e) => e.class === cls).sort((a, b) => raceOf(a) - raceOf(b) || a.name.localeCompare(b.name))
+  const place = alignCells(cells.map((c) => (c.text && !unknown(c.text) ? c.text : null)), cells.map((c) => c.slot), order.map((e) => e.name))
   // Nothing on the page fits the class's order: don't guess.
-  if (bestScore <= 0) return scan
-  for (const c of cells) {
-    const entry = order[offset + c.slot]
+  if (!place) return scan
+  const fits = (j: number) => captionQuality(order[place[j]!]!.name, cells[j]!.text) > 0
+  for (const [j, c] of cells.entries()) {
+    const entry = order[place[j]!]
     // The grid says which monster a cell is; a garbled caption ("Juara") doesn't change that,
     // one that reads as another monster does.
-    const other = c.text && !unknown(c.text) && !captionFits(entry?.name ?? '', c.text) ? matchName(catalog, 'bestiary', c.text) : null
+    const other = c.text && !unknown(c.text) && !fits(j) ? matchName(catalog, 'bestiary', c.text) : null
     if (!entry || (other && other !== entry.key)) {
       if (c.text && !unknown(c.text)) scan.skipped.push(c.text)
       continue
@@ -621,7 +780,7 @@ function bestiaryClassPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: n
     return key ? (catalog.index.bestiary.get(key)?.class ?? null) : null
   }))
   if (!cls) return scan
-  const order = bestiary.filter((e) => e.class === cls).sort((a, b) => (a.race ?? 0) - (b.race ?? 0) || a.name.localeCompare(b.name))
+  const order = bestiary.filter((e) => e.class === cls).sort((a, b) => raceOf(a) - raceOf(b) || a.name.localeCompare(b.name))
   const unknown = (c: Cell) => /^unknown$/i.test(c.text)
   let offset = 0
   let bestScore = -Infinity
@@ -695,7 +854,8 @@ function totalKillsLabels(words: OcrWord[], h: number): Rect[] {
   return words
     .filter((w) => /^Total$/i.test(w.text))
     .map((w) => {
-      const kills = words.find((k) => /^Kills$/i.test(k.text) && Math.abs(cy(k) - cy(w)) < h * 0.5 && k.x0 > w.x1 && k.x0 - w.x1 < h * 2)
+      // "Kills" can read short ("K").
+      const kills = words.find((k) => /^K(ills)?$/i.test(k.text) && Math.abs(cy(k) - cy(w)) < h * 0.5 && k.x0 > w.x1 && k.x0 - w.x1 < h * 2)
       return kills ? { x0: w.x0, y0: Math.min(w.y0, kills.y0), x1: kills.x1, y1: Math.max(w.y1, kills.y1) } : null
     })
     .filter((r): r is Rect => !!r)
@@ -750,38 +910,98 @@ export function detailBadges(img: Pixels, label: Rect, bar: Rect): { animus: boo
   return { animus: near(spriteLeft - 3 * s, 'left'), echo: near(spriteRight - 1, 'right') }
 }
 
-function bosstiaryPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: number): PageScan {
-  const scan: PageScan = { kind: 'bosstiary', findings: [], skipped: [], pendingKills: [] }
-  const labels = totalKillsLabels(words, h)
-  if (!labels.length) return scan
-  const gaps: number[] = []
-  for (const row of rows(labels.map((l) => ({ ...l, text: '', conf: 100 })), h))
-    row.slice(1).forEach((l, i) => gaps.push(l.x0 - row[i]!.x0))
-  const colW = median(gaps) || h * 14
-  const firstLabelY = Math.min(...labels.map((l) => l.y0))
-  const nameCells = rows(
-    words.filter((w) => isWord(w) && !HEADER_WORDS.test(w.text) && w.y1 < Math.max(...labels.map((l) => l.y0))),
-    h,
-  ).flatMap((r) => cellsOf(r, h))
+/**
+ * The boss a card's caption names. Best first: the whole name (allowing OCR slips, or cut short
+ * with dots); its last words, when OCR dropped the first ("The Crimson Cu..." of "Ayana the
+ * Crimson Curse"); its first words, without dots ("Tentugly" of "Tentugly's Head", "Grand Commander
+ * So"); then, with leading words of the caption dropped as scraps, a longer name's last words
+ * ("Near Gate Guardian" of "Lizard Gate Guardian").
+ * Among equals, the first alphabetically after the card before (`after`): cards are in
+ * alphabetical order, which tells apart names the client cuts alike ("Izcandar Champion Of...").
+ */
+function bossByCaption(catalog: Catalog, caption: string, after: string | null): string | null {
+  const tier = (name: string, cap: string): number => {
+    const q = captionQuality(name, cap)
+    if (q === 2) return 4
+    const words = name.split(/\s+/)
+    if (words.some((_, k) => k > 0 && captionQuality(words.slice(k).join(' '), cap) === 2)) return 3
+    return q === 1 ? 2 : 0
+  }
+  const capWords = caption.trim().split(/\s+/)
+  for (let drop = 0; drop < capWords.length; drop++) {
+    const cap = capWords.slice(drop).join(' ')
+    if (normalizeLookup(cap).length < 5) break
+    let best = 0
+    let found: Catalog['bosstiary'] = []
+    for (const e of catalog.bosstiary) {
+      const t = tier(e.name, cap)
+      // Dropped words stand for a longer name's first ones, never for a name of their own
+      // ("Ascending Ferumbras" isn't Ferumbras).
+      if (drop && t !== 3) continue
+      if (t > best) [best, found] = [t, [e]]
+      else if (t && t === best) found.push(e)
+    }
+    if (!found.length) continue
+    if (found.length === 1) return found[0]!.key
+    const byName = found.sort((a, b) => a.name.localeCompare(b.name, 'en', { sensitivity: 'base' }))
+    const next = after ? byName.find((e) => e.name.localeCompare(after, 'en', { sensitivity: 'base' }) > 0) : byName[0]
+    return next?.key ?? null
+  }
+  return null
+}
 
-  for (const label of labels) {
-    // The card's name: centred above its "Total Kills", within the card's column.
-    const centre = label.x0 + colW * 0.45
-    // Nearest line above that is a boss's name (the card's art can read as stray letters).
-    const above = nameCells
-      .filter((c) => c.y1 < label.y0 && label.y0 - c.y1 < (label.y0 - firstLabelY) + h * 12 && Math.abs(cx(c) - centre) < colW * 0.45)
-      .sort((a, b) => b.y1 - a.y1)
-    const named = above.map((c) => ({ cell: c, key: matchName(catalog, 'bosstiary', c.text) })).find((x) => x.key)
-    const cell = named?.cell ?? above.find((c) => c.text.length > 3)
-    if (!cell) continue
-    const key = named?.key ?? null
-    const bar = findBar(img, { x0: label.x0 - h * 0.5, x1: label.x0 + colW - h, y0: label.y1, y1: label.y1 + h * 2.5 })
-    if (!key || !bar) {
-      scan.skipped.push(cell.text)
+/** The boss a card's caption names (see `bossByCaption`), or null. */
+export function bossFromCaption(catalog: Catalog, caption: string, after: string | null): string | null {
+  return matchName(catalog, 'bosstiary', caption) ?? bossByCaption(catalog, caption, after)
+}
+
+/**
+ * A bosstiary page, read card by card where the layout puts them (`BOSS_GRID`): each card's title
+ * is its boss's name (or "?" with no kills), its bar the kills, the stars under it the stage. A
+ * place with no bar has no card (the last page's end).
+ */
+function bosstiaryPage(catalog: Catalog, words: OcrWord[], img: Pixels): PageScan {
+  const scan: PageScan = { kind: 'bosstiary', findings: [], skipped: [], pendingKills: [], pendingNames: [] }
+  const s = img.width / PAGE.w
+  const inside = (w: Rect, r: Rect) => cx(w) >= r.x0 && cx(w) <= r.x1 && cy(w) >= r.y0 && cy(w) <= r.y1
+  const cards: { text: string; caption: Rect; bar: Bar; titled: boolean }[] = []
+  for (let i = 0; i < BOSS_GRID.cols * BOSS_GRID.rows; i++) {
+    const card = bossCard(s, i)
+    // The bar, give or take a few pixels of rounding.
+    const { bar: b } = BOSS_GRID
+    const bar = findBar(img, inCard(s, card, { x: b.x - 3, y: b.y - 4, w: b.w + 6, h: b.h + 8 }))
+    if (!bar) continue
+    const caption = inCard(s, card, BOSS_GRID.caption)
+    const text = words
+      .filter((w) => inside(w, caption) && w.text !== '?')
+      .sort((a, b) => a.x0 - b.x0)
+      .map((w) => w.text)
+      .join(' ')
+    // The title's text (grey on the darker title bar) in pixels: a name has many, a "?" few.
+    const r = clampRect(img, caption)
+    const v: number[] = []
+    for (let y = r.y0; y <= r.y1; y++) for (let x = r.x0; x <= r.x1; x++) v.push(Math.min(...rgb(img, x, y)))
+    const bg = median(v)
+    const lit = v.filter((x) => x >= bg + 44).length
+    cards.push({ text, caption, bar, titled: lit >= 50 * s * s })
+  }
+  scan.named = cards.filter((c) => /[A-Za-z]{2}/.test(c.text) || c.titled).length
+
+  let after: string | null = null
+  for (const { text, caption, bar, titled } of cards) {
+    const fromBar = stepFromBar('bosstiary', bar)
+    if (!/[A-Za-z]{2}/.test(text)) {
+      // A name OCR missed altogether: read its title again.
+      if (titled && fromBar != null) scan.pendingNames!.push({ rect: caption, bar, step: bossStars(img, bar) ?? fromBar, after })
+      continue
+    }
+    const key: string | null = bossFromCaption(catalog, text, after)
+    if (key) after = catalog.index.bosstiary.get(key)!.name
+    if (!key) {
+      scan.skipped.push(text)
       continue
     }
     // The stars under the bar say the stage outright; the bar's fill is the fallback.
-    const fromBar = stepFromBar('bosstiary', bar)
     if (fromBar == null) continue
     const step = bossStars(img, bar) ?? fromBar
     scan.pendingKills.push({ finding: scan.findings.length, rect: bar })
@@ -792,12 +1012,37 @@ function bosstiaryPage(catalog: Catalog, words: OcrWord[], img: Pixels, h: numbe
 
 // ---- finding the window -------------------------------------------------------------------------
 
+/** How far off the client's center (px, plus 2% of its width) the window may sit. */
+const CENTERED_PX = 8
 /**
- * Where the Cyclopedia window is in a whole screenshot, or null. Client dialogs are framed with a
- * bevel: a light grey line along the top and left edges, darker ones along the bottom and right.
- * The window is where a long light line across meets a long one down, at its top-left corner; it
- * reaches as far as each line runs. (The game view and side panels have no such corner.) The
- * largest such frame wins, short of the whole screen. Returns the content under the title bar.
+ * The bevel's light grey (max channel). Drawn at 1:1 it's 105-135; a Retina client shared at half
+ * size blurs it to 98-140. Shared windows also come through video coding, which bleeds color from
+ * the game view into the line (channels up to 40 apart), so it's grey only loosely.
+ */
+const LIGHT_MIN = 95
+const LIGHT_MAX = 140
+const LIGHT_SPREAD = 48
+
+/**
+ * Whether a frame is the Cyclopedia's size (at some scale): one of other proportions is another
+ * dialog. Its light lines stop a pixel short of its far corners (the dark bevel takes them): the
+ * window is a pixel wider and taller than they run.
+ */
+function cyclopediaSized(r: Rect): boolean {
+  const s = (r.x1 - r.x0 + 2) / DIALOG.w
+  return Math.abs((r.y1 - r.y0 + 2) / s - DIALOG.h) <= DIALOG.h * 0.03
+}
+
+/**
+ * Where the Cyclopedia window is in a screenshot of the client's window, or null. Client dialogs
+ * are framed with a bevel: a light grey line along the top and left edges, darker ones along the
+ * bottom and right. The window is where a long light line across meets a long one down, at its
+ * top-left corner; it reaches as far as each line runs. (The game view and side panels have no such
+ * corner.) Only a window where the client opens it counts: centered across the client and over its
+ * middle (the client centers dialogs; above and below may differ by the OS title bar, if captured).
+ * A window dragged elsewhere isn't read. The largest such frame wins, short of the whole screen.
+ * The window is checked to be the Cyclopedia's size (700 x 538, scaled); returns the page cut from it
+ * (`PAGE` in cyclopediaLayout).
  */
 export function locateCyclopedia(img: Pixels): Rect | null {
   const { width: W, height: H, data } = img
@@ -807,7 +1052,7 @@ export function locateCyclopedia(img: Pixels): Rect | null {
     const g = data[i * 4 + 1]!
     const b = data[i * 4 + 2]!
     const hi = Math.max(r, g, b)
-    light[i] = hi - Math.min(r, g, b) <= 8 && hi >= 105 && hi <= 135 ? 1 : 0
+    light[i] = hi - Math.min(r, g, b) <= LIGHT_SPREAD && hi >= LIGHT_MIN && hi <= LIGHT_MAX ? 1 : 0
   }
   const minW = Math.max(200, W * 0.12)
   const minH = Math.max(150, H * 0.15)
@@ -834,25 +1079,11 @@ export function locateCyclopedia(img: Pixels): Rect | null {
       if (Math.abs(a.x0 - d.x) > 3 || Math.abs(a.y - d.y0) > 3) continue
       const r = { x0: Math.min(a.x0, d.x), y0: Math.min(a.y, d.y0), x1: a.x1, y1: d.y1 }
       if (area(r) > W * H * 0.8) continue
+      if (Math.abs(r.x0 + r.x1 - W) / 2 > CENTERED_PX + W * 0.02 || r.y0 > H / 2 || r.y1 < H / 2) continue
+      if (!cyclopediaSized(r)) continue
       if (!best || area(r) > area(best)) best = r
     }
   if (!best) return null
-  // Under the title bar ("Cyclopedia") a dark line runs across: the window's content starts below
-  // it. The sides are inset a little past the frame, in proportion.
-  const dark = (y: number) => {
-    let n = 0
-    for (let x = best!.x0 + 10; x <= best!.x1 - 10; x++) {
-      const i = (y * W + x) * 4
-      if (Math.max(data[i]!, data[i + 1]!, data[i + 2]!) <= 40) n++
-    }
-    return n >= (best!.x1 - best!.x0 - 20) * 0.9
-  }
-  let top = best.y0
-  for (let y = best.y0 + 4; y < best.y0 + (best.y1 - best.y0) * 0.15; y++)
-    if (dark(y)) {
-      top = y + 1
-      break
-    }
-  const inset = Math.round((top - best.y0) * 0.4)
-  return { x0: best.x0 + inset, y0: top, x1: best.x1 - inset, y1: best.y1 }
+  const s = (best.x1 - best.x0 + 2) / DIALOG.w
+  return { x0: best.x0 + PAGE.x * s, y0: best.y0 + PAGE.y * s, x1: best.x0 + (PAGE.x + PAGE.w) * s, y1: best.y0 + (PAGE.y + PAGE.h) * s }
 }
