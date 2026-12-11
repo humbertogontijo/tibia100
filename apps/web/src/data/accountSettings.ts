@@ -11,6 +11,7 @@
 export const ACCOUNT_SETTINGS = [
   'tibia100.collections.v1',
   'tibia100.activeChar',
+  'tibia100.mainChar',
   'tibia100.score',
   'tibia100.resets',
   'tibia100.lang',
@@ -20,6 +21,11 @@ export const ACCOUNT_SETTINGS = [
   'ttf.creatureChecker.v1',
   'ttf.spawnChances.v1',
   'ttf.huntSessions.v1',
+  // Nostr (`nostr/settings.ts`): the switches, relays, follows and mutes, and the key the site made
+  // (the export is encrypted end to end; moving it keeps the player's identity and verification).
+  'tibia100.nostr',
+  'tibia100.nostrKey',
+  'tibia100.nostrBunker',
 ] as const
 
 export type AccountSettings = Partial<Record<(typeof ACCOUNT_SETTINGS)[number], string>>

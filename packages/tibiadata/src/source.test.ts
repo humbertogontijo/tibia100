@@ -19,9 +19,9 @@ test('boosted: each list read on its own', async () => {
 })
 
 test('character: profile, unknown name, failure', async () => {
-  const profile = { character: { character: { name: 'Bubble', world: 'Antica', vocation: 'Elite Knight', level: 400, sex: 'female', unlocked_titles: 3 } } }
+  const profile = { character: { character: { name: 'Bubble', world: 'Antica', vocation: 'Elite Knight', level: 400, sex: 'female', unlocked_titles: 3, comment: 'npub1abc' } } }
   expect(await fetchCharacter('Bubble ', async () => Response.json(profile))).toEqual({
-    name: 'Bubble', world: 'Antica', vocation: 'Elite Knight', level: 400, sex: 'female', achievementPoints: null, unlockedTitles: 3,
+    name: 'Bubble', world: 'Antica', vocation: 'Elite Knight', level: 400, sex: 'female', achievementPoints: null, unlockedTitles: 3, comment: 'npub1abc',
   })
   expect(await fetchCharacter('Nobody', async () => new Response('', { status: 404 }))).toBeNull()
   expect(fetchCharacter('Bubble', async () => new Response('', { status: 500 }))).rejects.toThrow('HTTP 500')

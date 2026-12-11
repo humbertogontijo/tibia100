@@ -1,10 +1,10 @@
 /**
- * Collections: `/collections` lists them (`?char=` narrows to one character's), `/collections/:id`
- * shows one with its linked character's progress on every item and edits it in a draft (like a
- * character's page), `/collections/shared#…` previews one from a link and saves a copy.
+ * Collections: `/collections` lists them, `/collections/:id` shows one with the selected character's
+ * progress on every item and edits it in a draft (like a character's page). A collection's link
+ * (`/s#…`, `pages/Share.tsx`) previews it and saves a copy.
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { Avatar } from '../components/CharacterBits'
 import { buildRow, rowContext, type RowContext } from '../lib/entryRow'
 import { EntryRow } from '../components/CategoryRow'
@@ -23,11 +23,9 @@ import {
   type Metric,
 } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
-import { useCharacters, type Character } from '../data/characters'
+import { useActiveCharacter, type Character } from '../data/characters'
 import {
   COLLECTION_KINDS,
-  collectionLink,
-  decodeCollection,
   deleteCollection,
   itemDone,
   itemName,
@@ -51,17 +49,11 @@ import { useT } from '../i18n'
 import { ListBar } from '../components/ListControls'
 import { useListView } from '../components/useListView'
 import { PageSkeleton } from './Character'
+import { collectionCodec, type SharedCollection } from '../share/kinds/collection'
+import { fragmentOf } from '../share/link'
+import { useShareLink } from '../share/useShareLink'
 
 type T = ReturnType<typeof useT>
-
-/** Your own characters first, then shared ones. */
-function useLinkable(): Character[] {
-  const characters = useCharacters()
-  return useMemo(
-    () => [...characters].sort((a, b) => Number(a.source.kind === 'shared') - Number(b.source.kind === 'shared')),
-    [characters],
-  )
-}
 
 // ---- progress -------------------------------------------------------------------------------------
 
@@ -126,14 +118,11 @@ export function CollectionsPage() {
   const t = useT()
   const { catalog } = useCatalogState()
   const collections = useCollections()
-  const characters = useLinkable()
-  const [params, setParams] = useSearchParams()
-  const charFilter = params.get('char') ?? ''
+  const character = useActiveCharacter() ?? undefined
   const navigate = useNavigate()
   const [opening, setOpening] = useState(false)
-  const mine = collections.filter((c) => !charFilter || c.characterId === charFilter)
   const byName = (a: Collection, b: Collection) => a.name.localeCompare(b.name)
-  const list = useListView<Collection, 'recent' | 'name'>(mine, {
+  const list = useListView<Collection, 'recent' | 'name'>(collections, {
     scope: 'collections',
     sorts: {
       recent: { label: t('coll.sortRecent'), dir: 'desc', compare: (a, b) => a.updatedAt.localeCompare(b.updatedAt) },
@@ -147,13 +136,10 @@ export function CollectionsPage() {
 
   if (!catalog) return <PageSkeleton />
 
-  const byId = new Map(characters.map((c) => [c.id, c]))
   const shown = list.items
-  const countFor = (id: string) => collections.filter((c) => c.characterId === id).length
 
   const create = () => {
-    const owner = charFilter || characters.find((c) => c.source.kind !== 'shared')?.id || characters[0]?.id
-    const c = newCollection(t('coll.untitled'), t('coll.firstSection'), owner)
+    const c = newCollection(t('coll.untitled'), t('coll.firstSection'))
     navigate(`/collections/${c.id}`, { state: { edit: true } })
   }
 
@@ -179,29 +165,6 @@ export function CollectionsPage() {
           list={list}
           search={{ label: t('coll.search', { n: collections.length }), placeholder: t('coll.search', { n: collections.length }) }}
           count={(n) => t('coll.countN', { n })}
-          view={
-            characters.length > 1 && (
-              <div className="coll-filter" role="group" aria-label={t('coll.filterBy')}>
-                <button type="button" className="coll-chip" aria-pressed={!charFilter} onClick={() => setParams({}, { replace: true })}>
-                  {t('coll.everyone')} <span className="count">{collections.length}</span>
-                </button>
-                {characters
-                  .filter((c) => countFor(c.id) > 0 || c.id === charFilter)
-                  .map((c) => (
-                    <button
-                      key={c.id}
-                      type="button"
-                      className="coll-chip"
-                      aria-pressed={charFilter === c.id}
-                      onClick={() => setParams({ char: c.id }, { replace: true })}
-                    >
-                      <Avatar catalog={catalog} character={c} />
-                      {c.name} <span className="count">{countFor(c.id)}</span>
-                    </button>
-                  ))}
-              </div>
-            )
-          }
         />
       )}
 
@@ -212,7 +175,7 @@ export function CollectionsPage() {
           <span className="coll-empty-icon">
             <IconCollection />
           </span>
-          <h3>{charFilter && byId.get(charFilter) ? t('coll.emptyFor', { name: byId.get(charFilter)!.name }) : t('coll.emptyTitle')}</h3>
+          <h3>{t('coll.emptyTitle')}</h3>
           <p className="muted">{t('coll.empty')}</p>
           <div className="row gap-8 wrap justify-center">
             <button type="button" className="btn btn-primary" onClick={create}>
@@ -226,7 +189,7 @@ export function CollectionsPage() {
       ) : (
         <div className="coll-grid">
           {shown.map((c) => (
-            <CollectionCard key={c.id} catalog={catalog} collection={c} character={c.characterId ? byId.get(c.characterId) : undefined} />
+            <CollectionCard key={c.id} catalog={catalog} collection={c} character={character} />
           ))}
         </div>
       )}
@@ -272,7 +235,7 @@ function CollectionCard({ catalog, collection, character }: { catalog: Catalog; 
             <span className="small">{character.name}</span>
           </span>
         ) : (
-          <span className="muted small">{t('coll.unlinked')}</span>
+          <span className="muted small">{t('char.noneSelected')}</span>
         )}
         {character && tl.total > 0 && (
           <span className="coll-card-progress">
@@ -289,8 +252,8 @@ function OpenLinkDialog({ open, onClose }: { open: boolean; onClose: () => void 
   const t = useT()
   const navigate = useNavigate()
   const [link, setLink] = useState('')
-  const hash = link.split('#')[1]
-  const go = () => hash && navigate(`/collections/shared#${hash}`)
+  const hash = link.trim() ? fragmentOf(link) : ''
+  const go = () => hash && navigate(`/s#${hash}`)
   return (
     <Dialog
       open={open}
@@ -326,57 +289,39 @@ export function CollectionPage() {
   const { id } = useParams()
   const collection = useCollection(id)
   const { catalog } = useCatalogState()
-  const characters = useLinkable()
+  const character = useActiveCharacter() ?? undefined
   const location = useLocation()
   if (!collection) return <Navigate to="/collections" replace />
   if (!catalog) return <PageSkeleton />
-  const character = characters.find((c) => c.id === collection.characterId)
   return (
     <CollectionView
       key={collection.id}
       catalog={catalog}
       collection={collection}
       character={character}
-      characters={characters}
-      onLink={(characterId) => saveCollection({ ...collection, characterId })}
       onChange={saveCollection}
       startEditing={(location.state as { edit?: boolean } | null)?.edit === true}
     />
   )
 }
 
-export function SharedCollectionPage() {
-  const { hash } = useLocation()
+/** A collection someone shared (`pages/Share.tsx`): view it, save a copy. */
+export function SharedCollectionView({ shared }: { shared: SharedCollection }) {
   const { catalog } = useCatalogState()
-  const characters = useLinkable()
+  const character = useActiveCharacter() ?? undefined
   const navigate = useNavigate()
   const t = useT()
-  const shared = useMemo(() => decodeCollection(hash), [hash])
-  const [charId, setCharId] = useState('')
-  if (!shared) {
-    return (
-      <div className="card coll-empty">
-        <h3>{t('coll.badLink')}</h3>
-        <Link to="/collections" className="btn">
-          {t('coll.title')}
-        </Link>
-      </div>
-    )
-  }
   if (!catalog) return <PageSkeleton />
-  const character = characters.find((c) => c.id === charId) ?? characters[0]
   return (
     <CollectionView
       catalog={catalog}
       collection={{ ...shared, id: '', updatedAt: '' }}
       character={character}
-      characters={characters}
-      onLink={setCharId}
       banner={
         <div className="banner banner-accent coll-banner">
           <IconCollection />
           <span className="grow">{t('coll.sharedBanner')}</span>
-          <button type="button" className="btn btn-primary" onClick={() => navigate(`/collections/${saveCopy(shared, character?.id).id}`)}>
+          <button type="button" className="btn btn-primary" onClick={() => navigate(`/collections/${saveCopy(shared).id}`)}>
             {t('coll.saveCopy')}
           </button>
         </div>
@@ -391,18 +336,14 @@ function CollectionView({
   catalog,
   collection: saved,
   character,
-  characters,
-  onLink,
   onChange,
   startEditing = false,
   banner,
 }: {
   catalog: Catalog
   collection: Collection
+  /** The selected character: the items show its progress. */
   character?: Character
-  characters: Character[]
-  /** Linking a character is a display choice: it saves straight away, outside the draft. */
-  onLink: (characterId: string) => void
   /** Absent: read-only (a shared link). */
   onChange?: (c: Collection) => void
   startEditing?: boolean
@@ -453,19 +394,17 @@ function CollectionView({
     setAdding(null)
   }
 
+  const shareEvents = useMemo(() => (saved.id ? [collectionCodec.toEvent(saved, Date.now())] : null), [saved])
+  const link = useShareLink(shareEvents)
   const share = async () => {
-    const url = collectionLink(saved)
+    const url = link
+    if (!url) return
     try {
       await navigator.clipboard.writeText(url)
       toast(t('coll.linkCopied'))
     } catch {
       window.prompt(t('coll.copyThis'), url)
     }
-  }
-
-  const link = (id: string) => {
-    if (draft) update({ characterId: id })
-    else onLink(id)
   }
 
   const shownSections = editing ? collection.sections : collection.sections.filter((s) => visibleItems(s.items).length > 0)
@@ -508,7 +447,6 @@ function CollectionView({
                   {collection.description && <p className="coll-hero-desc">{collection.description}</p>}
                 </>
               )}
-              <LinkedCharacter catalog={catalog} character={character} characters={characters} onPick={link} />
             </div>
             <div className="coll-hero-actions">
               {onChange &&
@@ -774,43 +712,6 @@ function CollectionView({
         </Dialog>
       </div>
     </EntryDetailsProvider>
-  )
-}
-
-/** The character the items are checked against: who it is, and a picker to link another. */
-function LinkedCharacter({
-  catalog,
-  character,
-  characters,
-  onPick,
-}: {
-  catalog: Catalog
-  character?: Character
-  characters: Character[]
-  onPick: (id: string) => void
-}) {
-  const t = useT()
-  if (!characters.length)
-    return (
-      <span className="coll-linked muted small">
-        <Link to="/add">{t('coll.noCharacters')}</Link>
-      </span>
-    )
-  return (
-    <label className={`coll-linked${character ? '' : ' unlinked'}`}>
-      {character ? <Avatar catalog={catalog} character={character} /> : <span className="avatar" />}
-      <span className="coll-linked-text">
-        <span className="muted small">{character ? t('coll.trackingFor') : t('coll.linkPrompt')}</span>
-        <select value={character?.id ?? ''} onChange={(e) => e.target.value && onPick(e.target.value)} aria-label={t('coll.linkPrompt')}>
-          {!character && <option value="">{t('coll.pickCharacter')}</option>}
-          {characters.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.name}
-            </option>
-          ))}
-        </select>
-      </span>
-    </label>
   )
 }
 

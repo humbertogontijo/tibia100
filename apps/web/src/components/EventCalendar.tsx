@@ -11,7 +11,9 @@ import type { AnyEntry, Catalog, Metric, OutfitEntry } from '../data/catalog'
 import { hasComplete, type Character } from '../data/characters'
 import { outfitComplete } from '../lib/insights'
 import { eventCalendar, eventMonth, monthGrid, type CalendarBar, type EventRow, type Run } from '../lib/eventCalendar'
-import { useWorldLog, ymd } from '../data/worldLog'
+import { useSharedEvents } from '../nostr/hooks'
+import { SharedStampLabel } from './NostrAuthor'
+import { ymd } from '../share/day'
 import { lastServerSaveMs, serverParts } from '../lib/monsterChecks'
 import { activityOffers, type Offer } from '../lib/observerLinks'
 import { useObserverLive } from '../observer/useObserver'
@@ -132,14 +134,13 @@ function EventCalendar({ catalog, character }: { catalog: Catalog; character: Ch
   }, [cal])
   const [shown, setShown] = useState<YM>(here)
   const [picked, setPicked] = useState<CalendarBar | null>(null)
-  // The events Observer reported on the days shown (the world log), for the days past.
+  // The events other players' Observer shared on the days shown (Nostr), for the days past.
   const grid = monthGrid(shown.year, shown.month)
-  const log = useWorldLog(ymd(grid.from), ymd(grid.to))
+  const log = useSharedEvents(character?.world ?? '', ymd(grid.from), ymd(grid.to))
   const weeks = useMemo(() => {
-    const seen = log.flatMap((e) => {
-      if (e.kind !== 'event') return []
+    const seen = log.map((e) => {
       const [year, month, day] = e.day.split('-').map(Number) as [number, number, number]
-      return [{ day: { year, month, day }, event: e.data }]
+      return { day: { year, month, day }, event: e.event }
     })
     return eventMonth(catalog.event as EventEntry[], cal, shown.year, shown.month, nowMs, seen)
   }, [catalog, cal, shown, log]) // eslint-disable-line react-hooks/exhaustive-deps -- `nowMs` moves on with `cal` (each quarter hour), not every render
@@ -293,6 +294,11 @@ function EventItem({
           </span>
         )}
       </button>
+      {!other && row.observer?.sharedBy && (
+        <p className="small event-stamp shared-line">
+          <SharedStampLabel stamp={row.observer.sharedBy} />
+        </p>
+      )}
       {open && (
         <div className="event-offers">
           <OfferGrid catalog={catalog} offers={offers} name={character?.name ?? t('events.you')} />

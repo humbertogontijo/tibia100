@@ -15,7 +15,7 @@ import { TileGrid, type PlainTile } from '../observer/WorldNow'
 import { listedOffers } from './EventCalendar'
 import { GuideSaid, ReadFoot, useGuideToday } from './WorldReport'
 import { Dialog } from './ui'
-import { locale, useT } from '../i18n'
+import { useT } from '../i18n'
 
 type Row = { change: WorldChangeEntry; offers: Offer[]; missing: number }
 
@@ -70,12 +70,22 @@ export function WorldChangesToday({ catalog, character }: { catalog: Catalog; ch
     <section className="card world-now">
       {tiles.length > 0 && <TileGrid catalog={catalog} tiles={tiles} name={character?.name ?? t('events.you')} />}
       {character && (
-        <ReadFoot character={character} kind="guide">
-          {tiles.length ? <ReadNote character={character} said={said} /> : t('wc.noneToday')}
+        <ReadFoot character={character}>
+          {!tiles.length && t('wc.noneTodayShared', { world: character.world.trim() })}
         </ReadFoot>
       )}
     </section>
   )
+}
+
+/** Tiles for the world changes `said` answers (a preview of someone's share): Today's look. */
+export function GuideTiles({ catalog, character, said }: { catalog: Catalog; character: Character | null; said: Record<string, GuideReport> }) {
+  const t = useT()
+  const all = useRows(catalog, character)
+  const rows = useMemo(() => all.filter((r) => said[r.change.name]), [all, said])
+  const tiles = useTiles(rows, said)
+  if (!tiles.length) return null
+  return <TileGrid catalog={catalog} tiles={tiles} name={character?.name ?? t('events.you')} />
 }
 
 /** "All world changes": the whole list in a dialog. */
@@ -99,20 +109,6 @@ export function WorldChanges({ catalog, character }: { catalog: Catalog; charact
   const said = useGuideToday(character?.world.trim() ?? '')
   const tiles = useTiles(useRows(catalog, character), said)
   return (
-    <div className="stack gap-8">
-      <TileGrid catalog={catalog} tiles={tiles} name={character?.name ?? t('events.you')} />
-      <ReadNote character={character} said={said} para />
-    </div>
+    <TileGrid catalog={catalog} tiles={tiles} name={character?.name ?? t('events.you')} />
   )
-}
-
-/** How much of the world's day was read from the game; nothing until someone did. */
-function ReadNote({ character, said, para }: { character: Character | null; said: Record<string, GuideReport>; para?: boolean }) {
-  const t = useT()
-  const world = character?.world.trim()
-  const read = Object.values(said)
-  const last = read.reduce<string | null>((a, g) => (!a || g.at > a ? g.at : a), null)
-  if (!world || !last) return null
-  const text = t('wc.readToday', { n: read.length, world, time: new Date(last).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })
-  return para ? <p className="world-now-note muted">{text}</p> : <>{text}</>
 }

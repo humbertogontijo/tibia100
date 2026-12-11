@@ -13,7 +13,7 @@
  */
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import type { RaidEntry } from '@tibia100/shared/siteData'
-import { RAID_ON_MS, RAID_SUBAREA_LEAD_MS, worldActivity, type RaidStage, type WorldActivity } from '@tibia100/tibia-observer'
+import { RAID_ON_MS, RAID_SUBAREA_LEAD_MS, worldActivity, type AllNotifications, type RaidStage, type SharedStamp, type WorldActivity } from '@tibia100/tibia-observer'
 import { METRIC_SINGULAR, type AnyEntry, type Catalog, type OutfitEntry } from '../data/catalog'
 import { useCharacters, type Character } from '../data/characters'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -21,9 +21,10 @@ import { activityOffers, miniWorldChange, possibleRaids, raidBroadcasts, raidOf,
 import { completeAddons } from '../lib/insights'
 import { useOpenEntry } from '../components/OpenEntry'
 import { EntryArt } from '../components/Slot'
-import { IconBell, IconCheck, IconChevronDown, IconMapPin } from '../components/icons'
+import { IconBell, IconCheck, IconChevronDown, IconMapPin, IconUser } from '../components/icons'
+import { SharedStampLabel } from '../components/NostrAuthor'
+import { shortKey } from '../nostr/settings'
 import { Dialog } from '../components/ui'
-import { nextServerSaveMs } from '../lib/monsterChecks'
 import { OfferCount } from '../components/OfferCount'
 import { WhenGroup, type When } from '../components/WhenGroup'
 import { ObserverHint } from './ObserverPromo'
@@ -95,6 +96,7 @@ export function WorldNow({
   empty,
   extra,
   note,
+  preview,
 }: {
   catalog: Catalog
   character: Character
@@ -106,15 +108,19 @@ export function WorldNow({
   extra?: WorldActivity[]
   /** Below everything, inside the card. */
   note?: ReactNode
+  /** Show this instead of Observer's answer (a preview of what another player shared): no "new" marks, no hints. */
+  preview?: Partial<AllNotifications>
 }) {
-  const { linked, all, state } = useObserverLive()
+  const live = useObserverLive()
+  const { linked, state } = preview ? { linked: true, state: null } : live
+  const all = (preview as AllNotifications | undefined) ?? live.all
   const [shown, setShown] = useState<string | null>(null)
   const t = useT()
   const now = useNow()
   const { history, markRead } = useNotifications()
   const world = character.world.trim()
-  const unread = new Set(history.filter((e) => !e.read).map((e) => e.key))
-  const sounded = new Map(history.map((e) => [e.key, e.at]))
+  const unread = new Set(preview ? [] : history.filter((e) => !e.read).map((e) => e.key))
+  const sounded = new Map(preview ? [] : history.map((e) => [e.key, e.at]))
   const keyOf = (item: WorldActivity) => (item.kind === 'raid' && item.raidId ? raidKey(world, item.raidId) : null)
   const everything = useMemo<Row[]>(
     () =>
@@ -178,11 +184,7 @@ export function WorldNow({
         const group = rows.filter((r) => r.item.kind === kind)
         if (kind !== 'raid') {
           if (!group.length) return []
-          // Mini world changes all change at server save: said once, on their group.
-          const ss = nextServerSaveMs(now)
-          const until = kind === 'miniWorldChange' ? t('world.untilSs', { time: clock(ss), rel: relTime(ss, now, 'narrow') }) : ''
-          const head = [groups.length > 1 ? t(label) : '', until].filter(Boolean).join(' · ')
-          return [section(kind, group, { label: head || undefined })]
+          return [section(kind, group, { label: groups.length > 1 ? t(label) : undefined })]
         }
         // Raids by when: coming up (soonest first), on now and earlier today (latest first).
         const byStart = (a: Row, b: Row) => (a.item.start ?? '').localeCompare(b.item.start ?? '')
@@ -307,6 +309,7 @@ function Tile({
           <span className="world-now-tile-title" title={label}>
             {label}
           </span>
+          {item.sharedBy && <SharedMark stamp={item.sharedBy} />}
           <OfferCount offers={offers} guess={guess} />
         </span>
         {raid ? (
@@ -322,6 +325,17 @@ function Tile({
         <IconChevronDown />
       </span>
     </button>
+  )
+}
+
+/** On a tile (a button, so no menu inside): that another player shared it, and who. */
+function SharedMark({ stamp }: { stamp: SharedStamp }) {
+  const t = useT()
+  const who = stamp.name ?? (stamp.pubkey ? shortKey(stamp.pubkey) : t('stamp.aLink'))
+  return (
+    <span className="world-now-shared" title={t('stamp.tileTitle', { who })}>
+      <IconUser /> {who}
+    </span>
   )
 }
 
@@ -435,6 +449,11 @@ function Panel({
     <div className="world-now-panel">
       {!hideTitle && raidName && <h4 className="world-now-panel-title">{raidName}</h4>}
       {about && <p className="world-now-about">{about}</p>}
+      {item.sharedBy && (
+        <p className="world-now-about small shared-line">
+          <SharedStampLabel stamp={item.sharedBy} />
+        </p>
+      )}
       {guess && <RaidUnknown />}
       {item.kind === 'raid' && item.stage && <RaidTimeline catalog={catalog} item={item} known={!!raidName} />}
       {item.kind === 'raid' && item.detail && (

@@ -62,6 +62,8 @@ export type BridgeRequest =
   | { type: 'saveSettings'; settings: UserSettings }
   | { type: 'get'; resource: ObserverResourceName; params?: unknown }
   | { type: 'pollNow' }
+  /** What other players share changed (a live post): merge it again, without asking Observer. */
+  | { type: 'sharedChanged' }
   /** The site's saved characters, most recently updated first; their worlds get managed rules. */
   | { type: 'syncSiteCharacters'; characters: SiteCharacter[] }
   /** Re-run the managed-rule sync now. */
@@ -79,6 +81,7 @@ export type BridgeResponseData = {
   saveSettings: ObserverState
   get: unknown
   pollNow: ObserverState
+  sharedChanged: true
   syncSiteCharacters: true
   syncWatch: ObserverState
   setAdvanced: ObserverState

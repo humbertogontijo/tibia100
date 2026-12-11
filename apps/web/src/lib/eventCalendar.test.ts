@@ -88,7 +88,7 @@ test('a run\'s last day is the day before the server save that ends it; overlaps
   expect(w.lanes).toBe(2)
 })
 
-test('days Observer reported (the world log) show where the wiki dates do not', () => {
+test('days Observer reported (shared) show where the wiki dates do not', () => {
   const now = Date.parse('2026-12-10T12:00:00Z')
   const d = (day: number) => ({ year: 2026, month: 12, day })
   const seen = [

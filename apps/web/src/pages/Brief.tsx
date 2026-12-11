@@ -17,7 +17,8 @@ import { EventCalendarLink, EventsToday } from '../components/EventCalendar'
 import { Traders } from '../components/map/Traders'
 import { Rotations } from '../components/Rotations'
 import { WorldChangesLink, WorldChangesToday } from '../components/WorldChanges'
-import { MiniWorldChanges, MiniWorldChangesLink, ShareDayButton } from '../components/WorldReport'
+import { MiniWorldChanges, MiniWorldChangesLink } from '../components/WorldReport'
+import { NetworkButton } from '../components/Network'
 import { IconAlert, IconArrowRight, IconCheck, IconGift, IconSun } from '../components/icons'
 import type { Catalog } from '../data/catalog'
 import { useCatalogState } from '../data/CatalogProvider'
@@ -165,7 +166,7 @@ function Brief({ catalog, character }: { catalog: Catalog; character: Character 
             <span className="brief-eyebrow brief-date">
               <IconSun /> {today}
             </span>
-            <ShareDayButton world={world} />
+            <NetworkButton world={world} />
           </span>
         }
       />

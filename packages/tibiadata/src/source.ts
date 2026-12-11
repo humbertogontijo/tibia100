@@ -70,6 +70,8 @@ export type TibiaDataCharacter = {
   achievementPoints: number | null
   /** How many titles the character has unlocked (tibia.com shows the count, not which ones). */
   unlockedTitles: number | null
+  /** The comment its owner wrote on tibia.com ('' when none): where a player proves a character is theirs (the site's Nostr verification). */
+  comment: string
 }
 
 /** A character's public profile from `/character/<name>`; null when it isn't one. */
@@ -77,7 +79,7 @@ export function parseCharacter(body: unknown): TibiaDataCharacter | null {
   const c = (
     body as {
       character?: {
-        character?: { name?: string; world?: string; vocation?: string; level?: number; sex?: string; achievement_points?: number; unlocked_titles?: number }
+        character?: { name?: string; world?: string; vocation?: string; level?: number; sex?: string; achievement_points?: number; unlocked_titles?: number; comment?: string }
       }
     } | null
   )?.character?.character
@@ -90,6 +92,7 @@ export function parseCharacter(body: unknown): TibiaDataCharacter | null {
     sex: c.sex === 'female' ? 'female' : 'male',
     achievementPoints: c.achievement_points ?? null,
     unlockedTitles: typeof c.unlocked_titles === 'number' ? c.unlocked_titles : null,
+    comment: typeof c.comment === 'string' ? c.comment : '',
   }
 }
 

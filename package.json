@@ -20,6 +20,7 @@
     "bazaar:repair": "bun run --cwd scrapers/tibia-bazaar src/cli.ts repair",
     "data:pull": "bash scripts/data-branch.sh pull",
     "data:push": "bash scripts/data-branch.sh push",
+    "nostr:handler": "bun run --cwd apps/web scripts/nip89-handler.ts",
     "data:backup": "bun scripts/data-backup.ts backup",
     "data:restore": "bun scripts/data-backup.ts restore",
     "site:data": "bun run --cwd packages/site-data build",

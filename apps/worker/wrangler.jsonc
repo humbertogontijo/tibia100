@@ -1,8 +1,7 @@
 {
   // Tibia100's Worker (src/index.ts), two parts:
   //  - Observer (src/observer): /api/v1.0/* proxy so the site (GitHub Pages) can call observer.tibia.com,
-  //    which sends no CORS headers, and the world log kept from its answers (D1 below), served at
-  //    /api/v1.0/Shared/* and merged into /Account/allNotifications
+  //    which sends no CORS headers. It keeps nothing (players share world facts on Nostr themselves).
   //  - Server save (src/serverSave): /server-save/* boot times, recorded by the cron below (KV below)
   "name": "api",
   "main": "src/index.ts",
@@ -14,12 +13,10 @@
     "ALLOWED_ORIGINS": "https://humbertogontijo.github.io"
   },
   // Requests per client IP per minute, everything but /health. A site visit polls Observer once a
-  // minute and reads a few shared answers; this only stops scripts hammering D1 or Observer.
+  // minute; this only stops scripts hammering Observer.
   // `namespace_id` is any number unique to this account's rate limiters.
   "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
   "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
-  // Observer's database. Schema in migrations/ (`wrangler d1 migrations apply tibia100-observer --remote`).
-  "d1_databases": [{ "binding": "OBSERVER_DB", "database_name": "tibia100-observer", "database_id": "b5f0ce8c-037c-439d-86cb-64ce98484663", "migrations_dir": "migrations" }],
   "triggers": {
     // Every minute 07:00–10:59 UTC: covers server save (08:00Z in summer, 09:00Z in winter) from
     // a few minutes before to the watch deadline. The handler skips minutes outside the window.

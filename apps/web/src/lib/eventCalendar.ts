@@ -135,7 +135,7 @@ export type CalendarBar = {
 
 type CalendarWeek = { days: CalendarDay[]; bars: CalendarBar[]; lanes: number }
 
-/** An event Observer reported on a server day (the world log). */
+/** An event Observer reported on a server day (shared on Nostr by a player's Observer). */
 type SeenEvent = { day: ServerDate; event: EventNotification }
 
 function monthDays(year: number, month: number) {
@@ -154,7 +154,7 @@ export function monthGrid(year: number, month: number): { from: ServerDate; to: 
 /**
  * A month as Monday-first weeks of server days, each from its server save to the next, with the
  * events running on them. A run from the server save of day S to that of day E is on days S..E-1.
- * By the wiki's dates, plus the days Observer reported an event on (`seen`, from the world log,
+ * By the wiki's dates, plus the days Observer reported an event on (`seen`, shared on Nostr,
  * and what's on now) that those dates don't cover: moved, undated and unlisted events.
  */
 export function eventMonth(
@@ -182,7 +182,7 @@ export function eventMonth(
         spans.push({ key: entry.key, name: entry.name, run: toRun(o), s, e, live: live.has(entry.key) && s <= today && today <= e })
       }
   }
-  // What Observer reported (the world log's past days, and what's on now): on the days the wiki's
+  // What Observer reported (shared on Nostr for the days past, and what's on now): on the days the wiki's
   // dates don't already show it.
   const observed = new Map<string, { name: string; days: Set<number>; n: EventNotification }>()
   const see = (key: string, name: string, n: EventNotification, d: number) => {

@@ -6,10 +6,11 @@
  * One open tab polls (Web Locks elect it); every tab hears about changes through `storage` events.
  * Nothing polls while no Tibia100 tab is open.
  *
- * Linked, the poll is the account's `/Account/allNotifications`, which the Worker merges with what
- * other players' polls saw today on the site's worlds (their rules, their explored regions); those
- * items carry `shared: true`. Not linked, the poll is the Worker's `/Shared/allNotifications`: the
- * same world facts in the same shape, without an account. Pages read either as `live`.
+ * Linked, the poll is the account's `/Account/allNotifications`, merged with the world facts other
+ * players' Observer shared today on Nostr (`nostr/`) about the site's worlds (their rules, their
+ * explored regions); those items carry `shared: true`. And the player can share theirs (each kind
+ * opt-in). Not linked, the poll is only those shared facts, in the same shape. Pages read either as
+ * `live`.
  */
 import {
   BridgeError,
@@ -20,7 +21,6 @@ import {
   normalizeAppToken,
   normalizeUserSettings,
   observerCall,
-  OBSERVER_API_VERSION,
   parseAreaData,
   parseBoosted,
   parseExploredAreas,
@@ -32,6 +32,9 @@ import {
   worldActivity,
   type AccountData,
   type AllNotifications,
+  type EventNotification,
+  type MiniWorldChangeNotification,
+  type RaidAnnouncementNotification,
   type WorldActivity,
   type BridgeRequest,
   type BridgeSend,
@@ -47,6 +50,7 @@ import {
   type UserSettings,
   type WatchStatus,
 } from '@tibia100/tibia-observer'
+import { publishFactsLater, sharedFacts } from '../nostr/hooks'
 import { WORKER_URL } from '../lib/worker'
 import { t } from '../i18n'
 
@@ -175,7 +179,7 @@ if (typeof window !== 'undefined') {
 
 // ---- Observer calls through the proxy --------------------------------------------------------
 
-/** The worlds the Worker merges the shared log in for: the site's characters' and the watched ones. */
+/** The worlds shared facts are read for: the site's characters' and the watched ones. */
 function logWorlds(s: Stored): string[] {
   const worlds = [...(s.siteCharacters ?? []).map((c) => c.world), ...(s.watch?.worlds ?? []).map((w) => w.world)]
   return [...new Set(worlds.map((w) => w.trim()).filter(Boolean))].sort().slice(0, 20)
@@ -183,24 +187,34 @@ function logWorlds(s: Stored): string[] {
 
 const viaProxy: FetchLike = (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  let to = url.startsWith(UPSTREAM) ? OBSERVER_PROXY + url.slice(UPSTREAM.length) : url
-  // Ours, not Observer's (the Worker takes it off): which worlds to merge the shared log in for.
-  if (/\/Account\/allNotifications$/i.test(to)) {
-    const worlds = logWorlds(store.get())
-    if (worlds.length) to += `?worlds=${encodeURIComponent(worlds.join(','))}`
-  }
-  return fetch(to, init)
+  return fetch(url.startsWith(UPSTREAM) ? OBSERVER_PROXY + url.slice(UPSTREAM.length) : url, init)
 }
 
-/** Without an account: today's world facts from the Worker's log, as Observer's answer. */
+const low = (v: string) => v.trim().toLowerCase()
+const mwcKey = (m: MiniWorldChangeNotification) => `${low(m.world)}|${low(m.title)}`
+const raidKey = (r: RaidAnnouncementNotification) => `${low(r.worldName)}|${r.raidId}|${r.category ?? ''}|${r.subareaName ?? ''}`
+const eventKey = (e: EventNotification) => low(`${e.eventTitle ?? ''}|${e.eventSubtitle ?? ''}`)
+
+/** `all` with the shared facts it doesn't have yet (the account's own win). */
+function withShared(all: AllNotifications, shared: Awaited<ReturnType<typeof sharedFacts>>): AllNotifications {
+  const mwcs = new Set((all.miniWorldChanges ?? []).map(mwcKey))
+  const raids = new Set((all.raidAnnouncements ?? []).map(raidKey))
+  const known = new Set((all.events ?? []).map(eventKey))
+  const miniWorldChanges = shared.miniWorldChanges.filter((m) => !mwcs.has(mwcKey(m)))
+  const raidAnnouncements = shared.raidAnnouncements.filter((r) => !raids.has(raidKey(r)))
+  const events = shared.events.filter((e) => !known.has(eventKey(e)))
+  if (!miniWorldChanges.length && !raidAnnouncements.length && !events.length) return all
+  return {
+    ...all,
+    events: [...(all.events ?? []), ...events],
+    miniWorldChanges: [...(all.miniWorldChanges ?? []), ...miniWorldChanges],
+    raidAnnouncements: [...(all.raidAnnouncements ?? []), ...raidAnnouncements],
+  }
+}
+
+/** Without an account: today's world facts other players shared, as Observer's answer. */
 async function sharedNotifications(s: Stored): Promise<AllNotifications> {
-  const worlds = logWorlds(s)
-  const res = await fetch(`${OBSERVER_PROXY}/api/v${OBSERVER_API_VERSION}/Shared/allNotifications?worlds=${encodeURIComponent(worlds.join(','))}`, {
-    credentials: 'omit',
-    signal: AbortSignal.timeout(30_000),
-  })
-  if (!res.ok) throw new Error(`Tibia100 shared notifications: HTTP ${res.status}`)
-  const part = (await res.json()) as Partial<AllNotifications>
+  const part = await sharedFacts(logWorlds(s))
   // Started raids' first broadcasts this browser already knows (looking them up needs an account).
   const known = s.raidTypes ?? {}
   return {
@@ -209,9 +223,9 @@ async function sharedNotifications(s: Stored): Promise<AllNotifications> {
     characterBazaarNotification: [],
     miscNotifications: { offlineTrainingData: [], houseAuctionData: [], houseOwnerChangedData: [] },
     communityManagementTrackerNotifications: [],
-    events: part.events ?? [],
-    raidAnnouncements: (part.raidAnnouncements ?? []).map((r) => (r.raidTypeId && known[r.raidTypeId] ? { ...r, startMessage: known[r.raidTypeId] } : r)),
-    miniWorldChanges: part.miniWorldChanges ?? [],
+    events: part.events,
+    raidAnnouncements: part.raidAnnouncements.map((r) => (r.raidTypeId && known[r.raidTypeId] ? { ...r, startMessage: known[r.raidTypeId] } : r)),
+    miniWorldChanges: part.miniWorldChanges,
   }
 }
 
@@ -420,9 +434,12 @@ function poll(): Promise<void> {
     }
     try {
       const knownTypes = s.raidTypes ?? {}
-      const { all, raidTypes } = await withBearer(async (bearerToken) =>
+      const { all: own, raidTypes } = await withBearer(async (bearerToken) =>
         withRaidMessages(await call('accountAllNotifications', { bearerToken }), knownTypes, bearerToken),
       )
+      // Only the account's own facts are shared (each kind as the player chose), never what others shared.
+      publishFactsLater(own, logWorlds(s))
+      const all = withShared(own, await sharedFacts(logWorlds(s)).catch(() => ({ miniWorldChanges: [], raidAnnouncements: [], events: [] })))
       const at = new Date().toISOString()
       // Folded into what is stored now, not what was there before the call: a sync or another
       // tab may have written meanwhile.
@@ -451,6 +468,34 @@ function poll(): Promise<void> {
 }
 
 let pollAgain = false
+
+/** `all` without what other players shared (what a poll merged in), so it can be merged again. */
+const ownOnly = (all: AllNotifications): AllNotifications => ({
+  ...all,
+  events: (all.events ?? []).filter((e) => !e.shared),
+  miniWorldChanges: (all.miniWorldChanges ?? []).filter((m) => !m.shared),
+  raidAnnouncements: (all.raidAnnouncements ?? []).filter((r) => !r.shared),
+})
+
+/**
+ * A post from another player just arrived (`nostr/hooks.ts`, live): merge what's shared again into
+ * the last poll's answer, without asking Observer. Not linked, the poll asks nothing but the relays'
+ * cache, so it simply runs.
+ */
+async function remergeShared(): Promise<void> {
+  if (polling) await polling
+  const s = store.get()
+  if (!linkedNow(s) || !s.live) return pollAfterChange()
+  const shared = await sharedFacts(logWorlds(s)).catch(() => null)
+  if (!shared) return
+  const cur = store.get()
+  if (!cur.live) return
+  const all = withShared(ownOnly(cur.live.all), shared)
+  if (JSON.stringify(all) === JSON.stringify(cur.live.all)) return
+  const at = new Date().toISOString()
+  const worlds = (cur.watch?.worlds ?? []).map((w) => w.world)
+  store.set({ live: { all, at }, activityLog: logActivity(cur.activityLog ?? [], all, worlds, at) })
+}
 
 /** Poll with what's stored now: after the one in flight (which asked with what was stored then). */
 function pollAfterChange() {
@@ -602,13 +647,13 @@ async function handle(req: BridgeRequest): Promise<unknown> {
       const s = store.get()
       const changed = !sameCharacters(s.siteCharacters, characters)
       if (changed) store.set({ siteCharacters: characters })
-      // New worlds change what the poll asks for (the shared log's raids and changes for them): ask
+      // New worlds change what the poll asks for (the shared raids and changes for them): ask
       // now, not at the next minute. The first poll at startup usually runs before this arrives.
       const worldsChanged = changed && logWorlds(s).join() !== logWorlds(store.get()).join()
       if (worldsChanged && !linkedNow(s)) pollAfterChange()
       const stale = !s.watch?.syncedAt || Date.now() - Date.parse(s.watch.syncedAt) > RESYNC_AFTER_MS
       if (changed || stale) await syncManaged()
-      // Linked, syncManaged polls when it changed a rule; the merge's worlds changed either way.
+      // Linked, syncManaged polls when it changed a rule; the shared facts' worlds changed either way.
       if (worldsChanged && linkedNow(store.get())) pollAfterChange()
       return true
     }
@@ -630,6 +675,9 @@ async function handle(req: BridgeRequest): Promise<unknown> {
     case 'pollNow':
       await poll()
       return state()
+    case 'sharedChanged':
+      await remergeShared()
+      return true
     default:
       throw new BridgeError('Unknown request', 'bad')
   }

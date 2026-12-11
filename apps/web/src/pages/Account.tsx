@@ -2,20 +2,24 @@
  * The visitor's "account": everything that is theirs on Tibia100, kept in this browser. Their
  * saved characters, their preferences (every setting they can tweak elsewhere, in one place), their
  * notifications (each kind with its own sound; raids per character), and Tibia Observer, which
- * watches those characters' worlds. All of it moves to another browser in one encrypted account
+ * watches those characters' worlds, and the Network (sharing what players input from the game
+ * with each other, over Nostr). All of it moves to another browser in one encrypted account
  * export; a single character has its own export. (Characters on the
  * Tibia account that aren't on Tibia100 yet are offered on the add page.)
  */
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { AccountPreferences } from '../components/AccountPreferences'
 import { CharacterCard } from '../components/CharacterBits'
 import { MonsterNotifications, RaidNotifications } from '../components/NotificationSettings'
+import { NostrSettings } from '../components/NostrSettings'
 import { ReceiveBrowserDialog, SendBrowserDialog } from '../components/BrowserTransfer'
 import { ExportCharacterDialog, ImportCharacterDialog } from '../components/CharacterTransfer'
 import { IconDownload, IconExport, IconPlus } from '../components/icons'
 import { useCatalogState } from '../data/CatalogProvider'
-import { useCharacters } from '../data/characters'
+import { exportSettings } from '../data/accountSettings'
+import { setMainCharacter, useCharacters, useMainCharacter } from '../data/characters'
+import { useNostrSettings } from '../nostr/settings'
 import { observerSend, onObserverChange } from '../observer/engine'
 import { ObserverApp } from '../observer/ObserverApp'
 import { ObserverPromo, useObserverStatus } from '../observer/ObserverPromo'
@@ -26,15 +30,25 @@ export function AccountPage() {
   const characters = useCharacters()
   const status = useObserverStatus()
   const mine = characters.filter((c) => c.source.kind !== 'shared')
+  const main = useMainCharacter()
   const t = useT()
   const [dialog, setDialog] = useState<'import' | 'export' | 'sendBrowser' | 'receiveBrowser' | null>(null)
   const hasObserver = status === 'linked'
-  const canSendBrowser = characters.length > 0 || hasObserver
+  // Anything to carry: characters, Observer, or settings (Nostr's key and switches among them).
+  // Reading the Nostr settings re-renders this when they change.
+  const nostr = useNostrSettings()
+  const hasSettings = useMemo(() => Object.keys(exportSettings()).length > 0, [nostr, characters]) // eslint-disable-line react-hooks/exhaustive-deps -- re-read when either changes
+  const canSendBrowser = characters.length > 0 || hasObserver || hasSettings
   // Links like /account#notifications: the router doesn't scroll to the hash by itself.
-  const { hash } = useLocation()
+  // `key` too: following the same link again scrolls again.
+  const { hash, key } = useLocation()
   useEffect(() => {
-    if (hash) document.getElementById(hash.slice(1))?.scrollIntoView()
-  }, [hash])
+    const el = hash ? document.getElementById(hash.slice(1)) : null
+    if (!el) return
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    // A control to change (the main character picker): put the keyboard on it.
+    el.querySelector<HTMLElement>('select, input')?.focus({ preventScroll: true })
+  }, [hash, key])
 
   return (
     <div>
@@ -68,6 +82,21 @@ export function AccountPage() {
         )}
         {mine.length === 0 && (
           <p className="muted">{t('account.none')}</p>
+        )}
+        {mine.length > 1 && main && (
+          <label id="main-character" className="row gap-8 wrap main-character">
+            <span className="stack">
+              <b>{t('account.main')}</b>
+              <span className="muted small">{t('account.mainSub')}</span>
+            </span>
+            <select className="input prefs-select" value={main.id} onChange={(e) => setMainCharacter(e.target.value)}>
+              {mine.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} · {c.world}
+                </option>
+              ))}
+            </select>
+          </label>
         )}
         {mine.length > 0 && (
           <div className="char-grid">
@@ -107,6 +136,16 @@ export function AccountPage() {
         </h2>
         {status !== 'linked' && status !== 'loading' && <ObserverPromo compact />}
         <ObserverApp send={observerSend} listen={onObserverChange} />
+      </section>
+
+      <section id="network" className="home-section stack gap-12" aria-labelledby="account-network">
+        <div>
+          <h2 id="account-network" className="section-title">
+            {t('net.title')}
+          </h2>
+          <p className="muted mt-4">{t('net.sub')}</p>
+        </div>
+        <NostrSettings />
       </section>
 
       <section className="home-section stack gap-12" aria-labelledby="account-browser">

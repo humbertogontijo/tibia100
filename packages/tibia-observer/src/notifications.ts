@@ -4,7 +4,7 @@
  *
  * Observer only returns what is currently active, with no "sent at", so every item gets a stable key.
  */
-import type { AllNotifications, RaidAnnouncementNotification } from './types'
+import type { AllNotifications, RaidAnnouncementNotification, SharedStamp } from './types'
 
 export const DESKTOP_CATEGORIES = [
   'raid',
@@ -170,6 +170,8 @@ export type WorldActivity = {
   message?: string
   /** Raids: started more than {@link RAID_ON_MS} ago. Observer keeps a day's raids; this one is likely over. */
   ended?: boolean
+  /** Shared by another player (not this account's Observer): who (with their day's post, to vote on). */
+  sharedBy?: SharedStamp
 }
 
 export type RaidStage = 'area' | 'subarea' | 'started' | 'over'
@@ -221,6 +223,7 @@ export function worldActivity(all: Partial<AllNotifications> | null | undefined,
       topic: m.title || null,
       text: [m.title, m.body].filter(Boolean).join(' '),
       startsAt: null,
+      ...(m.sharedBy ? { sharedBy: m.sharedBy } : {}),
     })
   }
   // One activity per raid: its stages (area, subarea, started) share the raid id.
@@ -263,6 +266,7 @@ export function worldActivity(all: Partial<AllNotifications> | null | undefined,
       revealed: { ...(areaAt ? { area: areaAt } : {}), ...(subareaAt ? { subarea: subareaAt } : {}) },
       ...(message ? { message } : {}),
       ended: now - start > RAID_ON_MS,
+      ...(pick((r) => r.sharedBy) ? { sharedBy: pick((r) => r.sharedBy) } : {}),
     })
   }
   for (const e of arr(all.events)) {
@@ -275,6 +279,7 @@ export function worldActivity(all: Partial<AllNotifications> | null | undefined,
       topic: e.eventTitle || null,
       text: [e.eventTitle, e.eventSubtitle].filter(Boolean).join(' '),
       startsAt: null,
+      ...(e.sharedBy ? { sharedBy: e.sharedBy } : {}),
     })
   }
   // Events repeat per notification setting (announced / started / ending); keep one of each.

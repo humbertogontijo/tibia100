@@ -1,19 +1,14 @@
 /**
- * What players read in the game about a world today (Guide NPC answers, the World Board), kept on
- * this device until the next server save. Nothing goes to a server: a player shares a reading as
- * a link (`/today/import?ws=`, see `encodeShare`); its screen adds what the player picks here. A link also carries the world's
- * Dream Scar turn when the player set one (`dreamScar.ts`). Only what players read or set goes in a
- * link: never what Observer reports.
+ * What players read from Guide NPCs about a world today, kept on this device until the next
+ * server save. It leaves the device only when the player shares it: as a link, or on Nostr when
+ * they turned publishing on (both `share/kinds/guide.ts`). A shared link's answers land here
+ * (`pages/Share.tsx`).
  */
 import { useSyncExternalStore } from 'react'
-import { decodeShare, encodeShare, mergeStatus, type WorldStatus } from '@tibia100/shared/worldStatus'
-import { setDreamScarOffset } from './dreamScar'
+import { mergeStatus, type WorldStatus } from '@tibia100/shared/worldStatus'
 import { lastServerSaveMs } from '../lib/monsterChecks'
-import { appUrl } from '../lib/paths'
 
 const KEY = 'ttf.worldStatus.v1'
-/** The query parameter a share link carries its day in. */
-export const SHARE_PARAM = 'ws'
 
 type Stored = Record<string, WorldStatus>
 const listeners = new Set<() => void>()
@@ -64,9 +59,8 @@ function current(status: WorldStatus | undefined, now = Date.now()): WorldStatus
   if (!status) return null
   const since = lastServerSaveMs(now)
   const fresh = (at: string) => Date.parse(at) >= since
-  const guide = Object.fromEntries(Object.entries(status.guide).filter(([, g]) => fresh(g.at)))
-  const board = status.board && fresh(status.board.at) ? status.board : null
-  return Object.keys(guide).length || board ? { ...status, guide, board } : null
+  const guide = Object.fromEntries(Object.entries(status.guide ?? {}).filter(([, g]) => fresh(g.at)))
+  return Object.keys(guide).length ? { world: status.world, guide } : null
 }
 
 const keyOf = (world: string) => world.trim().toLowerCase()
@@ -84,15 +78,10 @@ export function saveWorldStatus(status: WorldStatus): void {
   write(next)
 }
 
-/** Forgets today's guide answers (`'guide'`) or World Board reading (`'board'`) for `world` on this device. */
-export function clearWorldStatus(world: string, part: 'guide' | 'board'): void {
+/** Forgets today's guide answers for `world` on this device. */
+export function clearWorldStatus(world: string): void {
   const all = { ...read() }
-  const k = keyOf(world)
-  const day = all[k]
-  if (!day) return
-  const next = part === 'guide' ? { ...day, guide: {} } : { ...day, board: null }
-  if (Object.keys(next.guide).length || next.board) all[k] = next
-  else delete all[k]
+  delete all[keyOf(world)]
   write(all)
 }
 
@@ -100,44 +89,4 @@ export function clearWorldStatus(world: string, part: 'guide' | 'board'): void {
 export function useWorldStatus(world: string): WorldStatus | null {
   const stored = useSyncExternalStore(subscribe, read)
   return world ? current(stored[keyOf(world)]) : null
-}
-
-/** The import screen a share link opens (`?ws=`). */
-const SHARE_PATH = 'today/import'
-
-/**
- * A link that adds `world`'s day (`status`, as read so far today) and its Dream Scar turn (when the
- * player set one) to whoever opens it; null when there's nothing to share.
- */
-export function shareLink(world: string, status: WorldStatus | null, dreamScar?: number): string | null {
-  const day = current(status ?? undefined) ?? { world: world.trim(), guide: {}, board: null }
-  const value = encodeShare(day, { dreamScar })
-  return value ? appUrl(`${SHARE_PATH}?${SHARE_PARAM}=${encodeURIComponent(value)}`) : null
-}
-
-/** What a share link carries: its world, the day's readings still current, and the Dream Scar turn. */
-type SharedToday = { world: string; day: WorldStatus | null; dreamScar?: number }
-
-/** A share link's contents, to preview (nothing is saved); null when it can't be read or brings nothing current. */
-export function readShare(value: string): SharedToday | null {
-  const shared = decodeShare(value)
-  if (!shared) return null
-  const { dreamScar, ...readings } = shared
-  const day = current(readings)
-  if (!day && dreamScar == null) return null
-  return { world: shared.world, day, dreamScar }
-}
-
-/** What of a share link to add: the guide answers (by world change), the board reading, the Dream Scar turn. */
-type SharePick = { guide: string[]; board: boolean; dreamScar: boolean }
-
-/** Adds the picked parts of a share link to this device. */
-export function applyShare(shared: SharedToday, pick: SharePick): void {
-  const { day } = shared
-  if (day) {
-    const guide = Object.fromEntries(Object.entries(day.guide).filter(([change]) => pick.guide.includes(change)))
-    const board = pick.board ? day.board : null
-    if (Object.keys(guide).length || board) saveWorldStatus({ world: day.world, guide, board })
-  }
-  if (pick.dreamScar && shared.dreamScar != null) setDreamScarOffset(shared.world, shared.dreamScar)
 }

@@ -1,7 +1,8 @@
 /**
  * Moving a character in and out of Tibia100, in two forms:
  *
- * - `link`: our share link (`lib/share.ts`), the character deflated into the URL fragment.
+ * - `link`: our share link (`share/link.ts`): the character as one event (`share/kinds/character.ts`)
+ *   in the URL fragment. Unsigned, so it is made without the Nostr bundle.
  * - `file`: our character file (`data/characterFile.ts`): everything we track, with the game's ids.
  *
  * `readTransfer` recognises either (and a Char Bazaar auction link) from pasted text or a file's
@@ -11,13 +12,15 @@ import type { Catalog } from '../data/catalog'
 import { characterFileName, isCharacterFile, toCharacterFile } from '../data/characterFile'
 import { fileToCharacter, getCharacters, saveCharacter, type Character } from '../data/characters'
 import { normalizeName } from '../data/lookup'
-import { parseShared, saveShared, shareLink } from './share'
+import { characterCodec } from '../share/kinds/character'
+import { decodeBundle, fragmentOf, linkFor } from '../share/link'
+import { saveShared } from './share'
 
 export type TransferFormat = 'link' | 'file'
 
 /** The character in the given form: the text to copy, and the file name for the file form. */
 export function exportAs(c: Character, format: TransferFormat, catalog: Catalog | null): { text: string; fileName?: string } {
-  if (format === 'link') return { text: shareLink(c) }
+  if (format === 'link') return { text: linkFor([characterCodec.toEvent(c, Date.now())]) }
   const file = toCharacterFile(c, catalog)
   return { text: JSON.stringify(file, null, 1), fileName: characterFileName(c.name) }
 }
@@ -56,7 +59,9 @@ export function readTransfer(text: string, catalog: Catalog | null): TransferRea
   }
   const auctionId = auctionInLink(trimmed)
   if (auctionId) return { kind: 'auction', auctionId }
-  const character = parseShared(trimmed)
+  const events = decodeBundle(fragmentOf(trimmed))
+  const event = events?.find((e) => e.kind === characterCodec.kind)
+  const character = event ? characterCodec.fromEvent(event, Date.now()) : null
   return character ? { kind: 'link', character } : null
 }
 

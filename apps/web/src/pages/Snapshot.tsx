@@ -19,7 +19,7 @@ type Status =
  * Same layout as a saved character, without edit / share / delete.
  */
 export function SnapshotPage() {
-  // `/snapshot/auction#<id>`, the same shape as a saved character's `/snapshot/local#<packed>`.
+  // `/snapshot/auction#<id>`.
   const auctionId = Number(useLocation().hash.slice(1))
   const valid = Number.isInteger(auctionId) && auctionId > 0
   const { catalog } = useCatalogState()

@@ -1,37 +1,32 @@
 /**
- * Reading the world from the game: players ask a Guide NPC about the world changes and use the World
- * Board, then paste the chat (or pick the file the game's "Save Window" wrote). What it says is kept
- * on this device until server save and shared as a link (`data/worldStatus.ts`).
+ * Reading the world from the game: players ask a Guide NPC about the world changes, then paste the
+ * chat (or pick the file the game's "Save Window" wrote). What it says is kept on this device until
+ * server save (`data/worldStatus.ts`), and shared as a link or, when the player turned it on, on
+ * Nostr (`share/kinds/guide.ts`). Answers other players shared on Nostr show beside the player's own.
  *
- * - `WorldReportButton`, `ReadFoot`: the "Read from the game" dialog (guide or board steps), at the
- *   foot of the World changes and Mini world changes cards.
+ * - `WorldReportButton`, `ReadFoot`: the "Read from the game" dialog, at the foot of the World
+ *   changes card.
  * - `MiniWorldChangesLink`: "All mini world changes", like "All world changes".
- * - `ShareDayButton`: copies the link to today's reading of a world.
- * - `GuideSaid`: a world change's answer today, under its row.
- * - `MiniWorldChanges`: Today's mini world changes, from Observer and the World Board together;
- *   beside Observer, the board adds what Observer doesn't show and warns where the two disagree.
+ * - `GuideSaid`: a world change's answer today, under its row, with who shared it.
+ * - `MiniWorldChanges`: Today's mini world changes, from Observer (the player's own, or what other
+ *   players' Observer shared).
  */
 import { useEffect, useMemo, useState, type ChangeEvent, type ClipboardEvent, type ReactNode } from 'react'
-import {
-  BOARD_LINES,
-  GUIDE_ANSWERS,
-  matchBoard,
-  parseConsole,
-  type GuideReport,
-  type ParsedConsole,
-} from '@tibia100/shared/worldStatus'
-import { worldActivity, type WorldActivity } from '@tibia100/tibia-observer'
+import { GUIDE_ANSWERS, parseConsole, type GuideReport, type ParsedConsole } from '@tibia100/shared/worldStatus'
+import type { SharedStamp } from '@tibia100/tibia-observer'
 import type { Catalog } from '../data/catalog'
 import type { Character } from '../data/characters'
-import { useDreamScarOffset } from '../data/dreamScar'
-import { clearWorldStatus, saveWorldStatus, shareLink, useWorldStatus } from '../data/worldStatus'
+import { useImported } from '../data/imported'
+import { clearWorldStatus, saveWorldStatus, useWorldStatus } from '../data/worldStatus'
 import { lastServerSaveMs } from '../lib/monsterChecks'
-import { miniWorldChange } from '../lib/observerLinks'
-import { readActivityLog } from '../observer/engine'
+import { publishGuideLater, useSharedWorldDay } from '../nostr/hooks'
+import { useNostrSettings } from '../nostr/settings'
+import type { Author } from '../nostr/trust'
 import { useObserverLive } from '../observer/useObserver'
 import { TileGrid, WorldNow, type PlainTile } from '../observer/WorldNow'
 import { listedOffers } from './EventCalendar'
-import { IconAlert, IconCheck, IconCopy, IconInfo, IconLink, IconPaste, IconX } from './icons'
+import { IconAlert, IconCheck, IconCopy, IconInfo, IconPaste, IconX } from './icons'
+import { AuthorName, SharedStampLabel } from './NostrAuthor'
 import { Dialog } from './ui'
 import { locale, tr, useT } from '../i18n'
 
@@ -39,16 +34,11 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigat
 const MOD = isMac ? '⌘' : 'Ctrl'
 const time = (iso: string) => new Date(iso).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' })
 const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
-/** A board reading this old says little about what Observer shows now. */
-const COMPARE_MS = 3 * 3600_000
 
 /** The guide keywords to say, in the order guides list them. */
 const KEYWORDS = GUIDE_ANSWERS.map((g) => g.keywords[0]!)
 
-/** What a reading is from: Guide NPCs (world changes) or the World Board (mini world changes). */
-export type ReadKind = 'guide' | 'board'
-
-export function WorldReportButton({ character, kind, className = 'btn btn-sm' }: { character: Character; kind: ReadKind; className?: string }) {
+export function WorldReportButton({ character, className = 'btn btn-sm' }: { character: Character; className?: string }) {
   const t = useT()
   const [open, setOpen] = useState(false)
   if (!character.world.trim()) return null
@@ -57,13 +47,12 @@ export function WorldReportButton({ character, kind, className = 'btn btn-sm' }:
       <button type="button" className={className} onClick={() => setOpen(true)}>
         <IconPaste /> {t('wr.open')}
       </button>
-      {open && <WorldReportDialog character={character} kind={kind} onClose={() => setOpen(false)} />}
+      {open && <WorldReportDialog character={character} onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-/** Steps for one kind of reading; whatever is pasted is read either way (a paste can hold both). */
-function WorldReportDialog({ character, kind, onClose }: { character: Character; kind: ReadKind; onClose: () => void }) {
+function WorldReportDialog({ character, onClose }: { character: Character; onClose: () => void }) {
   const t = useT()
   const world = character.world.trim()
   const [text, setText] = useState('')
@@ -73,7 +62,8 @@ function WorldReportDialog({ character, kind, onClose }: { character: Character;
     return parseConsole(text, { now: new Date(now), since: new Date(lastServerSaveMs(now)) })
   }, [text])
   const otherChar = !!parsed?.askers.length && !parsed.askers.some((a) => sameName(a, character.name))
-  const found = parsed ? parsed.guide.length + (parsed.board?.says.length ?? 0) : 0
+  const found = parsed?.guide.length ?? 0
+  const publish = useNostrSettings().share
 
   const onPaste = (e: ClipboardEvent<HTMLTextAreaElement>) => {
     e.preventDefault()
@@ -87,7 +77,8 @@ function WorldReportDialog({ character, kind, onClose }: { character: Character;
   }
   const save = () => {
     if (!parsed) return
-    saveWorldStatus({ world, guide: Object.fromEntries(parsed.guide.map((g) => [g.change, g])), board: parsed.board })
+    saveWorldStatus({ world, guide: Object.fromEntries(parsed.guide.map((g) => [g.change, g])) })
+    publishGuideLater(world, parsed.guide)
     onClose()
   }
 
@@ -95,47 +86,39 @@ function WorldReportDialog({ character, kind, onClose }: { character: Character;
     <Dialog
       open
       onClose={onClose}
-      title={t(kind === 'guide' ? 'wr.titleGuide' : 'wr.titleBoard', { world })}
-      subtitle={t('wr.sub', { world })}
+      title={t('wr.titleGuide', { world })}
+      subtitle={t(publish ? 'wr.subPublish' : 'wr.sub', { world })}
       wide
       footer={
         <>
+          {publish && <span className="muted small grow">{t('wr.publishNote')}</span>}
           <button type="button" className="btn btn-ghost" onClick={onClose}>
             {t('common.cancel')}
           </button>
           <button type="button" className="btn btn-primary" disabled={!found || otherChar} onClick={save}>
-            <IconCheck /> {t('wr.save')}
+            <IconCheck /> {t(publish ? 'wr.saveShare' : 'wr.save')}
           </button>
         </>
       }
     >
       <div className="stack gap-16">
         <ol className="howto">
-          {kind === 'guide' ? (
-            <li>
-              <div>
-                <b>{t('wr.step1')}</b>
-                <p>{t('wr.step1Text')}</p>
-                <div className="wr-keywords">
-                  {KEYWORDS.map((k) => (
-                    <code key={k}>{k}</code>
-                  ))}
-                </div>
+          <li>
+            <div>
+              <b>{t('wr.step1')}</b>
+              <p>{t('wr.step1Text')}</p>
+              <div className="wr-keywords">
+                {KEYWORDS.map((k) => (
+                  <code key={k}>{k}</code>
+                ))}
               </div>
-            </li>
-          ) : (
-            <li>
-              <div>
-                <b>{t('wr.step2')}</b>
-                <p>{t('wr.step2Text')}</p>
-              </div>
-            </li>
-          )}
+            </div>
+          </li>
           <li>
             <div className="stack gap-8">
               <b>{t('wr.step3')}</b>
               <p className="muted small">
-                {tr(kind === 'guide' ? 'wr.step3Guide' : 'wr.step3Board', { c: <><kbd>{MOD}</kbd> + <kbd>C</kbd></>, save: <i>Save Window</i> })}
+                {tr('wr.step3Guide', { c: <><kbd>{MOD}</kbd> + <kbd>C</kbd></>, save: <i>Save Window</i> })}
               </p>
               <div className={`paste-zone compact${found ? ' ok' : ''}`}>
                 <textarea aria-label={t('wr.pasteHere')} value="" onChange={() => {}} onPaste={onPaste} />
@@ -146,7 +129,7 @@ function WorldReportDialog({ character, kind, onClose }: { character: Character;
                         <IconCheck />
                       </span>
                       <span className="grow">
-                        <b>{readSummary(t, kind, parsed!)}</b>
+                        <b>{t('wr.readGuide', { n: parsed!.guide.length })}</b>
                       </span>
                       <span className="muted small paste-again">{t('imp.pasteAgain')}</span>
                     </>
@@ -163,7 +146,7 @@ function WorldReportDialog({ character, kind, onClose }: { character: Character;
                   {t('wr.pickFile')}
                   <input type="file" accept=".txt,text/plain" multiple onChange={onFiles} />
                 </label>
-                <SavedFileHint file={kind === 'guide' ? 'NPCs.txt' : 'Server Log.txt'} />
+                <SavedFileHint file="NPCs.txt" />
               </div>
             </div>
           </li>
@@ -226,13 +209,6 @@ function SavedFileHint({ file }: { file: string }) {
   )
 }
 
-/** What a paste gave: this dialog's kind first, the other only when the paste had some too. */
-function readSummary(t: ReturnType<typeof useT>, kind: ReadKind, p: ParsedConsole): string {
-  const guide = p.guide.length ? t('wr.readGuide', { n: p.guide.length }) : null
-  const board = p.board?.says.length ? t('wr.readBoard', { n: p.board.says.length }) : null
-  return (kind === 'guide' ? [guide, board] : [board, guide]).filter(Boolean).join(' · ')
-}
-
 /** Copies `text`; says so for a moment. */
 function useCopy(): [boolean, (text: string) => void] {
   const [copied, setCopied] = useState(false)
@@ -252,22 +228,6 @@ function useCopy(): [boolean, (text: string) => void] {
 }
 
 
-/** Copies the link to today's reading of `world`; nothing when nobody read it today. */
-export function ShareDayButton({ world, className = 'btn btn-sm btn-ghost' }: { world: string; className?: string }) {
-  const t = useT()
-  const status = useWorldStatus(world)
-  const [dreamScar] = useDreamScarOffset(world)
-  const link = world ? shareLink(world, status, dreamScar) : null
-  const [copied, copy] = useCopy()
-  if (!link) return null
-  return (
-    <button type="button" className={className} onClick={() => copy(link)} title={t('wr.shareTitle', { world })}>
-      {copied ? <IconCheck /> : <IconLink />} {copied ? t('wr.copied') : t('wr.shareLink')}
-    </button>
-  )
-}
-
-
 function ReadResult({ parsed, otherChar, name }: { parsed: ParsedConsole; otherChar: boolean; name: string }) {
   const t = useT()
   const notes = [
@@ -282,7 +242,7 @@ function ReadResult({ parsed, otherChar, name }: { parsed: ParsedConsole; otherC
           <span>{t('wr.otherChar', { who: parsed.askers.join(', '), name })}</span>
         </div>
       )}
-      {!parsed.guide.length && !parsed.board && <p className="muted">{t('wr.nothing')}</p>}
+      {!parsed.guide.length && <p className="muted">{t('wr.nothing')}</p>}
       {parsed.guide.length > 0 && (
         <ul className="wr-read">
           {parsed.guide.map((g) => (
@@ -291,12 +251,6 @@ function ReadResult({ parsed, otherChar, name }: { parsed: ParsedConsole; otherC
             </li>
           ))}
         </ul>
-      )}
-      {parsed.board && (
-        <p className="small">
-          <b>{t('wr.boardRead', { time: time(parsed.board.at) })}</b>{' '}
-          {parsed.board.says.map((s) => boardName(s)).join(', ')}
-        </p>
       )}
       {parsed.unknown.length > 0 && (
         <div className="muted small">
@@ -319,96 +273,75 @@ function ReadResult({ parsed, otherChar, name }: { parsed: ParsedConsole; otherC
   )
 }
 
-const boardName = (says: string) => {
-  const b = matchBoard(says)
-  return b ? (b.variant ? `${b.change} (${b.variant})` : b.change) : says
-}
+/** A guide answer today: this device's own reading, or one other players shared (with who read it). */
+export type GuideToday = GuideReport & { shared?: { authors: Author[]; others: number }; from?: SharedStamp }
 
-/** What a guide said about a world change today, and when. */
-export function GuideSaid({ report }: { report: GuideReport }) {
+/** What a guide said about a world change today, and when (and, shared by others, who read it). */
+export function GuideSaid({ report }: { report: GuideToday }) {
   const t = useT()
   return (
     <span className="guide-said">
       <q>{report.says[0]}</q>
       {report.count != null && <span className="muted"> · {t('wr.actions', { n: report.count })}</span>} <span className="muted">· {time(report.at)}</span>
+      {report.shared && <SharedBy {...report.shared} />}
+      {report.from && (
+        <>
+          {' · '}
+          <SharedStampLabel stamp={report.from} />
+        </>
+      )}
     </span>
   )
 }
 
-/** Today's guide answer for each world change on `world`, by change name. */
-export function useGuideToday(world: string): Record<string, GuideReport> {
-  return useWorldStatus(world)?.guide ?? {}
+/** "read by Knightly ✓, npub1… and 2 more · 1 read something else" */
+function SharedBy({ authors, others }: { authors: Author[]; others: number }) {
+  const t = useT()
+  const shown = authors.slice(0, 3)
+  return (
+    <span className="muted shared-by">
+      {' · '}
+      {t('wr.readBy')}{' '}
+      {shown.map((a, i) => (
+        <span key={a.pubkey}>
+          {i > 0 && ', '}
+          <AuthorName author={a} />
+        </span>
+      ))}
+      {authors.length > shown.length && <> {t('wr.andMore', { n: authors.length - shown.length })}</>}
+      {others > 0 && <> · {t('wr.readOther', { n: others })}</>}
+    </span>
+  )
 }
 
-type BoardRow = { name: string; variant?: string; says: string }
+const NO_GUIDE: Record<string, GuideToday> = {}
 
-/**
- * The mini world changes on the character's world: what Observer shows, and what the World Board
- * listed when someone last read it today (all of it without Observer; beside Observer, the ones it
- * doesn't show, and a warning where the two disagree).
- */
+/** Today's guide answer for each world change on `world`, by change name: this device's own first, then what others shared (added by hand, or live). */
+export function useGuideToday(world: string): Record<string, GuideToday> {
+  const local = useWorldStatus(world)
+  const shared = useSharedWorldDay(world)
+  const imported = useImported().guide[world.trim().toLowerCase()]
+  const localJson = JSON.stringify(local?.guide ?? null)
+  return useMemo(() => {
+    const out: Record<string, GuideToday> = {}
+    const since = lastServerSaveMs(Date.now())
+    for (const [change, g] of Object.entries(shared?.guide ?? {})) if (Date.parse(g.report.at) >= since) out[change] = { ...g.report, shared: { authors: g.authors, others: g.others } }
+    // Added by hand from others (automatic receiving off), stamped; this device's own reading wins.
+    for (const g of Object.values(imported ?? {})) if (Date.parse(g.at) >= since) out[g.change] = g
+    for (const g of Object.values(local?.guide ?? {})) out[g.change] = g
+    return Object.keys(out).length ? out : NO_GUIDE
+    // `local` is a new object each render: its JSON says whether it changed.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [localJson, shared, imported])
+}
+
+/** The mini world changes on the character's world: what Observer shows (the player's own, or what others shared). */
 export function MiniWorldChanges({ catalog, character }: { catalog: Catalog; character: Character }) {
   const t = useT()
   const world = character.world.trim()
-  const status = useWorldStatus(world)
   const live = useObserverLive()
   const watched = live.linked && (live.state?.watch.worlds.some((w) => sameName(w.world, world)) ?? false)
-  const board = status?.board ?? null
-
-  const { extra, onlyBoard, onlyObserver } = useMemo(() => {
-    const listed: BoardRow[] = (board?.says ?? []).flatMap((says) => {
-      const b = matchBoard(says)
-      return b && (catalog.mwc ?? []).some((e) => e.name === b.change) ? [{ name: b.change, variant: b.variant, says }] : []
-    })
-    const asActivity = (r: BoardRow): WorldActivity => ({
-      key: `board:${r.name}`,
-      kind: 'miniWorldChange',
-      title: r.name,
-      detail: r.variant ?? '',
-      topic: r.name,
-      text: `${r.name} ${r.says}`,
-      startsAt: null,
-    })
-    if (!watched || !board) return { extra: listed.map(asActivity), onlyBoard: [], onlyObserver: [] }
-    const onObserver = new Set(
-      worldActivity(live.all, world)
-        .filter((a) => a.kind === 'miniWorldChange')
-        .map((a) => miniWorldChange(catalog, a)?.name)
-        .filter(Boolean),
-    )
-    const boardAt = Date.parse(board.at)
-    const recent = Date.now() - boardAt < COMPARE_MS
-    const notOnObserver = listed.filter((r) => !onObserver.has(r.name))
-    // Observer's ones that were already on when the board was read, but it didn't list.
-    const seenBefore = readActivityLog().filter(
-      (e) => e.kind === 'miniWorldChange' && sameName(e.world, world) && Date.parse(e.firstSeen) < boardAt && Date.parse(e.lastSeen) >= Date.now() - 15 * 60_000,
-    )
-    const onlyObserver = recent
-      ? [...new Set(seenBefore.map((e) => miniWorldChange(catalog, e)?.name).filter((n): n is string => !!n && !listed.some((r) => r.name === n)))]
-      : []
-    return { extra: notOnObserver.map(asActivity), onlyBoard: recent ? notOnObserver.map((r) => r.name) : [], onlyObserver }
-    // live.at: Observer's answer changes with each poll.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [board, watched, live.at, catalog, world])
-
   if (!world) return null
-  const conflict = [
-    onlyBoard.length ? t('wr.conflictBoard', { what: onlyBoard.join(', ') }) : null,
-    onlyObserver.length ? t('wr.conflictObserver', { what: onlyObserver.join(', ') }) : null,
-  ].filter(Boolean)
-  const note = (
-    <>
-      {conflict.length > 0 && (
-        <div className="banner">
-          <IconAlert />
-          <span>{conflict.join(' ')}</span>
-        </div>
-      )}
-      <ReadFoot character={character} kind="board">
-        {board && t(watched ? 'wr.boardReadObserver' : 'wr.boardReadAt', { time: time(board.at), n: board.says.length })}
-      </ReadFoot>
-    </>
-  )
   return (
     <div className="stack gap-8">
       {live.linked && !watched && (
@@ -421,24 +354,22 @@ export function MiniWorldChanges({ catalog, character }: { catalog: Catalog; cha
         catalog={catalog}
         character={character}
         kinds={['miniWorldChange']}
-        extra={extra}
-        // Without Observer, what shows is what other players' polls and the World Board said.
-        empty={<p className="muted small">{live.linked ? t('wr.quiet') : t('wr.noneToday', { world })}</p>}
-        note={note}
+        // Without Observer, what shows is what other players' Observer shared (Nostr).
+        empty={<p className="muted small">{live.linked ? t('wr.quiet') : t('wr.noneShared', { world })}</p>}
       />
     </div>
   )
 }
 
 /** A Today card's last row: what was read today (`children`, when anything was) and the button to read it. */
-export function ReadFoot({ character, kind, children }: { character: Character; kind: ReadKind; children?: ReactNode }) {
+export function ReadFoot({ character, children }: { character: Character; children?: ReactNode }) {
   const t = useT()
   const [confirmClear, setConfirmClear] = useState(false)
   const world = character.world.trim()
   const status = useWorldStatus(world)
   if (!world) return null
-  const has = kind === 'guide' ? !!status && Object.keys(status.guide).length > 0 : !!status?.board
-  const clearLabel = t(kind === 'guide' ? 'wr.clearGuide' : 'wr.clearBoard', { world })
+  const has = !!status && Object.keys(status.guide).length > 0
+  const clearLabel = t('wr.clearGuide', { world })
   return (
     <div className="read-foot">
       <span className="world-now-note muted grow">{children}</span>
@@ -447,7 +378,7 @@ export function ReadFoot({ character, kind, children }: { character: Character; 
           <IconX /> {t('wr.clear')}
         </button>
       )}
-      <WorldReportButton character={character} kind={kind} />
+      <WorldReportButton character={character} />
       <Dialog
         open={confirmClear}
         onClose={() => setConfirmClear(false)}
@@ -461,7 +392,7 @@ export function ReadFoot({ character, kind, children }: { character: Character; 
               type="button"
               className="btn btn-danger"
               onClick={() => {
-                clearWorldStatus(world, kind)
+                clearWorldStatus(world)
                 setConfirmClear(false)
               }}
             >
@@ -489,28 +420,8 @@ export function AllMiniWorldChanges({ catalog, character }: { catalog: Catalog; 
             b.offers.length - a.offers.length ||
             a.m.name.localeCompare(b.m.name),
         )
-        .map(({ m, offers }) => {
-          const board = BOARD_LINES.filter((b) => b.change === m.name)
-          return {
-            key: m.key,
-            title: m.name,
-            line: m.location,
-            pin: !!m.location,
-            offers,
-            about: board.length ? (
-              <p className="world-now-about">
-                {t('wr.boardSays')}{' '}
-                {board.map((b, i) => (
-                  <span key={b.says}>
-                    {i > 0 && ' / '}
-                    <q className="world-now-quote">{b.says}</q>
-                  </span>
-                ))}
-              </p>
-            ) : undefined,
-          }
-        }),
-    [catalog, character, t],
+        .map(({ m, offers }) => ({ key: m.key, title: m.name, line: m.location, pin: !!m.location, offers })),
+    [catalog, character],
   )
   return <TileGrid catalog={catalog} tiles={tiles} name={character?.name ?? t('events.you')} />
 }

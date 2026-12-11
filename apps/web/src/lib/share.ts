@@ -1,6 +1,6 @@
 /**
- * Share a character without a backend: the character file (`data/characterFile.ts`), packed and
- * deflated, in the URL fragment (`/snapshot/local#<payload>`). Fragments never reach a server.
+ * A character as it travels when shared (`share/kinds/character.ts`, as a link or an event): the
+ * character file (`data/characterFile.ts`), packed.
  *
  * The packed form is the file with short names and nothing that can be worked out again: sections
  * keep their entries in order, an entry is its catalog `key` (ids and names come back from the
@@ -8,8 +8,6 @@
  * charm's stage, a store item's mark). Entries we can't place (`foreign`) travel as they came. `added` stamps are left
  * out: a link is a snapshot.
  */
-import { deflateSync, strFromU8, strToU8 } from 'fflate'
-import { fromBase64Url, inflateCapped, toBase64Url } from './base64url'
 import {
   SECTIONS,
   fromCharacterFile,
@@ -20,7 +18,6 @@ import {
 } from '../data/characterFile'
 import { getCharacters, newCharacter, saveCharacter, type Character } from '../data/characters'
 import { normalizeName } from '../data/lookup'
-import { appUrl } from './paths'
 import { coerceLook } from './outfitLook'
 
 const VERSION = 2
@@ -44,7 +41,7 @@ const SHORT: Record<Section, string> = {
 /** A packed entry: the key alone, the key with extras, or a foreign entry as it came (no `k`). */
 type Packed = string | ({ k?: string } & Record<string, unknown>)
 
-type Payload = {
+export type CharacterPayload = {
   v: typeof VERSION
   n: string
   w?: string
@@ -95,9 +92,10 @@ const SHORTENED = new Set([
   'name', 'world', 'vocation', 'level', 'sex', 'titleOff', 'showcase', 'look', 'profile', 'mapAreas', 'mapAreaTotal',
 ])
 
-export function shareLink(c: Character): string {
+/** What a shared character carries: its file, packed. */
+export function characterPayload(c: Character): CharacterPayload {
   const file = toCharacterFile(c, null)
-  const payload: Payload = { v: VERSION, n: c.name }
+  const payload: CharacterPayload = { v: VERSION, n: c.name }
   if (c.world) payload.w = c.world
   if (c.vocation) payload.c = c.vocation
   if (c.level != null) payload.l = c.level
@@ -117,12 +115,11 @@ export function shareLink(c: Character): string {
     entries.sort((a, b) => (typeof a === 'string' && typeof b === 'string' ? a.localeCompare(b) : typeof a === 'string' ? -1 : typeof b === 'string' ? 1 : 0))
     if (entries.length) payload[SHORT[section]] = entries
   }
-  const packed = deflateSync(strToU8(JSON.stringify(payload)), { level: 9 })
-  return `${appUrl('snapshot/local')}#${toBase64Url(packed)}`
+  return payload
 }
 
 /**
- * A link's `d`: the file fields it carries as they are. Only the ones `shareLink` puts there: the
+ * A payload's `d`: the file fields it carries as they are. Only the ones `characterPayload` puts there: the
  * rest (format, ids, sections, the short fields) are the link's own and can't be overridden.
  */
 function extraFields(d: unknown): Partial<CharacterFile> {
@@ -132,11 +129,11 @@ function extraFields(d: unknown): Partial<CharacterFile> {
   return out as Partial<CharacterFile>
 }
 
-/** A share link's payload as a character file (game ids unknown: the link carries keys). */
-export function shareToFile(fragment: string): CharacterFile | null {
+/** A shared character's payload as a character file (game ids unknown: it carries keys). */
+export function fileFromPayload(raw: unknown): CharacterFile | null {
   try {
-    const p = JSON.parse(strFromU8(inflateCapped(fromBase64Url(fragment.replace(/^#/, ''))))) as Payload
-    if (p.v !== VERSION || typeof p.n !== 'string') return null
+    const p = raw as CharacterPayload
+    if (!p || p.v !== VERSION || typeof p.n !== 'string') return null
     const sections: CharacterFile['sections'] = {}
     for (const section of SECTIONS) {
       const raw = p[SHORT[section]]
@@ -170,25 +167,15 @@ export function shareToFile(fragment: string): CharacterFile | null {
   }
 }
 
-export function decodeShare(fragment: string): Character | null {
-  const file = shareToFile(fragment)
+/** A shared character, not saved (its source says so); null when `raw` isn't one. */
+export function characterFromPayload(raw: unknown): Character | null {
+  const file = fileFromPayload(raw)
   if (!file) return null
   const { data, details } = fromCharacterFile(file, null)
   return {
     ...newCharacter({ name: file.name!, ...details, source: { kind: 'shared', sharedAt: new Date().toISOString() } }),
     ...data,
   }
-}
-
-/**
- * Read a character from pasted text: a full share link, just its `#fragment`, or the bare payload.
- * Surrounding whitespace and line breaks (from chat apps wrapping long links) are ignored.
- */
-export function parseShared(text: string): Character | null {
-  const t = text.replace(/\s+/g, '')
-  if (!t) return null
-  const hash = t.lastIndexOf('#')
-  return decodeShare(hash >= 0 ? t.slice(hash + 1) : t)
 }
 
 /** The saved shared copy of this character, if one exists (matched by name). */

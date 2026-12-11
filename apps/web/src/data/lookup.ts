@@ -131,9 +131,8 @@ export function characterFromBazaar(match: BazaarMatch): Character {
 }
 
 /**
- * Path to the read-only page of a Char Bazaar auction. It is also that character's share link: every
- * shared character link is `/snapshot/<kind>#<value>`: `/snapshot/auction#<id>` here,
- * `/snapshot/local#<packed>` for one saved in someone's browser.
+ * Path to the read-only page of a Char Bazaar auction; it is also that character's share link (a
+ * character saved in someone's browser shares as `/s#…`, `share/link.ts`).
  */
 export function auctionPath(auctionId: number): string {
   return `/snapshot/auction#${auctionId}`

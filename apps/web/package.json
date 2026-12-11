@@ -13,10 +13,11 @@
   "dependencies": {
     "@tibia100/kill-stats": "workspace:*",
     "@tibia100/shared": "workspace:*",
+    "@tibia100/tibia-observer": "workspace:*",
     "@tibia100/tibiadata": "workspace:*",
     "@tibia100/tibiamaps": "workspace:*",
-    "@tibia100/tibia-observer": "workspace:*",
     "fflate": "^0.8.2",
+    "nostr-tools": "2.26.1",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
     "react-router-dom": "^7.9.6",

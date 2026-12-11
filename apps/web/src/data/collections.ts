@@ -1,16 +1,14 @@
 /**
  * Collections: goal lists a player makes, mixing anything the catalog has (achievements, monsters,
- * bosses, quest lines, outfits, mounts, titles) in named sections, each linked to one of their
- * characters whose progress its items show. Like characters, they live only in this browser (localStorage); a share link
- * carries one in the URL fragment for someone else to save a copy.
+ * bosses, quest lines, outfits, mounts, titles) in named sections. Their items show the progress of
+ * the character selected in the account menu (`useActiveCharacter`), so a collection isn't tied to
+ * one. Like characters, they live only in this browser (localStorage); one is shared as an event
+ * (`share/kinds/collection.ts`) for someone else to save a copy.
  */
-import { deflateSync, strFromU8, strToU8 } from 'fflate'
-import { fromBase64Url, inflateCapped, toBase64Url } from '../lib/base64url'
 import { useSyncExternalStore } from 'react'
 import { STEP_MAX, isMonsterMetric, type Catalog, type Metric } from './catalog'
 import { hasComplete, stepOf, type Character } from './characters'
 import { ownedTitles } from '../lib/titles'
-import { appUrl } from '../lib/paths'
 import { reportSave } from './storageHealth'
 
 export type CollectionKind = Metric | 'title'
@@ -21,8 +19,6 @@ export type Collection = {
   name: string
   description?: string
   sections: CollectionSection[]
-  /** The character whose progress the items show (not carried by share links). */
-  characterId?: string
   updatedAt: string
   /** Set on a copy saved from someone's link. */
   copiedAt?: string
@@ -57,7 +53,6 @@ function coerce(v: unknown): Collection | null {
         name: typeof s.name === 'string' ? s.name : '',
         items: s.items.map(coerceItem).filter((i): i is CollectionItem => !!i),
       })),
-    ...(typeof c.characterId === 'string' && c.characterId ? { characterId: c.characterId } : {}),
     updatedAt: typeof c.updatedAt === 'string' ? c.updatedAt : new Date(0).toISOString(),
     ...(typeof c.copiedAt === 'string' ? { copiedAt: c.copiedAt } : {}),
   }
@@ -132,12 +127,11 @@ export function deleteCollection(id: string) {
   write(read().filter((c) => c.id !== id))
 }
 
-export function newCollection(name: string, sectionName: string, characterId?: string): Collection {
+export function newCollection(name: string, sectionName: string): Collection {
   return saveCollection({
     id: newId(),
     name,
     sections: [{ id: newId(), name: sectionName, items: [] }],
-    ...(characterId ? { characterId } : {}),
     updatedAt: '',
   })
 }
@@ -169,33 +163,30 @@ export function itemName(catalog: Catalog, item: CollectionItem): string | null 
   return (catalog.index[item.kind].get(item.key) as { name?: string } | undefined)?.name ?? null
 }
 
-// ---- share links ----------------------------------------------------------------------------------
+// ---- what a shared collection carries -------------------------------------------------------------
 
-const VERSION = 1
 const SHORT: Record<CollectionKind, string> = { achievement: 'a', bestiary: 'b', bosstiary: 's', quest: 'q', outfit: 'o', mount: 'm', title: 't' }
 const LONG = Object.fromEntries(Object.entries(SHORT).map(([k, v]) => [v, k])) as Record<string, CollectionKind>
 
-type Payload = { v: number; n: string; d?: string; s: [string, string[]][] }
+/** A collection as it travels (`share/kinds/collection.ts`): name, description, sections of `kind:key` items. */
+export type CollectionPayload = { n: string; d?: string; s: [string, string[]][] }
 
-export function encodeCollection(c: Collection): string {
-  const payload: Payload = { v: VERSION, n: c.name, s: c.sections.map((s) => [s.name, s.items.map((i) => `${SHORT[i.kind]}:${i.key}`)]) }
+export function collectionPayload(c: Collection): CollectionPayload {
+  const payload: CollectionPayload = { n: c.name, s: c.sections.map((s) => [s.name, s.items.map((i) => `${SHORT[i.kind]}:${i.key}`)]) }
   if (c.description) payload.d = c.description
-  return toBase64Url(deflateSync(strToU8(JSON.stringify(payload)), { level: 9 }))
+  return payload
 }
 
-export function collectionLink(c: Collection): string {
-  return `${appUrl('collections/shared')}#${encodeCollection(c)}`
-}
-
-/** A shared collection from a link's fragment, not yet saved (no id). */
-export function decodeCollection(fragment: string): Omit<Collection, 'id' | 'updatedAt'> | null {
-  try {
-    const p = JSON.parse(strFromU8(inflateCapped(fromBase64Url(fragment.replace(/^#/, ''))))) as Payload
-    if (p.v !== VERSION || typeof p.n !== 'string' || !Array.isArray(p.s)) return null
-    return {
-      name: p.n,
-      ...(typeof p.d === 'string' && p.d ? { description: p.d } : {}),
-      sections: p.s.map(([name, items]) => ({
+/** A shared collection, not yet saved (no id); null when `p` isn't one. */
+export function collectionFromPayload(p: unknown): Omit<Collection, 'id' | 'updatedAt'> | null {
+  const x = p as Partial<CollectionPayload> | null
+  if (!x || typeof x.n !== 'string' || !Array.isArray(x.s)) return null
+  return {
+    name: x.n,
+    ...(typeof x.d === 'string' && x.d ? { description: x.d } : {}),
+    sections: x.s.map((sec) => {
+      const [name, items] = Array.isArray(sec) ? sec : []
+      return {
         id: newId(),
         name: String(name ?? ''),
         items: (Array.isArray(items) ? items : [])
@@ -204,15 +195,13 @@ export function decodeCollection(fragment: string): Omit<Collection, 'id' | 'upd
             return LONG[kind!] ? { kind: LONG[kind!]!, key: rest.join(':') } : null
           })
           .filter((i): i is CollectionItem => !!i && !!i.key),
-      })),
-    }
-  } catch {
-    return null
+      }
+    }),
   }
 }
 
-export function saveCopy(shared: Omit<Collection, 'id' | 'updatedAt'>, characterId?: string): Collection {
-  return saveCollection({ ...shared, ...(characterId ? { characterId } : {}), id: newId(), updatedAt: '', copiedAt: new Date().toISOString() })
+export function saveCopy(shared: Omit<Collection, 'id' | 'updatedAt'>): Collection {
+  return saveCollection({ ...shared, id: newId(), updatedAt: '', copiedAt: new Date().toISOString() })
 }
 
 /** Whether two versions differ in anything the editor changes. */

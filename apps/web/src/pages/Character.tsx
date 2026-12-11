@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { CharacterCollections } from '../components/CharacterCollections'
 import { CharacterView } from '../components/CharacterView'
 import { localRef } from '../data/lookedUp'
@@ -53,7 +53,7 @@ function useProfileRefresh(character: Character | undefined) {
     }
   }, [id, name, stale])
 }
-import { decodeShare, savedCopyOf, saveShared } from '../lib/share'
+import { savedCopyOf, saveShared } from '../lib/share'
 import { ExportCharacterDialog } from '../components/CharacterTransfer'
 import { tr, useT } from '../i18n'
 
@@ -164,34 +164,21 @@ export function CharacterPage() {
   )
 }
 
-/** `/s#<payload>`: a character someone shared. View it, then save it to compare. */
-export function SharedCharacterPage() {
-  const { hash } = useLocation()
+/** A character someone shared (`pages/Share.tsx`). View it, then save it to compare. */
+export function SharedCharacterView({ shared }: { shared: Character }) {
   const { catalog } = useCatalogState()
   useCharacters() // re-render when the saved list changes
   const navigate = useNavigate()
   const openCharacter = useOpenCharacter()
   const toast = useToast()
-  const [shared] = useState(() => decodeShare(hash))
   const t = useT()
 
-  if (!shared) {
-    return (
-      <div className="empty card">
-        <h3>{t('char.broken')}</h3>
-        <p>{t('char.brokenText')}</p>
-        <Link to="/" className="btn mt-16">
-          {t('char.goHome')}
-        </Link>
-      </div>
-    )
-  }
   if (!catalog) return <PageSkeleton />
 
   const existing = savedCopyOf(shared)
 
   function save() {
-    const { character, updated } = saveShared(shared!)
+    const { character, updated } = saveShared(shared)
     toast(updated ? t('share.updated', { name: character.name }) : t('char.savedToList', { name: character.name }))
     return character
   }

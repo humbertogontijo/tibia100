@@ -2752,7 +2752,7 @@ a > svg,
 }
 .alarm-count {
   position: absolute;
-  top: -3px;
+  bottom: -3px;
   right: -3px;
   min-width: 16px;
   height: 16px;
@@ -2769,7 +2769,7 @@ a > svg,
 .alarm-unread {
   position: absolute;
   top: -3px;
-  left: -3px;
+  right: -3px;
   min-width: 16px;
   height: 16px;
   padding: 0 var(--space-1);
@@ -7140,12 +7140,6 @@ button.showcase-badge {
 }
 
 /* List page. */
-.coll-filter {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-  margin-bottom: var(--space-4);
-}
 .add-seen {
   display: grid;
   gap: var(--space-1);
@@ -7183,35 +7177,6 @@ button.showcase-badge {
 .add-seen-row:hover,
 .add-seen-row[aria-current='true'] {
   background: var(--surface-2);
-}
-.coll-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  min-height: var(--control-sm);
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-  color: var(--text-2);
-  font: inherit;
-  font-size: var(--fs-sm);
-  cursor: pointer;
-}
-.coll-chip:first-child {
-  padding-left: var(--space-3);
-}
-.coll-chip .count {
-  color: var(--muted);
-  font-variant-numeric: tabular-nums;
-}
-.coll-chip:hover {
-  border-color: var(--border-strong);
-}
-.coll-chip[aria-pressed='true'] {
-  border-color: var(--accent);
-  color: var(--text);
-  background: var(--accent-soft);
 }
 .coll-grid {
   display: grid;
@@ -7385,47 +7350,6 @@ button.showcase-badge {
   flex-wrap: wrap;
   gap: var(--space-2);
   align-items: center;
-}
-.coll-linked {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2-5);
-  justify-self: start;
-  padding: var(--space-1) var(--space-3) var(--space-1) var(--space-1);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface-2);
-  cursor: pointer;
-}
-.coll-linked:hover {
-  border-color: var(--border-strong);
-}
-.coll-linked.unlinked {
-  border-style: dashed;
-  border-color: var(--accent);
-}
-.coll-linked-text {
-  display: grid;
-  line-height: var(--lh-tight);
-}
-.coll-linked-text .small {
-  font-size: var(--fs-2xs);
-  text-transform: uppercase;
-  letter-spacing: var(--ls-wide);
-}
-.coll-linked select {
-  appearance: none;
-  border: 0;
-  padding: 0 var(--space-4) 0 0;
-  background: transparent var(--chevron) no-repeat right center;
-  color: var(--text);
-  font: inherit;
-  font-weight: var(--fw-bold);
-  cursor: pointer;
-}
-.coll-linked select option {
-  background: var(--surface);
-  color: var(--text);
 }
 .coll-hero-progress {
   display: flex;
@@ -8392,9 +8316,6 @@ button.compact-axis {
     height: var(--control-md);
   }
 }
-.list-bar .coll-filter {
-  margin-bottom: 0;
-}
 
 /* ---- tools: events ------------------------------------------------------------------ */
 .event-list {
@@ -8876,3 +8797,489 @@ button.compact-axis {
   flex-wrap: wrap;
   gap: var(--space-2);
 }
+
+/* ---- shared on Nostr: who read it (components/NostrAuthor.tsx) ---------------------------- */
+.shared-by .menu {
+  display: inline-block;
+}
+.shared-by .menu-pop {
+  left: 0;
+  right: auto;
+}
+.author-name {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.author-name:hover {
+  color: var(--text);
+}
+
+/* ---- Account → Nostr (components/NostrSettings.tsx) --------------------------------------- */
+.nostr-npub {
+  word-break: break-all;
+}
+.nostr-steps {
+  margin: 0;
+  padding-left: 1.25em;
+}
+.nostr-steps li + li {
+  margin-top: var(--space-1-5);
+}
+.nostr-relays code {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--mono);
+  font-size: var(--fs-sm);
+}
+.nostr-relay {
+  display: grid;
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: var(--space-0-5);
+}
+.relay-health {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1-5);
+}
+.relay-dot {
+  flex: none;
+  width: 0.5em;
+  height: 0.5em;
+  border-radius: var(--radius-round);
+  background: var(--muted);
+}
+.relay-health.good .relay-dot {
+  background: var(--ok);
+}
+.relay-health.bad .relay-dot {
+  background: var(--danger);
+}
+.nostr-kinds {
+  margin: 0;
+  padding-left: var(--space-1);
+  list-style: none;
+}
+.nostr-kinds .share-kind {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+.nostr-kinds .share-kind > svg {
+  width: 14px;
+  height: 14px;
+  color: var(--ok);
+}
+.nostr-verified {
+  color: var(--ok);
+}
+.author-follow {
+  color: var(--accent);
+}
+.nostr-verified svg,
+.author-follow svg,
+.share-source svg {
+  width: 1em;
+  height: 1em;
+  vertical-align: -0.125em;
+}
+.share-source {
+  display: inline-flex;
+  color: var(--muted);
+  cursor: help;
+}
+.main-character {
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.nostr-danger {
+  color: var(--danger);
+}
+.nostr-settings .prefs-list li {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.share-from {
+  margin-bottom: var(--space-3);
+}
+
+/* ---- Network → Receive on Today (components/NetworkReceive.tsx) ---------------------------- */
+.dialog-foot .grow {
+  flex: 1 1 auto;
+}
+.shared-today-list > li {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--border);
+}
+.shared-today-list > li:last-child {
+  border-bottom: 0;
+}
+
+/* ---- Today's Network dialog (components/Network.tsx) ----------------------------------------- */
+.tabs .tab-wrap {
+  display: inline-flex;
+}
+.tabs button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Something another player shared, on a World now tile (observer/WorldNow.tsx). */
+.world-now-shared {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  max-width: 40%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.world-now-shared svg {
+  width: 1em;
+  height: 1em;
+}
+.event-stamp {
+  margin: 0;
+  padding: 0 var(--space-4) var(--space-3);
+}
+
+/* Account → Network's Nostr subsection (components/NostrSettings.tsx). */
+.subsection-title {
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-semibold);
+}
+
+/* Network → Receive (components/NetworkReceive.tsx): one bar on top, then the players. */
+.receive {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+.receive-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+.receive-mode {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border);
+}
+.receive-info {
+  display: inline-flex;
+  vertical-align: -0.15em;
+  cursor: help;
+}
+.receive-info svg {
+  width: 14px;
+  height: 14px;
+}
+.receive-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-8) var(--space-4);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+  text-align: center;
+}
+.receive-empty > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--muted);
+}
+
+/* The players, one small card each in a grid (components/SharerList.tsx). */
+.sharers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.sharer-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sharer-grid.single {
+  grid-template-columns: minmax(0, 240px);
+}
+.sharer-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  min-width: 0;
+  padding: var(--space-2) var(--space-2-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  transition: border-color var(--dur);
+}
+.sharer-card:hover {
+  border-color: var(--border-strong);
+}
+.sharer-card.open {
+  border-color: var(--accent-border);
+}
+.sharer-card.picked {
+  border-color: var(--accent);
+}
+/* The whole card is one button (pick and preview); what's on it stays clickable above it. */
+.sharer-card-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border: 0;
+  border-radius: inherit;
+  background: none;
+  cursor: pointer;
+}
+.sharer-card-hit:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.sharer-card-top,
+.sharer-card-meta {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+  pointer-events: none;
+}
+.sharer-card-meta > *,
+.sharer-name .author-name {
+  pointer-events: auto;
+}
+.sharer-card-meta {
+  flex-wrap: wrap;
+  margin-top: auto;
+}
+.sharer-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--bg);
+}
+.sharer-check.on {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.sharer-check svg {
+  width: 12px;
+  height: 12px;
+}
+.sharer-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-md);
+}
+.sharer-name .author-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* The card's Follow button already says it. */
+.sharer-card .author-follow {
+  display: none;
+}
+.sharer-counts {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 1.5;
+  pointer-events: none;
+}
+.sharer-follow {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  flex: none;
+  padding: 0 var(--space-1-5);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  cursor: pointer;
+}
+.sharer-follow:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+.sharer-follow.on {
+  color: var(--accent);
+  border-color: var(--accent-border);
+  background: var(--accent-soft);
+}
+.sharer-follow svg {
+  width: 12px;
+  height: 12px;
+}
+.sharer-votes {
+  font-size: var(--fs-xs);
+  color: var(--muted);
+}
+.sharer-votes.up {
+  color: var(--ok);
+}
+.sharer-votes.down {
+  color: var(--danger);
+}
+.sharer-added {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-0-5);
+  color: var(--ok);
+  font-size: var(--fs-xs);
+}
+.sharer-added svg {
+  width: 12px;
+  height: 12px;
+}
+.sharer-total {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  text-align: right;
+}
+.sharer-preview-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+.sharer-day-vote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.sharer-day-vote .vote-buttons {
+  margin-left: 0;
+}
+.sharer-preview-box {
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+.sharer-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+/* In the dialog, Add to Today stays in reach while the preview scrolls. */
+.dialog .sharer-bar {
+  position: sticky;
+  bottom: calc(-1 * var(--space-5));
+  z-index: 2;
+  margin: 0 calc(-1 * var(--space-6)) calc(-1 * var(--space-5));
+  padding: var(--space-3) var(--space-6);
+  border-top: 1px solid var(--border);
+  background: var(--surface);
+}
+/* Network → Send: its two ways, apart (components/NetworkSend.tsx). */
+.network-send {
+  display: flex;
+  flex-direction: column;
+  max-width: 640px;
+}
+.network-divider {
+  margin: var(--space-6) 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.network-h {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
+}
+.network-h svg {
+  width: 16px;
+  height: 16px;
+}
+.sharer-section {
+  margin: 0;
+  font-weight: var(--fw-semibold);
+}
+
+/* 👍 Right / 👎 Wrong on a shared post (components/VoteButtons.tsx). */
+.vote-buttons {
+  display: inline-flex;
+  gap: var(--space-1);
+  margin-left: var(--space-2);
+  vertical-align: middle;
+}
+.vote {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--muted);
+  font-size: var(--fs-xs);
+  line-height: 20px;
+  cursor: pointer;
+}
+.vote:hover {
+  color: var(--text);
+}
+.vote.right.on {
+  color: var(--ok);
+  border-color: var(--ok-border);
+  background: var(--ok-soft);
+}
+.vote.wrong.on {
+  color: var(--danger);
+  border-color: var(--danger-border);
+  background: var(--danger-soft);
+}
+.vote-changed {
+  color: var(--warn);
+  font-size: var(--fs-xs);
+  white-space: nowrap;
+}
+.vote-n {
+  font-weight: var(--fw-semibold);
+}
+.shared-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+

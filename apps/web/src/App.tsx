@@ -20,16 +20,15 @@ const BriefPage = page(() => import('./pages/Brief'), 'BriefPage')
 const AccountPage = page(() => import('./pages/Account'), 'AccountPage')
 const AddCharacterPage = page(() => import('./pages/AddCharacter'), 'AddCharacterPage')
 const CharacterPage = page(() => import('./pages/Character'), 'CharacterPage')
-const SharedCharacterPage = page(() => import('./pages/Character'), 'SharedCharacterPage')
 const ComparePage = page(() => import('./pages/Compare'), 'ComparePage')
 const ExplorePage = page(() => import('./pages/Explore'), 'ExplorePage')
 const CollectionsPage = page(() => import('./pages/Collections'), 'CollectionsPage')
 const CollectionPage = page(() => import('./pages/Collections'), 'CollectionPage')
-const SharedCollectionPage = page(() => import('./pages/Collections'), 'SharedCollectionPage')
 const SnapshotPage = page(() => import('./pages/Snapshot'), 'SnapshotPage')
 const StyleguidePage = page(() => import('./pages/Styleguide'), 'StyleguidePage')
 const ToolsPage = page(() => import('./pages/Tools'), 'ToolsPage')
-const TodayImportPage = page(() => import('./pages/TodayImport'), 'TodayImportPage')
+const SharePage = page(() => import('./pages/Share'), 'SharePage')
+const NostrPostPage = page(() => import('./pages/Share'), 'NostrPostPage')
 
 function ScrollToTop() {
   const { pathname } = useLocation()
@@ -53,14 +52,14 @@ export default function App() {
                   <Route index element={<HomePage />} />
                   <Route path="add" element={<AddCharacterPage />} />
                   <Route path="character" element={<CharacterPage />} />
-                  <Route path="snapshot/local" element={<SharedCharacterPage />} />
                   <Route path="snapshot/auction" element={<SnapshotPage />} />
+                  {/* Every share link: a character, a collection, a day's reading, a reader (pages/Share.tsx). */}
+                  <Route path="s" element={<SharePage />} />
+                  <Route path="n/:code" element={<NostrPostPage />} />
                   <Route path="today" element={<BriefPage />} />
-                  <Route path="today/import" element={<TodayImportPage />} />
                   <Route path="compare" element={<ComparePage />} />
                   <Route path="explore" element={<ExplorePage />} />
                   <Route path="collections" element={<CollectionsPage />} />
-                  <Route path="collections/shared" element={<SharedCollectionPage />} />
                   <Route path="collections/:id" element={<CollectionPage />} />
                   <Route path="account" element={<AccountPage />} />
                   <Route path="tools" element={<ToolsPage />} />

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { BOARD_LINES, GUIDE_ANSWERS, consoleLines, decodeShare, encodeShare, guideKeyword, matchBoard, matchGuide, mergeStatus, parseConsole, type WorldStatus } from './worldStatus'
+import { GUIDE_ANSWERS, consoleLines, guideKeyword, matchGuide, mergeStatus, parseConsole, sentenceIndex, type WorldStatus } from './worldStatus'
 
 // Times are the client's local clock; the tests read them in the machine's zone the same way.
 const at = (h: number, m: number, s = 0, day = 10) => new Date(2026, 11, day, h, m, s)
@@ -30,19 +30,8 @@ const NPC_PASTE = `13:01:05 Zero Curse [630]: hi
 13:02:00 Zero Curse [630]: overhunting
 13:02:01 Guide Luke: There are white deer roaming the region near Ab'Dendriel. Don't slay too many of them, or they will leave the region.`
 
-const BOARD_PASTE = `13:01:33 Orcs are attacking Carlin from the north-east!
-13:03:57 Poachers are ravaging the wildlife north of the Green Claw Swamp. But the animals seem to fight back!
-13:03:57 A hive infestation has been sighted south-west of Liberty Bay! An unnerving humming and buzzing is filling the air.
-13:03:57 A sandstorm travels through Darama, leading to isles full of deadly creatures inside a nightmare. Avoid the northernmost coast!
-13:03:57 Nomads travel the eternal sands of Ankrahmun's desert. There must be a camp somewhere.
-13:03:57 Not again! Noodles has taken some royal freedom and left the castle, after him in the name of the king!
-13:03:57 Oriental ships sighted! A trader for exotic creature products may currently be visiting Carlin, Ankrahmun or Liberty Bay.
-13:03:57 Bibby Bloodbath and her crew are roaming the lands, destroying everything in their path.
-13:03:57 Adventurers have told of a Spirit Gate in the Daramian mountains. Fight the restless undead!`
-
 describe('data', () => {
-  test('every board line and guide answer matches only itself', () => {
-    for (const b of BOARD_LINES) expect(matchBoard(b.says)).toBe(b)
+  test('every guide answer matches only itself', () => {
     for (const g of GUIDE_ANSWERS) for (const s of g.says) expect(matchGuide(s)?.change).toBe(g)
   })
 
@@ -110,28 +99,9 @@ describe('parseConsole', () => {
     expect(p.guide.find((g) => g.change === 'Deeplings')!.count).toBe(0)
   })
 
-  test('the board: its newest reading, raids left out', () => {
-    const p = parseConsole(BOARD_PASTE, { now: NOW, since: SINCE })
-    expect(p.board?.at).toBe(at(13, 3, 57).toISOString())
-    expect(p.board?.says.map((s) => matchBoard(s)!.change)).toEqual([
-      'Poacher Caves',
-      'Hive Outpost',
-      'Nightmare Isles',
-      'Nomads',
-      'Noodles is Gone',
-      'Oriental Trader',
-      'Warpath',
-      'Spirit Grounds',
-    ])
+  test('server messages (the World Board, raids) are not guide answers', () => {
+    const p = parseConsole(`13:01:33 Orcs are attacking Carlin from the north-east!\n13:03:57 Nomads travel the eternal sands of Ankrahmun's desert. There must be a camp somewhere.`, { now: NOW, since: SINCE })
     expect(p.guide).toEqual([])
-  })
-
-  test('an earlier board reading gives way to the later one', () => {
-    const p = parseConsole(`12:00:00 Hail to the King! It's Kingsday in Thais, join the celebration!\n13:00:00 Stampede! The Ape God has stirred up Tiquanda's elephants again!`, {
-      now: NOW,
-      since: SINCE,
-    })
-    expect(p.board?.says).toEqual(["Stampede! The Ape God has stirred up Tiquanda's elephants again!"])
   })
 
   test('lines from before server save are left out', () => {
@@ -171,81 +141,24 @@ describe('parseConsole', () => {
   })
 })
 
-describe('a world\'s day', () => {
+describe("a world's day", () => {
   test('merge keeps the newer reading of each', () => {
     const base: WorldStatus = {
       world: 'Antica',
       guide: { 'Hive Born': { change: 'Hive Born', at: at(12, 0).toISOString(), says: ['a'] }, Awash: { change: 'Awash', at: at(14, 0).toISOString(), says: ['b'] } },
-      board: { at: at(14, 0).toISOString(), says: ['x'] },
     }
     const merged = mergeStatus(base, {
       guide: {
         'Hive Born': { change: 'Hive Born', at: at(13, 0).toISOString(), says: ['c'] },
         Awash: { change: 'Awash', at: at(13, 0).toISOString(), says: ['d'] },
       },
-      board: { at: at(13, 0).toISOString(), says: ['y'] },
     })
     expect(merged.guide['Hive Born']!.says).toEqual(['c'])
     expect(merged.guide.Awash!.says).toEqual(['b'])
-    expect(merged.board!.says).toEqual(['x'])
-  })
-})
-
-describe('share links', () => {
-  const read = parseConsole(`${NPC_PASTE}\n${BOARD_PASTE}`, { now: NOW, since: SINCE })
-  const day: WorldStatus = { world: 'Antica', guide: Object.fromEntries(read.guide.map((g) => [g.change, g])), board: read.board }
-
-  test('carry every answer, count, time and board line', () => {
-    const link = encodeShare(day)!
-    expect(link.length).toBeLessThan(90)
-    const back = decodeShare(link)!
-    expect(back.world).toBe('Antica')
-    expect(Object.keys(back.guide).sort()).toEqual(Object.keys(day.guide).sort())
-    for (const g of Object.values(day.guide)) {
-      expect(back.guide[g.change]!.says[0]).toBe(g.says[0]!)
-      expect(back.guide[g.change]!.count).toBe(g.count)
-      expect(back.guide[g.change]!.at).toBe(g.at)
-    }
-    expect(back.board).toEqual(day.board)
   })
 
-  test('a cut line still shares its whole sentence', () => {
-    const cut: WorldStatus = { world: 'Antica', guide: { Awash: { change: 'Awash', at: NOW.toISOString(), says: ['tunnels under Kazordoon is drained and enough deeplings have'] } }, board: null }
-    expect(decodeShare(encodeShare(cut)!)!.guide.Awash!.says[0]).toStartWith('The water in the mine tunnels under Kazordoon is drained and enough')
-  })
-
-  test('nothing to share is no link', () => {
-    expect(encodeShare({ world: 'Antica', guide: {}, board: null })).toBeNull()
-  })
-
-  test('a link made now reads the same later (the lists only grow at their ends)', () => {
-    // Hive Born stage 3 with 20 actions at 12:01:13Z, Nomads and Warpath on the board 2:44 later.
-    const pinned: WorldStatus = {
-      world: 'Antica',
-      guide: { 'Hive Born': { change: 'Hive Born', at: '2026-12-10T12:01:13.000Z', says: [GUIDE_ANSWERS[3]!.says[2]!], count: 20 } },
-      board: { at: '2026-12-10T12:03:57.000Z', says: [BOARD_LINES[13]!.says, BOARD_LINES[23]!.says] },
-    }
-    const link = 'Antica.AWsalIkBAwIVAAGkAQCAIAA'
-    expect(encodeShare(pinned)).toBe(link)
-    const back = decodeShare(link)!
-    expect(back).toEqual(pinned)
-    expect(back.board!.says.map((s) => matchBoard(s)!.change)).toEqual(['Nomads', 'Warpath'])
-    expect(BOARD_LINES.length).toBeLessThanOrEqual(32)
-  })
-
-  test("a player's Dream Scar turn rides along, alone or with the readings", () => {
-    const back = decodeShare(encodeShare(day, { dreamScar: 3 })!)!
-    expect(back.dreamScar).toBe(3)
-    expect(back.board).toEqual(day.board)
-    const alone = decodeShare(encodeShare({ world: 'Antica', guide: {}, board: null }, { dreamScar: 0 })!)!
-    expect(alone).toMatchObject({ world: 'Antica', guide: {}, board: null, dreamScar: 0 })
-    // Not a turn: left out.
-    expect(decodeShare(encodeShare(day, { dreamScar: 7 })!)!.dreamScar).toBeUndefined()
-    // Older links have none.
-    expect(decodeShare('Antica.AWsalIkBAwIVAAGkAQCAIAA')!.dreamScar).toBeUndefined()
-  })
-
-  test('garbage is no day', () => {
-    for (const v of ['', 'Antica', 'Antica.', 'Antica.!!!', 'Antica.AA', 'lower.AWsalIkBAwIVAAGkAQCAIAA']) expect(decodeShare(v)).toBeNull()
+  test('a cut line still says which sentence it is', () => {
+    const awash = GUIDE_ANSWERS.find((g) => g.change === 'Awash')!
+    expect(awash.says[sentenceIndex(awash, 'tunnels under Kazordoon is drained and enough deeplings have')]).toStartWith('The water in the mine tunnels under Kazordoon')
   })
 })

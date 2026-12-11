@@ -1,6 +1,6 @@
 /**
- * A character's collections at a glance: each one linked to it, closest to done first, with its
- * progress. Shown on the character's page.
+ * The collections at a glance, closest to done first, with this character's progress on each.
+ * Shown on the character's page (the selected character, so every collection tracks it).
  */
 import { useMemo } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
@@ -38,8 +38,7 @@ export function CharacterCollections({
   const navigate = useNavigate()
   const all = useCollections()
   const titles = useMemo(() => ownedTitles(catalog, character), [catalog, character])
-  const linked = all.filter((c) => c.characterId === character.id)
-  const mine = linked
+  const mine = all
     .map((c) => ({ c, ...progress(catalog, character, c, titles) }))
     .sort((a, b) => {
       const fa = a.total > 0 && a.done === a.total
@@ -49,7 +48,7 @@ export function CharacterCollections({
   if (!mine.length && !canCreate) return null
 
   const create = () => {
-    const c = newCollection(t('coll.untitled'), t('coll.firstSection'), character.id)
+    const c = newCollection(t('coll.untitled'), t('coll.firstSection'))
     navigate(`/collections/${c.id}`, { state: { edit: true } })
   }
 
@@ -65,7 +64,7 @@ export function CharacterCollections({
               <IconPlus /> {t('coll.new')}
             </button>
           )}
-          <Link to={`/collections?char=${character.id}`} className="btn btn-sm btn-ghost">
+          <Link to="/collections" className="btn btn-sm btn-ghost">
             {t('brief.allCollections')} <IconArrowRight />
           </Link>
         </span>
@@ -92,7 +91,7 @@ export function CharacterCollections({
             )
           })}
           {mine.length > max && (
-            <Link to={`/collections?char=${character.id}`} className="card char-coll char-coll-more">
+            <Link to="/collections" className="card char-coll char-coll-more">
               +{mine.length - max}
             </Link>
           )}

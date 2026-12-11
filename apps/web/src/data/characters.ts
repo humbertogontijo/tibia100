@@ -268,6 +268,61 @@ export function useActiveCharacter(): Character | null {
   return (id && all.find((c) => c.id === id)) || null
 }
 
+// ---- the main character -------------------------------------------------------------------------
+// The player's own character that speaks for them (Nostr shows and verifies it): the one picked on
+// the account page, else the first one added. Shared characters (someone else's) never are.
+
+const MAIN_KEY = 'tibia100.mainChar'
+const mainListeners = new Set<() => void>()
+let memoryMain = ''
+
+function readMainId(): string {
+  try {
+    return localStorage.getItem(MAIN_KEY) ?? memoryMain
+  } catch {
+    return memoryMain
+  }
+}
+
+/** Picks the main character. */
+export function setMainCharacter(id: string): void {
+  memoryMain = id
+  try {
+    localStorage.setItem(MAIN_KEY, id)
+  } catch {
+    /* storage blocked: memoryMain holds it */
+  }
+  for (const l of mainListeners) l()
+}
+
+function subscribeMain(fn: () => void) {
+  mainListeners.add(fn)
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === MAIN_KEY || e.key === null) fn()
+  }
+  window.addEventListener('storage', onStorage)
+  return () => {
+    mainListeners.delete(fn)
+    window.removeEventListener('storage', onStorage)
+  }
+}
+
+/** The main character among `all`: the picked one, else the first of the player's own added. */
+export function mainOf(all: Character[], id: string): Character | null {
+  const mine = all.filter((c) => c.source.kind !== 'shared')
+  const first = [...mine].sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt))[0]
+  return (id && mine.find((c) => c.id === id)) || first || null
+}
+
+export function getMainCharacter(): Character | null {
+  return mainOf(read(), readMainId())
+}
+
+export function useMainCharacter(): Character | null {
+  const id = useSyncExternalStore(subscribeMain, readMainId, () => '')
+  return mainOf(useCharacters(), id)
+}
+
 const ownedKeys = (c: Character, m: Metric): string[] => (m === 'outfit' ? Object.keys(c.outfit) : c[m])
 
 /**

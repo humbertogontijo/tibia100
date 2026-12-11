@@ -147,6 +147,15 @@ export const IconLink = () => (
     <path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7" />
   </Svg>
 )
+/** Three linked nodes: the network players share on. */
+export const IconNetwork = () => (
+  <Svg>
+    <circle cx="12" cy="5" r="2.5" />
+    <circle cx="5" cy="18" r="2.5" />
+    <circle cx="19" cy="18" r="2.5" />
+    <path d="M10.8 7.2 6.2 15.8M13.2 7.2l4.6 8.6M7.5 18h9" />
+  </Svg>
+)
 export const IconBell = () => (
   <Svg>
     <path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
@@ -259,3 +268,25 @@ export const BrandMark = () => (
   </svg>
 )
 
+/** Typed or pasted by the player (the game console). */
+export const IconKeyboard = () => (
+  <Svg>
+    <rect x="2" y="6" width="20" height="12" rx="2" />
+    <path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10" />
+  </Svg>
+)
+/** Seen by Tibia Observer. */
+export const IconEye = () => (
+  <Svg>
+    <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z" />
+    <circle cx="12" cy="12" r="3" />
+  </Svg>
+)
+/** Following a player: a person with a check (on) or a plus (off). */
+export const IconFollow = ({ filled = false }: { filled?: boolean }) => (
+  <Svg>
+    <circle cx="9" cy="8" r="4" />
+    <path d="M2 21a7 7 0 0 1 14 0" />
+    {filled ? <path d="m16 11 2 2 4-4" /> : <path d="M19 8v6M16 11h6" />}
+  </Svg>
+)

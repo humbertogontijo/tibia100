@@ -277,8 +277,10 @@ export type MiniWorldChangeNotification = {
   title: string
   body: string
   ruleIds: string[]
-  /** Not Observer's: Tibia100's Worker merged it in from another player's poll (the shared world log). */
+  /** Not Observer's: another player's Observer saw it and shared it on Nostr (Tibia100's `nostr/`). */
   shared?: true
+  /** Who shared it, when `shared`. */
+  sharedBy?: SharedStamp
 }
 
 export type NewsNotification = {
@@ -314,8 +316,10 @@ export type EventNotification = {
   eventCategory: EventCategory | (string & {})
   eventTitle: string
   eventSubtitle: string
-  /** Not Observer's: Tibia100's Worker merged it in from another player's poll (the shared world log). */
+  /** Not Observer's: another player's Observer saw it and shared it on Nostr (Tibia100's `nostr/`). */
   shared?: true
+  /** Who shared it, when `shared`. */
+  sharedBy?: SharedStamp
 }
 
 export type CharacterBazaarNotification = {
@@ -346,8 +350,10 @@ export type RaidAnnouncementNotification = {
   ruleIds: string[]
   /** Not Observer's: the raid's first broadcast, which Tibia100's engine looks up by `raidTypeId`. */
   startMessage?: string
-  /** Not Observer's: Tibia100's Worker merged it in from another player's poll (the shared world log). */
+  /** Not Observer's: another player's Observer saw it and shared it on Nostr (Tibia100's `nostr/`). */
   shared?: true
+  /** Who shared it, when `shared`. */
+  sharedBy?: SharedStamp
 }
 
 export type OfflineTrainingData = {
@@ -684,3 +690,21 @@ export type ObserverEndpointRequest<K extends keyof ObserverEndpointContracts> =
 
 export type ObserverEndpointResponse<K extends keyof ObserverEndpointContracts> =
   ObserverEndpointContracts[K] extends { response: infer R } ? R : never
+
+/**
+ * Who shared something with this player (Tibia100's `nostr/` and share links): their key, when
+ * signed, and their verified character's name; `via` says whether it came from the network or a link.
+ */
+export type SharedStamp = {
+  via: 'nostr' | 'link'
+  pubkey: string | null
+  name: string | null
+  /** From the network: the sharer's post of that world's day, to vote on (right or wrong, for the whole day). */
+  ref?: SharedRef
+}
+
+/** A player's post of a world's day on the network (Tibia100's `nostr/`), to vote on: its id, author, kind and `d`. */
+export type SharedRef = { id: string; pubkey: string; kind: number; d: string }
+
+/** Players' votes on a shared day: "right" and "wrong" (NIP-25 `+` / `-`), weighted by who voted. */
+export type Votes = { right: number; wrong: number }
