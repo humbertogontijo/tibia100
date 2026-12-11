@@ -1,0 +1,3 @@
+[test]
+# Bun has no `cloudflare:workers` (the Durable Object base class): stand one in.
+preload = ["./src/testSetup.ts"]

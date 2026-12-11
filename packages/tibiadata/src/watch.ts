@@ -13,8 +13,9 @@
  * world still down, whose `status` is the world's real state ({@link observeWorld}).
  *
  * That is about 90 reads a minute, more than one Worker run may make (50 subrequests on the free
- * plan), so the worlds are split across {@link SERVER_SAVE_SHARDS} Workers ({@link shardWorlds}),
- * each keeping its own part of the cycle ({@link cycleKey}); readers join them ({@link mergeCycles}).
+ * plan), so the worlds are split across {@link SERVER_SAVE_SHARDS} Workers ({@link shardWorlds}).
+ * They fold what they read into one cycle held by a single Durable Object, through
+ * {@link planTick} and {@link finishTick}.
  */
 import { TIBIADATA_WORLDS_URL } from './source'
 
@@ -170,12 +171,13 @@ export function observe(cycle: ServerSaveCycle, snap: WorldSnapshot): string[] {
 
 /**
  * Worlds to read from the world-detail endpoint this tick, at most `budget`: every world the list
- * shows down that has not booted, least recently read first (the budget only bites if a shard
- * owns more worlds than it may read in one run).
+ * shows down that has not booted (of `owned`, if given), least recently read first. The budget
+ * only bites if a shard owns more worlds than it may read in one run. Every minute from SS on: a
+ * boot can come at any time.
  */
-export function detailCandidates(cycle: ServerSaveCycle, budget: number): string[] {
+export function detailCandidates(cycle: ServerSaveCycle, budget: number, owned?: Set<string>): string[] {
   return Object.entries(cycle.worlds)
-    .filter(([, r]) => r.offlineAt && !r.bootedAt)
+    .filter(([name, r]) => r.offlineAt && !r.bootedAt && (!owned || owned.has(name)))
     .sort(([an, a], [bn, b]) => (a.checkedAt ?? '').localeCompare(b.checkedAt ?? '') || an.localeCompare(bn))
     .slice(0, budget)
     .map(([name]) => name)
@@ -254,36 +256,48 @@ export function currentDate(now: Date): string {
 /** Server-save Workers, each watching its share of the worlds. */
 export const SERVER_SAVE_SHARDS = 2
 
-/** KV key of one shard's part of a cycle; without a shard, the single key cycles used before sharding. */
-export const cycleKey = (date: string, shard?: number) => (shard == null ? `cycle:${date}` : `cycle:${date}:${shard}`)
+/** Name of the one Durable Object that holds the cycles (in the `api` Worker). */
+export const SERVER_SAVE_STORE = 'server-save'
 
 /** The worlds `shard` watches: every `shards`-th of the names in alphabetical order, so the shares stay even. */
 export function shardWorlds(names: string[], shard: number, shards = SERVER_SAVE_SHARDS): Set<string> {
   return new Set([...names].sort().filter((_, i) => i % shards === shard))
 }
 
+// ---- one tick, in two steps -----------------------------------------------------------------------
+
+/** What a shard should do after its world list is folded in: read these pages, or stop. */
+export type TickPlan = { date: string; read: string[] } | { done: string }
+
 /**
- * Join the shards' parts of one cycle. Complete only once all `shards` parts are there and each is
- * complete. A world in two parts (the world list changed mid-cycle and it moved shard) keeps the
- * record that saw its boot, else the one read last.
+ * Step 1 of a shard's tick, run by the cycle's owner: fold the shard's share of the world list into
+ * the cycle (`prior`, or a new one) and say which pages to read. Returns the cycle to store, or
+ * null when nothing changed.
  */
-export function mergeCycles(parts: ServerSaveCycle[], shards = SERVER_SAVE_SHARDS): ServerSaveCycle | null {
-  const [first] = parts
-  if (!first) return null
-  const worlds: Record<string, WorldBoot> = {}
-  for (const part of parts) {
-    for (const [name, rec] of Object.entries(part.worlds)) {
-      const had = worlds[name]
-      if (!had || (!had.bootedAt && (rec.bootedAt || (rec.lastOfflineAt ?? '') > (had.lastOfflineAt ?? '')))) worlds[name] = rec
-    }
-  }
-  const min = (k: 'startedAt' | 'updatedAt') => parts.map((p) => p[k]).sort()[0]!
-  const max = (k: 'startedAt' | 'updatedAt') => parts.map((p) => p[k]).sort().at(-1)!
-  return {
-    ...first,
-    startedAt: min('startedAt'),
-    updatedAt: max('updatedAt'),
-    complete: parts.length === shards && parts.every((p) => p.complete),
-    worlds: Object.fromEntries(Object.entries(worlds).sort(([a], [b]) => a.localeCompare(b))),
-  }
+export function planTick(
+  prior: ServerSaveCycle | null,
+  shard: number,
+  snap: WorldSnapshot,
+  now: Date,
+  budget: number,
+): { cycle: ServerSaveCycle | null; plan: TickPlan } {
+  const date = watchDate(now)
+  if (!date) return { cycle: null, plan: { done: 'outside window' } }
+  if (prior?.complete) return { cycle: null, plan: { done: `${date} complete` } }
+  const cycle = prior ?? newCycle(date, now)
+  const mine = shardWorlds(
+    snap.worlds.map((w) => w.name),
+    shard,
+  )
+  observe(cycle, { ...snap, worlds: snap.worlds.filter((w) => mine.has(w.name)) })
+  return { cycle, plan: { date, read: detailCandidates(cycle, budget, mine) } }
+}
+
+/** Step 2: fold the pages read into the cycle and settle it if done. Returns a line for the log. */
+export function finishTick(cycle: ServerSaveCycle, pages: WorldDetail[], now: Date): string {
+  const booted = pages.filter((d) => observeWorld(cycle, d)).map((d) => d.name)
+  const pastDeadline = now.getTime() >= Date.parse(cycle.serverSaveAt) + DEADLINE_MS - MIN
+  if (isSettled(cycle, now, SETTLE_MS) || pastDeadline) cycle.complete = true
+  const offline = Object.values(cycle.worlds).filter((r) => r.offlineAt && !r.bootedAt).length
+  return `${booted.length ? `page boots ${booted.join(', ')}; ` : ''}${offline} offline${cycle.complete ? ', complete' : ''}`
 }

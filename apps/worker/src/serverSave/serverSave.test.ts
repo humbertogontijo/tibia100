@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test'
-import { newCycle, observe } from '@tibia100/tibiadata'
+import { newCycle, observe, type ServerSaveCycle } from '@tibia100/tibiadata'
 import type { ServerSaveEnv } from './serverSave'
 import worker from '../index'
 
@@ -10,11 +10,18 @@ function memoryEnv() {
       const v = data.get(key)
       return v == null ? null : type === 'json' ? JSON.parse(v) : v
     },
-    async put(key: string, value: string) {
-      data.set(key, value)
-    },
   }
-  return { env: { SERVER_SAVE: kv as unknown as KVNamespace } satisfies ServerSaveEnv, data }
+  const cycles = new Map<string, ServerSaveCycle>()
+  const stub = { cycle: async (date: string) => cycles.get(date) ?? null }
+  const ns = { idFromName: (name: string) => name, get: () => stub }
+  const env = { SERVER_SAVE: kv as unknown as KVNamespace, SERVER_SAVE_STORE: ns as unknown as ServerSaveEnv['SERVER_SAVE_STORE'] }
+  return { env: env satisfies ServerSaveEnv, data, cycles }
+}
+
+const cycleWith = (world: string, complete: boolean): ServerSaveCycle => {
+  const c = newCycle('2026-12-07', new Date('2026-12-07T09:00:00Z'))
+  observe(c, { observedAt: '2026-12-07T09:01:00Z', worlds: [{ name: world, status: 'offline', playersOnline: 0 }] })
+  return { ...c, complete }
 }
 
 describe('GET /server-save', () => {
@@ -29,18 +36,15 @@ describe('GET /server-save', () => {
     expect((await worker.fetch(new Request('https://w/server-save/x;drop'), env)).status).toBe(404)
   })
 
-  test('joins the shard parts of a cycle', async () => {
-    const { env, data } = memoryEnv()
-    const part = (shard: number, world: string) => {
-      const c = newCycle('2026-12-07', new Date('2026-12-07T08:55:00Z'))
-      observe(c, { observedAt: '2026-12-07T09:01:00Z', worlds: [{ name: world, status: 'offline', playersOnline: 0 }] })
-      data.set(`cycle:2026-12-07:${shard}`, JSON.stringify(c))
-    }
-    part(0, 'Antica')
-    part(1, 'Bona')
-    data.set('cycle:2026-12-07', JSON.stringify({ date: 'old single key, shadowed' }))
-    const body = (await (await worker.fetch(new Request('https://w/server-save/2026-12-07'), env)).json()) as { worlds: object; complete: boolean }
-    expect(Object.keys(body.worlds)).toEqual(['Antica', 'Bona'])
-    expect(body.complete).toBe(false)
+  test('serves the store, falling back to KV; no cache while the cycle is open', async () => {
+    const { env, data, cycles } = memoryEnv()
+    cycles.set('2026-12-07', cycleWith('Antica', false))
+    data.set('cycle:2026-12-07', JSON.stringify({ date: 'old KV copy, shadowed by the store' }))
+    let res = await worker.fetch(new Request('https://w/server-save/2026-12-07'), env)
+    expect(Object.keys(((await res.json()) as ServerSaveCycle).worlds)).toEqual(['Antica'])
+    expect(res.headers.get('cache-control')).toBe('no-store')
+    cycles.set('2026-12-07', cycleWith('Antica', true))
+    res = await worker.fetch(new Request('https://w/server-save/2026-12-07'), env)
+    expect(res.headers.get('cache-control')).toBe('public, max-age=60')
   })
 })

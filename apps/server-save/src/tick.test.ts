@@ -1,19 +1,25 @@
 import { describe, expect, test } from 'bun:test'
-import type { WorldDetail, WorldSnapshot } from '@tibia100/tibiadata'
-import { tick } from './tick'
+import { finishTick, planTick, watchDate, type ServerSaveCycle, type WorldDetail, type WorldSnapshot } from '@tibia100/tibiadata'
+import { tick, type Store } from './tick'
 
-function memoryEnv() {
-  const data = new Map<string, string>()
-  const kv = {
-    async get(key: string, type?: string) {
-      const v = data.get(key)
-      return v == null ? null : type === 'json' ? JSON.parse(v) : v
+/** The Durable Object's two steps over a Map, as ServerSaveStore runs them. */
+function memoryStore() {
+  const cycles = new Map<string, ServerSaveCycle>()
+  const store: Store = {
+    async foldList(shard, snap, nowIso, budget) {
+      const now = new Date(nowIso)
+      const date = watchDate(now)
+      const { cycle, plan } = planTick(date ? (cycles.get(date) ?? null) : null, shard, snap, now, budget)
+      if (cycle) cycles.set(cycle.date, structuredClone(cycle))
+      return plan
     },
-    async put(key: string, value: string) {
-      data.set(key, value)
+    async foldPages(date, pages, nowIso) {
+      const cycle = cycles.get(date)!
+      const line = finishTick(cycle, pages, new Date(nowIso))
+      return `${date}: ${line}`
     },
   }
-  return { env: { SERVER_SAVE: kv as unknown as KVNamespace }, data }
+  return { store, cycle: () => cycles.get('2026-12-07')! }
 }
 
 // 2026-12-07 is CET: server save at 09:00Z.
@@ -34,54 +40,56 @@ const pages =
     return { name, observedAt: at(hhmm).toISOString(), status, playersOnline: status === 'online' ? 1 : 0 }
   }
 const noPages = pages('00:00', {})
-const part = (data: Map<string, string>, shard: number) => JSON.parse(data.get(`cycle:2026-12-07:${shard}`)!)
 
 describe('tick', () => {
   test('does nothing outside the window; rejects a bad shard', async () => {
-    const { env } = memoryEnv()
-    expect(await tick(env, 0, at('08:00'), snap('08:00', {}), noPages)).toBe('outside window')
-    expect(tick(env, 2, at('09:00'), snap('09:00', {}), noPages)).rejects.toThrow('bad SHARD')
+    const { store } = memoryStore()
+    expect(await tick(store, 0, at('08:00'), snap('08:00', {}), noPages)).toBe('outside window')
+    expect(tick(store, 2, at('09:00'), snap('09:00', {}), noPages)).rejects.toThrow('bad SHARD')
   })
 
-  test('each shard keeps only its share of the worlds', async () => {
-    const { env, data } = memoryEnv()
+  test('each shard folds in and reads only its share of the worlds', async () => {
+    const { store, cycle } = memoryStore()
     const list = snap('09:01', { Antica: 'offline', Bona: 'offline', Celesta: 'offline', Dia: 'offline' })
-    await tick(env, 0, at('09:01'), list, noPages)
-    await tick(env, 1, at('09:01'), list, noPages)
-    expect(Object.keys(part(data, 0).worlds)).toEqual(['Antica', 'Celesta'])
-    expect(Object.keys(part(data, 1).worlds)).toEqual(['Bona', 'Dia'])
+    const read: string[] = []
+    await tick(store, 0, at('09:01'), list, pages('09:01', {}, read))
+    expect(read).toEqual(['Antica', 'Celesta'])
+    expect(Object.keys(cycle().worlds)).toEqual(['Antica', 'Celesta'])
+    await tick(store, 1, at('09:01'), list, noPages)
+    expect(Object.keys(cycle().worlds).sort()).toEqual(['Antica', 'Bona', 'Celesta', 'Dia'])
   })
 
   test('reads the page of every world still down, busy or not, and boots from whichever is first', async () => {
-    const { env, data } = memoryEnv()
+    const { store, cycle } = memoryStore()
     const read: string[] = []
-    await tick(env, 0, at('09:01'), snap('09:01', { Antica: 'offline', Bona: 'offline', Celesta: 'offline' }), pages('09:01', { Antica: 'offline', Celesta: 'offline' }, read))
+    await tick(store, 0, at('09:01'), snap('09:01', { Antica: 'offline', Bona: 'offline', Celesta: 'offline' }), pages('09:01', { Antica: 'offline', Celesta: 'offline' }, read))
     expect(read.sort()).toEqual(['Antica', 'Celesta'])
     // (Bona is shard 1's.) 09:05: Antica's page is up before the list; Celesta's list flips first.
     expect(
-      await tick(env, 0, at('09:05'), snap('09:05', { Antica: 'offline', Bona: 'offline', Celesta: 'online' }), pages('09:05', { Antica: 'online' })),
-    ).toContain('booted Celesta, Antica')
-    const { worlds } = part(data, 0)
+      await tick(store, 0, at('09:05'), snap('09:05', { Antica: 'offline', Bona: 'offline', Celesta: 'online' }), pages('09:05', { Antica: 'online' })),
+    ).toContain('page boots Antica')
+    const { worlds } = cycle()
     expect(worlds.Antica).toMatchObject({ lastOfflineAt: at('09:01').toISOString(), bootedAt: at('09:05').toISOString(), bootSource: 'world' })
     expect(worlds.Celesta).toMatchObject({ bootedAt: at('09:05').toISOString(), bootSource: 'list' })
   })
 
   test('an empty world in a cached read from before SS is not taken as down', async () => {
-    const { env, data } = memoryEnv()
-    expect(await tick(env, 0, at('08:59'), snap('08:59', {}), noPages)).toBe('outside window')
+    const { store, cycle } = memoryStore()
+    expect(await tick(store, 0, at('08:59'), snap('08:59', {}), noPages)).toBe('outside window')
     // The first tick at SS still gets TibiaData's 08:59 scrape: the list calls empty Escura offline, its page online.
-    await tick(env, 0, at('09:00'), snap('08:59', { Escura: 'offline' }), pages('08:59', { Escura: 'online' }))
-    expect(part(data, 0).worlds.Escura.offlineAt).toBeNull()
+    await tick(store, 0, at('09:00'), snap('08:59', { Escura: 'offline' }), pages('08:59', { Escura: 'online' }))
+    expect(cycle().worlds.Escura!.offlineAt).toBeNull()
   })
 
   test('completes after the settle window, or at the deadline with worlds still down', async () => {
-    const { env, data } = memoryEnv()
-    await tick(env, 0, at('09:01'), snap('09:01', { Antica: 'offline' }), noPages)
-    await tick(env, 0, at('09:16'), snap('09:16', { Antica: 'online' }), noPages)
-    expect(part(data, 0).complete).toBe(true)
-    expect(await tick(env, 0, at('09:17'), snap('09:17', {}), noPages)).toContain('complete')
-    await tick(env, 1, at('09:01'), snap('09:01', { Bona: 'offline' }), noPages)
-    await tick(env, 1, at('10:29'), snap('10:29', { Bona: 'offline' }), noPages)
-    expect(part(data, 1).complete).toBe(true)
+    const { store, cycle } = memoryStore()
+    await tick(store, 0, at('09:01'), snap('09:01', { Antica: 'offline' }), noPages)
+    await tick(store, 0, at('09:16'), snap('09:16', { Antica: 'online' }), noPages)
+    expect(cycle().complete).toBe(true)
+    expect(await tick(store, 0, at('09:17'), snap('09:17', {}), noPages)).toContain('complete')
+    const other = memoryStore()
+    await tick(other.store, 0, at('09:01'), snap('09:01', { Antica: 'offline' }), noPages)
+    await tick(other.store, 0, at('10:29'), snap('10:29', { Antica: 'offline' }), noPages)
+    expect(other.cycle().complete).toBe(true)
   })
 })

@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test'
-import worker from '../index'
+import worker, { type Env } from '../index'
 import { isAllowedOrigin, isAllowedRoute } from './proxy'
 
-const env = { ALLOWED_ORIGINS: 'https://humbertogontijo.github.io', SERVER_SAVE: {} as KVNamespace }
+const env = {
+  ALLOWED_ORIGINS: 'https://humbertogontijo.github.io',
+  SERVER_SAVE: {} as KVNamespace,
+  SERVER_SAVE_STORE: {} as Env['SERVER_SAVE_STORE'],
+}
 
 describe('routes', () => {
   test('known endpoints pass, others do not', () => {

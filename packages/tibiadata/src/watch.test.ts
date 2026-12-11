@@ -3,12 +3,9 @@ import {
   berlinDate,
   detailCandidates,
   isSettled,
-  cycleKey,
   currentDate,
-  mergeCycles,
   shardWorlds,
   watchDate,
-  type ServerSaveCycle,
   newCycle,
   observe,
   observeWorld,
@@ -141,30 +138,6 @@ describe('shards', () => {
     const names = ['Dia', 'Antica', 'Celesta', 'Bona', 'Escura']
     expect([...shardWorlds(names, 0, 2)]).toEqual(['Antica', 'Celesta', 'Escura'])
     expect([...shardWorlds(names, 1, 2)]).toEqual(['Bona', 'Dia'])
-    expect(cycleKey('2026-12-04', 1)).toBe('cycle:2026-12-04:1')
-    expect(cycleKey('2026-12-04')).toBe('cycle:2026-12-04')
-  })
-
-  it('joins the parts; complete only when every part is', () => {
-    const part = (updatedAt: string, complete: boolean, worlds: ServerSaveCycle['worlds']): ServerSaveCycle => ({
-      ...newCycle('2026-12-04', new Date('2026-12-04T08:55:00Z')),
-      updatedAt,
-      complete,
-      worlds,
-    })
-    const a = newCycle('2026-12-04', new Date('2026-12-04T08:55:00Z'))
-    observe(a, snap('2026-12-04T09:01:00Z', [['Antica', 'offline'], ['Moved', 'offline']]))
-    observe(a, snap('2026-12-04T09:06:00Z', [['Antica', 'online', 50], ['Moved', 'online', 1]]))
-    const b = newCycle('2026-12-04', new Date('2026-12-04T08:55:00Z'))
-    observe(b, snap('2026-12-04T09:01:00Z', [['Bona', 'offline'], ['Moved', 'offline']]))
-    const merged = mergeCycles([part('2026-12-04T09:06:00Z', true, a.worlds), part('2026-12-04T09:07:00Z', false, b.worlds)])!
-    expect(Object.keys(merged.worlds)).toEqual(['Antica', 'Bona', 'Moved'])
-    expect(merged.worlds.Moved!.bootedAt).toBe('2026-12-04T09:06:00Z')
-    expect(merged.updatedAt).toBe('2026-12-04T09:07:00Z')
-    expect(merged.complete).toBe(false)
-    expect(mergeCycles([part('x', true, {})], 2)!.complete).toBe(false)
-    expect(mergeCycles([part('x', true, {}), part('y', true, {})], 2)!.complete).toBe(true)
-    expect(mergeCycles([])).toBeNull()
   })
 })
 

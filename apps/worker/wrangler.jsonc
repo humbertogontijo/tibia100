@@ -2,8 +2,9 @@
   // Tibia100's Worker (src/index.ts), two parts:
   //  - Observer (src/observer): /api/v1.0/* proxy so the site (GitHub Pages) can call observer.tibia.com,
   //    which sends no CORS headers. It keeps nothing (players share world facts on Nostr themselves).
-  //  - Server save (src/serverSave): /server-save/* boot times, recorded in the KV below by the
-  //    shard Workers (apps/server-save); this only serves them.
+  //  - Server save (src/serverSave): /server-save/* boot times. The shard Workers (apps/server-save)
+  //    record them in the ServerSaveStore Durable Object defined here; cycles from before it are
+  //    in the KV below.
   "name": "api",
   "main": "src/index.ts",
   "compatibility_date": "2025-11-01",
@@ -17,5 +18,8 @@
   // minute; this only stops scripts hammering Observer.
   // `namespace_id` is any number unique to this account's rate limiters.
   "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }],
-  "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }]
+  "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
+  "durable_objects": { "bindings": [{ "name": "SERVER_SAVE_STORE", "class_name": "ServerSaveStore" }] },
+  // The free plan has SQLite-backed Durable Objects only.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ServerSaveStore"] }]
 }

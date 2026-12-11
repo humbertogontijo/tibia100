@@ -1,6 +1,6 @@
 /**
- * Boot times from the server-save watcher: the Tibia100 Worker's cron records them around each
- * server save (apps/worker/src/serverSave) and serves the current cycle.
+ * Boot times from the server-save watcher: the server-save Workers (apps/server-save) record them
+ * around each server save and the Tibia100 Worker serves the current cycle (apps/worker/src/serverSave).
  */
 import { useEffect, useState } from 'react'
 import { lastServerSaveMs, nextServerSaveMs, type ServerSaveData } from '../lib/monsterChecks'
@@ -8,8 +8,11 @@ import { WORKER_URL } from '../lib/worker'
 
 const LATEST_URL = `${WORKER_URL}/server-save/latest`
 
-/** While the current cycle is incomplete, look again this often (the watcher records once a minute). */
-const REFRESH_MS = 60_000
+/**
+ * While the current cycle is incomplete, look again this often. The watcher records once a minute,
+ * at no fixed second, and serves an open cycle uncached: polling often catches a boot soon after.
+ */
+const REFRESH_MS = 15_000
 /** Stop looking after this long past SS: the watcher has given up by then. */
 const WATCH_WINDOW_MS = 3 * 3600_000
 

@@ -3,11 +3,14 @@
  *
  *  - Observer (./observer): the proxy to observer.tibia.com (`/api/v1.0/...`). It keeps nothing.
  *  - Server save (./serverSave): boot times recorded by the shard Workers (apps/server-save) in the
- *    `SERVER_SAVE` KV namespace, served at `/server-save/latest` and `/server-save/<YYYY-MM-DD>`.
+ *    ServerSaveStore Durable Object defined here, served at `/server-save/latest` and
+ *    `/server-save/<YYYY-MM-DD>` (older cycles from the `SERVER_SAVE` KV namespace).
  */
 import { json } from './http'
 import { handleObserver, isObserverPath, type ObserverEnv } from './observer/proxy'
 import { serveServerSave, type ServerSaveEnv } from './serverSave/serverSave'
+
+export { ServerSaveStore } from './serverSave/store'
 
 export type Env = ServerSaveEnv & ObserverEnv & { RATE_LIMITER?: RateLimit }
 
