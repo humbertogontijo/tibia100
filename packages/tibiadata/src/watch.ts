@@ -18,7 +18,10 @@
  */
 import { TIBIADATA_WORLDS_URL } from './source'
 
-/** Worlds seen offline earlier than this before server save are ignored (clock skew, early flips). */
+/**
+ * Snapshots scraped earlier than this before server save are ignored. The watch starts at server
+ * save, but TibiaData caches for a minute, so the first reads can be a little older.
+ */
 export const OFFLINE_LEAD_MS = 5 * 60 * 1000
 
 /** Hour (local) of the daily server save. */
@@ -44,8 +47,6 @@ export type WorldBoot = {
   /** First observation online after being offline (upper bound of the boot). */
   bootedAt: string | null
   playersAtBoot: number | null
-  /** Players last seen online before the world went down; null if never seen online. */
-  playersBefore: number | null
   /** Which endpoint saw the boot: the world list, or the world's own page. */
   bootSource: 'list' | 'world' | null
   /** First world-detail read offline at or after SS: proof the detail endpoint saw it down. */
@@ -149,13 +150,11 @@ export function observe(cycle: ServerSaveCycle, snap: WorldSnapshot): string[] {
       lastOfflineAt: null,
       bootedAt: null,
       playersAtBoot: null,
-      playersBefore: null,
       bootSource: null,
       detailOfflineAt: null,
       checkedAt: null,
     })
     if (rec.bootedAt) continue
-    if (w.status === 'online' && !rec.offlineAt) rec.playersBefore = w.playersOnline
     if (w.status === 'offline') {
       rec.offlineAt ??= snap.observedAt
       rec.lastOfflineAt = snap.observedAt
@@ -230,8 +229,6 @@ export function isSettled(cycle: ServerSaveCycle, now: Date, settleMs: number): 
 
 const MIN = 60_000
 const DAY = 24 * 3_600_000
-/** Start watching this long before SS. */
-export const LEAD_MS = 5 * MIN
 /** Don't declare done before this, so slow worlds that still read "online" can flip. */
 export const SETTLE_MS = 15 * MIN
 /** Stop watching this long after SS, whatever is still offline. */
@@ -242,13 +239,13 @@ export function watchDate(now: Date): string | null {
   const date = berlinDate(now)
   const ss = serverSaveAt(date).getTime()
   const t = now.getTime()
-  return t >= ss - LEAD_MS && t <= ss + DEADLINE_MS ? date : null
+  return t >= ss && t <= ss + DEADLINE_MS ? date : null
 }
 
-/** The date whose cycle the site should see at `now`: today's once its window opened, else yesterday's. */
+/** The date whose cycle the site should see at `now`: today's from its server save on, else yesterday's. */
 export function currentDate(now: Date): string {
   const today = berlinDate(now)
-  if (now.getTime() >= serverSaveAt(today).getTime() - LEAD_MS) return today
+  if (now.getTime() >= serverSaveAt(today).getTime()) return today
   return berlinDate(new Date(serverSaveAt(today).getTime() - DAY))
 }
 

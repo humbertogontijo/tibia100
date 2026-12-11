@@ -55,7 +55,6 @@ describe('tick', () => {
   test('reads the page of every world still down, busy or not, and boots from whichever is first', async () => {
     const { env, data } = memoryEnv()
     const read: string[] = []
-    await tick(env, 0, at('08:58'), snap('08:58', { Antica: 'online', Bona: 'online', Celesta: 'online' }), noPages)
     await tick(env, 0, at('09:01'), snap('09:01', { Antica: 'offline', Bona: 'offline', Celesta: 'offline' }), pages('09:01', { Antica: 'offline', Celesta: 'offline' }, read))
     expect(read.sort()).toEqual(['Antica', 'Celesta'])
     // (Bona is shard 1's.) 09:05: Antica's page is up before the list; Celesta's list flips first.
@@ -67,9 +66,11 @@ describe('tick', () => {
     expect(worlds.Celesta).toMatchObject({ bootedAt: at('09:05').toISOString(), bootSource: 'list' })
   })
 
-  test('an empty world read before SS is not taken as down', async () => {
+  test('an empty world in a cached read from before SS is not taken as down', async () => {
     const { env, data } = memoryEnv()
-    await tick(env, 0, at('08:56'), snap('08:56', { Escura: 'offline' }), pages('08:56', { Escura: 'online' }))
+    expect(await tick(env, 0, at('08:59'), snap('08:59', {}), noPages)).toBe('outside window')
+    // The first tick at SS still gets TibiaData's 08:59 scrape: the list calls empty Escura offline, its page online.
+    await tick(env, 0, at('09:00'), snap('08:59', { Escura: 'offline' }), pages('08:59', { Escura: 'online' }))
     expect(part(data, 0).worlds.Escura.offlineAt).toBeNull()
   })
 
