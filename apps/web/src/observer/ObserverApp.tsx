@@ -24,6 +24,7 @@ import { useCharacters } from '../data/characters'
 import './observer.css'
 import { labels, locale, t, useLang } from '../i18n'
 import { ErrorBanner, message, titleCase, useLoad } from './observerUi'
+import { ProxyNote } from './ObserverProxy'
 import { Rules } from './ObserverRules'
 
 /** Subscribe to "the Observer data changed" (new poll result, synced rules…); returns an unsubscribe. */
@@ -88,7 +89,7 @@ export function ObserverApp({ send, listen }: Props) {
   )
 
   if (!state.linked || state.expired) {
-    return shell(<LinkCard send={send} expired={state.expired} onLinked={setState} />)
+    return shell(<LinkCard send={send} expired={state.expired} proxy={state.proxy} onLinked={setState} />)
   }
 
   const home = <Home send={send} state={state} onChange={setState} />
@@ -114,7 +115,17 @@ export function ObserverApp({ send, listen }: Props) {
 
 // ---- setup ---------------------------------------------------------------------------------
 
-function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: boolean; onLinked: (s: ObserverState) => void }) {
+function LinkCard({
+  send,
+  expired,
+  proxy,
+  onLinked,
+}: {
+  send: BridgeSend
+  expired: boolean
+  proxy: ObserverState['proxy']
+  onLinked: (s: ObserverState) => void
+}) {
   const [token, setToken] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -174,9 +185,7 @@ function LinkCard({ send, expired, onLinked }: { send: BridgeSend; expired: bool
         </li>
       </ol>
       <ErrorBanner error={error} />
-      <p className="field-hint">
-        {t('obs.privacySite')}
-      </p>
+      <ProxyNote send={send} proxy={proxy} onChange={onLinked} />
     </section>
   )
 }
@@ -569,6 +578,8 @@ function Accounts({ send, state, onChange }: { send: BridgeSend; state: Observer
         </button>
       </div>
       <ErrorBanner error={error} />
+      <div className="divider" />
+      <ProxyNote send={send} proxy={state.proxy} onChange={onChange} />
     </section>
   )
 }

@@ -1,15 +1,15 @@
 {
-  // Server-save watchers: the same code deployed as one Worker per shard (`bun run deploy` deploys
-  // both). Each reads the world list and the page of every world in its share that is still down,
-  // every minute from server save on. One Worker run may make 50 subrequests on the free plan;
+  // Server-save watchers (src/watch): the same code deployed as one Worker per shard (`bun run
+  // deploy` deploys the store, then both). Each reads the world list and the page of every world
+  // in its share that is still down, every minute from server save on. One Worker run may make 50 subrequests on the free plan;
   // ~90 world pages a minute need two. They fold what they read into one cycle held by the
-  // ServerSaveStore Durable Object in the `api` Worker (apps/worker), which serves /server-save/*.
-  // Deploy `api` first: it defines the Durable Object.
+  // ServerSaveStore Durable Object in the `server-save` Worker (wrangler.store.jsonc), which serves
+  // it. Deploy that one first: it defines the Durable Object.
   // Shard count lives in @tibia100/tibiadata (SERVER_SAVE_SHARDS): add an env here to match.
   //
   // `env` sections don't inherit bindings or triggers, so each repeats them.
-  "name": "server-save",
-  "main": "src/index.ts",
+  "name": "server-save-watch",
+  "main": "src/watch/index.ts",
   "compatibility_date": "2025-11-01",
   "workers_dev": false,
   "observability": { "enabled": true },
@@ -17,7 +17,7 @@
     "shard0": {
       "name": "server-save-0",
       "vars": { "SHARD": "0" },
-      "durable_objects": { "bindings": [{ "name": "SERVER_SAVE_STORE", "class_name": "ServerSaveStore", "script_name": "api" }] },
+      "durable_objects": { "bindings": [{ "name": "SERVER_SAVE_STORE", "class_name": "ServerSaveStore", "script_name": "server-save" }] },
       // Cron Triggers run on UTC only. Server save is 10:00 Berlin: 08:00Z in summer, 09:00Z in
       // winter. Every minute 08:00–10:59 UTC covers both, from SS to the 90-minute deadline; the
       // handler works out Berlin time and skips the minutes outside today's window.
@@ -26,7 +26,7 @@
     "shard1": {
       "name": "server-save-1",
       "vars": { "SHARD": "1" },
-      "durable_objects": { "bindings": [{ "name": "SERVER_SAVE_STORE", "class_name": "ServerSaveStore", "script_name": "api" }] },
+      "durable_objects": { "bindings": [{ "name": "SERVER_SAVE_STORE", "class_name": "ServerSaveStore", "script_name": "server-save" }] },
       "triggers": { "crons": ["* 8-10 * * *"] }
     }
   }

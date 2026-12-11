@@ -1,0 +1,25 @@
+{
+  // The Observer proxy (src/index.ts) and nothing else: it forwards the site's calls to
+  // observer.tibia.com, which sends no CORS headers, so no browser can call it directly.
+  //
+  // What this file shows about it:
+  //  - no KV, D1, R2, Durable Object or queue binding: it has nowhere to keep a token or an answer;
+  //  - logging off (`observability`, `logpush`): Cloudflare records nothing about its requests;
+  //  - its only binding is the rate limiter, which counts requests per IP for a minute.
+  // Deployed by GitHub Actions only (.github/workflows/workers.yml), which passes the commit it
+  // built as COMMIT and the run as DEPLOY_RUN; the Worker reports both at /version.
+  "name": "proxy",
+  "main": "src/index.ts",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": false },
+  "logpush": false,
+  "vars": {
+    // Comma-separated exact origins; any http://localhost:* / 127.0.0.1:* origin is allowed too.
+    "ALLOWED_ORIGINS": "https://humbertogontijo.github.io"
+  },
+  // Requests per client IP per minute, everything but /health and /version. A site visit polls
+  // Observer once a minute; this only stops scripts hammering Observer.
+  // `namespace_id` is any number unique to this account's rate limiters.
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1001", "simple": { "limit": 120, "period": 60 } }]
+}

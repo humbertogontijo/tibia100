@@ -1,12 +1,12 @@
 /**
  * Boot times from the server-save watcher: the server-save Workers (apps/server-save) record them
- * around each server save and the Tibia100 Worker serves the current cycle (apps/worker/src/serverSave).
+ * around each server save and serve the current cycle.
  */
 import { useEffect, useState } from 'react'
 import { lastServerSaveMs, nextServerSaveMs, type ServerSaveData } from '../lib/monsterChecks'
-import { WORKER_URL } from '../lib/worker'
+import { SERVER_SAVE_URL } from '../lib/workers'
 
-const LATEST_URL = `${WORKER_URL}/server-save/latest`
+const LATEST_URL = `${SERVER_SAVE_URL}/latest`
 
 /**
  * While the current cycle is incomplete, look again this often. The watcher records once a minute,

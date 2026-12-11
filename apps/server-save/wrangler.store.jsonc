@@ -1,0 +1,18 @@
+{
+  // The server-save store (src/store): the ServerSaveStore Durable Object the watchers
+  // (wrangler.watch.jsonc) fold their reads into, served at /latest and /<YYYY-MM-DD>. Cycles from
+  // before the Durable Object are in the KV below.
+  // Deploy this before the watchers: it defines the Durable Object they bind to.
+  "name": "server-save",
+  "main": "src/store/index.ts",
+  "compatibility_date": "2025-11-01",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  // Requests per client IP per minute, everything but /health. The site reads /latest every 15
+  // seconds while a cycle is open. `namespace_id` is any number unique to this account's limiters.
+  "ratelimits": [{ "name": "RATE_LIMITER", "namespace_id": "1002", "simple": { "limit": 120, "period": 60 } }],
+  "kv_namespaces": [{ "binding": "SERVER_SAVE", "id": "14d18a2659b04563a494fb7099a77f79" }],
+  "durable_objects": { "bindings": [{ "name": "SERVER_SAVE_STORE", "class_name": "ServerSaveStore" }] },
+  // The free plan has SQLite-backed Durable Objects only.
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ServerSaveStore"] }]
+}

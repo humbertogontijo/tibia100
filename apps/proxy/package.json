@@ -1,5 +1,5 @@
 {
-  "name": "@tibia100/worker",
+  "name": "@tibia100/proxy",
   "version": "0.0.0",
   "private": true,
   "type": "module",
@@ -10,7 +10,6 @@
     "test": "bun test src"
   },
   "dependencies": {
-    "@tibia100/tibiadata": "workspace:*",
     "@tibia100/tibia-observer": "workspace:*"
   },
   "devDependencies": {

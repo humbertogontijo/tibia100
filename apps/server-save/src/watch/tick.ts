@@ -1,6 +1,6 @@
 /**
  * One shard's cron tick. The shard only fetches (its own 50 subrequests are what sharding is for);
- * the cycle is kept and folded by the ServerSaveStore Durable Object in the `api` Worker:
+ * the cycle is kept and folded by the ServerSaveStore Durable Object in the store Worker (../store):
  *  1. read the world list and hand it over (`foldList`), which answers with the pages to read:
  *     every world in this shard's share still down;
  *  2. read those pages and hand them over (`foldPages`).

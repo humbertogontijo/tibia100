@@ -10,6 +10,7 @@ export {
 export type * from './types'
 export * from './client'
 export * from './protocol'
+export * from './proxy'
 export * from './notifications'
 export * from './rules'
 export * from './managed'

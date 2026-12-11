@@ -27,3 +27,5 @@ scrapers/tibia-wiki/.cache/
 # Bazaar backup bookkeeping (scripts/data-backup.ts) and restores
 /.cache/
 /data/tibia-bazaar-restore/
+# Wrangler local state (wrangler dev)
+.wrangler/

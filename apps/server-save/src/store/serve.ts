@@ -1,6 +1,6 @@
 /**
- * Server-save boot times, served to the site. The shard Workers (apps/server-save) record them in
- * the ServerSaveStore Durable Object (./store). Cycles from before it sit in KV (`cycle:<date>`)
+ * Server-save boot times, served to the site. The watchers (../watch) record them in the
+ * ServerSaveStore Durable Object (./store). Cycles from before it sit in KV (`cycle:<date>`)
  * and are served from there.
  */
 import { SERVER_SAVE_STORE, currentDate, type ServerSaveCycle } from '@tibia100/tibiadata'
@@ -21,7 +21,7 @@ export async function serveServerSave(request: Request, url: URL, env: ServerSav
   const headers: Record<string, string> = { 'access-control-allow-origin': '*', 'cache-control': 'public, max-age=60' }
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...headers, 'access-control-allow-methods': 'GET' } })
   if (request.method !== 'GET') return json(405, { error: 'GET only' }, headers)
-  const name = url.pathname.slice('/server-save/'.length)
+  const name = url.pathname.slice(1)
   let date: string
   if (name === 'latest') date = currentDate(new Date())
   else if (DATE.test(name)) date = name

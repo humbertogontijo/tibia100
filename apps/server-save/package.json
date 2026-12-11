@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "deploy": "wrangler deploy --env shard0 && wrangler deploy --env shard1",
+    "deploy": "wrangler deploy -c wrangler.store.jsonc && wrangler deploy -c wrangler.watch.jsonc --env shard0 && wrangler deploy -c wrangler.watch.jsonc --env shard1",
     "typecheck": "tsc --noEmit",
     "test": "bun test src"
   },

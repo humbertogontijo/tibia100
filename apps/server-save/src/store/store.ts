@@ -1,6 +1,6 @@
 /**
- * The one Durable Object that holds the server-save cycles (named SERVER_SAVE_STORE). The shard
- * Workers (apps/server-save) fetch from TibiaData and call it to fold what they read in; it runs
+ * The one Durable Object that holds the server-save cycles (named SERVER_SAVE_STORE). The watchers
+ * (../watch) fetch from TibiaData and call it to fold what they read in; it runs
  * one call at a time, so both shards update one cycle without losing each other's writes, and a
  * read sees the latest write at once (KV could lag up to a minute between locations).
  */

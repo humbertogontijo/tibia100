@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { newCycle, observe, type ServerSaveCycle } from '@tibia100/tibiadata'
-import type { ServerSaveEnv } from './serverSave'
-import worker from '../index'
+import type { ServerSaveEnv } from './serve'
+import worker from './index'
 
 function memoryEnv() {
   const data = new Map<string, string>()
@@ -24,27 +24,27 @@ const cycleWith = (world: string, complete: boolean): ServerSaveCycle => {
   return { ...c, complete }
 }
 
-describe('GET /server-save', () => {
+describe('GET /<date>', () => {
   test('serves a recorded cycle to any origin', async () => {
     const { env, data } = memoryEnv()
     data.set('cycle:2026-12-07', JSON.stringify({ date: '2026-12-07' }))
-    const res = await worker.fetch(new Request('https://w/server-save/2026-12-07', { headers: { origin: 'https://anything.example' } }), env)
+    const res = await worker.fetch(new Request('https://w/2026-12-07', { headers: { origin: 'https://anything.example' } }), env)
     expect(res.status).toBe(200)
     expect(res.headers.get('access-control-allow-origin')).toBe('*')
     expect(((await res.json()) as { date: string }).date).toBe('2026-12-07')
-    expect((await worker.fetch(new Request('https://w/server-save/2026-12-08'), env)).status).toBe(404)
-    expect((await worker.fetch(new Request('https://w/server-save/x;drop'), env)).status).toBe(404)
+    expect((await worker.fetch(new Request('https://w/2026-12-08'), env)).status).toBe(404)
+    expect((await worker.fetch(new Request('https://w/x;drop'), env)).status).toBe(404)
   })
 
   test('serves the store, falling back to KV; no cache while the cycle is open', async () => {
     const { env, data, cycles } = memoryEnv()
     cycles.set('2026-12-07', cycleWith('Antica', false))
     data.set('cycle:2026-12-07', JSON.stringify({ date: 'old KV copy, shadowed by the store' }))
-    let res = await worker.fetch(new Request('https://w/server-save/2026-12-07'), env)
+    let res = await worker.fetch(new Request('https://w/2026-12-07'), env)
     expect(Object.keys(((await res.json()) as ServerSaveCycle).worlds)).toEqual(['Antica'])
     expect(res.headers.get('cache-control')).toBe('no-store')
     cycles.set('2026-12-07', cycleWith('Antica', true))
-    res = await worker.fetch(new Request('https://w/server-save/2026-12-07'), env)
+    res = await worker.fetch(new Request('https://w/2026-12-07'), env)
     expect(res.headers.get('cache-control')).toBe('public, max-age=60')
   })
 })

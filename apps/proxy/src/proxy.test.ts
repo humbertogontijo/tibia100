@@ -1,12 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import worker, { type Env } from '../index'
+import type { ProxyVersion } from '@tibia100/tibia-observer'
+import worker, { type Env } from './index'
 import { isAllowedOrigin, isAllowedRoute } from './proxy'
 
-const env = {
-  ALLOWED_ORIGINS: 'https://humbertogontijo.github.io',
-  SERVER_SAVE: {} as KVNamespace,
-  SERVER_SAVE_STORE: {} as Env['SERVER_SAVE_STORE'],
-}
+const env: Env = { ALLOWED_ORIGINS: 'https://humbertogontijo.github.io' }
 
 describe('routes', () => {
   test('known endpoints pass, others do not', () => {
@@ -59,5 +56,34 @@ describe('rate limit', () => {
 
   test('health is never limited', async () => {
     expect((await worker.fetch(new Request('https://w/health', { headers: { 'cf-connecting-ip': '203.0.113.7' } }), limited(false))).status).toBe(200)
+  })
+})
+
+describe('version', () => {
+  const read = async (e: Env) => {
+    const res = await worker.fetch(new Request('https://w/version', { headers: { origin: 'https://anything.example' } }), e)
+    expect(res.headers.get('access-control-allow-origin')).toBe('*')
+    return (await res.json()) as ProxyVersion
+  }
+  const commit = 'a'.repeat(40)
+
+  test('a workflow deploy names its commit and its run', async () => {
+    const v = await read({ ...env, COMMIT: commit, DEPLOY_RUN: '123' })
+    expect(v.service).toBe('tibia100-observer-proxy')
+    expect(v.commit).toBe(commit)
+    expect(v.source).toBe(`https://github.com/humbertogontijo/tibia100/tree/${commit}/apps/proxy`)
+    expect(v.deploy).toBe('https://github.com/humbertogontijo/tibia100/actions/runs/123')
+  })
+
+  test('a deploy by hand claims no commit', async () => {
+    const v = await read(env)
+    expect(v.commit).toBeNull()
+    expect(v.deploy).toBeNull()
+    expect((await read({ ...env, COMMIT: 'main; rm', DEPLOY_RUN: '1' })).commit).toBeNull()
+  })
+
+  test('is never limited', async () => {
+    const limited = { ...env, RATE_LIMITER: { limit: async () => ({ success: false }) } as RateLimit }
+    expect((await worker.fetch(new Request('https://w/version', { headers: { 'cf-connecting-ip': '203.0.113.7' } }), limited)).status).toBe(200)
   })
 })

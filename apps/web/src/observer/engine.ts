@@ -1,6 +1,7 @@
 /**
- * Tibia Observer in the site itself, running in the page. Observer calls go through the Tibia100 Worker proxy (observer.tibia.com sends
- * no CORS headers). The session lives in this browser's localStorage and never reaches our servers
+ * Tibia Observer in the site itself, running in the page. Observer calls go through a proxy
+ * (observer.tibia.com sends no CORS headers): Tibia100's (apps/proxy), or the player's own copy of
+ * it (./proxy). The session lives in this browser's localStorage and never reaches our servers
  * beyond passing through the proxy.
  *
  * One open tab polls (Web Locks elect it); every tab hears about changes through `storage` events.
@@ -51,10 +52,9 @@ import {
   type WatchStatus,
 } from '@tibia100/tibia-observer'
 import { publishFactsLater, sharedFacts } from '../nostr/hooks'
-import { WORKER_URL } from '../lib/worker'
+import { PROXY_URL } from '../lib/workers'
 import { t } from '../i18n'
-
-const OBSERVER_PROXY = WORKER_URL
+import { normalizeProxyUrl } from './proxy'
 
 const UPSTREAM = 'https://observer.tibia.com'
 const STORAGE_KEY = 'tibia100:observer'
@@ -93,6 +93,8 @@ type Stored = {
   training?: OfflineTrainingData[]
   /** Each raid type's first broadcast, by `raidTypeId` (`/Raids/RaidTypeInformation`; they don't change). */
   raidTypes?: Record<string, string>
+  /** The player's own proxy (an origin), used instead of Tibia100's. Unlinking keeps it. */
+  proxyUrl?: string
 }
 
 /** A raid or mini world change on a watched world, as polls saw it come and go. */
@@ -185,9 +187,13 @@ function logWorlds(s: Stored): string[] {
   return [...new Set(worlds.map((w) => w.trim()).filter(Boolean))].sort().slice(0, 20)
 }
 
+/** The proxy in use: the player's own when one is set (and still a valid address), else Tibia100's. */
+const ownProxy = (s: Stored) => (s.proxyUrl ? normalizeProxyUrl(s.proxyUrl) : null)
+
 const viaProxy: FetchLike = (input, init) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
-  return fetch(url.startsWith(UPSTREAM) ? OBSERVER_PROXY + url.slice(UPSTREAM.length) : url, init)
+  const proxy = ownProxy(store.get()) ?? PROXY_URL
+  return fetch(url.startsWith(UPSTREAM) ? proxy + url.slice(UPSTREAM.length) : url, init)
 }
 
 const low = (v: string) => v.trim().toLowerCase()
@@ -247,6 +253,7 @@ function state(): ObserverState {
     watch: s.watch ?? EMPTY_WATCH,
     advanced: !!s.advanced,
     training: s.training ?? [],
+    proxy: { url: ownProxy(s) ?? PROXY_URL, own: !!ownProxy(s) },
   }
 }
 
@@ -670,6 +677,17 @@ async function handle(req: BridgeRequest): Promise<unknown> {
     case 'setAdvanced':
       store.set({ advanced: !!req.advanced })
       return state()
+    case 'setProxy': {
+      if (req.url == null) store.remove(['proxyUrl'])
+      else {
+        const url = normalizeProxyUrl(req.url)
+        if (!url) throw new BridgeError(t('obs.proxyBadUrl'), 'bad')
+        store.set({ proxyUrl: url })
+      }
+      // A failed poll through the old proxy shouldn't hold the new one back.
+      if (linkedNow(store.get())) void poll()
+      return state()
+    }
     case 'get':
       return getResource(req.resource, req.params)
     case 'pollNow':

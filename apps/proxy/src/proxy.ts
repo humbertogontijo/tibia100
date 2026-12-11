@@ -7,7 +7,7 @@
  * `nostr/`, docs/nostr.md).
  */
 import { OBSERVER_API_VERSION, OBSERVER_ENDPOINTS } from '@tibia100/tibia-observer'
-import { json } from '../http'
+import { json } from './http'
 
 const UPSTREAM = 'https://observer.tibia.com'
 const PREFIX = `/api/v${OBSERVER_API_VERSION}`

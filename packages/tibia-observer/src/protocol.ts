@@ -35,6 +35,8 @@ export type ObserverState = {
   advanced: boolean
   /** The newest offline training report per vocation (see `training.ts`). */
   training: OfflineTrainingData[]
+  /** The proxy Observer calls go through; `own` when the player entered theirs. */
+  proxy: { url: string; own: boolean }
 }
 
 /** Read-only Observer data a page may ask for. */
@@ -69,6 +71,8 @@ export type BridgeRequest =
   /** Re-run the managed-rule sync now. */
   | { type: 'syncWatch' }
   | { type: 'setAdvanced'; advanced: boolean }
+  /** Send Observer calls through this proxy (an origin); null goes back to Tibia100's. */
+  | { type: 'setProxy'; url: string | null }
   /** What the background's last poll got from Observer (no Observer call unless it has nothing yet). */
   | { type: 'live' }
 
@@ -85,6 +89,7 @@ export type BridgeResponseData = {
   syncSiteCharacters: true
   syncWatch: ObserverState
   setAdvanced: ObserverState
+  setProxy: ObserverState
   live: ObserverLiveData
 }
 

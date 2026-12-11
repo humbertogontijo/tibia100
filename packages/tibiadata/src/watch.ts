@@ -256,7 +256,7 @@ export function currentDate(now: Date): string {
 /** Server-save Workers, each watching its share of the worlds. */
 export const SERVER_SAVE_SHARDS = 2
 
-/** Name of the one Durable Object that holds the cycles (in the `api` Worker). */
+/** Name of the one Durable Object that holds the cycles (in the `server-save` Worker). */
 export const SERVER_SAVE_STORE = 'server-save'
 
 /** The worlds `shard` watches: every `shards`-th of the names in alphabetical order, so the shares stay even. */

@@ -12,7 +12,7 @@
  *  - `kv` (default): the Workers KV namespace `tibia100-backups` (KV_NAMESPACE_ID below). Values up
  *    to 25 MiB (a day's auctions are a few MB); uploads go in bulk, ~40 MB per request.
  *  - `r2`: the R2 bucket DATA_BACKUP_BUCKET (default `tibia100-backups`), once R2 is enabled on the
- *    account (`bunx wrangler r2 bucket create tibia100-backups` from apps/worker). One call per file.
+ *    account (`bunx wrangler r2 bucket create tibia100-backups` from apps/server-save). One call per file.
  *
  * Only `auctions/` and `state.json` are kept: `derived/`, `stats/` and `manifest.json` are rebuilt
  * from them (`bun run bazaar:derive`, `bun run bazaar:rebuild-stats`).
